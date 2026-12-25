@@ -20,6 +20,7 @@ import { useToast } from '@/hooks/useToast'
 import { ConfirmationDialog } from '@/components/dialog'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { registrationConfigSchema, type RegistrationConfigFormData } from '@/lib/validations'
+import { numberFieldProps } from '@/lib/numberField'
 
 const BACKEND_FIELD_MAP: Record<string, keyof RegistrationConfigFormData> = {
   self_registration_enabled: 'self_registration_enabled',
@@ -43,7 +44,7 @@ export default function RegistrationConfigPage() {
   const { data: savedConfig, isLoading, isError } = useRegistrationConfig()
   const updateMutation = useUpdateRegistrationConfig()
 
-  const { handleSubmit, reset, watch, setValue, setError, formState: { errors, isSubmitting, isDirty } } = useForm<RegistrationConfigFormData>({
+  const { handleSubmit, trigger, reset, watch, setValue, setError, formState: { errors, isSubmitting, isDirty, isSubmitted } } = useForm<RegistrationConfigFormData>({
     resolver: yupResolver(registrationConfigSchema),
     defaultValues: {
       self_registration_enabled: true,
@@ -83,6 +84,8 @@ export default function RegistrationConfigPage() {
     Object.entries(updates).forEach(([key, value]) => {
       setValue(key as keyof RegistrationConfigFormData, value, { shouldValidate: false, shouldDirty: true })
     })
+    // After a first submit, errors follow the value as it is edited (UIX-294).
+    if (isSubmitted) void trigger()
   }
 
   const parseDomains = (text: string): string[] =>
@@ -103,8 +106,8 @@ export default function RegistrationConfigPage() {
         ['account_deletion_grace_days', 'account_deletion_grace_days'],
         ['self_registration_enabled', 'self_registration_enabled'],
         ['require_phone_verification', 'require_phone_verification'],
-        ['require_email_verification', 'require_email_verification'],
         ['auto_confirm_enabled', 'auto_confirm_enabled'],
+        ['require_email_verification', 'require_email_verification'],
         ['captcha_on_signup', 'captcha_on_signup'],
         ['blocked_email_domains', 'blocked_email_domains'],
         ['allowed_email_domains', 'allowed_email_domains'],
@@ -185,7 +188,7 @@ export default function RegistrationConfigPage() {
                 <FormSwitchSubContainer label={t('security.registration.form.settings.captcha')} description={formValues.captcha_on_signup ? t('security.registration.form.settings.captchaEnabledDescription') : t('security.registration.form.settings.captchaDescription')} checked={formValues.captcha_on_signup} onCheckedChange={(v) => handleUpdate({ captcha_on_signup: v })} disabled={isBusy || !formValues.captcha_on_signup} />
               </div>
               <div className="grid gap-4 md:grid-cols-2">
-                <FormInputField label={t('security.registration.form.settings.rateLimit')} type="number" value={formValues.registration_rate_limit_per_ip_per_hour.toString()} onChange={(e) => handleUpdate({ registration_rate_limit_per_ip_per_hour: parseInt(e.target.value) || 1 })} error={errors.registration_rate_limit_per_ip_per_hour?.message} disabled={isBusy} />
+                <FormInputField label={t('security.registration.form.settings.rateLimit')} type="number" {...numberFieldProps(formValues.registration_rate_limit_per_ip_per_hour, (v) => handleUpdate({ registration_rate_limit_per_ip_per_hour: v }))} error={errors.registration_rate_limit_per_ip_per_hour?.message} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>
@@ -212,10 +215,10 @@ export default function RegistrationConfigPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <FormSwitchSubContainer label={t('security.registration.form.verification.email')} description={t('security.registration.form.verification.emailDescription')} checked={formValues.require_email_verification} onCheckedChange={(v) => handleUpdate({ require_email_verification: v })} disabled={isBusy} />
                 <FormSwitchSubContainer label={t('security.registration.form.verification.phone')} description={t('security.registration.form.verification.phoneDescription')} checked={formValues.require_phone_verification} onCheckedChange={(v) => handleUpdate({ require_phone_verification: v })} disabled={isBusy} />
-                <FormSwitchSubContainer label={t('security.registration.form.verification.autoConfirm')} description={t('security.registration.form.verification.autoConfirmDescription')} checked={formValues.auto_confirm_enabled} onCheckedChange={(v) => handleUpdate({ auto_confirm_enabled: v })} disabled={isBusy} />
+                <FormSwitchSubContainer label={t('security.registration.form.verification.autoConfirm')} description={t('security.registration.form.verification.autoConfirmDescription')} checked={formValues.auto_confirm_enabled} onCheckedChange={(v) => handleUpdate({ auto_confirm_enabled: v })} error={errors.auto_confirm_enabled?.message} disabled={isBusy} />
               </div>
               <div className="grid gap-4 md:grid-cols-2">
-                <FormInputField label={t('security.registration.form.verification.ttl')} type="number" value={formValues.verification_token_ttl_hours.toString()} onChange={(e) => handleUpdate({ verification_token_ttl_hours: parseInt(e.target.value) || 1 })} error={errors.verification_token_ttl_hours?.message} disabled={isBusy} />
+                <FormInputField label={t('security.registration.form.verification.ttl')} type="number" {...numberFieldProps(formValues.verification_token_ttl_hours, (v) => handleUpdate({ verification_token_ttl_hours: v }))} error={errors.verification_token_ttl_hours?.message} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>
@@ -227,7 +230,7 @@ export default function RegistrationConfigPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
-                <FormInputField label={t('security.registration.form.deletion.grace')} type="number" value={formValues.account_deletion_grace_days.toString()} onChange={(e) => { const n = parseInt(e.target.value); handleUpdate({ account_deletion_grace_days: Number.isNaN(n) ? 0 : n }) }} error={errors.account_deletion_grace_days?.message} disabled={isBusy} />
+                <FormInputField label={t('security.registration.form.deletion.grace')} type="number" {...numberFieldProps(formValues.account_deletion_grace_days, (v) => handleUpdate({ account_deletion_grace_days: v }))} error={errors.account_deletion_grace_days?.message} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>

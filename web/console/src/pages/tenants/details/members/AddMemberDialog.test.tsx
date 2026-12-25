@@ -122,3 +122,53 @@ describe("AddMemberDialog query gating", () => {
     expect(useCandidatesMock).toHaveBeenCalledWith(expect.anything(), { enabled: false })
   })
 })
+
+// UIX-268: a member is the tenant's own copy of a pool user, with another user_id,
+// so an existing member is recognised by the email or the username both share.
+describe("AddMemberDialog existing members (UIX-268)", () => {
+  beforeEach(() => currentTenantMock.mockReturnValue(makeTenant(false)))
+
+  const memberCopy = (overrides: Record<string, string>) => ({
+    data: { data: { rows: [{ tenant_member_id: "tm-1", role: "member", user: { user_id: "copy-of-u-1", username: "other", email: "other@example.com", ...overrides } }] } },
+  })
+
+  it("hides a candidate whose copy is already a member, matched on email without regard to case", () => {
+    useTenantMembersMock.mockReturnValue(memberCopy({ email: "ADA@example.com" }))
+    renderWithProviders(<AddMemberDialog open onOpenChange={vi.fn()} />)
+
+    expect(screen.queryByText("Ada Lovelace")).not.toBeInTheDocument()
+    expect(screen.getByText("All active users have already been added as members")).toBeInTheDocument()
+  })
+
+  it("hides a candidate matched on username alone", () => {
+    useTenantMembersMock.mockReturnValue(memberCopy({ username: "ADA" }))
+    renderWithProviders(<AddMemberDialog open onOpenChange={vi.fn()} />)
+
+    expect(screen.queryByText("Ada Lovelace")).not.toBeInTheDocument()
+  })
+
+  it("keeps offering a candidate who is not a member", () => {
+    useTenantMembersMock.mockReturnValue(memberCopy({}))
+    renderWithProviders(<AddMemberDialog open onOpenChange={vi.fn()} />)
+
+    expect(screen.getByText("Ada Lovelace")).toBeInTheDocument()
+  })
+})
+
+// UIX-267: a fast double click lands before the button re-renders disabled.
+describe("AddMemberDialog double click (UIX-267)", () => {
+  beforeEach(() => currentTenantMock.mockReturnValue(makeTenant(false)))
+
+  it("sends one request for a double click", async () => {
+    let finish: (value: unknown) => void = () => {}
+    addMemberMutateAsync.mockImplementation(() => new Promise((resolve) => { finish = resolve }))
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    renderWithProviders(<AddMemberDialog open onOpenChange={vi.fn()} />)
+
+    await user.click(screen.getByText("Ada Lovelace"))
+    await user.dblClick(screen.getByRole("button", { name: /Add Member/i }))
+    finish({})
+
+    expect(addMemberMutateAsync).toHaveBeenCalledTimes(1)
+  })
+})

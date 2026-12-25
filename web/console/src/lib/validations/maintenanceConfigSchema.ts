@@ -1,9 +1,15 @@
 import * as yup from 'yup'
 import { lazyT } from '@/i18n'
+import { maxChars } from './stringLength'
 
 export const maintenanceConfigSchema = yup.object({
   enabled: yup.boolean().required(),
-  message: yup.string().required(lazyT('validation.maintenanceConfig.messageRequired')).max(500),
+  // The server refuses a message that is only whitespace ("message cannot be empty").
+  message: yup
+    .string()
+    .required(lazyT('validation.maintenanceConfig.messageRequired'))
+    .test('not-blank', lazyT('validation.maintenanceConfig.messageRequired'), (value) => !value || value.trim() !== '')
+    .test(maxChars(500, lazyT('validation.maintenanceConfig.messageMax', { max: 500 }))),
   scheduled_start: yup.string().nullable().default(null),
   scheduled_end: yup
     .string()

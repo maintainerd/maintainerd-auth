@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | High |
 | Confidence | Confirmed (reproduced by hand against an empty database on 2026-12-23, and by Playwright, cases C-SET-21 and C-SET-47) |
@@ -31,3 +31,6 @@ Derive a valid username (the local part with invalid characters replaced, made u
 
 ## Tests to add
 - Console: `useSetup.test.ts` for the derived username; a Playwright project with its own empty database for the wizard end to end. Remove the `knownBug('UIX-259', …)` line from C-SET-21 in `web/e2e/tests/console/setup/wizard.spec.ts`.
+
+## Fix
+Already fixed on main: the console sends the email without a username and the server derives one (AUN-023, `CreateAdminRequestDTO.Username` optional). Vitest: `useSetup.test.tsx` pins that no username is sent; the `knownBug` marker is removed and C-SET-21 asserts the new behaviour (a real empty-database wizard case, C-SET-92, still needs its own Playwright project).

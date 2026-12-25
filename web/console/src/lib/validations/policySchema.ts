@@ -5,6 +5,7 @@
 
 import * as yup from 'yup'
 import { lazyT } from '@/i18n'
+import { minChars, maxChars } from './stringLength'
 
 /**
  * Policy statement schema
@@ -13,7 +14,7 @@ export const policyStatementSchema = yup.object({
   // Optional statement id (internal/iam/validation_policy.go policySidPattern).
   sid: yup
     .string()
-    .max(128, lazyT('validation.policy.sidMax', { max: 128 }))
+    .test(maxChars(128, lazyT('validation.policy.sidMax', { max: 128 })))
     .matches(/^[A-Za-z0-9_.-]*$/, lazyT('validation.policy.sidPattern')),
   effect: yup
     .string()
@@ -62,8 +63,8 @@ export const policySchema = yup.object({
   name: yup
     .string()
     .required(lazyT('validation.policy.nameRequired'))
-    .min(3, lazyT('validation.policy.nameMin', { min: 3 }))
-    .max(150, lazyT('validation.policy.nameMax', { max: 150 }))
+    .test(minChars(3, lazyT('validation.policy.nameMin', { min: 3 })))
+    .test(maxChars(150, lazyT('validation.policy.nameMax', { max: 150 })))
     .matches(
       POLICY_NAME_PATTERN,
       lazyT('validation.policy.namePattern')
@@ -73,14 +74,14 @@ export const policySchema = yup.object({
   description: yup
     .string()
     .defined()
-    .max(500, lazyT('validation.policy.descriptionMax', { max: 500 })),
+    .test(maxChars(500, lazyT('validation.policy.descriptionMax', { max: 500 }))),
   // The server accepts any 1-20 char string, not semver. The backend's own
   // seeder writes "v1" (internal/setup/seeder/013_control_policy.go), which a
   // semver rule rejects — making seeded policies uneditable in the console.
   version: yup
     .string()
     .required(lazyT('validation.policy.versionRequired'))
-    .max(20, lazyT('validation.policy.versionMax', { max: 20 }))
+    .test(maxChars(20, lazyT('validation.policy.versionMax', { max: 20 })))
     // The policies table has CHECK (btrim(version) <> ''), so a whitespace-only
     // version passes `required` here but fails at insert time.
     .matches(/\S/, lazyT('validation.policy.versionRequired')),

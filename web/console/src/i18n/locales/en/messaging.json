@@ -83,6 +83,7 @@
     "logoUrl": "Logo URL",
     "validation": {
       "portRange": "Port must be between 1 and 65535",
+      "maxLength": "Must not exceed {max} characters",
       "email": "Enter a valid email address",
       "fromAddressRequired": "From address is required",
       "logoUrlMax": "Logo URL must not exceed {max} characters",

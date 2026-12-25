@@ -197,3 +197,13 @@ func TestAuthEventFilterDTO_Validate_Dates(t *testing.T) {
 		assert.NotContains(t, err.Error(), "not be after")
 	})
 }
+
+func TestAuthEventFilterDTO_Validate_Search(t *testing.T) {
+	f := validAuthEventFilter()
+	ok := strings.Repeat("a", 100)
+	f.Search = &ok
+	assert.NoError(t, f.Validate())
+	tooLong := strings.Repeat("a", 101)
+	f.Search = &tooLong
+	require.Error(t, f.Validate())
+}

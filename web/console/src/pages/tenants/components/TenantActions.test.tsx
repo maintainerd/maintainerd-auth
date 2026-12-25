@@ -152,4 +152,28 @@ describe("TenantActions", () => {
     await user.click(screen.getByRole("button", { name: /^delete$/i }))
     expect(deleteMutateAsync).toHaveBeenCalledWith({ tenantId: "t-1", confirmName: "acme-corp" })
   })
+
+  // UIX-269: a role that holds only tenant:read is offered no write.
+  it("offers a tenant:read role only View Details", async () => {
+    renderWithProviders(<TenantActions tenant={makeTenant()} />, { session: { permissions: ["tenant:read"] } })
+    await openMenu()
+    expect(screen.getByRole("menuitem", { name: "View Details" })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "Edit Tenant" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: /Suspend|Deactivate/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "Delete Tenant" })).not.toBeInTheDocument()
+  })
+
+  it("offers tenant:update the edit and status actions but not delete, and tenant:delete the reverse", async () => {
+    const { unmount } = renderWithProviders(<TenantActions tenant={makeTenant()} />, { session: { permissions: ["tenant:update"] } })
+    await openMenu()
+    expect(screen.getByRole("menuitem", { name: "Edit Tenant" })).toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: "Suspend Tenant" })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "Delete Tenant" })).not.toBeInTheDocument()
+    unmount()
+
+    renderWithProviders(<TenantActions tenant={makeTenant()} />, { session: { permissions: ["tenant:delete"] } })
+    await openMenu()
+    expect(screen.queryByRole("menuitem", { name: "Edit Tenant" })).not.toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: "Delete Tenant" })).toBeInTheDocument()
+  })
 })

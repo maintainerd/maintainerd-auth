@@ -2,6 +2,7 @@ import * as yup from 'yup'
 import { lazyT } from '@/i18n'
 import { isValidEmail, isValidPhone } from './regex'
 import type { PasswordConfigPublic } from '@/services/api/tenants/types'
+import { minChars, maxChars } from './stringLength'
 
 function buildPasswordValidation(cfg?: PasswordConfigPublic) {
   let schema = yup.string().required(lazyT('validation.user.passwordRequired'))
@@ -9,9 +10,9 @@ function buildPasswordValidation(cfg?: PasswordConfigPublic) {
   const minLen = cfg?.min_length ?? 8
   const maxLen = cfg?.max_length ?? 128
   schema = schema
-    .min(minLen, lazyT('validation.user.passwordMin', { min: minLen }))
+    .test(minChars(minLen, lazyT('validation.user.passwordMin', { min: minLen })))
   if (maxLen > 0) {
-    schema = schema.max(maxLen, lazyT('validation.user.passwordMax', { max: maxLen }))
+    schema = schema.test(maxChars(maxLen, lazyT('validation.user.passwordMax', { max: maxLen })))
   }
   if (cfg?.require_uppercase ?? true) {
     schema = schema.matches(/[A-Z]/, lazyT('validation.user.passwordUppercase'))
@@ -36,8 +37,8 @@ export function buildUserSchema(cfg?: PasswordConfigPublic) {
     username: yup
       .string()
       .required(lazyT('validation.user.usernameRequired'))
-      .min(3, lazyT('validation.user.usernameMin', { min: 3 }))
-      .max(50, lazyT('validation.user.usernameMax', { max: 50 }))
+      .test(minChars(3, lazyT('validation.user.usernameMin', { min: 3 })))
+      .test(maxChars(50, lazyT('validation.user.usernameMax', { max: 50 })))
       .matches(
         // No @: the server refuses email-shaped usernames (they would capture
         // that address's login).
@@ -47,7 +48,7 @@ export function buildUserSchema(cfg?: PasswordConfigPublic) {
     email: yup
       .string()
       .required(lazyT('validation.user.emailRequired'))
-      .max(254, lazyT('validation.user.emailMax', { max: 254 }))
+      .test(maxChars(254, lazyT('validation.user.emailMax', { max: 254 })))
       .test('email-format', lazyT('validation.user.emailInvalid'), (value) =>
         !!value && isValidEmail(value)
       ),

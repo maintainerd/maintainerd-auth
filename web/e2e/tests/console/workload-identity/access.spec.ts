@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectNoWrite } from '../../../lib/qa/writes'
 import { seedOtherTenantApi } from '../apis/apis'
@@ -31,7 +31,6 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-WLI-61 the same admin is offered View Details only in the row menu, and no Edit, status or menu on the details header', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-281', 'the workload identity row menu and details header offer Edit, Activate/Deactivate and Delete to an admin who may only read')
     const reader = await operator.role(READ, 'qa-wli-reader')
     const lesser = await readyUser({ roleIds: [reader.id] })
     const { fed } = await seedFederation(operator)

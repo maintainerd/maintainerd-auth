@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { ConfigPage, HEADER_KBD, SERVER_ERROR, SERVER_ERROR_TEXT, SETTINGS, swallowWrites, withSetting, type NumberField, type Setting } from './security'
@@ -58,7 +58,6 @@ SETTINGS.forEach((setting, index) => {
     })
 
     test(`${id(2)} B a cleared number field is refused with its own message: summary, aria-invalid, no PUT`, async ({ page, operator }) => {
-      knownBug('UIX-294', 'a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required')
       await withSetting(operator, setting, async () => {
         await swallowWrites(page, setting)
         const form = new ConfigPage(page, setting)
@@ -72,7 +71,6 @@ SETTINGS.forEach((setting, index) => {
     })
 
     test(`${id(3)} C D every number field refuses a value just outside its form limits (message, aria-invalid, no PUT)`, async ({ page, operator }) => {
-      if (setting.id !== 'token') knownBug('UIX-294', 'the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed')
       await withSetting(operator, setting, async () => {
         await swallowWrites(page, setting)
         const form = new ConfigPage(page, setting)

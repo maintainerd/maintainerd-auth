@@ -68,6 +68,29 @@ func NewReplayHandler(service ReplayService) *ReplayHandler {
 type replayRequestDTO struct {
 	EventID           string `json:"event_id"`
 	WebhookEndpointID string `json:"webhook_endpoint_id,omitempty"`
+	// AllEndpoints must be true to replay to every active endpoint of the tenant;
+	// a body with neither it nor an endpoint id is refused (UIX-292).
+	AllEndpoints bool `json:"all_endpoints,omitempty"`
+}
+
+// endpointScope resolves the endpoint a replay is scoped to. A replay is scoped
+// to one endpoint unless the caller explicitly asks for all (uuid.Nil): a missing
+// id must not silently re-deliver the event to every integration (UIX-292). A
+// non-empty message is the 400 reason.
+func (r replayRequestDTO) endpointScope() (uuid.UUID, string) {
+	switch {
+	case r.WebhookEndpointID == "" && !r.AllEndpoints:
+		return uuid.Nil, "webhook_endpoint_id is required (or set all_endpoints to replay to every active endpoint)"
+	case r.WebhookEndpointID != "" && r.AllEndpoints:
+		return uuid.Nil, "webhook_endpoint_id and all_endpoints are mutually exclusive"
+	case r.WebhookEndpointID == "":
+		return uuid.Nil, ""
+	}
+	id, err := uuid.Parse(r.WebhookEndpointID)
+	if err != nil {
+		return uuid.Nil, "Invalid webhook_endpoint_id UUID"
+	}
+	return id, ""
 }
 
 // ReplayDelivery replays a specific delivery or re-triggers all deliveries for an event.
@@ -102,13 +125,10 @@ func (h *ReplayHandler) ReplayDelivery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var endpointUUID uuid.UUID
-	if req.WebhookEndpointID != "" {
-		endpointUUID, err = uuid.Parse(req.WebhookEndpointID)
-		if err != nil {
-			resp.Error(w, http.StatusBadRequest, "Invalid webhook_endpoint_id UUID")
-			return
-		}
+	endpointUUID, scopeErr := req.endpointScope()
+	if scopeErr != "" {
+		resp.Error(w, http.StatusBadRequest, scopeErr)
+		return
 	}
 
 	if endpointUUID == uuid.Nil {
@@ -129,6 +149,10 @@ func (h *ReplayHandler) ReplayDelivery(w http.ResponseWriter, r *http.Request) {
 	err = h.service.ReplayToEndpoint(r.Context(), tenant.TenantID, endpointUUID, eventID)
 	if errors.Is(err, errEndpointNotFound) {
 		resp.Error(w, http.StatusNotFound, "Webhook endpoint not found")
+		return
+	}
+	if errors.Is(err, errEventNotFound) {
+		resp.Error(w, http.StatusNotFound, "Event not found")
 		return
 	}
 	if err != nil {

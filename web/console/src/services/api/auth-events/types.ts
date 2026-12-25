@@ -18,6 +18,8 @@ export interface AuthEventQueryParams {
   event_type?: string
   severity?: string
   result?: string
+  /** One term, matched against the event type or the address (UIX-275). */
+  search?: string
   date_from?: string
   date_to?: string
   page?: number
@@ -35,4 +37,16 @@ export interface AuthEventListResponse {
   total_pages: number
   /** True when `total` is a lower bound: the server stopped counting at its cap (shown as "10,000+"). */
   total_is_estimate?: boolean
+}
+
+/** The filters `GET /auth-events/export` accepts. */
+export interface AuthEventExportFilters {
+  category?: string
+  severity?: string
+  result?: string
+  event_type?: string
+  ip_address?: string
+  search?: string
+  date_from?: string
+  date_to?: string
 }

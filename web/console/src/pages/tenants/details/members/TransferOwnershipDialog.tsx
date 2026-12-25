@@ -18,6 +18,7 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import { useTransferTenantOwnership, useTenantMembers } from "@/hooks/useTenantMembers"
 import { useToast } from "@/hooks/useToast"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import type { TenantMember } from "@/services/api/tenants/members"
 import { Trans, useTranslation } from "react-i18next"
 
@@ -52,7 +53,7 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
     }
   }, [open])
 
-  const handleSubmit = async () => {
+  const handleSubmit = useSubmitOnce(async () => {
     if (!selectedMemberId) {
       showError(t("tenants.members.transfer.selectMemberError"))
       return
@@ -65,7 +66,7 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
     } catch (error) {
       showError(error)
     }
-  }
+  })
 
   const isLoading = transferMutation.isPending
 

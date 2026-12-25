@@ -12,6 +12,7 @@ import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { useDeleteTenant, useUpdateTenantStatus } from "@/hooks/useTenants"
 import { useToast } from "@/hooks/useToast"
 import { useControlledMode } from "@/hooks/useSetup"
+import { useCan } from "@/hooks/useAccess"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { EMPTY_VALUE, formatDateTime } from "@/lib/format"
@@ -70,6 +71,9 @@ export function TenantHeader({ tenant, tenantId }: TenantHeaderProps) {
   const [statusAction, setStatusAction] = useState<StatusAction | null>(null)
   // TEN-017: on a controlled instance core owns status and delete; the backend refuses them.
   const controlled = useControlledMode()
+  // A role that may only read tenants is offered no write (UIX-269).
+  const canUpdate = useCan("tenant:update")
+  const canDelete = useCan("tenant:delete")
 
   const handleDelete = async () => {
     try {
@@ -93,7 +97,7 @@ export function TenantHeader({ tenant, tenantId }: TenantHeaderProps) {
     }
   }
 
-  const statusActions = tenant.is_system
+  const statusActions = tenant.is_system || !canUpdate
     ? []
     : (STATUS_ACTIONS[tenant.status] ?? [])
 
@@ -126,6 +130,7 @@ export function TenantHeader({ tenant, tenantId }: TenantHeaderProps) {
           // Root IT edits the root tenant's display name and description; its
           // slug, status and existence are fixed (MTN-011, MTN-022).
           <>
+              {canUpdate && (
               <Button
                 data-md-details-edit-button
                 variant="outline"
@@ -140,7 +145,8 @@ export function TenantHeader({ tenant, tenantId }: TenantHeaderProps) {
                 <Edit className="size-4" />
                 {t("tenants.header.edit")}
               </Button>
-              {!tenant.is_system && !controlled && (
+              )}
+              {!tenant.is_system && !controlled && (statusActions.length > 0 || canDelete) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
@@ -159,11 +165,15 @@ export function TenantHeader({ tenant, tenantId }: TenantHeaderProps) {
                       {t(action.labelKey)}
                     </DropdownMenuItem>
                   ))}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => setShowDeleteDialog(true)} className="text-destructive focus:text-destructive">
-                    <Trash2 className="mr-2 size-4" />
-                    {t("tenants.actions.delete")}
-                  </DropdownMenuItem>
+                  {canDelete && (
+                    <>
+                      {statusActions.length > 0 && <DropdownMenuSeparator />}
+                      <DropdownMenuItem onClick={() => setShowDeleteDialog(true)} className="text-destructive focus:text-destructive">
+                        <Trash2 className="mr-2 size-4" />
+                        {t("tenants.actions.delete")}
+                      </DropdownMenuItem>
+                    </>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
               )}

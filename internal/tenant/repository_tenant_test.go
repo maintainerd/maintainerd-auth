@@ -132,6 +132,22 @@ func TestTenantRepository_FindPaginated(t *testing.T) {
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
+func TestTenantRepository_FindPaginated_Search(t *testing.T) {
+	db, mock := newMockGormDB(t)
+	term := "zebra"
+
+	// One search box ORs the name, display name and description, in one group.
+	mock.ExpectQuery(`SELECT count\(\*\) FROM "tenants" WHERE \(\(LOWER\(name\) LIKE .* OR LOWER\(display_name\) LIKE .* OR LOWER\(description\) LIKE .*\)\)`).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	mock.ExpectQuery(`SELECT \* FROM "tenants" WHERE \(\(LOWER\(name\) LIKE .* OR LOWER\(display_name\) LIKE .* OR LOWER\(description\) LIKE .*\)\)`).
+		WillReturnRows(sqlmock.NewRows([]string{"tenant_id"}))
+
+	_, err := NewTenantRepository(db).FindPaginated(context.Background(), TenantRepositoryGetFilter{Search: &term, Page: 1, Limit: 10})
+
+	require.NoError(t, err)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
 func TestTenantRepository_Mutations(t *testing.T) {
 	t.Run("SetStatusByUUID updates status", func(t *testing.T) {
 		db, mock := newMockGormDB(t)

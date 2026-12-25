@@ -20,6 +20,7 @@ import { useToast } from '@/hooks/useToast'
 import { ConfirmationDialog } from '@/components/dialog'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { tokenConfigSchema, type TokenConfigFormData } from '@/lib/validations'
+import { numberFieldProps } from '@/lib/numberField'
 
 const BACKEND_FIELD_MAP: Record<string, keyof TokenConfigFormData> = {
   clock_skew_leeway_seconds: 'clock_skew_leeway_seconds',
@@ -51,7 +52,7 @@ export default function TokenConfigPage() {
   const { data: savedConfig, isLoading, isError } = useTokenConfig()
   const updateMutation = useUpdateTokenConfig()
 
-  const { handleSubmit, reset, watch, setValue, setError, formState: { errors, isSubmitting, isDirty } } = useForm<TokenConfigFormData>({
+  const { handleSubmit, trigger, reset, watch, setValue, setError, formState: { errors, isSubmitting, isDirty, isSubmitted } } = useForm<TokenConfigFormData>({
     resolver: yupResolver(tokenConfigSchema),
     defaultValues: {
       clock_skew_leeway_seconds: 30,
@@ -81,6 +82,8 @@ export default function TokenConfigPage() {
     Object.entries(updates).forEach(([key, value]) => {
       setValue(key as keyof TokenConfigFormData, value, { shouldValidate: false, shouldDirty: true })
     })
+    // After a first submit, errors follow the value as it is edited (UIX-294).
+    if (isSubmitted) void trigger()
   }
 
   const toggleClaim = (claims: string[], claim: string, checked: boolean) => {
@@ -163,7 +166,7 @@ export default function TokenConfigPage() {
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <FormSelectField label={t('security.tokens.form.jwt.signingAlgorithm')} options={SIGNING_OPTIONS} value={formValues.signing_algorithm} onValueChange={(v) => handleUpdate({ signing_algorithm: v as TokenConfigFormData['signing_algorithm'] })} error={errors.signing_algorithm?.message} disabled={isBusy} />
-                <FormInputField label={t('security.tokens.form.jwt.clockSkew')} description={t('security.tokens.form.jwt.clockSkewDescription')} type="number" value={formValues.clock_skew_leeway_seconds.toString()} onChange={(e) => handleUpdate({ clock_skew_leeway_seconds: parseInt(e.target.value) || 0 })} error={errors.clock_skew_leeway_seconds?.message} disabled={isBusy} />
+                <FormInputField label={t('security.tokens.form.jwt.clockSkew')} description={t('security.tokens.form.jwt.clockSkewDescription')} type="number" {...numberFieldProps(formValues.clock_skew_leeway_seconds, (v) => handleUpdate({ clock_skew_leeway_seconds: v }))} error={errors.clock_skew_leeway_seconds?.message} disabled={isBusy} />
               </div>
               <FormSwitchSubContainer label={t('security.tokens.form.jwt.requirePkce')} description={t('security.tokens.form.jwt.requirePkceDescription')} checked={formValues.require_pkce} onCheckedChange={(v) => handleUpdate({ require_pkce: v })} disabled={isBusy} />
             </CardContent>

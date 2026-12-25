@@ -1794,7 +1794,7 @@ Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs a
 | I-SGN-04 | B | a registration flow that asks for full name and phone requires both | As stated | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
 | I-SGN-05 | C | a malformed email | a short or mismatched password and an unticked box are each refused | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
 | I-SGN-06 | C | a phone number needs a country code and 7 to 15 digits | As stated | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
-| I-SGN-07 | D | the email stops at 255 characters on the client | as the server has it at 254 | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ❌ [UIX-248](../planning/backlog/14-frontend/UIX-248-signup-email-limit-255-client-254-server.md) |
+| I-SGN-07 | D | the email stops at 254 characters on the client | as the server has it at 254 | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ❌ [UIX-248](../planning/backlog/14-frontend/UIX-248-signup-email-limit-255-client-254-server.md) |
 | I-SGN-08 | D | the server takes an email of 254 characters and refuses 255 | As stated | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
 | I-SGN-09 | D | the password limits come from the tenant policy | min-1 and max+1 refused on the form, min and max accepted | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
 | I-SGN-10 | D | full name stops at 255 | whitespace-only counts as empty, unicode passes the form | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
@@ -1854,7 +1854,7 @@ Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs a
 | I-PWR-01 | A | the address gets an email with a reset link | and the page says to check it | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
 | I-PWR-02 | B | no address | an error and no request | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
 | I-PWR-03 | C | an address that is not one is refused | no request | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
-| I-PWR-04 | D | 254 and 255 characters pass the form | 256 does not; the server takes up to 254 | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
+| I-PWR-04 | D | 254 characters pass the form | 255 and 256 do not; the server takes up to 254 | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
 | I-PWR-05 | F | a double click on Send reset instructions sends one request and one mail | As stated | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
 | I-PWR-06 | G | a 500 shows an error and keeps the address; a 429 is explained | As stated | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
 | I-PWR-07 | A | an unknown address gets the same answer as a real one | in the same time class, and no mail | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
@@ -2167,7 +2167,7 @@ Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs a
 | I-OUT-02 | A | RP-initiated logout with an ID-token hint ends the session with no question and returns to the relying party with its state | As stated | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
 | I-OUT-03 | A | without a hint the page asks first | names the app, and Sign out then lands on the relying party | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
 | I-OUT-04 | A | Stay signed in keeps the session and leaves for the home page | As stated | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
-| I-OUT-05 | A | signed out already | the logout is idempotent and ends on the sign-in form without an error, on every alias | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
+| I-OUT-05 | A | signed out already | the logout is idempotent and ends on the signed-out page with the client kept, without an error, on every alias | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
 | I-OUT-06 | F | a double click on Sign out sends one end_session navigation | As stated | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
 | I-OUT-07 | G | the server failing the logout leaves the user with a page that explains it | not raw JSON | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ❌ [UIX-252](../planning/backlog/14-frontend/UIX-252-end-session-failure-leaves-a-raw-json-page.md) |
 | I-OUT-08 | H | a post-logout address the client did not register is never followed | with or without a hint | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |

@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { ConfigForm, EMAIL_API, HEADER_KBD, NO_EMAIL_CONFIG, pageText, secretValue, SERVER_ERROR, SERVER_ERROR_TEXT, stubGet, withEmailConfig, type EmailConfig } from './messaging'
@@ -127,7 +127,6 @@ test.describe('email delivery form', () => {
   })
 
   test('C-MSG-05 B an empty From Address: its own message, the summary counts it, aria-invalid, no PUT', async ({ page }) => {
-    knownBug('UIX-286', 'the messaging configure forms show no error summary and show a server refusal only as a toast')
     const form = new ConfigForm(page, 'email')
     await form.open()
     await form.text('Host').fill('smtp.qa.example')
@@ -232,7 +231,6 @@ test.describe('email delivery form', () => {
   })
 
   test('C-MSG-11 D a 256-character host, user name or sender name is refused on the field before any request', async ({ page }) => {
-    knownBug('UIX-286', 'the messaging configure forms show no error summary and show a server refusal only as a toast')
     const form = new ConfigForm(page, 'email')
     await form.open()
     await form.text('From Address *').fill(VALID.from_address)
@@ -281,17 +279,21 @@ test.describe('email delivery form', () => {
   })
 
   test('C-MSG-15 G a real 400 from the server (a field the form lets through): its reason is shown on the form', async ({ page, operator }) => {
-    knownBug('UIX-286', 'the messaging configure forms show no error summary and show a server refusal only as a toast')
     await withEmailConfig(operator, async () => {
       const form = new ConfigForm(page, 'email')
       await form.open()
       await form.text('From Address *').fill(VALID.from_address)
-      await form.text('Username').fill('u'.repeat(256))
+      // The form refuses 256 characters itself (C-MSG-11), so the request is rewritten to carry the one the server refuses.
+      await form.text('Username').fill('u'.repeat(255))
+      await page.route(`**${EMAIL_API}`, async (route) => {
+        if (route.request().method() !== 'PUT') return route.fallback()
+        return route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), username: 'u'.repeat(256) }) })
+      })
       const res = await expectExactlyOneWrite(page, SAVE, () => form.save.click(), () => expect(toast(page, /must not exceed/i)).toBeVisible())
       expect(res.status()).toBe(400)
       await expect(form.error('Username')).toContainText(/255/)
       await expect(page).toHaveURL(/\/messaging\/email\/configure$/)
-      await expect(form.text('Username')).toHaveValue('u'.repeat(256))
+      await expect(form.text('Username')).toHaveValue('u'.repeat(255))
     })
   })
 

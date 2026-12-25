@@ -154,9 +154,9 @@ test.describe('create client', () => {
       await form.redirect().fill(uri)
       await expectNoWrite(page, CREATE, () => form.redirect().press('Enter'), () => expect(toast(page, message)).toBeVisible())
     }
-    // The field is type=url: a relative path is stopped by the browser itself.
+    // A relative path is not an absolute URI: the form says so, in its own words (the field is plain text, UIX-280).
     await form.redirect().fill('/relative/path')
-    await expectNoWrite(page, CREATE, () => form.redirect().press('Enter'), () => expect.poll(() => form.redirect().evaluate((el: HTMLInputElement) => el.validity.valid)).toBe(false))
+    await expectNoWrite(page, CREATE, () => form.redirect().press('Enter'), () => expect(toast(page, 'Redirect URI must be an absolute URI including a scheme')).toBeVisible())
     // Loopback http is the one http a native or browser app may use.
     await form.chooseType('spa')
     await form.redirect().fill('http://127.0.0.1:8123/cb')

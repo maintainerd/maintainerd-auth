@@ -1,5 +1,6 @@
 import { Edit, Trash2, Play, Pause, type LucideIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { useCan } from "@/hooks/useAccess"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import {
   useDeleteIpRestrictionRule,
@@ -38,6 +39,8 @@ const STATUS_TRANSITIONS: Record<"active" | "inactive", StatusAction[]> = {
 
 export function IpRestrictionActions({ rule, onEdit }: IpRestrictionActionsProps) {
   const { t } = useTranslation()
+  const canUpdate = useCan("ip-restriction-rule:update")
+  const canDelete = useCan("ip-restriction-rule:delete")
   const { showSuccess, showError } = useToast()
   const updateStatusMutation = useUpdateIpRestrictionRuleStatus()
   const deleteRuleMutation = useDeleteIpRestrictionRule()
@@ -54,7 +57,7 @@ export function IpRestrictionActions({ rule, onEdit }: IpRestrictionActionsProps
     }
   }
 
-  const items: RowActionItem[] = [
+  const editItems: RowActionItem[] = [
     {
       key: "edit",
       label: t("security.ipRestrictions.actions.edit"),
@@ -77,6 +80,9 @@ export function IpRestrictionActions({ rule, onEdit }: IpRestrictionActionsProps
         },
       }),
     ),
+  ]
+
+  const deleteItems: RowActionItem[] = [
     {
       key: "delete",
       label: t("security.ipRestrictions.actions.delete.label"),
@@ -99,6 +105,10 @@ export function IpRestrictionActions({ rule, onEdit }: IpRestrictionActionsProps
       },
     },
   ]
+
+  // Read-only roles are not offered the write actions (UIX-290); the server would answer 403.
+  const items = [...(canUpdate ? editItems : []), ...(canDelete ? deleteItems : [])]
+  if (items.length > 0 && items[0].separatorBefore) items[0] = { ...items[0], separatorBefore: false }
 
   return <RowActions items={items} />
 }

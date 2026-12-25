@@ -5,16 +5,19 @@
 
 import * as yup from 'yup'
 import { lazyT } from '@/i18n'
+import { maxChars } from './stringLength'
 
 export const webhookSchema = yup.object({
   url: yup
     .string()
     .required(lazyT('validation.webhook.urlRequired'))
     .url(lazyT('validation.webhook.urlInvalid'))
-    .max(2048, lazyT('validation.webhook.urlMax', { max: 2048 })),
+    // The server accepts https endpoints only (private addresses stay a server rule).
+    .test('https', lazyT('validation.webhook.urlHttps'), (value) => !value || /^https:\/\//i.test(value))
+    .test(maxChars(2048, lazyT('validation.webhook.urlMax', { max: 2048 }))),
   description: yup
     .string()
-    .max(500, lazyT('validation.webhook.descriptionMax', { max: 500 }))
+    .test(maxChars(500, lazyT('validation.webhook.descriptionMax', { max: 500 })))
     .default(''),
   subscribeAll: yup
     .boolean()

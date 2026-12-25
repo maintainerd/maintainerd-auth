@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
+import { useCan } from "@/hooks/useAccess"
 import type { SortingState } from "@tanstack/react-table"
 import { ResourceListing, type FilterGroup } from "@/components/data-table"
 import { IpRuleDialog } from "./IpRuleDialog"
@@ -26,6 +27,7 @@ export function IpRestrictionListing({ tableInCard }: { tableInCard?: boolean } 
     ],
     [t],
   )
+  const canCreate = useCan("ip-restriction-rule:create")
   const createMutation = useCreateIpRestrictionRule()
   const updateMutation = useUpdateIpRestrictionRule()
 
@@ -92,7 +94,7 @@ export function IpRestrictionListing({ tableInCard }: { tableInCard?: boolean } 
         searchPlaceholder={t("security.ipRestrictions.list.searchPlaceholder")}
         useData={useIpRestrictionRules}
         filterGroups={filterGroups}
-        onCreate={handleCreate}
+        onCreate={canCreate ? handleCreate : undefined}
         createLabel={t("security.ipRestrictions.list.createLabel")}
         emptyTitle={t("security.ipRestrictions.list.emptyTitle")}
         emptyDescription={t("security.ipRestrictions.list.emptyDescription")}

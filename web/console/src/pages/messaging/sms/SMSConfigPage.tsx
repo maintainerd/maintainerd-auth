@@ -19,6 +19,8 @@ import {
   FormSelectField,
   FormPasswordField,
   FormSubmitButton,
+  FormErrorSummary,
+  applyServerErrors,
 } from "@/components/form"
 import { FormPhoneFieldWithCountry, FormSwitchSubContainer } from "@/components/inputs"
 import { isValidPhone } from "@/lib/validations/regex"
@@ -46,10 +48,31 @@ const schema = yup.object({
 
 type FormData = yup.InferType<typeof schema>
 
+// The server's 400 details name request fields; each lands on the form field of the same name.
+// A plain-text message ("Provider must be one of: …") falls back to the hints.
+const BACKEND_FIELD_MAP: Record<string, keyof FormData> = {
+  provider: "provider",
+  account_sid: "account_sid",
+  auth_token: "auth_token",
+  from_number: "from_number",
+  sender_id: "sender_id",
+  daily_send_limit: "daily_send_limit",
+  test_mode: "test_mode",
+}
+
+const BACKEND_HINTS: [string, keyof FormData][] = [
+  ["account sid", "account_sid"],
+  ["from number", "from_number"],
+  ["sender id", "sender_id"],
+  ["daily send limit", "daily_send_limit"],
+  ["daily_send_limit", "daily_send_limit"],
+  ["provider", "provider"],
+]
+
 export default function SMSConfigPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { showSuccess, showError } = useToast()
+  const { showSuccess, showError, parseError } = useToast()
   const backTo = `/messaging?tab=sms`
 
   const { data, isLoading, isError, error } = useSMSConfig()
@@ -119,6 +142,7 @@ export default function SMSConfigPage() {
       showSuccess(t("messaging.smsConfig.saved"))
       navigate(backTo)
     } catch (e) {
+      applyServerErrors(parseError(e), setError, BACKEND_FIELD_MAP, BACKEND_HINTS)
       showError(e)
     }
   }
@@ -288,6 +312,7 @@ export default function SMSConfigPage() {
             </CardContent>
           </Card>
 
+          <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
               {t("common.actions.cancel")}

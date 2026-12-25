@@ -98,6 +98,9 @@ export const routes: RouteObject[] = [
           { path: '/oauth/end_session', element: <OAuthEndSessionPage />, handle: { tenantOptional: true } },
           { path: '/oauth/end-session', element: <OAuthEndSessionPage />, handle: { tenantOptional: true } },
           { path: '/end-session', element: <OAuthEndSessionPage />, handle: { tenantOptional: true } },
+          // Where RP-initiated logout ends: the person has just signed out, so it
+          // renders without a session (and for the refused ?error= variant) (UIX-251).
+          { path: '/logout', element: <LogoutPage /> },
           { path: '/account-locked', element: <AccountLockedPage /> },
           { path: '/too-many-requests', element: <TooManyRequestsPage /> },
           { path: '/tenant-unavailable', element: <TenantUnavailablePage /> },
@@ -165,7 +168,6 @@ export const routes: RouteObject[] = [
       {
         handle: { access: 'session' } satisfies RouteHandle,
         children: [
-          { path: '/logout', element: <LogoutPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

@@ -17,6 +17,7 @@ import { FormSelectField } from "@/components/form"
 import { useAddTenantMember, useTenantMembers } from "@/hooks/useTenantMembers"
 import { useMembershipCandidates } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useTenant } from '@/hooks/useTenant'
 import { useTranslation } from "react-i18next"
 
@@ -69,7 +70,9 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
     }
   }, [open])
 
-  const handleSubmit = async () => {
+  // A fast double click lands before the button re-renders disabled; a ref guard
+  // keeps it to one request (UIX-267).
+  const handleSubmit = useSubmitOnce(async () => {
     if (!selectedUserId) {
       showError(t("tenants.members.add.selectUserError"))
       return
@@ -85,12 +88,16 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
     } catch (error) {
       showError(error)
     }
-  }
+  })
 
   const isLoading = addMemberMutation.isPending
 
   const users = candidatesData?.rows ?? []
-  const existingMemberUserIds = membersData?.data?.rows?.map(m => m.user.user_id) ?? []
+  // A member is the tenant's own copy of a pool user, so its user_id is not the
+  // candidate's: match on what both rows share, the email and the username (UIX-268).
+  const existing = membersData?.data?.rows ?? []
+  const memberEmails = new Set(existing.map((m) => m.user.email?.toLowerCase()).filter(Boolean))
+  const memberUsernames = new Set(existing.map((m) => m.user.username?.toLowerCase()).filter(Boolean))
   const hasOwner = membersData?.data?.rows?.some(m => m.role === 'owner') ?? false
 
   useEffect(() => {
@@ -101,7 +108,9 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
 
   // Filter out users who are already members
   const availableUsers = users.filter(
-    user => !existingMemberUserIds.includes(user.user_id)
+    user =>
+      !memberEmails.has(user.email?.toLowerCase()) &&
+      !memberUsernames.has(user.username?.toLowerCase())
   )
 
   // No client-side search filter: the endpoint already applied `search`, and

@@ -2,6 +2,8 @@ package tenant
 
 import (
 	"regexp"
+	"strings"
+	"unicode/utf8"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -71,6 +73,32 @@ func reservedSlugRule(value any) error {
 	return nil
 }
 
+// notWhitespaceOnly refuses a non-empty string made only of whitespace: ozzo's
+// Required and RuneLength count spaces as characters (UIX-261). An empty string
+// passes — whether it is allowed is the field's own Required rule.
+func notWhitespaceOnly(message string) validation.RuleFunc {
+	return func(value any) error {
+		text, _ := value.(string)
+		if text != "" && strings.TrimSpace(text) == "" {
+			return validation.NewError("validation_blank", message)
+		}
+		return nil
+	}
+}
+
+// trimmedRuneLength checks the character count of the string without its
+// leading and trailing whitespace, so spaces cannot satisfy a minimum.
+func trimmedRuneLength(minLen, maxLen int, message string) validation.RuleFunc {
+	return func(value any) error {
+		text, _ := value.(string)
+		n := utf8.RuneCountInString(strings.TrimSpace(text))
+		if n < minLen || n > maxLen {
+			return validation.NewError("validation_length", message)
+		}
+		return nil
+	}
+}
+
 func (r TenantCreateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.Name,
@@ -83,10 +111,11 @@ func (r TenantCreateRequestDTO) Validate() error {
 		// column does (TEN-029). A longer one reached the database and answered 500.
 		validation.Field(&r.DisplayName,
 			validation.RuneLength(0, 255).Error("Display name must not exceed 255 characters"),
+			validation.By(notWhitespaceOnly("Display name cannot be only spaces")),
 		),
 		validation.Field(&r.Description,
 			validation.Required.Error("Description is required"),
-			validation.RuneLength(8, 200).Error("Description must be between 8 and 200 characters"),
+			validation.By(trimmedRuneLength(8, 200, "Description must be between 8 and 200 characters")),
 		),
 		// Status is accepted for compatibility and ignored: a tenant is always
 		// created pending (MTN-018).
@@ -109,10 +138,11 @@ func (r TenantUpdateRequestDTO) Validate() error {
 		// column does (TEN-029). A longer one reached the database and answered 500.
 		validation.Field(&r.DisplayName,
 			validation.RuneLength(0, 255).Error("Display name must not exceed 255 characters"),
+			validation.By(notWhitespaceOnly("Display name cannot be only spaces")),
 		),
 		validation.Field(&r.Description,
 			validation.Required.Error("Description is required"),
-			validation.RuneLength(8, 200).Error("Description must be between 8 and 200 characters"),
+			validation.By(trimmedRuneLength(8, 200, "Description must be between 8 and 200 characters")),
 		),
 		validation.Field(&r.Status,
 			validation.Required.Error("Status is required"),

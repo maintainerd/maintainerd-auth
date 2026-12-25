@@ -1,5 +1,5 @@
 import { expectIdentityAccessible as expectAccessible, liveTenant, type LiveTenant } from '../../../lib/qa/hosted'
-import { expect, knownBug, test, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, test, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { codeIn, hasCode, mailbox } from '../../../lib/qa/mail'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
@@ -52,7 +52,6 @@ test.describe('email verification', () => {
   })
 
   test('I-SGN-32 C: the code field takes digits only, six at most, and five digits are refused in a sentence', async ({ page, operator }) => {
-    knownBug('UIX-249', 'the verification code field does not filter or cap its input and shows the validator\'s default English ("code must be at least 6 characters")')
     const tenant = await liveTenant(operator)
     const { email } = await signUpByApi(tenant, uniqueName('qa-verify'))
     await openVerification(page, tenant, email)

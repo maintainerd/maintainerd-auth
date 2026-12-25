@@ -13,6 +13,7 @@
 
 import * as yup from 'yup'
 import { lazyT } from '@/i18n'
+import { minChars, maxChars } from './stringLength'
 
 /**
  * Names that would shadow a platform host and are rejected outright by the
@@ -41,7 +42,7 @@ export const RESERVED_TENANT_SLUGS = [
  * so it must be a DNS-safe label. The previous `^[a-z0-9-]+$` accepted leading
  * and trailing hyphens that the server's anchored pattern rejects.
  */
-const TENANT_SLUG_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/
+export const TENANT_SLUG_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/
 
 // Create Tenant Form Schema
 export const createTenantSchema = yup.object({
@@ -50,8 +51,8 @@ export const createTenantSchema = yup.object({
     .required(lazyT('validation.tenant.nameRequired'))
     // Length(3, 63) server-side — min(2) let a 2-character name through the
     // form only to be rejected by the API.
-    .min(3, lazyT('validation.tenant.nameMin', { min: 3 }))
-    .max(63, lazyT('validation.tenant.nameMax', { max: 63 }))
+    .test(minChars(3, lazyT('validation.tenant.nameMin', { min: 3 })))
+    .test(maxChars(63, lazyT('validation.tenant.nameMax', { max: 63 })))
     .matches(
       TENANT_SLUG_PATTERN,
       lazyT('validation.tenant.namePattern')
@@ -62,6 +63,9 @@ export const createTenantSchema = yup.object({
     ),
   display_name: yup
     .string()
+    // A name of only spaces is blank: trimmed first, so `required` refuses it, as
+    // the server does (UIX-261).
+    .trim()
     // DELIBERATELY STRICTER THAN THE SERVER — reviewed, not an oversight.
     // TenantCreateRequestDTO/TenantUpdateRequestDTO declare no DisplayName rule
     // (internal/tenant/validation_tenant.go:64-100) and the column is nullable,
@@ -74,13 +78,14 @@ export const createTenantSchema = yup.object({
     .required(lazyT('validation.tenant.displayNameRequired'))
     // VARCHAR(255) (001_create_tenants_table.go:14) is the only real bound; the
     // former 100-character cap was a client invention.
-    .max(255, lazyT('validation.tenant.displayNameMax', { max: 255 })),
+    .test(maxChars(255, lazyT('validation.tenant.displayNameMax', { max: 255 }))),
   description: yup
     .string()
+    .trim()
     .required(lazyT('validation.tenant.descriptionRequired'))
     // Length(8, 200) server-side — the client demanded 10 and allowed 500.
-    .min(8, lazyT('validation.tenant.descriptionMin', { min: 8 }))
-    .max(200, lazyT('validation.tenant.descriptionMax', { max: 200 })),
+    .test(minChars(8, lazyT('validation.tenant.descriptionMin', { min: 8 })))
+    .test(maxChars(200, lazyT('validation.tenant.descriptionMax', { max: 200 }))),
   status: yup
     .string()
     .required(lazyT('validation.tenant.statusRequired'))

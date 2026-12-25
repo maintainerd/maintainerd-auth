@@ -2147,6 +2147,12 @@ paths:
           schema:
             type: string
           description: Specific event type string (max 60 chars)
+        - name: search
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+          description: One free-text term, matched case-insensitively as a prefix of the event type OR the IP address (UIX-275). Longer than 100 characters answers 400.
         - name: severity
           in: query
           schema:
@@ -3262,6 +3268,24 @@ paths:
       summary: List (Management Audit Log)
       operationId: auditlogManagementAuditLogList
       description: 'The total stops counting at 10,000: past it `total` is 10000 and `total_is_estimate` is true (DAT-027). The flag is absent below the cap.'
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+          description: One free-text term, matched case-insensitively as a substring of the action OR the resource type (UIX-275). Longer than 100 characters answers 400.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /management-audit-log/resource-types:
+    get:
+      tags: [Audit Log]
+      summary: List resource types (Management Audit Log)
+      operationId: auditlogManagementAuditLogResourceTypes
+      description: The distinct `resource_type` values the tenant's audit log holds, sorted, so a filter can offer every value the list can show. Requires `audit:read`.
       responses:
         '2XX':
           description: Success
@@ -5121,6 +5145,7 @@ paths:
       tags: [Webhook Endpoints]
       summary: Replay Delivery (Replay)
       operationId: webhookReplayReplayDelivery
+      description: 'Requires a step-up (acr 2) session. Body: `event_id` (UUID, required) and either `webhook_endpoint_id` (UUID, replays to that one endpoint) or `all_endpoints: true` (replays to every active endpoint of the tenant). A body with neither is refused with 400, and the two together are refused with 400, so a missing id never fans an event out. An event the tenant does not have, or an endpoint that is not the tenant''s, answers 404.'
       responses:
         '2XX':
           description: Success

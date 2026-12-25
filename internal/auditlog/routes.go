@@ -21,6 +21,8 @@ func ManagementAuditLogRoute(
 		r.With(middleware.PermissionMiddleware([]string{"audit:read"})).
 			Get("/", handler.List)
 		r.With(middleware.PermissionMiddleware([]string{"audit:read"})).
+			Get("/resource-types", handler.ResourceTypes)
+		r.With(middleware.PermissionMiddleware([]string{"audit:read"})).
 			Get("/{audit_log_uuid}", handler.Get)
 	})
 }

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest"
 import { render, screen, act } from "@testing-library/react"
 import type { ColumnDef, SortingState } from "@tanstack/react-table"
-import { MemoryRouter, Routes, Route } from "react-router-dom"
+import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom"
 import {
   useServerDataTable,
   type FilterGroup,
@@ -384,5 +384,68 @@ describe("sort field resolution", () => {
     })
     expect(latest?.rowCount).toBe(3)
     expect(latest?.totalIsEstimate).toBe(false)
+  })
+
+  // UIX-277: the URL mirrors the state, so a cleared search or filter must leave it.
+  describe("URL mirror", () => {
+    function Probe() {
+      return <span data-testid="url">{useLocation().search}</span>
+    }
+    function renderWithProbe(onResult: (r: UseServerDataTableResult<Row>) => void, route: string) {
+      const { useData } = makeUseData({ rows: [], total: 0 })
+      return render(
+        <MemoryRouter initialEntries={[route]}>
+          <Routes>
+            <Route
+              path="/*"
+              element={
+                <>
+                  <Harness
+                    options={{ defaultSort: DEFAULT_SORT, searchFields: SEARCH_FIELDS, filterGroups: FILTER_GROUPS, useData }}
+                    onResult={onResult}
+                  />
+                  <Probe />
+                </>
+              }
+            />
+          </Routes>
+        </MemoryRouter>,
+      )
+    }
+
+    it("removes a filter from the URL when it is cleared", () => {
+      let latest: UseServerDataTableResult<Row> | undefined
+      renderWithProbe((r) => (latest = r), "/?status=active&search=bob")
+      expect(screen.getByTestId("url").textContent).toContain("status=active")
+      act(() => latest!.clearFilters())
+      const url = screen.getByTestId("url").textContent ?? ""
+      expect(url).not.toContain("status")
+      expect(url).toContain("search=bob")
+    })
+
+    it("removes the search from the URL when it is emptied", () => {
+      let latest: UseServerDataTableResult<Row> | undefined
+      renderWithProbe((r) => (latest = r), "/?search=bob")
+      act(() => latest!.setSearch(""))
+      expect(screen.getByTestId("url").textContent).not.toContain("search")
+    })
+
+    it("writes a filter that is set and drops it again when emptied via setFilters", () => {
+      let latest: UseServerDataTableResult<Row> | undefined
+      renderWithProbe((r) => (latest = r), "/")
+      act(() => latest!.setFilters({ status: ["inactive"] }))
+      expect(screen.getByTestId("url").textContent).toContain("status=inactive")
+      act(() => latest!.setFilters({ status: [] }))
+      expect(screen.getByTestId("url").textContent).not.toContain("status")
+    })
+
+    it("removes sortBy and sortOrder when sorting is cleared", () => {
+      let latest: UseServerDataTableResult<Row> | undefined
+      renderWithProbe((r) => (latest = r), "/?sortBy=name&sortOrder=desc")
+      act(() => latest!.table.setSorting([]))
+      const url = screen.getByTestId("url").textContent ?? ""
+      expect(url).not.toContain("sortBy")
+      expect(url).not.toContain("sortOrder")
+    })
   })
 })

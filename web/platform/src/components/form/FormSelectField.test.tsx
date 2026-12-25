@@ -50,4 +50,16 @@ describe("FormSelectField (UIX-221)", () => {
     rerender(<FormSelectField label="Status" options={OPTIONS} value="inactive" placeholder="Pick one" />)
     expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent("Inactive")
   })
+
+  // UIX-273: axe's scrollable-region-focusable needs the scroll container to be a focus stop.
+  it("makes the open list's scrolling viewport keyboard-focusable and named", async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(screen.getByRole("combobox", { name: "Status" }))
+
+    const viewport = await screen.findByRole("group", { name: "Status" })
+    expect(viewport).toHaveAttribute("data-radix-select-viewport")
+    expect(viewport).toHaveAttribute("tabindex", "0")
+    expect(screen.getByRole("option", { name: "Active" })).toBeInTheDocument()
+  })
 })

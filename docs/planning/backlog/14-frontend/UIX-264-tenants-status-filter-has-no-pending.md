@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-TEN-103; inventory lead 7) |
@@ -29,3 +29,6 @@ Add `pending` to `STATUS_OPTIONS` (and its label to the catalog).
 
 ## Tests to add
 - Console: `TenantListing` test for the four options. Remove the `knownBug('UIX-264', …)` line from C-TEN-103 in `web/e2e/tests/console/tenants/access.spec.ts`.
+
+## Fix
+`pending` is added to the Tenants status filter. Vitest: `TenantListing.test.tsx`; the marker is removed from C-TEN-103.

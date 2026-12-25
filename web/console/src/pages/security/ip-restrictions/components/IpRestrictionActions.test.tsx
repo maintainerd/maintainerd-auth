@@ -35,6 +35,7 @@ function makeRule(overrides: Partial<IpRestrictionRule> = {}): IpRestrictionRule
   }
 }
 
+const WRITE = ["ip-restriction-rule:read", "ip-restriction-rule:create", "ip-restriction-rule:update", "ip-restriction-rule:delete"]
 const u = () => userEvent.setup({ pointerEventsCheck: 0 })
 
 describe("IpRestrictionActions", () => {
@@ -45,7 +46,7 @@ describe("IpRestrictionActions", () => {
   it("opens the edit dialog via the onEdit callback", async () => {
     const onEdit = vi.fn()
     const rule = makeRule()
-    renderWithProviders(<IpRestrictionActions rule={rule} onEdit={onEdit} />)
+    renderWithProviders(<IpRestrictionActions rule={rule} onEdit={onEdit} />, { session: { permissions: WRITE } })
     await u().click(screen.getByRole("button", { name: /open menu/i }))
     await u().click(await screen.findByText("Edit Rule"))
     expect(onEdit).toHaveBeenCalledWith(rule)
@@ -53,7 +54,7 @@ describe("IpRestrictionActions", () => {
 
   it("deactivates an active rule with confirmation", async () => {
     updateStatusMutateAsync.mockResolvedValueOnce(undefined)
-    renderWithProviders(<IpRestrictionActions rule={makeRule({ status: "active" })} onEdit={vi.fn()} />)
+    renderWithProviders(<IpRestrictionActions rule={makeRule({ status: "active" })} onEdit={vi.fn()} />, { session: { permissions: WRITE } })
     await u().click(screen.getByRole("button", { name: /open menu/i }))
     await u().click(await screen.findByText("Deactivate Rule"))
     await u().click(screen.getByRole("button", { name: "Deactivate Rule" }))
@@ -69,7 +70,7 @@ describe("IpRestrictionActions", () => {
 
   it("activates an inactive rule with confirmation", async () => {
     updateStatusMutateAsync.mockResolvedValueOnce(undefined)
-    renderWithProviders(<IpRestrictionActions rule={makeRule({ status: "inactive" })} onEdit={vi.fn()} />)
+    renderWithProviders(<IpRestrictionActions rule={makeRule({ status: "inactive" })} onEdit={vi.fn()} />, { session: { permissions: WRITE } })
     await u().click(screen.getByRole("button", { name: /open menu/i }))
     await u().click(await screen.findByText("Activate Rule"))
     await u().click(screen.getByRole("button", { name: "Activate Rule" }))
@@ -85,7 +86,7 @@ describe("IpRestrictionActions", () => {
   it("shows error when status update rejects", async () => {
     const err = new Error("fail")
     updateStatusMutateAsync.mockRejectedValueOnce(err)
-    renderWithProviders(<IpRestrictionActions rule={makeRule({ status: "active" })} onEdit={vi.fn()} />)
+    renderWithProviders(<IpRestrictionActions rule={makeRule({ status: "active" })} onEdit={vi.fn()} />, { session: { permissions: WRITE } })
     await u().click(screen.getByRole("button", { name: /open menu/i }))
     await u().click(await screen.findByText("Deactivate Rule"))
     await u().click(screen.getByRole("button", { name: "Deactivate Rule" }))
@@ -94,7 +95,7 @@ describe("IpRestrictionActions", () => {
 
   it("deletes a rule with type-to-confirm", async () => {
     deleteMutateAsync.mockResolvedValueOnce(undefined)
-    renderWithProviders(<IpRestrictionActions rule={makeRule()} onEdit={vi.fn()} />)
+    renderWithProviders(<IpRestrictionActions rule={makeRule()} onEdit={vi.fn()} />, { session: { permissions: WRITE } })
     await u().click(screen.getByRole("button", { name: /open menu/i }))
     await u().click(await screen.findByText("Delete Rule"))
 
@@ -109,7 +110,7 @@ describe("IpRestrictionActions", () => {
   it("shows error when delete rejects", async () => {
     const err = new Error("fail")
     deleteMutateAsync.mockRejectedValueOnce(err)
-    renderWithProviders(<IpRestrictionActions rule={makeRule()} onEdit={vi.fn()} />)
+    renderWithProviders(<IpRestrictionActions rule={makeRule()} onEdit={vi.fn()} />, { session: { permissions: WRITE } })
     await u().click(screen.getByRole("button", { name: /open menu/i }))
     await u().click(await screen.findByText("Delete Rule"))
 
@@ -118,5 +119,28 @@ describe("IpRestrictionActions", () => {
     await u().click(within(dialog).getByRole("button", { name: "Delete" }))
 
     await waitFor(() => expect(showErrorMock).toHaveBeenCalledWith(err))
+  })
+
+  it("offers only the actions the role may perform (UIX-290)", async () => {
+    const { unmount } = renderWithProviders(<IpRestrictionActions rule={makeRule()} onEdit={vi.fn()} />, {
+      session: { permissions: ["ip-restriction-rule:read"] },
+    })
+    expect(screen.queryByRole("button", { name: /open menu/i })).not.toBeInTheDocument()
+    unmount()
+
+    const update = renderWithProviders(<IpRestrictionActions rule={makeRule()} onEdit={vi.fn()} />, {
+      session: { permissions: ["ip-restriction-rule:read", "ip-restriction-rule:update"] },
+    })
+    await u().click(screen.getByRole("button", { name: /open menu/i }))
+    expect(await screen.findByText("Edit Rule")).toBeInTheDocument()
+    expect(screen.queryByText("Delete Rule")).not.toBeInTheDocument()
+    update.unmount()
+
+    renderWithProviders(<IpRestrictionActions rule={makeRule()} onEdit={vi.fn()} />, {
+      session: { permissions: ["ip-restriction-rule:read", "ip-restriction-rule:delete"] },
+    })
+    await u().click(screen.getByRole("button", { name: /open menu/i }))
+    expect(await screen.findByText("Delete Rule")).toBeInTheDocument()
+    expect(screen.queryByText("Edit Rule")).not.toBeInTheDocument()
   })
 })

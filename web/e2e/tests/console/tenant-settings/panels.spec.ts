@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { PANELS, put, restore, SERVER_ERROR, SERVER_ERROR_TEXT, SettingsPage, snapshot, type Panel, type Snapshot } from './settings'
@@ -217,7 +217,6 @@ test.describe('required fields, formats and boundaries', () => {
   })
 
   test('C-TNS-16 a number above the server\'s maximum is refused on the field before a request is sent', async ({ page }) => {
-    knownBug('UIX-253', 'the settings forms lack the server\'s upper bounds and the whitespace rule: the server\'s 400 comes back as a toast')
     const s = new SettingsPage(page)
     await s.open('rate-limit')
     await s.requests.fill('100001')
@@ -230,7 +229,6 @@ test.describe('required fields, formats and boundaries', () => {
   })
 
   test('C-TNS-17 a whitespace-only maintenance message is refused on the field before a request is sent', async ({ page }) => {
-    knownBug('UIX-253', 'the settings forms lack the server\'s upper bounds and the whitespace rule: the server\'s 400 comes back as a toast')
     const s = new SettingsPage(page)
     await s.open('maintenance')
     await s.message.fill('     ')
@@ -238,7 +236,6 @@ test.describe('required fields, formats and boundaries', () => {
   })
 
   test('C-TNS-18 clearing a number field leaves it empty so a new number can be typed', async ({ page }) => {
-    knownBug('UIX-270', 'an emptied number field is put back to 1 at once, so typing 5 after clearing makes 15')
     const s = new SettingsPage(page)
     await s.open('rate-limit')
     await s.requests.press('ControlOrMeta+A')
@@ -280,11 +277,17 @@ test.describe('double submit and server errors', () => {
   test('C-TNS-26 a real 4xx: the server refuses a value the form let through; the message is shown, the value stays, nothing is saved', async ({ page, operator }) => {
     const s = new SettingsPage(page)
     await s.open('rate-limit')
-    await s.requests.fill('100001')
+    // The form now refuses 100001 itself (UIX-253), so the request is rewritten to reach the server's own 400.
+    await page.route(`**${PANELS['rate-limit'].path}`, (route) =>
+      route.request().method() === 'PUT'
+        ? route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), requests_per_window: 100001 }) })
+        : route.continue(),
+    )
+    await s.requests.fill('500')
     await s.save.click()
     await expect(toast(page, /100000|between 1 and/)).toBeVisible()
     await expect(toast(page, PANELS['rate-limit'].saved)).toHaveCount(0)
-    await expect(s.requests).toHaveValue('100001')
+    await expect(s.requests).toHaveValue('500')
     await expect(s.save).toBeEnabled()
     await expectNoRawTranslationKeys(page, 'rate limit, 400')
     expect(await operator.api('GET', PANELS['rate-limit'].path)).toMatchObject({ requests_per_window: before.rateLimit.requests_per_window })
@@ -303,16 +306,16 @@ test.describe('double submit and server errors', () => {
 
 test.describe('reload, back and tabs', () => {
   test('C-TNS-30 an unsaved edit asks before the page is reloaded', async ({ page }) => {
-    knownBug('UIX-254', 'the settings panels have no unsaved-changes guard: a reload or a tab switch drops the edit silently')
     const s = new SettingsPage(page)
     await s.open('rate-limit')
     await s.requests.fill('777')
     const dialog = page.waitForEvent('dialog', { timeout: 3000 })
-    const reloaded = page.reload({ waitUntil: 'commit' }).catch(() => undefined)
+    void page.reload({ waitUntil: 'commit' }).catch(() => undefined)
     const prompt = await dialog
     expect(prompt.type()).toBe('beforeunload')
     await prompt.dismiss()
-    await reloaded
+    // Dismissing the prompt cancels the reload: the edit is still there.
+    await expect(s.requests).toHaveValue('777')
   })
 
   test('C-TNS-31 nothing is written by a reload or by switching tabs with an unsaved edit', async ({ page, operator }) => {
@@ -322,6 +325,8 @@ test.describe('reload, back and tabs', () => {
     page.on('dialog', (d) => void d.accept())
     await expectNoWrite(page, { method: 'PUT', path: /\/api\/v1\/tenant-settings\// }, async () => {
       await page.getByRole('tab', { name: 'Audit' }).click()
+      // The tab switch asks before it drops the edit (UIX-254); discarding it writes nothing.
+      await page.getByRole('button', { name: 'Discard changes' }).click()
       await s.loaded('audit')
       await page.reload()
       await s.loaded('audit')
@@ -346,7 +351,6 @@ test.describe('reload, back and tabs', () => {
   })
 
   test('C-TNS-33 one press of Back returns to the previous tab', async ({ page }) => {
-    knownBug('UIX-256', 'every tab change on the settings page adds two history entries, so Back needs two presses')
     const s = new SettingsPage(page)
     await s.open('general')
     await page.getByRole('tab', { name: 'Audit' }).click()

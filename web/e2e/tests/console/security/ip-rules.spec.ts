@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { request } from '@playwright/test'
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { IDENTITY_API } from '../../../lib/stack'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
@@ -139,7 +139,6 @@ test.describe('add IP rule', () => {
   })
 
   test('C-SEC-207 F double click Add Rule sends exactly one POST; one rule exists', async ({ page, operator, rules }) => {
-    knownBug('UIX-291', 'a second click is sent while the first request is in flight: the IP rule dialog and the webhook event switches (the class of UIX-219 and UIX-226)')
     const ip = uniqueIp()
     await openRules(page)
     await page.getByRole('button', { name: 'Add IP Rule' }).first().click()
@@ -304,7 +303,6 @@ test.describe('IP rule actions', () => {
   })
 
   test('C-SEC-225 F double click Update sends exactly one PUT', async ({ page, rules }) => {
-    knownBug('UIX-291', 'a second click is sent while the first request is in flight: the IP rule dialog and the webhook event switches (the class of UIX-219 and UIX-226)')
     const rule = await rules.seed()
     await ruleAction(page, rule.ip_address, 'Edit Rule')
     const dialog = new RuleDialog(page)

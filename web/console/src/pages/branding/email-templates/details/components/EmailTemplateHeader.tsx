@@ -14,6 +14,7 @@ import { ConfirmationDialog } from "@/components/dialog"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { useUpdateEmailTemplateStatus } from "@/hooks/useEmailTemplates"
 import { useToast } from "@/hooks/useToast"
+import { useCan } from "@/hooks/useAccess"
 import type { EmailTemplate, EmailTemplateStatus } from "@/services/api/email-templates/types"
 
 interface EmailTemplateHeaderProps {
@@ -56,7 +57,8 @@ export function EmailTemplateHeader({ template, templateId }: EmailTemplateHeade
     }
   }
 
-  const canEditStatus = !template.isSystem
+  const mayUpdate = useCan("email-template:update")
+  const canEditStatus = mayUpdate && !template.isSystem
   const detailPath = `${location.pathname}${location.search}`
 
   const attributes: DetailAttribute[] = [
@@ -79,6 +81,7 @@ export function EmailTemplateHeader({ template, templateId }: EmailTemplateHeade
         attributes={attributes}
         actions={
           <>
+            {mayUpdate && (
             <Button
               data-md-details-edit-button
               variant="outline"
@@ -93,6 +96,7 @@ export function EmailTemplateHeader({ template, templateId }: EmailTemplateHeade
               <Edit className="size-4" />
               {t("branding.templateDetails.edit")}
             </Button>
+            )}
             {canEditStatus && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

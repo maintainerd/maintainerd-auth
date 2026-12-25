@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, cases C-TPL-120, C-TPL-150, C-WHK-110, C-SEC-310, C-SEC-313, C-MSG-100) |

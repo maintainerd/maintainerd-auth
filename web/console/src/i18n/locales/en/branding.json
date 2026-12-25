@@ -103,6 +103,7 @@
       "validation": {
         "subjectRequired": "Subject is required",
         "subjectMin": "Subject must be at least {min} characters",
+        "subjectMax": "Subject must be at most {max} characters",
         "bodyHtmlRequired": "HTML content is required",
         "bodyPlainRequired": "Plain text content is required"
       }

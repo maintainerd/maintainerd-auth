@@ -33,6 +33,7 @@ type TenantServiceDataResult struct {
 }
 
 type TenantServiceGetFilter struct {
+	Search      *string
 	Name        *string
 	DisplayName *string
 	Description *string

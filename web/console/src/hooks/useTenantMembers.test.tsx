@@ -14,12 +14,12 @@ vi.mock("@/services/api/tenants/members", () => ({
     Promise.resolve(p.role === "owner" ? rows("owner", "u-owner") : rows("admin", "u-admin")),
 }))
 
-function perms(session: TestSession) {
+function perms(session: TestSession, tenantId = "t-1") {
   const client = createTestQueryClient(session)
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   )
-  return renderHook(() => useMemberPermissions("t-1"), { wrapper }).result
+  return renderHook(() => useMemberPermissions(tenantId), { wrapper }).result
 }
 
 describe("useMemberPermissions (UIX-008)", () => {
@@ -43,5 +43,38 @@ describe("useMemberPermissions (UIX-008)", () => {
   it("root IT may reassign the owner, with a reason", () => {
     const result = perms({ isRootTenant: true, userId: "u-root" })
     expect(result.current).toMatchObject({ rootIT: true, canChangeRoles: true, canAssignOwner: true, reassignNeedsReason: true })
+  })
+})
+
+// UIX-257: on its own tenant even root IT is judged by membership (the server's
+// authorizeTenantManagement); only another tenant goes through the cross-tenant rule.
+describe("useMemberPermissions on the caller's own tenant (UIX-257)", () => {
+  it("offers a super-admin who is not a member nothing to manage", () => {
+    // The seeded current tenant is "t-test": this is the caller's own tenant.
+    const result = perms({ isRootTenant: true, userId: "u-root" }, "t-test")
+    expect(result.current).toMatchObject({
+      rootIT: false,
+      canManageMembers: false,
+      canChangeRoles: false,
+      canAssignOwner: false,
+    })
+  })
+
+  it("still lets the owner of their own tenant manage it", async () => {
+    const result = perms({ isRootTenant: true, userId: "u-owner" }, "t-test")
+    await waitFor(() => expect(result.current.isOwner).toBe(true))
+    expect(result.current).toMatchObject({ canManageMembers: true, canChangeRoles: true, canAssignOwner: false })
+  })
+})
+
+// UIX-269: every write needs tenant:update as well as the role.
+describe("useMemberPermissions for a read-only role (UIX-269)", () => {
+  it("offers nothing to root IT or to an owner without tenant:update", async () => {
+    const root = perms({ isRootTenant: true, userId: "u-root", permissions: ["tenant:read"] })
+    expect(root.current).toMatchObject({ rootIT: true, canManageMembers: false, canChangeRoles: false, canAssignOwner: false })
+
+    const owner = perms({ isRootTenant: false, userId: "u-owner", permissions: ["tenant:read"] })
+    await waitFor(() => expect(owner.current.isOwner).toBe(true))
+    expect(owner.current).toMatchObject({ canManageMembers: false, canChangeRoles: false })
   })
 })

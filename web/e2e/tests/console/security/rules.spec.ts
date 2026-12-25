@@ -1,5 +1,6 @@
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectExactlyOneWrite, expectNoWrite } from '../../../lib/qa/writes'
+import type { Page } from '@playwright/test'
 import { ConfigPage, settingById, withSetting, type SettingId } from './security'
 
 // Console › Security › rules the server enforces: some the form checks too,
@@ -60,7 +61,6 @@ for (const rule of RULES) {
   const formRule = rule.form
 
   test(`C-SEC-${150 + rule.n} C the form refuses ${rule.name} on the field before any request`, async ({ page, operator, admin }) => {
-    if (!rule.formChecks) knownBug('UIX-288', 'the security forms do not check the cross-field and upper-limit rules the server enforces; the person learns only after a round trip')
     await signInToConsole(page, admin)
     await withSetting(operator, setting, async () => {
       const form = new ConfigPage(page, setting)
@@ -68,6 +68,19 @@ for (const rule of RULES) {
       await formRule(form)
       await expectNoWrite(page, { method: 'PUT', path: setting.api }, () => form.save.click(), () => expect(form.summary).toBeVisible())
     })
+  })
+}
+
+
+// The form refuses Max Lockout Duration below Lockout Duration (UIX-288), so the
+// 400 the server still gives is reached by sending the form's valid value
+// rewritten to the refused one: the console only ever sees the server's answer.
+async function sendRefusedMaxLockout(page: Page, refused: number): Promise<void> {
+  await page.route('**/security-settings/lockout*', async (route) => {
+    const request = route.request()
+    if (request.method() !== 'PUT') return route.fallback()
+    const body = JSON.parse(request.postData() ?? '{}') as Record<string, unknown>
+    await route.continue({ postData: JSON.stringify({ ...body, max_lockout_duration_minutes: refused }) })
   })
 }
 
@@ -82,12 +95,14 @@ test.describe('a refusal from the server reaches the person', () => {
       const form = new ConfigPage(page, setting)
       await form.open()
       const duration = Number(original.lockout_duration_minutes)
-      await form.number('Max Lockout Duration (minutes)').fill(String(Math.max(1, duration - 1)))
+      const refused = Math.max(1, duration - 1)
+      await form.number('Max Lockout Duration (minutes)').fill(String(duration))
+      await sendRefusedMaxLockout(page, refused)
       const res = await expectExactlyOneWrite(page, { method: 'PUT', path: setting.api }, () => form.save.click(), () => expect(toast(page, /lockout|duration|must/i).first()).toBeVisible())
       expect(res.status()).toBe(400)
       await expect(toast(page, setting.saved)).toHaveCount(0)
       await expect(page).toHaveURL(/\/security\/lockout\/configure$/)
-      await expect(form.number('Max Lockout Duration (minutes)')).toHaveValue(String(Math.max(1, duration - 1)))
+      await expect(form.number('Max Lockout Duration (minutes)')).toHaveValue(String(duration))
       await expect(form.save).toBeEnabled()
     })
   })
@@ -97,7 +112,9 @@ test.describe('a refusal from the server reaches the person', () => {
     await withSetting(operator, setting, async (original) => {
       const form = new ConfigPage(page, setting)
       await form.open()
-      await form.number('Max Lockout Duration (minutes)').fill(String(Math.max(1, Number(original.lockout_duration_minutes) - 1)))
+      const duration = Number(original.lockout_duration_minutes)
+      await form.number('Max Lockout Duration (minutes)').fill(String(duration))
+      await sendRefusedMaxLockout(page, Math.max(1, duration - 1))
       await form.save.click()
       await expect(form.error('Max Lockout Duration (minutes)')).toBeVisible()
     })

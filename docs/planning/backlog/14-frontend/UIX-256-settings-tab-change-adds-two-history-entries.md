@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-TNS-33) |
@@ -29,3 +29,6 @@ Call `setSearchParams` only when the value differs from the current tab (or pass
 
 ## Tests to add
 - Console: a `TenantSettingsPage` test that a tab click adds one history entry. Remove the `knownBug('UIX-256', …)` line from C-TNS-33 in `web/e2e/tests/console/tenant-settings/panels.spec.ts`.
+
+## Fix
+`TenantSettingsPage` ignores a tab that is already open, so the trigger's focus and click no longer push the same URL twice. One Back returns to the previous tab. Vitest: `TenantSettingsPage.test.tsx` (one history entry per change); the marker is removed from C-TNS-33.

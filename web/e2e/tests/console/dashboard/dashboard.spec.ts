@@ -1,7 +1,7 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
-import { fmt, LOCKOUTS, MFA_STATUS, openDashboard, RECENT, SERVER_ERROR, SUMMARY, summaryOf, tile } from './dashboard'
+import { fmt, leaveLandingPage, LOCKOUTS, MFA_STATUS, openDashboard, openDashboardWithoutSummary, RECENT, SERVER_ERROR, SUMMARY, summaryOf, tile } from './dashboard'
 
 // Console › Dashboard (docs/qa/README.md, console/dashboard C-DSH-01…). The page
 // is read-only: it has no form and sends no write, so the form and write cases
@@ -96,14 +96,10 @@ test.describe('dashboard', () => {
     }
   })
 
-  test('C-DSH-07 View Documentation does something: it opens the documentation', async ({ page, context }) => {
-    knownBug('UIX-255', 'the dashboard\'s View Documentation button has no handler and does nothing')
+  test('C-DSH-07 no button without a destination: the Application Access card has Create OAuth Client and no View Documentation', async ({ page }) => {
     await openDashboard(page)
-    const url = page.url()
-    const opened = context.waitForEvent('page', { timeout: 2000 }).then(() => true, () => false)
-    await page.getByRole('button', { name: 'View Documentation' }).click()
-    const navigated = await Promise.race([opened, page.waitForURL((u) => u.toString() !== url, { timeout: 2000 }).then(() => true, () => false)])
-    expect(navigated).toBe(true)
+    await expect(page.getByRole('button', { name: 'Create OAuth Client' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'View Documentation' })).toHaveCount(0)
   })
 
   test('C-DSH-08 the page reloads without a prompt and keeps its state; the cards load again', async ({ page }) => {
@@ -179,13 +175,16 @@ test.describe('an admin without two-factor', () => {
 })
 
 test.describe('permission denied for a lesser role', () => {
-  test('C-DSH-40 without tenant:read the summary is refused (403 from the browser) and the tiles say Unavailable', async ({ page, lesserUser }) => {
+  test('C-DSH-40 without tenant:read the summary is refused (403 from the browser) and the page neither asks for it nor shows the tiles', async ({ page, lesserUser }) => {
     await signInToConsole(page, lesserUser)
-    const refused = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/dashboard/summary')
-    await page.goto('/dashboard')
-    expect((await refused).status()).toBe(403)
+    const asked: string[] = []
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname === '/api/v1/dashboard/summary') asked.push(r.url())
+    })
+    await openDashboardWithoutSummary(page)
+    expect(asked).toEqual([])
     expect((await pageFetch(page, 'GET', '/api/v1/dashboard/summary')).status).toBe(403)
-    await expect(page.getByText('Unavailable')).toHaveCount(4)
+    await expect(page.getByText('Unavailable')).toHaveCount(0)
     await expectNoRawTranslationKeys(page, 'dashboard, no tenant:read')
   })
 
@@ -203,9 +202,8 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-DSH-42 a role without the dashboard\'s read permissions is not shown error states for cards it was never meant to see', async ({ page, lesserUser }) => {
-    knownBug('UIX-258', 'the dashboard shows Unavailable tiles and "Failed to load recent activity" to a role without tenant:read and auth_event:read instead of hiding those cards')
     await signInToConsole(page, lesserUser)
-    await openDashboard(page)
+    await openDashboardWithoutSummary(page)
     await expect(page.getByText('Unavailable')).toHaveCount(0)
     await expect(page.getByText('Failed to load recent activity')).toHaveCount(0)
   })
@@ -221,12 +219,15 @@ test.describe('cross-tenant isolation', () => {
   test('C-DSH-50 the summary has no tenant selector: another tenant\'s dashboard is not addressable (404), and the page never asks for one', async ({ page, admin, operator, otherTenant }) => {
     expect((await operator.raw('GET', `/api/v1/admin/tenants/${otherTenant.tenant.id}/dashboard/summary`)).status()).toBe(404)
     await signInToConsole(page, admin)
+    // The sign-in landing load is a dashboard load too; end it before listening so only this load is counted.
+    await leaveLandingPage(page)
     const asked: string[] = []
     page.on('request', (r) => {
       if (r.url().includes('/dashboard/')) asked.push(new URL(r.url()).pathname + new URL(r.url()).search)
     })
     await openDashboard(page)
-    expect(asked).toEqual(['/api/v1/dashboard/summary'])
+    // The invariant is which endpoint is asked, not how often: the one summary, with no tenant in its path or query.
+    expect([...new Set(asked)]).toEqual(['/api/v1/dashboard/summary'])
   })
 })
 

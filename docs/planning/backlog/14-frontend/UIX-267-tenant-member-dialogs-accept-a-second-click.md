@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, cases C-TEN-85, C-TEN-86, C-TEN-87 and C-TEN-88) |
@@ -30,3 +30,6 @@ Wrap the four submit handlers in `useSubmitOnce` (`web/console/src/hooks/useSubm
 
 ## Tests to add
 - Console: a double-click test per dialog, as in `AssignUserRolesDialog.test.tsx`. Remove the `knownBug('UIX-267', …)` lines from C-TEN-85…88 in `web/e2e/tests/console/tenants/members.spec.ts`.
+
+## Fix
+The submit handlers of Add Member, Change role, Invite and Transfer ownership are wrapped in `useSubmitOnce`. Vitest: `AddMemberDialog.test.tsx` and `MemberDialogsDoubleClick.test.tsx` (a double click sends one request); the markers are removed from C-TEN-85 to C-TEN-88.

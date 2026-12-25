@@ -20,6 +20,7 @@
 
 import * as yup from 'yup'
 import { lazyT } from '@/i18n'
+import { minChars, maxChars } from './stringLength'
 
 /**
  * Mirrors registrationFlowNamePattern in internal/idp/validation_registration_flow.go.
@@ -35,9 +36,9 @@ export const registrationFlowSchema = yup.object({
   name: yup
     .string()
     .required(lazyT('validation.registrationFlow.nameRequired'))
-    .min(2, lazyT('validation.registrationFlow.nameMin', { min: 2 }))
+    .test(minChars(2, lazyT('validation.registrationFlow.nameMin', { min: 2 })))
     // Length cap mirrors backend validation.Length(1, 100).
-    .max(100, lazyT('validation.registrationFlow.nameMax', { max: 100 }))
+    .test(maxChars(100, lazyT('validation.registrationFlow.nameMax', { max: 100 })))
     .matches(REGISTRATION_FLOW_NAME_PATTERN, {
       message: lazyT('validation.registrationFlow.namePattern'),
       excludeEmptyString: true,
@@ -46,7 +47,7 @@ export const registrationFlowSchema = yup.object({
     .string()
     // Optional, matching the backend's validation.Length(0, 500) — it never
     // required a description, let alone a 10-character minimum.
-    .max(500, lazyT('validation.registrationFlow.descriptionMax', { max: 500 }))
+    .test(maxChars(500, lazyT('validation.registrationFlow.descriptionMax', { max: 500 })))
     .default(''),
   status: yup
     .string()

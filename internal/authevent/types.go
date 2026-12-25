@@ -8,6 +8,7 @@ type AuthEventFilterDTO struct {
 	EventType *string `json:"event_type"`
 	Severity  *string `json:"severity"`
 	Result    *string `json:"result"`
+	Search    *string `json:"search"`
 	DateFrom  *string `json:"date_from"`
 	DateTo    *string `json:"date_to"`
 	PaginationRequestDTO

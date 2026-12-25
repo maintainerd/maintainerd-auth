@@ -19,7 +19,10 @@ import { finishAuthStep } from "@/utils/oauthContinuation"
 import { useFlowLink } from '@/utils/flowContext'
 
 const schema = yup.object({
-  code: yup.string().required(lazyT('register.verifyEmail.codeRequired')).min(6).max(6),
+  code: yup
+    .string()
+    .required(lazyT('register.verifyEmail.codeRequired'))
+    .matches(/^\d{6}$/, lazyT('register.verifyEmail.codeFormat')),
 })
 
 type FormData = yup.InferType<typeof schema>
@@ -51,6 +54,9 @@ export default function VerifyEmailPage() {
     resolver: yupResolver(schema),
     defaultValues: { code: "" },
   })
+
+  // Six digits only, like the SMS and MFA code fields (UIX-249).
+  const codeField = register('code')
 
   const onSubmit = async (data: FormData) => {
     setError(null)
@@ -150,7 +156,12 @@ export default function VerifyEmailPage() {
               disabled={isSubmitting}
               error={errors.code?.message}
               required
-              {...register("code")}
+              maxLength={6}
+              {...codeField}
+              onChange={(e) => {
+                e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6)
+                return codeField.onChange(e)
+              }}
             />
             <FormSubmitButton
               isSubmitting={isSubmitting}

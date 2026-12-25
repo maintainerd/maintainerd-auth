@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
-import { useForm, Controller } from "react-hook-form"
+import { useForm, useWatch, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from "yup"
 import { useTranslation } from "react-i18next"
@@ -34,9 +34,9 @@ import type { SmsTemplateStatus } from "@/services/api/sms-templates/types"
 import { lazyT } from "@/i18n"
 
 const smsTemplateSchema = yup.object({
-  name: yup.string().required(lazyT('branding.templateForm.validation.nameRequired')).min(3, lazyT('branding.templateForm.validation.nameMin', { min: 3 })),
-  description: yup.string().required(lazyT('branding.smsTemplates.form.validation.descriptionRequired')).min(3, lazyT('branding.smsTemplates.form.validation.descriptionMin', { min: 3 })),
-  message: yup.string().required(lazyT('branding.smsTemplates.form.validation.messageRequired')).min(1, lazyT('branding.smsTemplates.form.validation.messageEmpty')),
+  name: yup.string().trim().required(lazyT('branding.templateForm.validation.nameRequired')).min(3, lazyT('branding.templateForm.validation.nameMin', { min: 3 })),
+  description: yup.string().trim().required(lazyT('branding.smsTemplates.form.validation.descriptionRequired')).min(3, lazyT('branding.smsTemplates.form.validation.descriptionMin', { min: 3 })),
+  message: yup.string().trim().required(lazyT('branding.smsTemplates.form.validation.messageRequired')).min(1, lazyT('branding.smsTemplates.form.validation.messageEmpty')),
   status: yup.string().oneOf(['active', 'inactive']).required(lazyT('branding.templateForm.validation.statusRequired')),
 })
 
@@ -61,7 +61,7 @@ export default function SmsTemplateForm() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
-  const { showSuccess, showError, parseError } = useToast()
+  const { showError, parseError } = useToast()
 
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? `/branding?tab=sms-templates`
@@ -81,14 +81,19 @@ export default function SmsTemplateForm() {
     formState: { errors, isSubmitting, isDirty },
   } = useForm<SmsTemplateFormData>({
     resolver: yupResolver(smsTemplateSchema),
-    defaultValues: { name: "", description: "", message: "", status: "active" },
+    defaultValues: templateData
+      ? { name: templateData.name, description: templateData.description, message: templateData.message, status: templateData.status }
+      : { name: "", description: "", message: "", status: "active" },
     mode: "onTouched",
     reValidateMode: "onChange",
   })
 
-  const initialized = useRef(false)
+  // See EmailTemplateForm: reset from fresh data unless the person has edited (UIX-289).
+  const isDirtyRef = useRef(false)
+  isDirtyRef.current = isDirty
+  const initialized = useRef(!!templateData)
   useEffect(() => {
-    if (templateData && !initialized.current) {
+    if (templateData && (!initialized.current || !isDirtyRef.current)) {
       initialized.current = true
       reset({
         name: templateData.name,
@@ -101,7 +106,11 @@ export default function SmsTemplateForm() {
 
   const isBusy = updateMutation.isPending || isSubmitting
 
-  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty)
+  // Dirty means "differs from the saved record": a form reopened by Back after a
+  // save, or one retyped to what is stored, has nothing to discard (UIX-289).
+  const current = useWatch({ control })
+  const matchesRecord = Boolean(templateData && current.name === templateData.name && current.description === templateData.description && current.message === templateData.message && current.status === templateData.status)
+  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty && !matchesRecord)
 
   const onSubmit = async (data: SmsTemplateFormData) => {
     if (!templateId) return
@@ -114,7 +123,7 @@ export default function SmsTemplateForm() {
           status: data.status as SmsTemplateStatus,
         },
       })
-      showSuccess(t("branding.smsTemplates.form.updated"))
+      // The update hook announces the save (UIX-285).
       navigate(backTo)
     } catch (error) {
       applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [

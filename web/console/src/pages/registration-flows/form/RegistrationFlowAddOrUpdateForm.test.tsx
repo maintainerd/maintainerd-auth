@@ -61,8 +61,10 @@ vi.mock("@/hooks/useRoles", () => ({
       rows: [
         { role_id: "r1", name: "seller", description: "Seller role", is_default: false, is_system: false, status: "active", created_at: "", updated_at: "" },
         { role_id: "r2", name: "buyer", description: "Buyer role", is_default: false, is_system: false, status: "active", created_at: "", updated_at: "" },
+        { role_id: "r3", name: "super-admin", description: "System role", is_default: false, is_system: true, status: "active", created_at: "", updated_at: "" },
+        { role_id: "r4", name: "retired", description: "Retired role", is_default: false, is_system: false, status: "inactive", created_at: "", updated_at: "" },
       ],
-      total: 2,
+      total: 4,
     },
     isLoading: false,
   }),
@@ -170,6 +172,15 @@ describe("RegistrationFlowAddOrUpdateForm", () => {
       // The name is the public link selector, so the field normalizes as you
       // type: spaces become hyphens rather than being silently dropped.
       expect(name).toHaveValue("seller-signup")
+    })
+
+    it("offers custom active roles only: the server refuses system and inactive roles (UIX-299)", () => {
+      renderWithProviders(<RegistrationFlowAddOrUpdateForm />)
+
+      expect(screen.getByRole("checkbox", { name: /seller/i })).toBeInTheDocument()
+      expect(screen.getByRole("checkbox", { name: /buyer/i })).toBeInTheDocument()
+      expect(screen.queryByRole("checkbox", { name: /super-admin/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole("checkbox", { name: /retired/i })).not.toBeInTheDocument()
     })
 
     it("submits the slug name and the flow-behaviour fields, never an identifier", async () => {

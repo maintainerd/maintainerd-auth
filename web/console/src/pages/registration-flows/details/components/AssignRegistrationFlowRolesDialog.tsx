@@ -16,6 +16,7 @@ import { useRoles } from "@/hooks/useRoles"
 import { useAssignRegistrationFlowRoles } from "@/hooks/useRegistrationFlows"
 import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
+import { assignableFlowRoles } from "../utils"
 import { SelectableOptionRow } from "@/components/inputs"
 import { useTranslation } from "react-i18next"
 
@@ -110,9 +111,9 @@ export function AssignRegistrationFlowRolesDialog({
   // than letting the operator pick something that will be rejected on save. The
   // administrative-permission case needs each role's permission set, so it stays
   // a server-side refusal whose message names the offending permission.
-  const assignableRoles = rolesData?.rows.filter(
-    role => !existingRoleIds.includes(role.role_id) && !role.is_system && role.status === "active"
-  ) || []
+  const assignableRoles = assignableFlowRoles(rolesData?.rows).filter(
+    role => !existingRoleIds.includes(role.role_id)
+  )
 
   const filteredRoles = assignableRoles.filter(role =>
     role.name.toLowerCase().includes(searchQuery.toLowerCase()) ||

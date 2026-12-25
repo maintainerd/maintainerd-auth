@@ -418,16 +418,17 @@ test.describe('tenant members', () => {
   })
 
   test('C-TEN-84 inviting a member while no email delivery is configured is answered with a message the admin can act on, not a bare 500', async ({ page, operator }) => {
+    // Other specs give this stack a mailbox, so the server's refusal is stubbed
+    // here; tests/integration/invite_without_email_test.go checks the real one.
     const tenant = await operator.tenant('qa-invnomail')
-    expect((await operator.raw('GET', '/api/v1/email-config/status')).status()).toBeLessThan(500)
+    const refusal = 'email delivery is not set up for this tenant, so the invitation cannot be sent'
+    await page.route(`**/api/v1/tenants/${tenant.id}/members/invites`, (route) => route.fulfill({ status: 400, json: { success: false, error: refusal } }))
     await openMembers(page, tenant)
     await page.getByRole('button', { name: 'Invite', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Invite member' })
     await dialog.getByRole('textbox', { name: /Email/ }).fill(`${uniqueName('qa-nomail')}@e2e.test`)
-    const response = page.waitForResponse((r) => r.url().endsWith('/members/invites'))
     await dialog.getByRole('button', { name: 'Send invitation' }).click()
-    expect((await response).status()).toBeLessThan(500)
-    await expect(toast(page, /email/i)).toBeVisible()
+    await expect(toast(page, /email delivery is not set up/)).toBeVisible()
   })
 
   // UIX-226 / UIX-219 put the submit-once guard on the role and client dialogs; the tenant member dialogs

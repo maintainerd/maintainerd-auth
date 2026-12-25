@@ -338,7 +338,7 @@ Scope: create, edit, status changes and delete of a tenant; the Members tab (add
 | C-TEN-81 | K, L | Axe scan and raw-key check | The members tab and the add, invite, role, transfer and remove dialogs | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
 | C-TEN-82 | K | Closing a dialog by Escape returns focus to the control that opened it | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
 | C-TEN-83 | A | The Add Member search narrows the list of users to what was typed | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
-| C-TEN-84 | G | Inviting a member while no email delivery is configured is answered with a message the admin can act on, not a bare 500 | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-84 | G | Inviting a member while no email delivery is configured is answered with a message the admin can act on, not a bare 500 | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) (the message, stubbed), [invite_without_email_test.go](../../tests/integration/invite_without_email_test.go) (the server) | ✅ |
 | C-TEN-85 | F | Double click on Add Member in the dialog | Exactly one POST | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
 | C-TEN-86 | F | Double click on Save role | Exactly one PATCH | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
 | C-TEN-87 | F | Double click on Send invitation | Exactly one POST | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |

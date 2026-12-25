@@ -21,10 +21,10 @@ type ClientRoleAssignRequestDTO struct {
 
 func (r ClientRoleAssignRequestDTO) Validate() error {
 	if r.RoleUUID == "" {
-		return fmt.Errorf("role_uuid is required")
+		return fmt.Errorf("role_id is required")
 	}
 	if _, err := uuid.Parse(r.RoleUUID); err != nil {
-		return fmt.Errorf("role_uuid must be a valid UUID")
+		return fmt.Errorf("role_id must be a valid UUID")
 	}
 	return nil
 }

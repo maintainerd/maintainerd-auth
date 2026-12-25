@@ -443,7 +443,7 @@ func (s *userService) GetByUUID(ctx context.Context, userUUID uuid.UUID, tenantI
 	return toUserServiceDataResult(user), nil
 }
 
-func (s *userService) createUser(ctx context.Context, username string, email *string, phone *string, password string, status string, metadata datatypes.JSON, tenantUUID string, creatorUserUUID uuid.UUID) (*UserServiceDataResult, int64, error) {
+func (s *userService) Create(ctx context.Context, username string, email *string, phone *string, password string, status string, metadata datatypes.JSON, tenantUUID string, creatorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "user.create")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.username", username))
@@ -451,7 +451,7 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 	// registration and rename, so no path can mint an email-shaped username
 	// that captures someone's email login (IDP-013).
 	if err := valid.UsernameCharset(username); err != nil {
-		return nil, 0, apperror.NewValidation(err.Error())
+		return nil, apperror.NewValidation(err.Error())
 	}
 
 	var createdUser *User
@@ -625,13 +625,14 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 			}
 		}
 
+		s.recordUser(txCtx, targetTenant.TenantID, "user.create", createdUser.UserUUID, auditlog.Change{After: userAuditSnapshot(toUserServiceDataResult(createdUser))})
 		return nil
 	})
 
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create user failed")
-		return nil, 0, err
+		return nil, err
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -647,18 +648,16 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 		Result:       authevent.AuthEventResultSuccess,
 		Description:  ptr.Ptr(fmt.Sprintf("User created: %s", createdUser.Username)),
 	})
-	return toUserServiceDataResult(createdUser), capturedTenantID, nil
+	return toUserServiceDataResult(createdUser), nil
 }
 
-// updateUser returns the updated user and the snapshot of the user it replaced.
-func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenantID int64, username string, email *string, phone *string, status string, metadata datatypes.JSON, updaterUserUUID uuid.UUID) (*UserServiceDataResult, map[string]any, error) {
+func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID int64, username string, email *string, phone *string, status string, metadata datatypes.JSON, updaterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "user.update")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
 
 	var updatedUser *User
 	var capturedActorID int64
-	var beforeSnapshot map[string]any
 	// Captured for the out-of-band notice sent AFTER the commit: the old address
 	// is the only party who can tell that a takeover just happened.
 	var previousEmail, replacementEmail string
@@ -693,7 +692,7 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 			return err
 		}
 		capturedActorID = updaterUser.UserID
-		beforeSnapshot = userModelAuditSnapshot(user)
+		beforeSnapshot := userModelAuditSnapshot(user)
 
 		// Check if username is taken by another user in the same tenant
 		if username != user.Username {
@@ -821,13 +820,14 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 			}
 		}
 
+		s.recordUser(txCtx, tenantID, "user.update", userUUID, auditlog.Change{Before: beforeSnapshot, After: userAuditSnapshot(toUserServiceDataResult(updatedUser))})
 		return nil
 	})
 
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update user failed")
-		return nil, nil, err
+		return nil, err
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -847,7 +847,7 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 		Result:       authevent.AuthEventResultSuccess,
 		Description:  ptr.Ptr(fmt.Sprintf("User updated: %s", updatedUser.Username)),
 	})
-	return toUserServiceDataResult(updatedUser), beforeSnapshot, nil
+	return toUserServiceDataResult(updatedUser), nil
 }
 
 // revokeLiveCredentials ends every credential a user currently holds, in the
@@ -918,8 +918,7 @@ func (s *userService) notifyEmailReplacedByAdmin(ctx context.Context, user *User
 	}
 }
 
-// setUserStatus returns the updated user and the status it had before.
-func (s *userService) setUserStatus(ctx context.Context, userUUID uuid.UUID, tenantID int64, status string, updaterUserUUID uuid.UUID) (*UserServiceDataResult, string, error) {
+func (s *userService) SetStatus(ctx context.Context, userUUID uuid.UUID, tenantID int64, status string, updaterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "user.setStatus")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID), attribute.String("user.status", status))
@@ -928,29 +927,29 @@ func (s *userService) setUserStatus(ctx context.Context, userUUID uuid.UUID, ten
 	// tenant-access check below has a non-nil tenant to validate against.
 	user, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.Tenant")
 	if err != nil || user == nil {
-		return nil, "", apperror.NewNotFound("user")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	// Validate tenant ownership - check if user has an identity in this tenant
 	if !userHasTenantAccess(user, tenantID) {
-		return nil, "", apperror.NewNotFound("user")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	// Get updater user with tenant info
 	updaterUser, err := s.userRepo.FindByUUID(ctx, updaterUserUUID, "UserIdentities.Tenant")
 	if err != nil || updaterUser == nil {
-		return nil, "", apperror.NewNotFoundWithReason("updater user not found")
+		return nil, apperror.NewNotFoundWithReason("updater user not found")
 	}
 
 	// Validate tenant access permissions
 	if err := validateActorTenant(ctx, updaterUser, user.UserIdentities[0].Tenant); err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	if err := assertCanManageUser(ctx, s.userRepo, updaterUser, user, tenantID); err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	if err := refuseActivationWhileDeletionPending(user, status); err != nil {
-		return nil, "", err
+		return nil, err
 	}
 
 	var updatedUser *User
@@ -979,12 +978,15 @@ func (s *userService) setUserStatus(ctx context.Context, userUUID uuid.UUID, ten
 				return emitErr
 			}
 		}
+		s.recordUser(txCtx, tenantID, "user.set_status", userUUID, auditlog.Change{
+			Before: map[string]any{auditKeyStatus: user.Status}, After: map[string]any{auditKeyStatus: status},
+		})
 		return nil
 	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "set user status failed")
-		return nil, "", err
+		return nil, err
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -1001,10 +1003,10 @@ func (s *userService) setUserStatus(ctx context.Context, userUUID uuid.UUID, ten
 		Result:       authevent.AuthEventResultSuccess,
 		Description:  ptr.Ptr(fmt.Sprintf("User status set to %s: %s", status, user.Username)),
 	})
-	return toUserServiceDataResult(updatedUser), user.Status, nil
+	return toUserServiceDataResult(updatedUser), nil
 }
 
-func (s *userService) verifyUserEmail(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
+func (s *userService) VerifyEmail(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "user.verifyEmail")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -1024,18 +1026,24 @@ func (s *userService) verifyUserEmail(ctx context.Context, userUUID uuid.UUID, t
 		return nil, err
 	}
 
-	// Update is_email_verified
-	_, err = s.userRepo.UpdateByUUID(ctx, userUUID, map[string]any{
-		"is_email_verified": true,
-		"email_verified_at": time.Now(),
-		"phone":             gorm.Expr(shared.ClearUnverifiedPhoneSQL),
+	var updatedUser *User
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		_, e := s.userRepo.UpdateByUUID(txCtx, userUUID, map[string]any{
+			"is_email_verified": true,
+			"email_verified_at": time.Now(),
+			"phone":             gorm.Expr(shared.ClearUnverifiedPhoneSQL),
+		})
+		if e != nil {
+			return e
+		}
+		u, e := s.userRepo.FindByUUID(txCtx, userUUID, "UserIdentities.IdentityProvider", "UserIdentities.Tenant", "Roles")
+		if e != nil {
+			return e
+		}
+		updatedUser = u
+		s.recordUser(txCtx, tenantID, "user.verify_email", userUUID, auditlog.Change{After: map[string]any{auditKeyEmailVerified: true}})
+		return nil
 	})
-	if err != nil {
-		return nil, err
-	}
-
-	// Fetch updated user with relationships
-	updatedUser, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.IdentityProvider", "UserIdentities.Tenant", "Roles")
 	if err != nil {
 		return nil, err
 	}
@@ -1046,7 +1054,7 @@ func (s *userService) verifyUserEmail(ctx context.Context, userUUID uuid.UUID, t
 	return toUserServiceDataResult(updatedUser), nil
 }
 
-func (s *userService) verifyUserPhone(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
+func (s *userService) VerifyPhone(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "user.verifyPhone")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -1066,20 +1074,26 @@ func (s *userService) verifyUserPhone(ctx context.Context, userUUID uuid.UUID, t
 		return nil, err
 	}
 
-	// Update is_phone_verified
-	_, err = s.userRepo.UpdateByUUID(ctx, userUUID, map[string]any{
-		"is_phone_verified": true,
-		"phone_verified_at": time.Now(),
+	var updatedUser *User
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		_, e := s.userRepo.UpdateByUUID(txCtx, userUUID, map[string]any{
+			"is_phone_verified": true,
+			"phone_verified_at": time.Now(),
+		})
+		if errors.Is(e, gorm.ErrDuplicatedKey) {
+			return apperror.NewConflictWithCode("phone_in_use", "another account in this tenant already uses this phone number")
+		}
+		if e != nil {
+			return e
+		}
+		u, e := s.userRepo.FindByUUID(txCtx, userUUID, "UserIdentities.IdentityProvider", "UserIdentities.Tenant", "Roles")
+		if e != nil {
+			return e
+		}
+		updatedUser = u
+		s.recordUser(txCtx, tenantID, "user.verify_phone", userUUID, auditlog.Change{After: map[string]any{auditKeyPhoneVerified: true}})
+		return nil
 	})
-	if errors.Is(err, gorm.ErrDuplicatedKey) {
-		return nil, apperror.NewConflictWithCode("phone_in_use", "another account in this tenant already uses this phone number")
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	// Fetch updated user with relationships
-	updatedUser, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.IdentityProvider", "UserIdentities.Tenant", "Roles")
 	if err != nil {
 		return nil, err
 	}
@@ -1150,7 +1164,7 @@ func (s *userService) assertNotLastSuperAdmin(user *User, tenantID int64) error 
 	return nil
 }
 
-func (s *userService) deleteUser(ctx context.Context, userUUID uuid.UUID, tenantID int64, deleterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
+func (s *userService) DeleteByUUID(ctx context.Context, userUUID uuid.UUID, tenantID int64, deleterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "user.delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -1249,6 +1263,7 @@ func (s *userService) deleteUser(ctx context.Context, userUUID uuid.UUID, tenant
 				return emitErr
 			}
 		}
+		s.recordUser(txCtx, tenantID, "user.delete", userUUID, auditlog.Change{Before: map[string]any{"id": userUUID.String()}})
 		return nil
 	})
 	if err != nil {

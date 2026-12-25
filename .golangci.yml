@@ -370,12 +370,12 @@ linters:
       - {linters: [funlen], path: '^internal/user/service_account\.go$', text: '^Function ''(?:ChangePassword|VerifyBackupCode)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/user/service_account_deletion\.go$', text: '^Function ''(?:deleteAccount)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/user/service_profile\.go$', text: '^Function ''(?:CreateOrUpdateSpecificProfile)'' is too long'} # ARC-013
-      - {linters: [funlen], path: '^internal/user/service_user\.go$', text: '^Function ''(?:createUser|deleteUser|updateUser)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/user/service_user\.go$', text: '^Function ''(?:Create|DeleteByUUID|Update)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/user/service_user_anonymize\.go$', text: '^Function ''(?:AnonymizeUser)'' is too long'} # ARC-013
-      - {linters: [funlen], path: '^internal/user/service_user_credential\.go$', text: '^Function ''(?:setUserPassword)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/user/service_user_credential\.go$', text: '^Function ''(?:SetPassword)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/user/service_user_identity\.go$', text: '^Function ''(?:adminLinkIdentity)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/user/service_user_membership\.go$', text: '^Function ''(?:EnsureUserInTenant)'' is too long'} # ARC-013
-      - {linters: [funlen], path: '^internal/user/service_user_role\.go$', text: '^Function ''(?:assignUserRoles|removeUserRole)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/user/service_user_role\.go$', text: '^Function ''(?:AssignUserRoles|RemoveUserRole)'' is too long'} # ARC-013
       - {linters: [gocognit], path: '^internal/app/services\.go$', text: 'of func `(?:initServices)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/auditlog/handler_management_audit_log\.go$', text: 'of func `(?:\(\*ManagementAuditLogHandler\)\.List)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/authevent/repository_event\.go$', text: 'of func `(?:\(\*authEventRepository\)\.FindPaginated)` is high'} # ARC-013
@@ -457,11 +457,11 @@ linters:
       - {linters: [gocognit], path: '^internal/user/service_account\.go$', text: 'of func `(?:\(\*accountService\)\.ChangePassword|\(\*accountService\)\.VerifyBackupCode)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/user/service_account_deletion\.go$', text: 'of func `(?:\(\*accountService\)\.deleteAccount)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/user/service_profile\.go$', text: 'of func `(?:\(\*profileService\)\.CreateOrUpdateSpecificProfile|\(\*profileService\)\.DeleteByUUID)` is high'} # ARC-013
-      - {linters: [gocognit], path: '^internal/user/service_user\.go$', text: 'of func `(?:\(\*userService\)\.createUser|\(\*userService\)\.deleteUser|\(\*userService\)\.setUserStatus|\(\*userService\)\.updateUser)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/user/service_user\.go$', text: 'of func `(?:\(\*userService\)\.Create|\(\*userService\)\.DeleteByUUID|\(\*userService\)\.SetStatus|\(\*userService\)\.Update)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/user/service_user_anonymize\.go$', text: 'of func `(?:\(\*userService\)\.AnonymizeUser)` is high'} # ARC-013
-      - {linters: [gocognit], path: '^internal/user/service_user_credential\.go$', text: 'of func `(?:\(\*userService\)\.setUserPassword)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/user/service_user_credential\.go$', text: 'of func `(?:\(\*userService\)\.SetPassword)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/user/service_user_membership\.go$', text: 'of func `(?:\(\*userService\)\.EnsureUserInTenant)` is high'} # ARC-013
-      - {linters: [gocognit], path: '^internal/user/service_user_role\.go$', text: 'of func `(?:\(\*userService\)\.GrantRoleByName|\(\*userService\)\.assignUserRoles|\(\*userService\)\.removeUserRole)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/user/service_user_role\.go$', text: 'of func `(?:\(\*userService\)\.GrantRoleByName|\(\*userService\)\.AssignUserRoles|\(\*userService\)\.RemoveUserRole)` is high'} # ARC-013
       - {linters: [gocritic], path: '^internal/authn/service_forgot_password\.go$', text: '^captLocal: `(?:Client)'''} # ARC-019
       - {linters: [gocritic], path: '^internal/authn/service_login\.go$', text: '^captLocal: `(?:Client)'''} # ARC-019
       - {linters: [gocritic], path: '^internal/authn/service_magic_link\.go$', text: '^captLocal: `(?:Client)'''} # ARC-019
@@ -554,11 +554,11 @@ linters:
       - {linters: [gocyclo], path: '^internal/tenant/validation_setting\.go$', text: 'of func `(?:\(TenantSettingUpdateConfigRequestDTO\)\.ValidateRateLimitConfig)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/user/service_account\.go$', text: 'of func `(?:\(\*accountService\)\.ChangePassword|\(\*accountService\)\.VerifyBackupCode)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/user/service_account_deletion\.go$', text: 'of func `(?:\(\*accountService\)\.deleteAccount)` is high'} # ARC-013
-      - {linters: [gocyclo], path: '^internal/user/service_user\.go$', text: 'of func `(?:\(\*userService\)\.createUser|\(\*userService\)\.deleteUser|\(\*userService\)\.setUserStatus|\(\*userService\)\.updateUser)` is high'} # ARC-013
-      - {linters: [gocyclo], path: '^internal/user/service_user_credential\.go$', text: 'of func `(?:\(\*userService\)\.setUserPassword)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/user/service_user\.go$', text: 'of func `(?:\(\*userService\)\.Create|\(\*userService\)\.DeleteByUUID|\(\*userService\)\.SetStatus|\(\*userService\)\.Update)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/user/service_user_credential\.go$', text: 'of func `(?:\(\*userService\)\.SetPassword)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/user/service_user_identity\.go$', text: 'of func `(?:\(\*userService\)\.adminLinkIdentity)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/user/service_user_membership\.go$', text: 'of func `(?:\(\*userService\)\.EnsureUserInTenant)` is high'} # ARC-013
-      - {linters: [gocyclo], path: '^internal/user/service_user_role\.go$', text: 'of func `(?:\(\*userService\)\.GrantRoleByName|\(\*userService\)\.assignUserRoles|\(\*userService\)\.removeUserRole)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/user/service_user_role\.go$', text: 'of func `(?:\(\*userService\)\.GrantRoleByName|\(\*userService\)\.AssignUserRoles|\(\*userService\)\.RemoveUserRole)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^scripts/mutate/main\.go$', text: 'of func `(?:mutants)` is high'} # ARC-013
       - {linters: [revive], path: '^internal/app/adapters_authn_account_link\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:LinkIdentity)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/app/adapters_oauth_broker\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:ResolveBrokerUser)[\[(]'} # ARC-012
@@ -618,8 +618,7 @@ linters:
       - {linters: [revive], path: '^internal/user/service_account\.go$', text: '^file-length-limit'} # ARC-013
       - {linters: [revive], path: '^internal/user/service_profile\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:CreateOrUpdateProfile|CreateOrUpdateSpecificProfile|GetAll|applyProfileFields)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/user/service_user\.go$', text: '^file-length-limit'} # ARC-013
-      - {linters: [revive], path: '^internal/user/service_user\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:createUser|updateUser)[\[(]'} # ARC-012
-      - {linters: [revive], path: '^internal/user/service_user_audit\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create|Update)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/user/service_user\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create|Update)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/user/service_user_consent\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Grant|Record)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/webhook/deliver\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:attemptOnce|doDeliveryRequest)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/webhook/repository_delivery_history\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:UpdateAttempt)[\[(]'} # ARC-012

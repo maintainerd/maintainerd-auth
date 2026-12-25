@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
@@ -20,6 +21,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 // auditCtx is a request from user 42 in tenant 3.
@@ -574,4 +576,67 @@ func TestUserService_AdminUnlinkIdentity(t *testing.T) {
 		require.Error(t, svc.AdminUnlinkIdentity(auditCtx(), targetUUID, guardTenantID, identityUUID, 42, actorUUID))
 		assert.Empty(t, log.entries)
 	})
+}
+
+// ARC-002 row 10: a change to a user writes its audit row in the transaction
+// that makes the change, so neither can land without the other.
+func TestUserService_AuditRowIsInTheChangesTransaction(t *testing.T) {
+	ctx, target, actor, role := auditCtx(), uuid.New(), uuid.New(), uuid.New()
+	for action, call := range map[string]func(UserService) error{
+		"user.create": func(s UserService) error {
+			_, err := s.Create(ctx, "ann", nil, nil, adminSetPlaintext, shared.StatusActive, nil, uuid.NewString(), actor)
+			return err
+		},
+		"user.update": func(s UserService) error {
+			_, err := s.Update(ctx, target, 1, "ann", nil, nil, shared.StatusActive, nil, actor)
+			return err
+		},
+		"user.set_status": func(s UserService) error {
+			_, err := s.SetStatus(ctx, target, 1, shared.StatusActive, actor)
+			return err
+		},
+		"user.verify_email":          func(s UserService) error { _, err := s.VerifyEmail(ctx, target, 1, actor); return err },
+		"user.verify_phone":          func(s UserService) error { _, err := s.VerifyPhone(ctx, target, 1, actor); return err },
+		"user.set_password":          func(s UserService) error { return s.SetPassword(ctx, target, 1, adminSetPlaintext, false, actor) },
+		"user.force_password_change": func(s UserService) error { return s.ForcePasswordChange(ctx, target, 1, true, actor) },
+		"user.delete":                func(s UserService) error { _, err := s.DeleteByUUID(ctx, target, 1, actor); return err },
+		"user.assign_roles": func(s UserService) error {
+			_, err := s.AssignUserRoles(ctx, target, []uuid.UUID{role}, 1, actor)
+			return err
+		},
+		"user.remove_role": func(s UserService) error { _, err := s.RemoveUserRole(ctx, target, role, 1, actor); return err },
+	} {
+		t.Run(action, func(t *testing.T) {
+			ur, ui, urr, rr, tr, idp, cr := defaultMocks()
+			ur.findByUUIDFn = func(any, ...string) (*User, error) {
+				u := userWithAccess(1, 1)
+				u.Username = "ann"
+				return u, nil
+			}
+			ur.updateByIDFn = func(any, any) (*User, error) { return &User{}, nil }
+			tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
+			cr.findDefaultByTenantIDFn = func(int64) (*Client, error) { return &Client{ClientID: 1}, nil }
+			aRole := Role{RoleID: 5, RoleUUID: role, TenantID: 1, Status: shared.StatusActive}
+			rr.findByUUIDFn = func(any, ...string) (*Role, error) { return &aRole, nil }
+			rr.findPaginatedFn = func(RoleRepositoryGetFilter) (*PaginationResult[Role], error) {
+				return &PaginationResult[Role]{Data: []Role{aRole}}, nil
+			}
+			db, mock := newMockGormDB(t)
+			mock.MatchExpectationsInOrder(false)
+			mock.ExpectBegin()
+			mock.ExpectQuery("tenant_members").WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "is_system"}))
+			mock.ExpectExec("DELETE FROM user_identities").WillReturnResult(sqlmock.NewResult(0, 1))
+			expectCredentialRevocation(mock)
+			mock.ExpectCommit()
+			rec, log := testAudit(t)
+			log.db = db
+			svc := mustUserService(UserServiceDeps{DB: db, UserRepo: ur, UserIdentityRepo: ui, UserRoleRepo: urr, RoleRepo: rr, Tenants: tr, Providers: idp, ClientRepo: cr,
+				CacheInvalidator: cache.NopInvalidator{}, PasswordHistoryRepo: &stubPasswordHistoryRepo{}, Audit: rec})
+
+			require.NoError(t, call(svc))
+			require.Len(t, log.entries, 1)
+			assert.Equal(t, action, log.entries[0].Action)
+			assert.Equal(t, []bool{true}, log.inTx)
+		})
+	}
 }

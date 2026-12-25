@@ -1078,7 +1078,9 @@ func TestUserService_VerifyEmail(t *testing.T) {
 			return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1, Tenant: &Tenant{TenantID: 1}}}}, nil
 		}
 		ur.updateByUUIDFn = func(_, _ any) (*User, error) { return nil, errors.New("upd err") }
-		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
+		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
 		_, err := svc.VerifyEmail(context.Background(), uid, 1, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "upd err")
@@ -1097,7 +1099,9 @@ func TestUserService_VerifyEmail(t *testing.T) {
 			}
 			return nil, errors.New("fetch err")
 		}
-		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
+		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
 		_, err := svc.VerifyEmail(context.Background(), uid, 1, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "fetch err")
@@ -1116,7 +1120,9 @@ func TestUserService_VerifyEmail(t *testing.T) {
 			}
 			return &User{UserUUID: uid, IsEmailVerified: true}, nil
 		}
-		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
+		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
 		res, err := svc.VerifyEmail(context.Background(), uid, 1, actorUUID)
 		require.NoError(t, err)
 		assert.NotNil(t, res)
@@ -1161,7 +1167,9 @@ func TestUserService_VerifyPhone(t *testing.T) {
 			return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1, Tenant: &Tenant{TenantID: 1}}}}, nil
 		}
 		ur.updateByUUIDFn = func(_, _ any) (*User, error) { return nil, errors.New("upd err") }
-		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
+		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
 		_, err := svc.VerifyPhone(context.Background(), uid, 1, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "upd err")
@@ -1180,7 +1188,9 @@ func TestUserService_VerifyPhone(t *testing.T) {
 			}
 			return nil, errors.New("fetch err")
 		}
-		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
+		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
 		_, err := svc.VerifyPhone(context.Background(), uid, 1, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "fetch err")
@@ -1199,7 +1209,9 @@ func TestUserService_VerifyPhone(t *testing.T) {
 			}
 			return &User{UserUUID: uid}, nil
 		}
-		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
+		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
 		res, err := svc.VerifyPhone(context.Background(), uid, 1, actorUUID)
 		require.NoError(t, err)
 		assert.NotNil(t, res)

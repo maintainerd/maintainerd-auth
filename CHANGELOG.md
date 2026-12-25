@@ -42,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - `GET /openapi.json` answered 500 because the spec had duplicate keys.
+- `PUT /users/{id}/force-password-change` answered 404 for every user, so the console action did
+  nothing.
 
 ### Deprecated
 - **`ServiceService.GetMyPolicyBundle` (IAM-031).** Use

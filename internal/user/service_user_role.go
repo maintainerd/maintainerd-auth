@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"fmt"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
@@ -52,7 +53,7 @@ func (s *userService) assertCanGrantRoles(ctx context.Context, repo UserReposito
 	return nil
 }
 
-func (s *userService) assignUserRoles(ctx context.Context, userUUID uuid.UUID, roleUUIDs []uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
+func (s *userService) AssignUserRoles(ctx context.Context, userUUID uuid.UUID, roleUUIDs []uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "user.assignRoles")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -136,6 +137,7 @@ func (s *userService) assignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 				return emitErr
 			}
 		}
+		s.recordUser(txCtx, tenantID, "user.assign_roles", userUUID, auditlog.Change{After: map[string]any{"role_ids": roleUUIDs}})
 		return nil
 	})
 
@@ -166,7 +168,7 @@ func (s *userService) assignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 	return toUserServiceDataResult(userWithRoles), nil
 }
 
-func (s *userService) removeUserRole(ctx context.Context, userUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, actorUUID uuid.UUID) (*UserServiceDataResult, error) {
+func (s *userService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, actorUUID uuid.UUID) (*UserServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "user.removeRole")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -245,6 +247,7 @@ func (s *userService) removeUserRole(ctx context.Context, userUUID uuid.UUID, ro
 				return emitErr
 			}
 		}
+		s.recordUser(txCtx, tenantID, "user.remove_role", userUUID, auditlog.Change{After: map[string]any{"role_id": roleUUID.String()}})
 		return nil
 	})
 

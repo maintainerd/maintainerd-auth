@@ -134,11 +134,14 @@ describe("ServiceAddOrUpdateForm", () => {
     expect(screen.getByLabelText(/^service name/i)).toHaveValue("")
   })
 
-  it("sanitizes the service name as a slug while typing", async () => {
+  // UIX-223: nothing typed disappears; what the name cannot hold is reported.
+  it("lower-cases the service name and reports a character it cannot hold", async () => {
     renderWithProviders(<ServiceAddOrUpdateForm />)
     const nameInput = screen.getByLabelText(/^service name/i)
     await u().type(nameInput, "Billing_Service!")
-    expect(nameInput).toHaveValue("billingservice")
+    expect(nameInput).toHaveValue("billing_service!")
+    await u().tab()
+    expect(await screen.findByText("Service name must contain only lowercase letters, numbers, and hyphens")).toBeInTheDocument()
   })
 
   it("shows validation errors for blank required fields on create", async () => {

@@ -26,7 +26,6 @@ import {
 import { FormSlugField } from "@/components/inputs"
 import { ConfirmationDialog } from "@/components/dialog"
 import { createTenantSchema, type CreateTenantFormData } from "@/lib/validations"
-import { sanitizeName } from "@/lib/validations/regex"
 import { useTenantById, useCreateTenant, useUpdateTenant } from "@/hooks/useTenants"
 import { useToast } from "@/hooks/useToast"
 import { useControlledMode } from "@/hooks/useSetup"
@@ -275,7 +274,6 @@ export default function TenantAddOrUpdateForm() {
                     : controlled
                       ? t("tenants.form.fields.nameControlledHint")
                       : t("tenants.form.fields.nameHint")}
-                  sanitize={sanitizeName}
                   disabled={existingTenant?.is_system || controlled || isLoading}
                   error={errors.name?.message}
                   required

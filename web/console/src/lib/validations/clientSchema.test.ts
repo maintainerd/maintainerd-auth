@@ -100,6 +100,7 @@ describe("clientSchema basics", () => {
     ["name", "a".repeat(51), "a".repeat(50), /not exceed 50/i],
     ["name", "", "abc", /name is required/i],
     ["displayName", "", "My Client App", /display name is required/i],
+    ["displayName", "        ", "  My Client App  ", /display name is required/i], // TEN-028
     ["displayName", "Short", "Long enough", /at least 8/i],
     ["displayName", "a".repeat(201), "a".repeat(200), /not exceed 200/i],
     ["domain", "ab", "", /at least 3/i],

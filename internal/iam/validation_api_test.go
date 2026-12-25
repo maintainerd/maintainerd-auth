@@ -42,6 +42,12 @@ func TestAPICreateRequestDto_Validate(t *testing.T) {
 		require.Error(t, d.Validate())
 	})
 
+	t.Run("blank display name (TEN-028)", func(t *testing.T) {
+		d := validAPICreate()
+		d.DisplayName = "    "
+		require.Error(t, d.Validate())
+	})
+
 	t.Run("description too short is now valid", func(t *testing.T) {
 		d := validAPICreate()
 		d.Description = "short"

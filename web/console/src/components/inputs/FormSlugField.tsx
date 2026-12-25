@@ -1,28 +1,28 @@
 import { forwardRef, useCallback } from "react"
 import { FormInputField, type FormInputFieldProps } from "@/components/form"
-import { sanitizeSlug } from "@/lib/validations/regex"
 
 export type FormSlugFieldProps = Omit<FormInputFieldProps, 'type'> & {
-  /**
-   * Live input normalizer. Defaults to `sanitizeSlug` (allows the `:` used in
-   * namespaced role names). Pass a stricter one (e.g. `sanitizeName`) for slugs
-   * that must not contain colons, so the field can't produce a value the
-   * validation would reject.
-   */
-  sanitize?: (raw: string) => string
+  /** Rewrites the value as it is typed. The default lower-cases it. */
+  normalize?: (raw: string) => string
 }
 
+const lowerCase = (raw: string) => raw.toLowerCase()
+
+/**
+ * A lowercase name. It never removes a character: one the name cannot hold stays
+ * in the field, and the schema's pattern message says so (UIX-223).
+ */
 export const FormSlugField = forwardRef<HTMLInputElement, FormSlugFieldProps>(
-  ({ onChange, sanitize = sanitizeSlug, ...props }, ref) => {
+  ({ onChange, normalize = lowerCase, ...props }, ref) => {
     const handleChange = useCallback(
       (e: React.ChangeEvent<HTMLInputElement>) => {
-        const sanitized = sanitize(e.target.value)
-        if (sanitized !== e.target.value) {
-          e.target.value = sanitized
+        const normalized = normalize(e.target.value)
+        if (normalized !== e.target.value) {
+          e.target.value = normalized
         }
         onChange?.(e)
       },
-      [onChange, sanitize]
+      [onChange, normalize]
     )
 
     return (

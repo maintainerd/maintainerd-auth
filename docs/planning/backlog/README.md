@@ -165,7 +165,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 8 | 15 | 13 | 38 | 37/38 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 15 | 5 | 29 | 29/29 | 1 |
-| [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 29/30 | 0 |
+| [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 12 | 20 | 11 | 44 | 43/44 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 19 | 14 | 40 | 40/40 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 25 | 20 | 50 | 48/50 | 2 |
@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 23/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 10 | 84 | 64 | 158 | 156/158 | 0 |
-| **Total** | **16** | **95** | **266** | **175** | **552** | **501/552** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 10 | 84 | 64 | 158 | 157/158 | 0 |
+| **Total** | **16** | **95** | **266** | **175** | **552** | **503/552** | **27** |
 
 ### All tickets (most severe first)
 
@@ -537,7 +537,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-220](14-frontend/UIX-220-user-role-rows-nest-a-button-inside-a-button.md) | 14-frontend | 🟡 Medium | Bug | Each row of the user's Roles tab is a role=button that contains another button | Confirmed |
 | ✅ Done | [UIX-221](14-frontend/UIX-221-keyboard-select-drops-focus-to-body.md) | 14-frontend | 🟡 Medium | Bug | Choosing an option in the user form's Status select with the keyboard drops focus to the page body | Confirmed |
 | ✅ Done | [UIX-222](14-frontend/UIX-222-optional-phone-cannot-be-removed.md) | 14-frontend | 🟡 Medium | Bug | An optional phone cannot be removed: the emptied phone field still holds the dial code and fails validation | Confirmed |
-| 🟨 Partial | [UIX-223](14-frontend/UIX-223-slug-inputs-drop-capital-letters.md) | 14-frontend | 🟡 Medium | Bug | Name inputs delete capital letters instead of lower-casing them ("read:Users" becomes "read:sers") | Confirmed |
+| ✅ Done | [UIX-223](14-frontend/UIX-223-slug-inputs-drop-capital-letters.md) | 14-frontend | 🟡 Medium | Bug | Name inputs delete capital letters instead of lower-casing them ("read:Users" becomes "read:sers") | Confirmed |
 | ✅ Done | [UIX-224](14-frontend/UIX-224-duplicate-name-409-is-a-toast-only.md) | 14-frontend | 🟡 Medium | Bug | A duplicate role or client name is answered 409 but shown only as a toast: the Name field carries no error | Confirmed |
 | ✅ Done | [UIX-225](14-frontend/UIX-225-assign-dialogs-list-only-the-first-100-rows.md) | 14-frontend | 🟡 Medium | Bug | The assign dialogs load the first 100 rows and filter them in the browser, so the 101st user, role or permission can never be picked | Confirmed |
 | ✅ Done | [UIX-227](14-frontend/UIX-227-api-picker-combobox-has-no-accessible-name.md) | 14-frontend | 🟡 Medium | Bug | The "Select API" combobox button in the add-permission dialogs has no accessible name | Confirmed |
@@ -690,7 +690,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [TEN-025](04-tenancy-clients-setup/TEN-025-public-tenant-endpoints-disclose-lifecycle-status.md) | 04-tenancy-clients-setup | ⚪ Low | Best practice | Unauthenticated tenant lookups return each tenant's lifecycle status, which the tenant-status gate deliberately keeps from anonymous callers | Confirmed |
 | ✅ Done | [TEN-026](04-tenancy-clients-setup/TEN-026-setup-redirect-check-uses-string-prefix-for-loopback.md) | 04-tenancy-clients-setup | ⚪ Low | Security | Setup's redirect URI check treats any string starting with `http://localhost` as loopback | Confirmed |
 | ✅ Done | [TEN-027](04-tenancy-clients-setup/TEN-027-client-name-rules-are-not-enforced-by-the-server.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | The API accepts client names with capitals, spaces and symbols and treats "QA-X" and "qa-x" as two clients | Confirmed |
-| 🟨 Partial | [TEN-028](04-tenancy-clients-setup/TEN-028-client-display-name-accepts-only-spaces.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | A client display name of eight spaces passes the console and the server: the client is saved with a blank name | Confirmed |
+| ✅ Done | [TEN-028](04-tenancy-clients-setup/TEN-028-client-display-name-accepts-only-spaces.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | A client display name of eight spaces passes the console and the server: the client is saved with a blank name | Confirmed |
 | ✅ Done | [TEN-029](04-tenancy-clients-setup/TEN-029-tenant-display-name-over-255-answers-500.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | A tenant display name over 255 characters is answered 500: the request has no length rule and the column is varchar(255) | Confirmed |
 | ✅ Done | [TOK-017](01-tok-cross-domain/TOK-017-cors-requires-separate-origin-registration-and-spans-control-plane.md) | 01-tok-cross-domain | ⚪ Low | Design change | CORS requires a separately registered cors_origin_uri (never derived from redirect URIs), and the same allow-list is applied to the control plane | Confirmed |
 | ✅ Done | [TOK-018](01-tok-cross-domain/TOK-018-401s-echo-internal-errors-and-omit-www-authenticate.md) | 01-tok-cross-domain | ⚪ Low | Best practice | 401 responses echo internal validation errors (including Redis/DB error text) and omit `WWW-Authenticate` | Confirmed |

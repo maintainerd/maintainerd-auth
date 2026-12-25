@@ -41,6 +41,12 @@ func TestServiceCreateOrUpdateRequestDto_Validate(t *testing.T) {
 		require.Error(t, d.Validate())
 	})
 
+	t.Run("blank display name (TEN-028)", func(t *testing.T) {
+		d := validServiceCreate()
+		d.DisplayName = "    "
+		require.Error(t, d.Validate())
+	})
+
 	t.Run("display_name too short", func(t *testing.T) {
 		d := validServiceCreate()
 		d.DisplayName = "ab"

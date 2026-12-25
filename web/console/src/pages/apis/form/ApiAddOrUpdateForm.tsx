@@ -28,7 +28,6 @@ import {
 import { FormSlugField, FormSearchableSelectField, type SearchableSelectOption } from "@/components/inputs"
 import { ConfirmationDialog } from "@/components/dialog"
 import { apiSchema, type ApiFormData } from "@/lib/validations"
-import { sanitizeName } from "@/lib/validations/regex"
 import { useApi, useCreateApi, useUpdateApi } from "@/hooks/useApis"
 import { useServices } from "@/hooks/useServices"
 import { useToast } from "@/hooks/useToast"
@@ -285,7 +284,6 @@ export default function ApiAddOrUpdateForm() {
                   label={t("apis.form.nameLabel")}
                   placeholder={t("apis.form.namePlaceholder")}
                   description={t("apis.form.nameDescription")}
-                  sanitize={sanitizeName}
                   disabled={existingApi?.is_system || isLoading}
                   error={errors.name?.message}
                   required

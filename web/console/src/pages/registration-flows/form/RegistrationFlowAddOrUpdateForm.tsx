@@ -29,7 +29,7 @@ import {
 } from "@/components/form"
 import { FormSlugField, FormSwitchSubContainer, FormSearchableSelectField, FormCheckboxSubContainer } from "@/components/inputs"
 import { registrationFlowSchema, type RegistrationFlowFormData } from "@/lib/validations"
-import { sanitizeFlowName } from "@/lib/validations/regex"
+import { flowNameCase } from "@/lib/validations/regex"
 import {
   useRegistrationFlow,
   useCreateRegistrationFlow,
@@ -313,7 +313,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
                   label={t("registrationFlows.form.fields.name")}
                   placeholder={t("registrationFlows.form.fields.namePlaceholder")}
                   description={t("registrationFlows.form.fields.nameHint")}
-                  sanitize={sanitizeFlowName}
+                  normalize={flowNameCase}
                   disabled={isLoading || existingFlow?.is_system}
                   error={errors.name?.message}
                   required

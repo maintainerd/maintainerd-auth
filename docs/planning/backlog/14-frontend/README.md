@@ -62,7 +62,7 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-220](UIX-220-user-role-rows-nest-a-button-inside-a-button.md) | 🟡 Medium | Bug | Each row of the user's Roles tab is a role=button that contains another button | Confirmed |
 | ✅ Done | [UIX-221](UIX-221-keyboard-select-drops-focus-to-body.md) | 🟡 Medium | Bug | Choosing an option in the user form's Status select with the keyboard drops focus to the page body | Confirmed |
 | ✅ Done | [UIX-222](UIX-222-optional-phone-cannot-be-removed.md) | 🟡 Medium | Bug | An optional phone cannot be removed: the emptied phone field still holds the dial code and fails validation | Confirmed |
-| 🟨 Partial | [UIX-223](UIX-223-slug-inputs-drop-capital-letters.md) | 🟡 Medium | Bug | Name inputs delete capital letters instead of lower-casing them ("read:Users" becomes "read:sers") | Confirmed |
+| ✅ Done | [UIX-223](UIX-223-slug-inputs-drop-capital-letters.md) | 🟡 Medium | Bug | Name inputs delete capital letters instead of lower-casing them ("read:Users" becomes "read:sers") | Confirmed |
 | ✅ Done | [UIX-224](UIX-224-duplicate-name-409-is-a-toast-only.md) | 🟡 Medium | Bug | A duplicate role or client name is answered 409 but shown only as a toast: the Name field carries no error | Confirmed |
 | ✅ Done | [UIX-225](UIX-225-assign-dialogs-list-only-the-first-100-rows.md) | 🟡 Medium | Bug | The assign dialogs load the first 100 rows and filter them in the browser, so the 101st user, role or permission can never be picked | Confirmed |
 | ✅ Done | [UIX-227](UIX-227-api-picker-combobox-has-no-accessible-name.md) | 🟡 Medium | Bug | The "Select API" combobox button in the add-permission dialogs has no accessible name | Confirmed |

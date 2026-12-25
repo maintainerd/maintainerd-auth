@@ -78,19 +78,21 @@ test.describe('create registration flow', () => {
     await expect(form.client).toHaveAttribute('aria-invalid', 'true')
   })
 
-  test('C-REG-04 the name field turns what is typed into a slug: spaces become hyphens, capitals are lower-cased, other characters drop', async ({ page }) => {
+  test('C-REG-04 the name field turns what is typed into a slug: spaces become hyphens, capitals are lower-cased, other characters are kept and reported', async ({ page }) => {
     const form = new FlowForm(page)
     await form.openCreate()
     const cases: [string, string][] = [
       ['Partner Signup', 'partner-signup'],
       ['a_b-c', 'a_b-c'],
-      ['read:users', 'readusers'],
-      ['has!symbol', 'hassymbol'],
+      ['read:users', 'read:users'],
+      ['has!symbol', 'has!symbol'],
     ]
     for (const [typed, kept] of cases) {
       await form.name.fill('')
       await form.name.pressSequentially(typed)
       await expect(form.name, typed).toHaveValue(kept)
+      await form.name.blur()
+      await expect(form.error('Name'), typed).toHaveCount(/[:!]/.test(kept) ? 1 : 0)
     }
   })
 

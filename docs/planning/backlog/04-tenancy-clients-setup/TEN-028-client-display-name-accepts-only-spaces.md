@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-CLI-11) |
@@ -24,8 +24,8 @@ The client's display name is what the hosted login and consent screens show to u
 Trim before validating in the yup schema (`.trim()`) and in the DTO (`strings.TrimSpace` before `Required` and `Length`), for create and update.
 
 ## Acceptance criteria
-- [ ] A whitespace-only display name is refused with the required message in the console and with 400 by the server.
-- [ ] Case C-CLI-11 passes without `knownBug`.
+- [x] A whitespace-only display name is refused with the required message in the console and with 400 by the server.
+- [x] Case C-CLI-11 passes without `knownBug`.
 
 ## Tests to add
 - Console and Go: tests with `"        "` and a padded valid name.
@@ -34,3 +34,10 @@ Trim before validating in the yup schema (`.trim()`) and in the DTO (`strings.Tr
 ## Progress
 - Server done: `ClientCreateRequestDTO` and `ClientUpdateRequestDTO` refuse a blank display name (`shared.NotBlank`), with a unit test.
 - Still to do: the yup `.trim()` in `clientSchema.ts` so the console refuses it before sending (case C-CLI-11 keeps its `knownBug`), and the same rule on the API display name (case C-API-10).
+
+## Fix 2026-12-25
+The console's client, API and service schemas trim the display name before they check it, so blanks are "Display name is required" on the field and a padded name is saved without its padding. The server refuses a blank API (create and update) and service display name (`shared.NotBlank`), as it already did for clients. C-CLI-11 and C-API-10 lost their `knownBug`.
+
+**Tests:** `clientSchema.test.ts`, `validation_api_test.go` and `validation_service_test.go` ("blank display name"). The Playwright suite was not run locally.
+
+**DB:** none

@@ -167,6 +167,8 @@ export const clientSchema = yup.object({
     ),
   displayName: yup
     .string()
+    // Trim first: a display name of blanks is empty (TEN-028).
+    .trim()
     .required(lazyT('validation.client.displayNameRequired'))
     // Mirrors validation_client.go Length(8, 200).
     .test(minChars(8, lazyT('validation.client.displayNameMin', { min: 8 })))

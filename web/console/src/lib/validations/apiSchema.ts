@@ -44,15 +44,15 @@ export const apiSchema = yup.object({
     .required(lazyT('validation.api.nameRequired'))
     .test(minChars(API_LIMITS.nameMin, lazyT('validation.api.nameMin', { min: API_LIMITS.nameMin })))
     .test(maxChars(API_LIMITS.nameMax, lazyT('validation.api.nameMax', { max: API_LIMITS.nameMax })))
-    // Client-only rule with no server counterpart: the field is a FormSlugField
-    // that sanitizes keystrokes and pastes down to this alphabet, so the pattern
-    // can only ever fire on a value the input itself would not have produced.
+    // Client-only rule with no server counterpart.
     .matches(
       /^[a-z0-9-]+$/,
       lazyT('validation.api.namePattern')
     ),
   displayName: yup
     .string()
+    // Trim first: a display name of blanks is empty (TEN-028).
+    .trim()
     .required(lazyT('validation.api.displayNameRequired'))
     .test(minChars(API_LIMITS.displayNameMin, lazyT('validation.api.displayNameMin', { min: API_LIMITS.displayNameMin })))
     .test(maxChars(API_LIMITS.displayNameMax, lazyT('validation.api.displayNameMax', { max: API_LIMITS.displayNameMax }))),

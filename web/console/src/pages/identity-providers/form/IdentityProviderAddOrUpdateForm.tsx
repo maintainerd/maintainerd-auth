@@ -29,7 +29,6 @@ import {
   FormErrorSummary,
 } from "@/components/form"
 import { FormSlugField, FormSwitchSubContainer, FormUrlField } from "@/components/inputs"
-import { sanitizeName } from "@/lib/validations/regex"
 import { ConfirmationDialog } from "@/components/dialog"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import {
@@ -416,7 +415,6 @@ export default function IdentityProviderAddOrUpdateForm() {
                 label={t("identityProviders.form.fields.name")}
                 placeholder={t("identityProviders.form.fields.namePlaceholder")}
                 description={t("identityProviders.form.fields.nameHint")}
-                sanitize={sanitizeName}
                 disabled={fieldsDisabled}
                 error={errors.name?.message}
                 required

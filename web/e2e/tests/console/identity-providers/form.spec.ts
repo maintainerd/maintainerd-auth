@@ -181,18 +181,20 @@ test.describe('create identity provider', () => {
     await expectNoWrite(page, CREATE, () => form.create.click(), () => expect(form.errorOf(form.textbox(/^Token Endpoint/))).toBeVisible())
   })
 
-  test('C-IDP-07 the name field keeps what a provider name can be: capitals are lower-cased, spaces and symbols dropped', async ({ page }) => {
+  test('C-IDP-07 the name field lower-cases what is typed; spaces and symbols are kept and reported', async ({ page }) => {
     const form = new IdpForm(page)
     await form.openCreate()
     const cases: [string, string][] = [
-      ['Corporate Auth0', 'corporateauth0'],
+      ['Corporate Auth0', 'corporate auth0'],
       ['aws-cognito', 'aws-cognito'],
-      ['has_underscore!', 'hasunderscore'],
+      ['has_underscore!', 'has_underscore!'],
     ]
     for (const [typed, kept] of cases) {
       await form.name.fill('')
       await form.name.pressSequentially(typed)
       await expect(form.name, typed).toHaveValue(kept)
+      await form.name.blur()
+      await expect(form.errorOf(form.name), typed).toHaveCount(kept === 'aws-cognito' ? 0 : 1)
     }
   })
 

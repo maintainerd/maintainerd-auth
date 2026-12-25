@@ -47,15 +47,33 @@ describe('OAuthDevicePage', () => {
     await waitFor(() => expect(approveDeviceMock).toHaveBeenCalledWith('ABCD-EFGH'))
   })
 
-  it('an unknown code is an inline error and never offers Approve', async () => {
+  it('an unknown, expired or malformed code shows the page\'s own copy, never the server\'s protocol phrase (UIX-319)', async () => {
     const user = userEvent.setup()
-    lookupDeviceMock.mockRejectedValue(new Error('invalid or expired user_code'))
+    renderWithProviders(<OAuthDevicePage />, { route: '/device', path: '/device' })
+    const copy = 'This code is not valid or has expired. Check the code on your device.'
+
+    for (const [status, message, code] of [
+      [400, 'invalid or expired user_code', 'ZZZZ-ZZZZ'],
+      [400, 'Validation failed', 'A'],
+      [404, 'not found', 'QQQQ-QQQQ'],
+    ] as const) {
+      lookupDeviceMock.mockRejectedValueOnce(Object.assign(new Error(message), { status }))
+      await user.clear(screen.getByLabelText('User code'))
+      await user.type(screen.getByLabelText('User code'), `${code}{Enter}`)
+      expect(await screen.findByRole('alert')).toHaveTextContent(copy)
+      expect(screen.queryByText(message)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+    }
+  })
+
+  it('keeps the server\'s own message for a throttle or an outage', async () => {
+    const user = userEvent.setup()
+    lookupDeviceMock.mockRejectedValue(Object.assign(new Error('Too many attempts. Try again in 30 seconds.'), { status: 429 }))
     renderWithProviders(<OAuthDevicePage />, { route: '/device', path: '/device' })
 
     await user.type(screen.getByLabelText('User code'), 'ZZZZ-ZZZZ{Enter}')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('invalid or expired user_code')
-    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts. Try again in 30 seconds.')
   })
 })
 

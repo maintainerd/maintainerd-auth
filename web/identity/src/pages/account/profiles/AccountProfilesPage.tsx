@@ -149,7 +149,7 @@ export default function AccountProfilesPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="truncate text-lg font-semibold tracking-tight">{profileName(defaultProfile)}</h2>
                     {defaultProfile.is_default && (
-                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                      <span className="rounded-full bg-info-subtle px-2 py-0.5 text-xs font-medium text-info-text">
                         {t('account.profiles.defaultBadge')}
                       </span>
                     )}
@@ -237,7 +237,7 @@ export default function AccountProfilesPage() {
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                           <p className="truncate text-sm font-medium">{profileName(profile)}</p>
                           {profile.is_default && (
-                            <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
+                            <span className="rounded-full bg-info-subtle px-1.5 py-0.5 text-xs font-medium text-info-text">
                               {t('account.profiles.defaultBadge')}
                             </span>
                           )}

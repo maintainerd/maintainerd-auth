@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { screen } from "@testing-library/react"
+import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { renderWithProviders } from "@/test/utils"
+import { seriousA11yViolations } from "@maintainerd/auth-platform/test/axe"
 import { ServiceApisTab } from "./ServiceApisTab"
 import type { Api } from "@/services/api/api/types"
 
@@ -87,10 +88,12 @@ describe("ServiceApisTab", () => {
   it("navigates to the API when the row body is clicked", async () => {
     const u = user()
     useServiceApisMock.mockReturnValue({ data: response([makeApi()]), isLoading: false, isError: false })
-    renderWithProviders(<ServiceApisTab serviceId="s1" />)
-    await u.click(screen.getByText("Billing API"))
-    expect(navigateMock).toHaveBeenCalledWith("/apis/a1", expect.objectContaining({
-      state: expect.objectContaining({ from: "/services/s1" }),
+    const { router, container } = renderWithProviders(<ServiceApisTab serviceId="s1" />)
+    expect(await seriousA11yViolations(container)).toEqual([])
+    await u.click(screen.getByRole("link", { name: "Billing API" }))
+    await waitFor(() => expect(router.state.location).toMatchObject({
+      pathname: "/apis/a1",
+      state: { from: "/services/s1" },
     }))
   })
 

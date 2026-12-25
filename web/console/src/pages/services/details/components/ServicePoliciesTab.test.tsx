@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { renderWithProviders } from "@/test/utils"
+import { seriousA11yViolations } from "@maintainerd/auth-platform/test/axe"
 import { ServicePoliciesTab } from "./ServicePoliciesTab"
 import type { Policy } from "@/services/api/policies/types"
 
@@ -92,13 +93,16 @@ describe("ServicePoliciesTab", () => {
   it("renders a policy row and navigates on row click", async () => {
     const u = user()
     useServicePoliciesMock.mockReturnValue({ data: response([makePolicy()], 5), isLoading: false, isError: false })
-    renderWithProviders(<ServicePoliciesTab serviceId="s1" />)
+    const { router, container } = renderWithProviders(<ServicePoliciesTab serviceId="s1" />)
     expect(screen.getByText("Read only access")).toBeInTheDocument()
     expect(screen.getByText("Rows per page")).toBeInTheDocument()
 
-    await u.click(screen.getByText("read-only"))
-    expect(navigateMock).toHaveBeenCalledWith("/policies/p1", expect.objectContaining({
-      state: expect.objectContaining({ from: "/services/s1" }),
+    expect(await seriousA11yViolations(container)).toEqual([])
+
+    await u.click(screen.getByRole("link", { name: "read-only" }))
+    await waitFor(() => expect(router.state.location).toMatchObject({
+      pathname: "/policies/p1",
+      state: { from: "/services/s1" },
     }))
   })
 
@@ -143,5 +147,17 @@ describe("ServicePoliciesTab", () => {
     await u.click(within(dialog).getByRole("button", { name: "Remove" }))
 
     await waitFor(() => expect(showErrorMock).toHaveBeenCalledWith(err))
+  })
+
+  it("offers Add Policy and Remove only to a caller who holds them (UIX-321)", async () => {
+    useServicePoliciesMock.mockReturnValue({ data: response([makePolicy()]), isLoading: false, isError: false })
+    const { unmount } = renderWithProviders(<ServicePoliciesTab serviceId="s1" />, { session: { permissions: ["service:read", "policy:read"] } })
+    expect(screen.queryByRole("button", { name: "Add Policy" })).not.toBeInTheDocument()
+    await user().click(getMenuButton())
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["View Details"])
+    unmount()
+
+    renderWithProviders(<ServicePoliciesTab serviceId="s1" />, { session: { permissions: ["service:policy:assign"] } })
+    expect(screen.getByRole("button", { name: "Add Policy" })).toBeInTheDocument()
   })
 })

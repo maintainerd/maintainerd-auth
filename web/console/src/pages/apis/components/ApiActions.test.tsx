@@ -150,4 +150,23 @@ describe("ApiActions", () => {
     expect(screen.queryByText("Deactivate API")).not.toBeInTheDocument()
     expect(screen.queryByText("Delete API")).not.toBeInTheDocument()
   })
+
+  it("offers View Details only to a api:read admin (UIX-321)", async () => {
+    renderWithProviders(<ApiActions api={makeApi()} />, { session: { permissions: ["api:read"] } })
+    await u().click(screen.getByRole("button", { name: /open menu/i }))
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["View Details"])
+  })
+
+  it("offers Edit and status with api:update, and Delete with api:delete, each without the other (UIX-321)", async () => {
+    const { unmount } = renderWithProviders(<ApiActions api={makeApi()} />, { session: { permissions: ["api:update"] } })
+    await u().click(screen.getByRole("button", { name: /open menu/i }))
+    expect(await screen.findByText("Edit API")).toBeInTheDocument()
+    expect(screen.getByText("Deactivate API")).toBeInTheDocument()
+    expect(screen.queryByText("Delete API")).not.toBeInTheDocument()
+    unmount()
+
+    renderWithProviders(<ApiActions api={makeApi()} />, { session: { permissions: ["api:delete"] } })
+    await u().click(screen.getByRole("button", { name: /open menu/i }))
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["View Details", "Delete API"])
+  })
 })

@@ -57,6 +57,21 @@ const ROLE_CLIENT_ACTIONS: readonly string[] = [
 ]
 
 /**
+ * Service, API, policy and permission writes with no route of their own (menus, header
+ * and tab buttons check them with useCan, UIX-321).
+ */
+const RESOURCE_ACTIONS: readonly string[] = [
+  "service:delete",
+  "service:policy:assign",
+  "service:policy:remove",
+  "api:delete",
+  "policy:delete",
+  "permission:create",
+  "permission:update",
+  "permission:delete",
+]
+
+/**
  * Delete and activate actions with no route of their own (menus check them with
  * useCan, UIX-281, UIX-290, UIX-298).
  */
@@ -113,7 +128,7 @@ const TENANT_ACTIONS: readonly string[] = ["tenant:update", "tenant:delete", "te
 
 /** Every permission the table checks (tests grant these to a full admin). */
 export const ACCESS_PERMISSIONS: readonly string[] = [
-  ...new Set([...RULES.flatMap(([, rule]) => rule.any ?? []), ...USER_DELETE, ...ROLE_CLIENT_ACTIONS, ...DELETE_ACTIONS, ...TENANT_ACTIONS]),
+  ...new Set([...RULES.flatMap(([, rule]) => rule.any ?? []), ...USER_DELETE, ...ROLE_CLIENT_ACTIONS, ...RESOURCE_ACTIONS, ...DELETE_ACTIONS, ...TENANT_ACTIONS]),
 ]
 
 export function accessRuleFor(pathname: string): AccessRule | undefined {

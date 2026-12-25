@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { HEADER_KBD, openDetails, openListingFor, policyName, seedPolicy, seedService, type PolicyDoc } from './policies'
 
@@ -170,7 +170,6 @@ test.describe('policies listing', () => {
   })
 
   test('C-POL-91 axe scan: the Services tab rows hold no interactive control inside another', async ({ page, operator }) => {
-    knownBug('UIX-234', 'the Services tab row is a role=button that contains the row-menu button')
     const [policy, service] = [await seedPolicy(operator), await seedService(operator)]
     await operator.api('POST', `/api/v1/services/${service.id}/policies/${policy.id}`, {})
     await openDetails(page, policy, 'services')

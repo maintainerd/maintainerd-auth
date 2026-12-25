@@ -132,4 +132,24 @@ describe("ServiceHeader", () => {
     expect(screen.queryByRole("button", { name: /edit/i })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /open actions/i })).not.toBeInTheDocument()
   })
+
+  it("offers no write to a service:read admin (UIX-321)", () => {
+    renderWithProviders(<ServiceHeader service={makeService()} serviceId="s1" />, { session: { permissions: ["service:read"] } })
+    expect(screen.queryByRole("button", { name: /edit/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /open actions/i })).not.toBeInTheDocument()
+  })
+
+  it("offers only what service:update or service:delete allows (UIX-321)", async () => {
+    const { unmount } = renderWithProviders(<ServiceHeader service={makeService()} serviceId="s1" />, { session: { permissions: ["service:update"] } })
+    expect(screen.getByRole("button", { name: /edit/i })).toBeInTheDocument()
+    await u().click(screen.getByRole("button", { name: /open actions/i }))
+    expect(await screen.findByText("Deactivate Service")).toBeInTheDocument()
+    expect(screen.queryByText("Delete Service")).not.toBeInTheDocument()
+    unmount()
+
+    renderWithProviders(<ServiceHeader service={makeService()} serviceId="s1" />, { session: { permissions: ["service:delete"] } })
+    expect(screen.queryByRole("button", { name: /edit/i })).not.toBeInTheDocument()
+    await u().click(screen.getByRole("button", { name: /open actions/i }))
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["Delete Service"])
+  })
 })

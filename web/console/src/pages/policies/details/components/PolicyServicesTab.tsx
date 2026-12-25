@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { Server, Eye } from "lucide-react"
 import { InformationCard } from "@/components/card"
@@ -38,15 +38,15 @@ export function PolicyServicesTab({ policyId }: PolicyServicesTabProps) {
   })
   const services = data?.rows ?? []
 
+  const navState = { from: `/policies/${policyId}`, backLabel: t("policies.details.backToPolicyDetails") }
+
   const serviceActions = (service: Service): RowActionItem[] => [
     {
       key: "view",
       label: t("policies.servicesTab.viewDetails"),
       icon: Eye,
       onSelect: () =>
-        navigate(`/services/${service.service_id}`, {
-          state: { from: `/policies/${policyId}`, backLabel: t("policies.details.backToPolicyDetails") },
-        }),
+        navigate(`/services/${service.service_id}`, { state: navState }),
     },
   ]
 
@@ -76,26 +76,10 @@ export function PolicyServicesTab({ policyId }: PolicyServicesTabProps) {
             {services.map((service) => (
               <div
                 key={service.service_id}
-                role="button"
-                tabIndex={0}
-                onClick={(e) => {
-                  const target = e.target as HTMLElement
-                  if (!e.currentTarget.contains(target) || target.closest("button, a")) return
-                  navigate(`/services/${service.service_id}`, {
-                    state: { from: `/policies/${policyId}`, backLabel: t("policies.details.backToPolicyDetails") },
-                  })
-                }}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault()
-                    navigate(`/services/${service.service_id}`, {
-                      state: { from: `/policies/${policyId}`, backLabel: t("policies.details.backToPolicyDetails") },
-                    })
-                  }
-                }}
+                // The name link covers the whole row (stretched link), so the row is
+                // one link and the menu is a sibling control, never nested (UIX-323).
                 data-md-listing-item
-                className="flex cursor-pointer items-start justify-between gap-3 rounded-lg border p-4 transition-colors hover:bg-accent/50"
+                className="relative flex items-start justify-between gap-3 rounded-lg border p-4 transition-colors hover:bg-accent/50"
               >
                 <div className="flex min-w-0 items-start gap-3">
                   <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
@@ -103,7 +87,13 @@ export function PolicyServicesTab({ policyId }: PolicyServicesTabProps) {
                   </div>
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium">{service.display_name}</span>
+                      <Link
+                        to={`/services/${service.service_id}`}
+                        state={navState}
+                        className="text-sm font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                      >
+                        {service.display_name}
+                      </Link>
                       <SystemBadge isSystem={service.is_system} />
                     </div>
                     <p className="text-sm text-muted-foreground">{service.description}</p>
@@ -112,7 +102,9 @@ export function PolicyServicesTab({ policyId }: PolicyServicesTabProps) {
                     </div>
                   </div>
                 </div>
-                <RowActions items={serviceActions(service)} />
+                <div className="relative z-10">
+                  <RowActions items={serviceActions(service)} />
+                </div>
               </div>
             ))}
           </div>

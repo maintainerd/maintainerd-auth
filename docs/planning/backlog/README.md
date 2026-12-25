@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 23/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 10 | 84 | 64 | 158 | 157/158 | 0 |
-| **Total** | **16** | **95** | **266** | **175** | **552** | **504/552** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 10 | 85 | 66 | 161 | 160/161 | 0 |
+| **Total** | **16** | **95** | **267** | **177** | **555** | **507/555** | **27** |
 
 ### All tickets (most severe first)
 
@@ -584,6 +584,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-314](14-frontend/UIX-314-the-preferences-language-is-never-saved-the-form-sends-language-the-ap.md) | 14-frontend | 🟡 Medium | Bug | The preferences language is never saved: the form sends `language`, the API only knows `preferred_language` | Confirmed |
 | ✅ Done | [UIX-317](14-frontend/UIX-317-an-open-select-list-leaves-the-page-shell-aria-hidden-with-focusable-c.md) | 14-frontend | 🟡 Medium | Bug | An open select list leaves the page shell aria-hidden with focusable content and an unreachable scroll area | Confirmed |
 | ✅ Done | [UIX-318](14-frontend/UIX-318-a-withdrawn-consent-renders-an-icon-only-button-with-no-accessible-nam.md) | 14-frontend | 🟡 Medium | Bug | A withdrawn consent renders an icon-only button with no accessible name | Confirmed |
+| ✅ Done | [UIX-323](14-frontend/UIX-323-service-policy-and-provider-tab-rows-nest-a-button-inside-a-button.md) | 14-frontend | 🟡 Medium | Bug | Service, policy and identity-provider tab rows nest the "Open menu" button inside a role=button row | Confirmed |
 | 🟨 Partial | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |
@@ -761,4 +762,6 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-316](14-frontend/UIX-316-the-this-device-badge-on-trusted-devices-fails-the-aa-contrast-minimum.md) | 14-frontend | ⚪ Low | Bug | The "This device" badge on Trusted Devices fails the AA contrast minimum | Confirmed |
 | ✅ Done | [UIX-319](14-frontend/UIX-319-the-device-page-shows-the-server-s-protocol-phrase-instead-of-its-own.md) | 14-frontend | ⚪ Low | Bug | The device page shows the server's protocol phrase instead of its own "not valid or expired" copy | Confirmed |
 | ✅ Done | [UIX-320](14-frontend/UIX-320-console-form-length-limits-count-utf-16-units.md) | 14-frontend | ⚪ Low | Bug | The console forms count length limits in UTF-16 units, so an emoji counts twice and a limit the server allows is refused | Confirmed |
+| ✅ Done | [UIX-321](14-frontend/UIX-321-service-api-policy-and-permission-pages-offer-actions-the-role-cannot-perform.md) | 14-frontend | ⚪ Low | Bug | Service, API, policy and permission menus, headers and tabs offer actions the caller's role cannot perform | Confirmed |
+| ✅ Done | [UIX-322](14-frontend/UIX-322-assign-policies-dialog-accepts-a-second-click.md) | 14-frontend | ⚪ Low | Bug | The Assign Policies dialog accepts a second click while the request is in flight | Confirmed |
 <!-- index:end -->

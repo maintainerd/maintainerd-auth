@@ -258,4 +258,13 @@ describe("PolicyAssignDialog", () => {
     await u().click(screen.getByRole("button", { name: "Cancel" }))
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
+
+  it("sends one request when Assign is double-clicked in flight (UIX-322)", async () => {
+    setPolicies([makePolicy()])
+    assignMutateAsync.mockImplementation(() => new Promise(() => {}))
+    renderWithProviders(<PolicyAssignDialog open onOpenChange={vi.fn()} serviceId="s1" existingPolicyIds={[]} />)
+    await u().click(screen.getByRole("checkbox", { name: /read-only/i }))
+    await u().dblClick(screen.getByRole("button", { name: /^assign/i }))
+    expect(assignMutateAsync).toHaveBeenCalledTimes(1)
+  })
 })

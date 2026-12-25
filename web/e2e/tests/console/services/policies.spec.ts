@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { HEADER_KBD, openDetails, policyUrl, seedPolicy, seedService, servicePolicyNames, SERVER_ERROR, SERVER_ERROR_TEXT } from './services'
@@ -88,7 +88,6 @@ test.describe('assign policies to a service', () => {
   })
 
   test('C-SVC-64 double click Assign Policies: exactly one POST per policy', async ({ page, operator }) => {
-    knownBug('UIX-226', 'assign dialogs accept a second click while the request is in flight')
     const svc = await seedService(operator)
     const pol = await seedPolicy(operator)
     const dialog = await openAssign(page, svc, pol.name)
@@ -166,8 +165,7 @@ test.describe('assign policies to a service', () => {
     await expectNoRawTranslationKeys(page, 'assign policies dialog')
   })
 
-  test('C-SVC-69b axe scan: the Policies tab with an assigned policy (a row is a button that holds a menu button)', async ({ page, operator }) => {
-    knownBug('UIX-234', 'a list row is role=button and nests the row-menu button (axe nested-interactive)')
+  test('C-SVC-69b axe scan: the Policies tab with an assigned policy', async ({ page, operator }) => {
     const svc = await seedService(operator)
     const held = await seedPolicy(operator)
     await operator.api('POST', policyUrl(svc.id, held.id), {})

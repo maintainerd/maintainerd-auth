@@ -109,6 +109,7 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-314](UIX-314-the-preferences-language-is-never-saved-the-form-sends-language-the-ap.md) | 🟡 Medium | Bug | The preferences language is never saved: the form sends `language`, the API only knows `preferred_language` | Confirmed |
 | ✅ Done | [UIX-317](UIX-317-an-open-select-list-leaves-the-page-shell-aria-hidden-with-focusable-c.md) | 🟡 Medium | Bug | An open select list leaves the page shell aria-hidden with focusable content and an unreachable scroll area | Confirmed |
 | ✅ Done | [UIX-318](UIX-318-a-withdrawn-consent-renders-an-icon-only-button-with-no-accessible-nam.md) | 🟡 Medium | Bug | A withdrawn consent renders an icon-only button with no accessible name | Confirmed |
+| ✅ Done | [UIX-323](UIX-323-service-policy-and-provider-tab-rows-nest-a-button-inside-a-button.md) | 🟡 Medium | Bug | Service, policy and identity-provider tab rows nest the "Open menu" button inside a role=button row | Confirmed |
 | ✅ Done | [UIX-014](UIX-014-console-data-access-one-service-style-and-hooks-only.md) | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
 | ✅ Done | [UIX-015](UIX-015-console-dead-code-after-the-identity-split.md) | ⚪ Low | Tech debt | Dead console code left by the move of self-service and sign-in to the identity app | Confirmed |
 | ✅ Done | [UIX-016](UIX-016-oversized-forms-and-copied-server-error-mapping.md) | ⚪ Low | Maintainability | Two forms are thousands of lines of `useState`, and the server-field-error mapping is copied into ten forms | Confirmed |
@@ -173,4 +174,6 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-316](UIX-316-the-this-device-badge-on-trusted-devices-fails-the-aa-contrast-minimum.md) | ⚪ Low | Bug | The "This device" badge on Trusted Devices fails the AA contrast minimum | Confirmed |
 | ✅ Done | [UIX-319](UIX-319-the-device-page-shows-the-server-s-protocol-phrase-instead-of-its-own.md) | ⚪ Low | Bug | The device page shows the server's protocol phrase instead of its own "not valid or expired" copy | Confirmed |
 | ✅ Done | [UIX-320](UIX-320-console-form-length-limits-count-utf-16-units.md) | ⚪ Low | Bug | The console forms count length limits in UTF-16 units, so an emoji counts twice and a limit the server allows is refused | Confirmed |
+| ✅ Done | [UIX-321](UIX-321-service-api-policy-and-permission-pages-offer-actions-the-role-cannot-perform.md) | ⚪ Low | Bug | Service, API, policy and permission menus, headers and tabs offer actions the caller's role cannot perform | Confirmed |
+| ✅ Done | [UIX-322](UIX-322-assign-policies-dialog-accepts-a-second-click.md) | ⚪ Low | Bug | The Assign Policies dialog accepts a second click while the request is in flight | Confirmed |
 <!-- index:end -->

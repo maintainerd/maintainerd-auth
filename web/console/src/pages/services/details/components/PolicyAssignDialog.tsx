@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from "react"
+import { useState, useEffect, type SyntheticEvent } from "react"
 import { Plus, Search } from "lucide-react"
 import {
   Button,
@@ -17,6 +17,7 @@ import { usePolicies } from "@/hooks/usePolicies"
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
 import { useServicePolicyMutations } from "../hooks/useServicePolicyMutations"
 import { useToast } from "@/hooks/useToast"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useTranslation } from "react-i18next"
 
 /**
@@ -76,8 +77,8 @@ export function PolicyAssignDialog({
     )
   }
 
-  const handleSubmit = async (e?: FormEvent) => {
-    e?.preventDefault()
+  // `disabled` follows a render, so it does not stop a double click (UIX-322).
+  const submit = useSubmitOnce(async () => {
     if (selectedPolicies.length === 0) {
       showError(t("services.assignPolicies.selectError"))
       return
@@ -93,6 +94,11 @@ export function PolicyAssignDialog({
     } catch (error) {
       showError(error)
     }
+  })
+
+  const handleSubmit = (e: SyntheticEvent) => {
+    e.preventDefault()
+    void submit()
   }
 
   const isLoading = assignPolicy.isPending

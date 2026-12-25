@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { DOC, getPolicy, HEADER_KBD, openDetails, openListingFor, policyName, seedPolicy, seedService } from './policies'
 
@@ -28,7 +28,6 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-POL-101 a policy:read-only admin is not offered Edit, status change or Delete in the row menu and the details header', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-233', 'the policy row menu and details header offer write actions the caller\'s role cannot perform')
     const reader = await operator.role(['policy:read', 'service:read', 'api:read'], 'qa-pol-reader')
     const lesser = await readyUser({ roleIds: [reader.id] })
     const target = await seedPolicy(operator)

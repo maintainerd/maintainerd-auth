@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { ApiForm, findApis, getApi, HEADER_KBD, hex, openDetails, openListingFor, seedApi, seedOtherTenantApi, seedPermission, seedService } from './apis'
 
@@ -123,7 +123,6 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-API-111 an api:read-only admin is not offered Edit, status, Delete, Add Permission or permission row actions', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-233', 'row menus, details headers and tabs offer write actions the caller\'s role cannot perform')
     const reader = await operator.role(['api:read', 'service:read', 'permission:read'], 'qa-api-reader')
     const lesser = await readyUser({ roleIds: [reader.id] })
     const api = await seedApi(operator)

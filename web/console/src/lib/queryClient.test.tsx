@@ -61,7 +61,7 @@ describe('retry policy (UIX-295)', () => {
     const mutationFn = vi.fn().mockRejectedValue(new ApiError({ message: 'boom', status: 500 }))
     const { result } = renderHook(() => useMutation({ mutationFn }), { wrapper })
     await act(async () => {
-      await result.current.mutateAsync().catch(() => undefined)
+      await result.current.mutateAsync(undefined).catch(() => undefined)
     })
     expect(mutationFn).toHaveBeenCalledTimes(1)
   })

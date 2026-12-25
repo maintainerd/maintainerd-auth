@@ -345,7 +345,6 @@ test.describe('create identity provider', () => {
   })
 
   test('C-IDP-15 duplicate name: refused on the Name field with a 409, nothing created', async ({ page, operator }) => {
-    knownBug('UIX-303', 'a duplicate provider name or issuer is answered 409 but shown only as a toast: no field carries the error (same class as UIX-224)')
     const existing = await seedIdp(operator)
     const form = new IdpForm(page)
     await form.openCreate()
@@ -381,7 +380,6 @@ test.describe('create identity provider', () => {
   })
 
   test('C-IDP-25 a duplicate issuer is refused on the Issuer field with a 409; the issuer is unique per tenant', async ({ page, operator }) => {
-    knownBug('UIX-303', 'a duplicate provider name or issuer is answered 409 but shown only as a toast: no field carries the error (same class as UIX-224)')
     const existing = await seedIdp(operator)
     const issuer = (await getIdp(operator, existing.id)).issuer!
     const form = new IdpForm(page)
@@ -575,7 +573,6 @@ test.describe('edit identity provider', () => {
   })
 
   test('C-IDP-33 renaming onto another provider\'s name: 409 on the Name field, the provider unchanged', async ({ page, operator }) => {
-    knownBug('UIX-303', 'a duplicate provider name or issuer is answered 409 but shown only as a toast: no field carries the error (same class as UIX-224)')
     const [idp, other] = [await seedIdp(operator), await seedIdp(operator)]
     const form = new IdpForm(page)
     await form.openEdit(idp.id)

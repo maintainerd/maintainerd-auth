@@ -379,7 +379,6 @@ func TestOAuthRefreshTokenRepository(t *testing.T) {
 	repo := NewOAuthRefreshTokenRepository(db)
 	require.NotNil(t, repo)
 	expectOAuthSelect(mock, "oauth_refresh_tokens").WillReturnRows(oauthRefreshRows())
-	expectClientPreloads(mock)
 	expectOAuthSelect(mock, "oauth_refresh_tokens").WillReturnError(gorm.ErrRecordNotFound)
 	expectOAuthSelect(mock, "oauth_refresh_tokens").WillReturnError(errors.New("db down"))
 	expectOAuthSelect(mock, "oauth_refresh_tokens").WillReturnRows(oauthRefreshRows())

@@ -32,6 +32,9 @@ func TestRawTableAccessOnlyShrinks(t *testing.T) {
 				return true
 			}
 			table, _ := strconv.Unquote(lit.Value)
+			if strings.HasPrefix(table, "(?)") {
+				return true // a subquery built from another query names no table
+			}
 			// "users u" and "users AS u" name the same table.
 			table = strings.Fields(table)[0]
 			got[table+" in "+f.pkg] = true

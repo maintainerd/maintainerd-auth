@@ -112,6 +112,9 @@ func (m *mockLogoutSessionService) EnforceConcurrentLimit(ctx context.Context, u
 func (m *mockLogoutSessionService) ValidateAndTouch(ctx context.Context, sessionUUID uuid.UUID, userID int64) error {
 	return nil
 }
+func (m *mockLogoutSessionService) ValidateForToken(ctx context.Context, sessionUUID uuid.UUID, userID int64) (*shared.SessionAuthContext, error) {
+	return nil, m.ValidateAndTouch(ctx, sessionUUID, userID)
+}
 
 // signLogoutToken signs claims as this server would sign an access token.
 func signLogoutToken(t *testing.T, claims jwtlib.MapClaims) string {

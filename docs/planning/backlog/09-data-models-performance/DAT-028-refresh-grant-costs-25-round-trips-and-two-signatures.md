@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | 🟡 Partial — 15 statements and signing outside the transaction done 2026-12-25; throughput not yet measured on the 4 vCPU stack |
 | Type | Performance |
 | Severity | Low |
 | Confidence | Confirmed (pg_stat_statements over 2,000 refreshes, cgroup CPU per container, server CPU profile; local copy of the TST-030 stack at 1M users, 4 vCPU) |
@@ -42,15 +42,26 @@ Refresh capacity per host: a fleet of SPAs refreshing every few minutes is mostl
 - Optional, a product decision: ES256 signing keys (much cheaper to sign than RSA-2048).
 
 ## Acceptance criteria
-- [ ] At most 15 statements per refresh grant, measured with `pg_stat_statements`.
+- [x] At most 15 statements per refresh grant. Measured from the Postgres statement log of one real refresh: 13 statements, one `begin`, one `commit`.
 - [ ] Sustained refresh throughput on the 4 vCPU stack at least 1.5x the 455 a second measured here.
 - [ ] The 50-chain burst (`name:refresh_burst`) p95 in the scale run falls accordingly.
 
 ## Tests to add
 | # | Test | Tier (unit/integration/e2e) | Status |
 |---|---|---|---|
-| 1 | Statement count of one refresh grant (count the queries a real refresh sends) | integration | ⬜ |
+| 1 | Statement count of one refresh grant (count the queries a real refresh sends) | integration | ✅ `TestRefreshGrant_StatementCount` |
 | 2 | Refresh throughput, 50 chains back to back, recorded in the scale report | load | ⬜ |
+
+## Fix 2026-12-25
+A refresh of a browser session sends 15 statements, `begin` and `commit` included; the same test counted 26 before.
+
+- **Client and tenant.** The refresh-token lookup no longer preloads the client and its tenant, which no caller read. The DPoP gate answers from the client row the tenant gates in front of the endpoint have read (`middleware.GateClientFromContext`), and looks it up only when no gate read that client. Two client reads and two tenant reads remain: the gates run before authentication and select only their own columns.
+- **Session.** `SessionService.ValidateForToken` validates, touches and returns what the login established, so the row is read once. The code grant gets this too.
+- **User claims.** The user, default profile and settings are one joined query and the roles a second. The role permissions are no longer loaded: the `permissions` claim is resolved per audience (IAM-012).
+- **Audit row.** The one-row `auth_events` insert skips the transaction GORM adds to every write (`database.NewBareCreateRepository`).
+- **Signing.** Everything is read and signed first; the transaction then holds its connection and the row lock only to revoke the old token and insert the new one. This is before the transaction rather than after commit, as recommended above, so a refresh that fails to sign, or is refused, leaves the presented token usable. A concurrent refresh that loses the race has signed for nothing and gets the same `invalid_grant` as before.
+
+**Not measured:** the two throughput criteria need the TST-030 stack at 1M users on 4 vCPU, so they stay open. ES256 keys stay a product decision.
 
 ## Related
 TST-030, OAU-041 (reads on the transaction's connection), DAT-022 (refresh-token table size).

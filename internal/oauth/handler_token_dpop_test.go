@@ -9,6 +9,8 @@ import (
 
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/dpop"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -104,4 +106,47 @@ func TestEnforceDPoPNonce_RequiredValidNonce_Proceeds(t *testing.T) {
 	r.Header.Set("DPoP", dpopProofWithNonce(t, "good-nonce"))
 	handled := h.enforceDPoPNonce(w, r, OAuthClientCredentials{ClientID: "c"})
 	assert.False(t, handled)
+}
+
+// gateReading is a tenant-gate resolver whose client read found client "c".
+type gateReading struct{ client middleware.GateClient }
+
+func (g gateReading) ResolveTenantBySlug(context.Context, string) (middleware.GateTenant, bool, error) {
+	return middleware.GateTenant{}, false, nil
+}
+
+func (g gateReading) ResolveTenantByClientID(context.Context, string) (middleware.GateTenant, bool, error) {
+	return middleware.GateTenant{ID: 7, Status: shared.StatusActive, Client: g.client}, true, nil
+}
+
+// DAT-028: behind the tenant gates the requirement comes from their client read,
+// and only for the client that read named.
+func TestDPoPRequirement_ReusesTheGatesClientRead(t *testing.T) {
+	fromLookup := DPoPRequirement{TenantID: 1, InternalClientID: 2}
+	for name, tc := range map[string]struct {
+		gate   middleware.GateClient
+		want   DPoPRequirement
+		wantOK bool
+	}{
+		"required":        {middleware.GateClient{Identifier: "c", ID: 9, Status: shared.StatusActive, DPoPRequired: true}, DPoPRequirement{Required: true, TenantID: 7, InternalClientID: 9}, true},
+		"not required":    {middleware.GateClient{Identifier: "c", ID: 9, Status: shared.StatusActive}, DPoPRequirement{TenantID: 7, InternalClientID: 9}, true},
+		"inactive client": {middleware.GateClient{Identifier: "c", ID: 9, Status: shared.StatusInactive}, DPoPRequirement{TenantID: 7, InternalClientID: 9}, false},
+		"another client":  {middleware.GateClient{Identifier: "other", ID: 9, Status: shared.StatusActive, DPoPRequired: true}, fromLookup, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newGateHandler(true, &mockDPoPResolver{ok: true, requirement: fromLookup})
+			r := httptest.NewRequest(http.MethodPost, "/oauth/token", nil)
+			r.SetBasicAuth("c", "secret")
+			reached := false
+
+			middleware.AuthEndpointTenantStatusMiddleware(gateReading{tc.gate})(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				reached = true
+				got, ok := h.dpopRequirement(r.Context(), "c")
+				assert.Equal(t, tc.want, got)
+				assert.Equal(t, tc.wantOK, ok)
+			})).ServeHTTP(httptest.NewRecorder(), r)
+
+			assert.True(t, reached)
+		})
+	}
 }

@@ -448,10 +448,10 @@ func TestExternalClientRoundTrip_TokenThenUserInfo(t *testing.T) {
 	require.NotEmpty(t, rt)
 	assertAccepted(t, at)
 
-	// Refresh: same expectations inside the rotation transaction.
+	// Refresh: same expectations, then the rotation transaction.
 	expectClientLookup(mock, externalSPARows())
-	mock.ExpectBegin()
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*)`)).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+	mock.ExpectBegin()
 	mock.ExpectCommit()
 	second := token(t, url.Values{
 		"grant_type": {"refresh_token"}, "refresh_token": {rt}, "client_id": {"ext-spa"},

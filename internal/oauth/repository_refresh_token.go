@@ -42,9 +42,8 @@ func NewOAuthRefreshTokenRepository(db *gorm.DB) OAuthRefreshTokenRepository {
 // Returns nil, nil when no matching token exists.
 func (r *oauthRefreshTokenRepository) FindByTokenHash(ctx context.Context, tokenHash string) (*OAuthRefreshToken, error) {
 	var token OAuthRefreshToken
+	// The row alone: every caller has authenticated the client already (DAT-028).
 	err := r.Conn(ctx).
-		Preload("Client").
-		Preload("Client.Tenant").
 		Where("token_hash = ?", tokenHash).
 		First(&token).Error
 	if err != nil {

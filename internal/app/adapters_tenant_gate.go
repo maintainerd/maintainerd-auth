@@ -13,8 +13,7 @@ import (
 // from its client_id, and the request host's tenant from its slug, through the
 // client and tenant repositories (ARC-004 row 20), and keeps "not found"
 // (ok=false) apart from a lookup failure (err), which the gates fail closed on.
-// Both repositories return a nil row together with any error, so the adapter never folds a
-// database error into "not found".
+// Both repositories return a nil row together with any error.
 type tenantGateResolver struct {
 	clients client.ClientGateRepository
 	tenants tenant.TenantRepository
@@ -54,6 +53,7 @@ func (a *tenantGateResolver) ResolveTenantByClientID(ctx context.Context, client
 		ID:      t.TenantID,
 		Status:  t.Status,
 		Console: c.IsConsole(),
+		Client:  middleware.GateClient{Identifier: clientID, ID: c.ClientID, Status: c.Status, DPoPRequired: c.DPoPRequired},
 	}, true, nil
 }
 

@@ -100,7 +100,7 @@ func newOAuthUserRepo(db *gorm.DB) oauth.UserRepository {
 	return &oauthUserRepo{database.NewBaseRepository[oauth.User](db, "user_uuid", "user_id")}
 }
 
-// FindByID loads a user (with roles + permissions + profile) by user_id and
+// FindByID loads a user (with roles + profile) by user_id and
 // maps it to the oauth/authctx user shape used for token claims.
 //
 // The oauth user type (oauth.User = authctx.AuthUser) is a context/DTO struct,
@@ -110,7 +110,7 @@ func newOAuthUserRepo(db *gorm.DB) oauth.UserRepository {
 // the result instead of relying on the embedded BaseRepository.
 func (r *oauthUserRepo) FindByID(ctx context.Context, id any, _ ...string) (*oauth.User, error) {
 	var u user.User
-	err := userWithRolesQuery(r.Conn(ctx)).Where("user_id = ?", id).First(&u).Error
+	err := userWithRolesQuery(r.Conn(ctx)).Where("users.user_id = ?", id).First(&u).Error
 	if err != nil {
 		return nil, firstOrNil(err)
 	}
@@ -123,7 +123,7 @@ func (r *oauthUserRepo) FindByEmailAndTenantID(ctx context.Context, email string
 		return nil, nil
 	}
 	var u user.User
-	err := userWithRolesQuery(r.Conn(ctx)).Where("lower(email) = lower(?) AND tenant_id = ?", email, tenantID).Take(&u).Error // unique by uq_users_tenant_email; no ORDER BY
+	err := userWithRolesQuery(r.Conn(ctx)).Where("lower(users.email) = lower(?) AND users.tenant_id = ?", email, tenantID).Take(&u).Error // unique by uq_users_tenant_email; no ORDER BY
 	if err != nil {
 		return nil, firstOrNil(err)
 	}
@@ -160,13 +160,13 @@ func (r *oauthUserRepo) FindBySubAndClientID(ctx context.Context, sub, clientID 
 	return mapUserToOAuthUser(&u), nil
 }
 
-// userWithRolesQuery preloads what ToAuthUser maps: roles, permissions, the default
-// profile and the user settings (zoneinfo, locale).
+// userWithRolesQuery loads what ToAuthUser maps in two statements (DAT-028). No
+// role permissions: that claim is resolved per audience (IAM-012).
 func userWithRolesQuery(db *gorm.DB) *gorm.DB {
 	return db.
-		Preload("Profile", "is_default = ?", true).
-		Preload("UserSetting").
-		Preload("UserRoles.Role.RolePermissions.Permission")
+		Joins("Profile", db.Session(&gorm.Session{NewDB: true}).Where(&user.Profile{IsDefault: true})).
+		Joins("UserSetting").
+		Preload("UserRoles", func(tx *gorm.DB) *gorm.DB { return tx.Joins("Role") })
 }
 
 // mapUserToOAuthUser maps the persisted user model to the oauth/authctx user

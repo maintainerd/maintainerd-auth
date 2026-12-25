@@ -84,9 +84,9 @@ func TestExchangeRefreshToken_Audience(t *testing.T) {
 		got := captureAud(t)
 		var created *OAuthRefreshToken
 		svc, mock := newSvc(t, stored(ptr.Ptr(api)), &created)
-		mock.ExpectBegin()
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*)`)).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+		mock.ExpectBegin()
 		mock.ExpectCommit()
 
 		_, oerr := svc.Exchange(ctx, OAuthTokenRequestDTO{
@@ -119,9 +119,7 @@ func TestExchangeRefreshToken_Audience(t *testing.T) {
 
 	t.Run("a refresh may not swap in a different audience", func(t *testing.T) {
 		var created *OAuthRefreshToken
-		svc, mock := newSvc(t, stored(ptr.Ptr(api)), &created)
-		mock.ExpectBegin()
-		mock.ExpectRollback()
+		svc, _ := newSvc(t, stored(ptr.Ptr(api)), &created)
 
 		_, oerr := svc.Exchange(ctx, OAuthTokenRequestDTO{
 			GrantType: "refresh_token", RefreshToken: "raw", Audience: "https://other.example.com",
@@ -135,10 +133,8 @@ func TestExchangeRefreshToken_Audience(t *testing.T) {
 	t.Run("a revoked client-to-API grant stops the refresh", func(t *testing.T) {
 		var created *OAuthRefreshToken
 		svc, mock := newSvc(t, stored(ptr.Ptr(api)), &created)
-		mock.ExpectBegin()
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*)`)).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
-		mock.ExpectRollback()
 
 		_, oerr := svc.Exchange(ctx, OAuthTokenRequestDTO{
 			GrantType: "refresh_token", RefreshToken: "raw",
@@ -146,10 +142,13 @@ func TestExchangeRefreshToken_Audience(t *testing.T) {
 
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_target", oerr.Code)
+		assert.Nil(t, created)
+		require.NoError(t, mock.ExpectationsWereMet())
 	})
 }
 
 type fakeSessionValidator struct {
+	auth    *SessionAuthContext
 	err     error
 	touched []uuid.UUID
 }
@@ -157,6 +156,10 @@ type fakeSessionValidator struct {
 func (f *fakeSessionValidator) ValidateAndTouch(_ context.Context, id uuid.UUID, _ int64) error {
 	f.touched = append(f.touched, id)
 	return f.err
+}
+
+func (f *fakeSessionValidator) ValidateForToken(ctx context.Context, id uuid.UUID, userID int64) (*SessionAuthContext, error) {
+	return f.auth, f.ValidateAndTouch(ctx, id, userID)
 }
 
 // TOK-020: the refresh grant must check the family's browser session and touch

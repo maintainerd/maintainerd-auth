@@ -73,9 +73,42 @@ type OAuthTokenService interface {
 }
 
 // SessionValidator is the consumer-side view of authn's session service the
-// refresh grant needs. It matches authn.SessionService.ValidateAndTouch.
+// token grants and introspection need. authn.SessionService satisfies it.
 type SessionValidator interface {
 	ValidateAndTouch(ctx context.Context, sessionUUID uuid.UUID, userID int64) error
+	// ValidateForToken also returns what the login established, so the grant
+	// does not read the session a second time to stamp it (DAT-028).
+	ValidateForToken(ctx context.Context, sessionUUID uuid.UUID, userID int64) (*SessionAuthContext, error)
+}
+
+// tokenSession is the browser session a token is issued on.
+type tokenSession struct {
+	id uuid.UUID
+	// auth is what validating the session returned; nil makes the token builder
+	// read it.
+	auth *SessionAuthContext
+}
+
+func (s *tokenSession) uuid() *uuid.UUID {
+	if s == nil {
+		return nil
+	}
+	return &s.id
+}
+
+// liveSession checks the session a code or refresh token is bound to. nil means
+// the grant is not session-bound.
+func (s *oauthTokenService) liveSession(ctx context.Context, sessionUUID *uuid.UUID, userID int64) (*tokenSession, error) {
+	if sessionUUID == nil {
+		return nil, nil
+	}
+	session := &tokenSession{id: *sessionUUID}
+	if s.sessionValidator == nil {
+		return session, nil
+	}
+	var err error
+	session.auth, err = s.sessionValidator.ValidateForToken(ctx, *sessionUUID, userID)
+	return session, err
 }
 
 type oauthTokenService struct {
@@ -331,11 +364,10 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 	}
 	// The code carries the browser session it was issued from; a logout or
 	// "sign out everywhere" between issuance and redemption ends it (OAU-005).
-	if authCode.UserSessionUUID != nil && s.sessionValidator != nil {
-		if err := s.sessionValidator.ValidateAndTouch(ctx, *authCode.UserSessionUUID, authCode.UserID); err != nil {
-			span.SetStatus(codes.Error, "session no longer valid")
-			return nil, apperror.NewOAuthInvalidGrant("the session for this authorization code has ended")
-		}
+	session, err := s.liveSession(ctx, authCode.UserSessionUUID, authCode.UserID)
+	if err != nil {
+		span.SetStatus(codes.Error, "session no longer valid")
+		return nil, apperror.NewOAuthInvalidGrant("the session for this authorization code has ended")
 	}
 
 	// RFC 8707 §2.2: the client may name the resource server this token is for.
@@ -371,7 +403,7 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 	}
 
 	// Generate tokens.
-	result, oerr := s.generateTokens(ctx, sub, user, client, strings.Join([]string(authCode.Scope), " "), authCode.Nonce, req.DPoPThumbprint, true, authCode.UserSessionUUID, apiAudience, nil)
+	result, oerr := s.generateTokens(ctx, sub, user, client, strings.Join([]string(authCode.Scope), " "), authCode.Nonce, req.DPoPThumbprint, true, session, apiAudience, nil)
 	if oerr != nil {
 		span.SetStatus(codes.Error, "token generation failed")
 		return nil, oerr
@@ -508,11 +540,10 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 	// dead `sid`, which every maintainerd route then rejected (TOK-020). Same
 	// rule as the first-party refresh (authn loginService). Tokens issued
 	// outside a browser session (nil) are not session-bound.
-	if storedToken.UserSessionUUID != nil && s.sessionValidator != nil {
-		if err := s.sessionValidator.ValidateAndTouch(ctx, *storedToken.UserSessionUUID, storedToken.UserID); err != nil {
-			span.SetStatus(codes.Error, "session no longer valid")
-			return nil, apperror.NewOAuthInvalidGrant("the session for this refresh token has ended")
-		}
+	session, err := s.liveSession(ctx, storedToken.UserSessionUUID, storedToken.UserID)
+	if err != nil {
+		span.SetStatus(codes.Error, "session no longer valid")
+		return nil, apperror.NewOAuthInvalidGrant("the session for this refresh token has ended")
 	}
 
 	// Rotate: revoke the old token and issue a new one in the same family.
@@ -521,114 +552,13 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 	sessionPolicy := oauthEffectiveSessionPolicy(ctx, s.securitySettingRepo, client)
 	rotate := sessionPolicy.RotateRefreshTokens
 
-	var result *OAuthTokenResult
-	// Every call inside the closure takes txCtx. A read through ctx asks the
-	// pool for a second connection while this transaction holds one, so as many
-	// concurrent refreshes as the pool has connections waited for each other
-	// until they timed out (OAU-041).
-	txErr := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		if rotate {
-			// Revoke old token.
-			if err := s.refreshTokenRepo.RevokeByID(txCtx, storedToken.OAuthRefreshTokenID); err != nil {
-				return err
-			}
-		}
-
-		// Resolve user sub.
-		sub, err := s.resolveUserSub(txCtx, storedToken.UserID, client.ClientID)
-		if err != nil {
-			return err
-		}
-
-		// Get user for profile claims.
-		user, err := s.userRepo.FindByID(txCtx, storedToken.UserID)
-		if err != nil {
-			return fmt.Errorf("user lookup: %w", err)
-		}
-		if !userMayGetTokens(user) {
-			return apperror.NewOAuthInvalidGrant("the user account is not active")
-		}
-
-		// Use the same scope unless a narrower scope was requested.
-		scope := strings.Join([]string(storedToken.Scope), " ")
-		if req.Scope != "" {
-			if oerr := validateRequestedScopesSubset(req.Scope, strings.Join([]string(storedToken.Scope), " ")); oerr != nil {
-				return oerr
-			}
-			scope = req.Scope
-		}
-		if oerr := validateClientAllowedScopes(client, scope); oerr != nil {
-			return oerr
-		}
-
-		// Generate new access + ID tokens. The family's authorized audience wins,
-		// exactly like the code grant: SPA libraries do not resend `audience` on
-		// refresh, and dropping it re-addressed every refreshed token to the
-		// client, so the API rejected it (OAU-011). A refresh may repeat that
-		// audience but not swap in another one. It is re-verified so a revoked
-		// client→API grant stops refreshing.
-		requestedTarget, targetErr := normalizeRequestedTarget(req.Audience, req.Resource)
-		if targetErr != nil {
-			return targetErr
-		}
-		if storedToken.Audience != nil && *storedToken.Audience != "" {
-			if requestedTarget != "" && requestedTarget != *storedToken.Audience {
-				return newOAuthInvalidTarget("audience does not match the authorization request")
-			}
-			requestedTarget = *storedToken.Audience
-		}
-		apiAudience, audErr := resolveRequestedAudience(txCtx, s.audiences, client, requestedTarget, "")
-		if audErr != nil {
-			return audErr
-		}
-
-		result, oerr = s.generateTokens(txCtx, sub, user, client, scope, nil, req.DPoPThumbprint, false, storedToken.UserSessionUUID, apiAudience, sessionlessFamily(storedToken))
-		if oerr != nil {
-			return oerr
-		}
-
-		if rotate {
-			// Create the new refresh token in the same family.
-			rawRT, err := oauthTokenGenerateRandomString(refreshTokenByteLength)
-			if err != nil {
-				return err
-			}
-			rtHash := crypto.HashRefreshToken(rawRT)
-
-			rtTTL := s.refreshTokenTTL(txCtx, client)
-			newToken := &OAuthRefreshToken{
-				TokenHash: rtHash,
-				FamilyID:  storedToken.FamilyID,
-				ClientID:  client.ClientID,
-				UserID:    storedToken.UserID,
-				TenantID:  client.TenantID,
-				Scope:     parseScopeFields(scope),
-				// Rotation slides the TTL but never past the family's end (OAU-026).
-				ExpiresAt:         refreshExpiry(clock.Now(s.clock), rtTTL, storedToken.AbsoluteExpiresAt),
-				AbsoluteExpiresAt: storedToken.AbsoluteExpiresAt,
-				SubjectType:       storedToken.SubjectType,
-				ACR:               storedToken.ACR,
-				AMR:               storedToken.AMR,
-				// Both bindings are properties of the family, not of the individual
-				// token — carry them across rotation so a DPoP-bound family can
-				// never silently downgrade to bearer on its next hop, and so a
-				// rotated token stays revocable with its session.
-				DPoPJKT:         storedToken.DPoPJKT,
-				UserSessionUUID: storedToken.UserSessionUUID,
-				Audience:        ptr.PtrOrNil(apiAudience),
-			}
-			if _, err := s.refreshTokenRepo.Create(txCtx, newToken); err != nil {
-				return err
-			}
-
-			result.RefreshToken = rawRT
-		} else {
-			// Reuse the incoming refresh token without rotation.
-			result.RefreshToken = req.RefreshToken
-		}
-		return nil
-	})
-
+	// Read and sign first, then rotate: the transaction holds its connection and
+	// the token row's lock for two statements, not for two RSA signatures, and a
+	// failure to sign leaves the presented token usable (DAT-028).
+	refreshed, txErr := s.refreshedTokens(ctx, req, client, storedToken, session)
+	if txErr == nil && rotate {
+		txErr = s.rotateRefreshToken(ctx, client, storedToken, refreshed)
+	}
 	if txErr != nil {
 		// Check if it's an OAuthError from generateTokens.
 		if oe, ok := txErr.(*apperror.OAuthError); ok {
@@ -646,6 +576,12 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 
+	result := refreshed.tokens
+	if !rotate {
+		// Reuse the incoming refresh token without rotation.
+		result.RefreshToken = req.RefreshToken
+	}
+
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:    client.TenantID,
 		ActorUserID: &storedToken.UserID,
@@ -660,6 +596,112 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 
 	span.SetStatus(codes.Ok, "")
 	return result, nil
+}
+
+// refreshedGrant is what a refresh is about to issue.
+type refreshedGrant struct {
+	tokens   *OAuthTokenResult
+	scope    string
+	audience string
+}
+
+// refreshedTokens reads what the new access and ID token say and signs them. It
+// changes nothing.
+func (s *oauthTokenService) refreshedTokens(ctx context.Context, req OAuthTokenRequestDTO, client *Client, stored *OAuthRefreshToken, session *tokenSession) (*refreshedGrant, error) {
+	sub, err := s.resolveUserSub(ctx, stored.UserID, client.ClientID)
+	if err != nil {
+		return nil, err
+	}
+	user, err := s.userRepo.FindByID(ctx, stored.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("user lookup: %w", err)
+	}
+	if !userMayGetTokens(user) {
+		return nil, apperror.NewOAuthInvalidGrant("the user account is not active")
+	}
+
+	// Use the same scope unless a narrower scope was requested.
+	scope := strings.Join([]string(stored.Scope), " ")
+	if req.Scope != "" {
+		if oerr := validateRequestedScopesSubset(req.Scope, scope); oerr != nil {
+			return nil, oerr
+		}
+		scope = req.Scope
+	}
+	if oerr := validateClientAllowedScopes(client, scope); oerr != nil {
+		return nil, oerr
+	}
+
+	// The family's authorized audience wins, exactly like the code grant: SPA
+	// libraries do not resend `audience` on refresh, and dropping it re-addressed
+	// every refreshed token to the client, so the API rejected it (OAU-011). A
+	// refresh may repeat that audience but not swap in another one. It is
+	// re-verified so a revoked client→API grant stops refreshing.
+	requestedTarget, oerr := normalizeRequestedTarget(req.Audience, req.Resource)
+	if oerr != nil {
+		return nil, oerr
+	}
+	if stored.Audience != nil && *stored.Audience != "" {
+		if requestedTarget != "" && requestedTarget != *stored.Audience {
+			return nil, newOAuthInvalidTarget("audience does not match the authorization request")
+		}
+		requestedTarget = *stored.Audience
+	}
+	apiAudience, oerr := resolveRequestedAudience(ctx, s.audiences, client, requestedTarget, "")
+	if oerr != nil {
+		return nil, oerr
+	}
+
+	tokens, oerr := s.generateTokens(ctx, sub, user, client, scope, nil, req.DPoPThumbprint, false, session, apiAudience, sessionlessFamily(stored))
+	if oerr != nil {
+		return nil, oerr
+	}
+	return &refreshedGrant{tokens: tokens, scope: scope, audience: apiAudience}, nil
+}
+
+// rotateRefreshToken revokes the presented token and stores its successor in the
+// same family, together or not at all, and puts the successor in the result. A
+// concurrent refresh that rotated it first is an apperror.ConflictError.
+func (s *oauthTokenService) rotateRefreshToken(ctx context.Context, client *Client, stored *OAuthRefreshToken, refreshed *refreshedGrant) error {
+	rawRT, err := oauthTokenGenerateRandomString(refreshTokenByteLength)
+	if err != nil {
+		return err
+	}
+	successor := &OAuthRefreshToken{
+		TokenHash: crypto.HashRefreshToken(rawRT),
+		FamilyID:  stored.FamilyID,
+		ClientID:  client.ClientID,
+		UserID:    stored.UserID,
+		TenantID:  client.TenantID,
+		Scope:     parseScopeFields(refreshed.scope),
+		// Rotation slides the TTL but never past the family's end (OAU-026).
+		ExpiresAt:         refreshExpiry(clock.Now(s.clock), s.refreshTokenTTL(ctx, client), stored.AbsoluteExpiresAt),
+		AbsoluteExpiresAt: stored.AbsoluteExpiresAt,
+		SubjectType:       stored.SubjectType,
+		ACR:               stored.ACR,
+		AMR:               stored.AMR,
+		// Both bindings are properties of the family, not of the individual
+		// token — carry them across rotation so a DPoP-bound family can
+		// never silently downgrade to bearer on its next hop, and so a
+		// rotated token stays revocable with its session.
+		DPoPJKT:         stored.DPoPJKT,
+		UserSessionUUID: stored.UserSessionUUID,
+		Audience:        ptr.PtrOrNil(refreshed.audience),
+	}
+	// Both statements take txCtx: one through ctx would ask the pool for a second
+	// connection while this transaction holds the first (OAU-041).
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		if err := s.refreshTokenRepo.RevokeByID(txCtx, stored.OAuthRefreshTokenID); err != nil {
+			return err
+		}
+		_, err := s.refreshTokenRepo.Create(txCtx, successor)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	refreshed.tokens.RefreshToken = rawRT
+	return nil
 }
 
 // exchangeClientCredentials handles the client_credentials grant (RFC 6749 §4.4).
@@ -1119,12 +1161,15 @@ type tokenAuthFacts struct {
 // that have no browser session behind them), no resolver wired, or the session
 // row cannot be read — and in the last case it is logged, because silently
 // downgrading acr to 1 re-challenges a user who has already completed MFA.
-func (s *oauthTokenService) resolveSessionAuthContext(ctx context.Context, sessionUUID *uuid.UUID) tokenAuthFacts {
+func (s *oauthTokenService) resolveSessionAuthContext(ctx context.Context, session *tokenSession) tokenAuthFacts {
 	fallback := tokenAuthFacts{ACR: jwt.ACRLevel1, AMR: []string{jwt.AMRPassword}}
-	if sessionUUID == nil || s.sessionAuthResolver == nil {
+	if session == nil {
 		return fallback
 	}
-	sessionCtx, err := s.sessionAuthResolver.ResolveSessionAuthContext(ctx, *sessionUUID)
+	sessionCtx, err := session.auth, error(nil)
+	if sessionCtx == nil && s.sessionAuthResolver != nil {
+		sessionCtx, err = s.sessionAuthResolver.ResolveSessionAuthContext(ctx, session.id)
+	}
 	if err != nil {
 		slog.Warn("could not read the session's authentication context; the token will assert single-factor password and step-up routes will re-challenge",
 			"error", err)
@@ -1166,7 +1211,7 @@ func (s *oauthTokenService) resolveSessionAuthContext(ctx context.Context, sessi
 // sessionless, when non-nil, marks a user grant with no browser session (device,
 // CIBA, or a refresh of such a family): its sub_type and the authentication
 // facts recorded at approval replace the session's (OAU-009).
-func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user *User, client *Client, scope string, nonce *string, dpopThumbprint string, issueRefreshToken bool, sessionUUID *uuid.UUID, apiAudience string, sessionless *sessionlessGrant) (*OAuthTokenResult, *apperror.OAuthError) {
+func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user *User, client *Client, scope string, nonce *string, dpopThumbprint string, issueRefreshToken bool, session *tokenSession, apiAudience string, sessionless *sessionlessGrant) (*OAuthTokenResult, *apperror.OAuthError) {
 	identifier := resolveClientIdentifier(client)
 	providerID := tokenRealm(client)
 	// The ID token carries the issuer the minter stamps on the access token.
@@ -1183,7 +1228,7 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 	// login; and the token ASSERTED amr:["pwd"] for magic-link, SMS and passkey
 	// logins in which no password was ever entered — a false claim about how the
 	// subject authenticated (RFC 8176, OIDC Core §2).
-	authCtx := s.resolveSessionAuthContext(ctx, sessionUUID)
+	authCtx := s.resolveSessionAuthContext(ctx, session)
 	if sessionless != nil {
 		accessTokenOpts.SubjectType = sessionless.SubjectType
 		authCtx.ACR, authCtx.AMR = persistedAuthContext(sessionless.ACR, nil)
@@ -1199,8 +1244,8 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 	// Stamp the originating browser session. This is what lets logout revoke a
 	// single session: without a sid the OAuth token is unattributable and logout
 	// can only revoke everything or nothing.
-	if sessionUUID != nil {
-		accessTokenOpts.SessionID = sessionUUID.String()
+	if session != nil {
+		accessTokenOpts.SessionID = session.id.String()
 	}
 	perms, permErr := s.permissionNamesForAudience(ctx, user, client, apiAudience)
 	if permErr != nil {
@@ -1260,8 +1305,8 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 	idTokenParams.AccessToken = accessToken
 	// Same session the access token above is stamped with, so a back-channel
 	// logout token's sid resolves to something the RP actually holds.
-	if sessionUUID != nil {
-		idTokenParams.SessionID = sessionUUID.String()
+	if session != nil {
+		idTokenParams.SessionID = session.id.String()
 	}
 
 	// An ID token only answers an OpenID request (OIDC Core §3.1.2.1): a plain
@@ -1306,7 +1351,7 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 			// RFC 9449 §5: bind the refresh token to the proofing key so a stolen
 			// token is useless without the private key that minted it.
 			DPoPJKT:         ptr.PtrOrNil(dpopThumbprint),
-			UserSessionUUID: sessionUUID,
+			UserSessionUUID: session.uuid(),
 			Audience:        ptr.PtrOrNil(apiAudience),
 		}
 		if sessionless != nil {

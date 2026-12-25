@@ -446,6 +446,9 @@ func (m *mockSMSSessionService) EnforceConcurrentLimit(ctx context.Context, user
 func (m *mockSMSSessionService) ValidateAndTouch(ctx context.Context, sessionUUID uuid.UUID, userID int64) error {
 	return nil
 }
+func (m *mockSMSSessionService) ValidateForToken(ctx context.Context, sessionUUID uuid.UUID, userID int64) (*shared.SessionAuthContext, error) {
+	return nil, m.ValidateAndTouch(ctx, sessionUUID, userID)
+}
 
 // ---------------------------------------------------------------------------
 // Helper: lockedRateLimiterSMS

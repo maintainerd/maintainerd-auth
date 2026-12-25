@@ -85,6 +85,7 @@ type BaseRepository[T any] struct {
 	db            *gorm.DB
 	uuidFieldName string // e.g., "role_uuid", "user_uuid"
 	idFieldName   string // e.g., "role_id", "user_id"
+	bareCreate    bool
 }
 
 // NewBaseRepository creates a base repository bound to the given *gorm.DB.
@@ -94,6 +95,16 @@ func NewBaseRepository[T any](db *gorm.DB, uuidFieldName, idFieldName string) *B
 		uuidFieldName: uuidFieldName,
 		idFieldName:   idFieldName,
 	}
+}
+
+// NewBareCreateRepository is NewBaseRepository whose Create sends the INSERT
+// without the BEGIN and COMMIT GORM adds to every write: two round trips a one-row
+// insert on a hot path does not need (DAT-028). Only for a model with no
+// associations to save alongside.
+func NewBareCreateRepository[T any](db *gorm.DB, uuidFieldName, idFieldName string) *BaseRepository[T] {
+	r := NewBaseRepository[T](db, uuidFieldName, idFieldName)
+	r.bareCreate = true
+	return r
 }
 
 // DB returns the underlying *gorm.DB so concrete repos that embed
@@ -110,7 +121,11 @@ func (r *BaseRepository[T]) Conn(ctx context.Context) *gorm.DB {
 
 // Create a new record and return it with populated fields (e.g., auto-generated ID)
 func (r *BaseRepository[T]) Create(ctx context.Context, entity *T) (*T, error) {
-	if err := Conn(ctx, r.db).Create(entity).Error; err != nil {
+	conn := Conn(ctx, r.db)
+	if r.bareCreate {
+		conn = conn.Session(&gorm.Session{SkipDefaultTransaction: true})
+	}
+	if err := conn.Create(entity).Error; err != nil {
 		return nil, err
 	}
 	return entity, nil

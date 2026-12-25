@@ -1,7 +1,7 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, test, toast, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, test, toast, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { IDENTITY_API, api } from '../../../lib/stack'

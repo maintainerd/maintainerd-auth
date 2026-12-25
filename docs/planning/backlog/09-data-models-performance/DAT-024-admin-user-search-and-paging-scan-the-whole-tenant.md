@@ -73,3 +73,5 @@ Queued after the current wave (owner, 2026-12-09).
 - The gRPC list (`handler_user_grpc.go`) shares the service, so its total is also capped at 10,000, but `PageMetadata` has no estimate flag yet.
 - The integration tests were run on Postgres 16 locally, not on 17 or in CI.
 
+## Measured 2026-12-25
+At 1M users on a hosted runner (scale run 51760736866) the first page has a p95 of 38 ms and a deep page 41 ms, inside the 200 ms target. The target names the 10M dataset, which was not run.

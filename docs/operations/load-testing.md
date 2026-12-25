@@ -142,7 +142,7 @@ Extrapolated to 10M users (**computed from the two rows above, not measured**): 
 
 Not extrapolated: latencies. The 1M run moved the user list, the auth-events list and login by orders of magnitude against the 100k run (*Findings*), so no latency at 10M is claimed here. Run it.
 
-**Default `scale` = 1,000,000**: 16.4 GiB of data, an estimated 28 GiB needed with WAL and slack, 30 minutes of seed. The job removes the runner's preinstalled toolchains (dotnet, Android, GHC) before it starts, and `scale-seed.sh` stops with a clear message if the estimate does not fit the free disk. **It has not run on a GitHub-hosted runner yet**: the measurements here came from a VM of the same size (4 vCPU, 15 GB RAM) with 55 GB free disk. The first run on a hosted runner (dispatch it after merge) is the check; if the disk guard stops it, lower `scale`.
+**Default `scale` = 1,000,000**: 16.4 GiB of data, an estimated 28 GiB needed with WAL and slack, 30 minutes of seed. The job removes the runner's preinstalled toolchains (dotnet, Android, GHC) before it starts, and `scale-seed.sh` stops with a clear message if the estimate does not fit the free disk. It fits a GitHub-hosted runner: run 51760736866 (2026-12-25) seeded for 55 minutes and finished in 74.
 
 ### Regression tolerance
 
@@ -176,6 +176,29 @@ Both runs: this branch's server, the pinned images of §7, one run each. A singl
 | Deep keyset page (middle of the tenant) | 11.5 | 11.8 | 300 |
 | Refresh-token purge (rows) | 4.4 s (285,703) | 36.4 s (2,859,076) | |
 | HOT-update ratio on `users` | 99.5 % (413 updates) | 98.4 % (247 updates) | |
+
+### After the fixes: 1M users on a hosted runner
+
+One run each on a GitHub-hosted runner, before (run 50607813171, 2026-12-20) and after (run 51760736866, 2026-12-25) DAT-024, DAT-027, DAT-028 and the other fixes of #202 and #207. Every step of the second run meets its target; three steps of the first did not.
+
+| p95 (ms) | 2026-12-20 | 2026-12-25 | Target |
+|---|---|---|---|
+| Password login | 5,540 | 224 | 400 |
+| Failed login | 12,170 | 142 | 400 |
+| Refresh-token rotation, paced | 462 | 41 | 300 |
+| Refresh, 50 chains at once | not measured | 763 | 2,000 |
+| Introspect | 82 | 33 | 50 |
+| `Authorize` (gRPC, 80 rps) | | 2.5 | 5 |
+| OAuth `/authorize` / code exchange / userinfo | 7.5 / 11.4 / 2.4 | 155 / 173 / 25 | 300 / 300 / 50 |
+| `client_credentials` | 85 | 115 | 150 |
+| User list, first keyset page | | 38 | 300 |
+| Auth-events list, first page | | 22 | 300 |
+| Admin search, rare / common term | | 142 / 579 | 300 / 1,000 |
+| Deep keyset page | 15 | 41 | 300 |
+
+The refresh scenario changed between the runs (a paced rate and a burst instead of a closed loop), so its two figures are not one measurement repeated.
+
+The regression check flagged `/authorize`, code exchange, userinfo, `client_credentials` and the deep page. For the first three the medians did not move (5.1 to 5.5 ms, 8.5 to 7.3 ms, 1.8 to 1.7 ms); only the slowest tenth did. That points at the runner or at background work after the purge rather than at the requests, but one run cannot tell. A second run on the same code decides it.
 
 Sizes at 1M users (heap / indexes): `oauth_refresh_tokens` 5.65 GiB / 5.48 GiB (the token-hash unique index alone is 2.32 GiB), `auth_events` 0.65 / 1.76 GiB, `user_sessions` 0.72 / 0.75 GiB, `users` 253 / 426 MiB, `user_identities` 165 / 234 MiB, `profiles` 131 / 187 MiB. They are measured after the purge, which does not shrink files, so they include its dead space until `VACUUM FULL` or reuse. The step list, k6 summaries and the full report are in each run's `scale-report` artifact.
 

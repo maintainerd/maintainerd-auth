@@ -118,22 +118,32 @@ test.describe('audit log list', () => {
 
   test('C-AUD-06 paging: 10 rows a page, next, previous, first, last and the page size; the counts match the API', async ({ page, operator }) => {
     await seedAuditPadding(operator, 12)
-    const total = (await auditList(operator, { resource_type: 'role', limit: 1 })).total
-    expect(total).toBeGreaterThanOrEqual(12)
+    const apiTotal = async () => (await auditList(operator, { resource_type: 'role', limit: 1 })).total
+    expect(await apiTotal()).toBeGreaterThanOrEqual(12)
     await openAudit(page, 'resource_type=role&sortBy=created_at&sortOrder=desc')
-    await expect(page.getByText(new RegExp(`1-10 of ${total} results`))).toBeVisible()
+    // Other tests write role entries meanwhile, so the API total is read on both
+    // sides of the page's own, and page numbers are worked out from the latter.
+    const pager = page.getByText(/\d+-\d+ of \d+ results/)
+    const shownTotal = async () => Number(/of (\d+) results/.exec((await pager.textContent()) ?? '')?.[1])
+    const before = await apiTotal()
+    await page.reload()
+    await expect(pager).toHaveText(/1-10 of/)
+    expect(await shownTotal()).toBeGreaterThanOrEqual(before)
+    expect(await shownTotal()).toBeLessThanOrEqual(await apiTotal())
     const first = await rowTexts(page)
     expect(first).toHaveLength(10)
     await page.getByRole('button', { name: 'Go to next page' }).click()
     await expect(page).toHaveURL(/page=2/)
-    await expect(page.getByText(new RegExp(`11-${Math.min(20, total)} of ${total} results`))).toBeVisible()
+    await expect(pager).toHaveText(/11-\d+ of/)
     const second = await rowTexts(page)
     expect(second.length).toBeGreaterThan(0)
     await page.reload()
     await expect(page).toHaveURL(/page=2/)
-    await expect(page.getByText(new RegExp(`11-${Math.min(20, total)} of ${total} results`))).toBeVisible()
+    await expect(pager).toHaveText(/11-\d+ of/)
     await page.getByRole('button', { name: 'Go to previous page' }).click()
     await expect(page).toHaveURL(/page=1/)
+    await expect(pager).toHaveText(/1-10 of/)
+    const total = await shownTotal()
     await page.getByRole('button', { name: 'Go to last page' }).click()
     await expect(page).toHaveURL(new RegExp(`page=${Math.ceil(total / 10)}`))
     await page.getByRole('button', { name: 'Go to first page' }).click()

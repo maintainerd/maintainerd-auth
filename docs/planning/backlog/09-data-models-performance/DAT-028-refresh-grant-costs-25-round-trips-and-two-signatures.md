@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial — 15 statements and signing outside the transaction done 2026-12-25; throughput not yet measured on the 4 vCPU stack |
+| Status | 🟨 Partial — 15 statements and signing outside the transaction done 2026-12-25; the paced refresh meets its target at 1M users (p95 41 ms); sustained throughput not measured |
 | Type | Performance |
 | Severity | Low |
 | Confidence | Confirmed (pg_stat_statements over 2,000 refreshes, cgroup CPU per container, server CPU profile; local copy of the TST-030 stack at 1M users, 4 vCPU) |
@@ -61,7 +61,7 @@ A refresh of a browser session sends 15 statements, `begin` and `commit` include
 - **Audit row.** The one-row `auth_events` insert skips the transaction GORM adds to every write (`database.NewBareCreateRepository`).
 - **Signing.** Everything is read and signed first; the transaction then holds its connection and the row lock only to revoke the old token and insert the new one. This is before the transaction rather than after commit, as recommended above, so a refresh that fails to sign, or is refused, leaves the presented token usable. A concurrent refresh that loses the race has signed for nothing and gets the same `invalid_grant` as before.
 
-**Not measured:** the two throughput criteria need the TST-030 stack at 1M users on 4 vCPU, so they stay open. ES256 keys stay a product decision.
+**Measured 2026-12-25** (scale run 51760736866, 1M users, 4 vCPU hosted runner): the paced refresh has a p95 of 41 ms, the burst of 50 chains 763 ms against its limit of 2,000. The scenario has no earlier burst figure on that dataset and no closed loop, so neither says whether the sustained throughput rose by the 1.5x of the second criterion. Both criteria stay open. ES256 keys stay a product decision.
 
 ## Related
 TST-030, OAU-041 (reads on the transaction's connection), DAT-022 (refresh-token table size).

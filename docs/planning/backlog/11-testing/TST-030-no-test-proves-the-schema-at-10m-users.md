@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (job, seed and report delivered; measured at 100k and 1M users on a 4 vCPU VM; 10M does not fit a standard runner and was not run; first run on a hosted runner and the 10M report left open) |
+| Status | 🟨 Partial (job, seed and report delivered; measured at 100k and 1M users on a 4 vCPU VM; the hosted runner meets every target at 1M since 2026-12-25; 10M does not fit a standard runner and was not run) |
 | Type | Test gap · Scalability |
 | Severity | Medium |
 | Confidence | Confirmed (load suite read) |
@@ -62,3 +62,6 @@ The scale job: `.github/workflows/scale.yml` (weekly and `workflow_dispatch`; in
 - The job has not run on a GitHub-hosted runner: a workflow file cannot be dispatched before it is on `main`. The first run after merge is the check of the default `scale` (1,000,000) against the runner's disk; the disk guard in `scale-seed.sh` stops it with a message if it does not fit.
 - DAT-022's "row count bounded after N rotations" test: the seed assumes a revoked share and does not rotate.
 - The four findings above need tickets.
+
+## Measured 2026-12-25
+The job runs on a hosted runner at 1M users and every step meets its target (run 51760736866; `docs/operations/load-testing.md`, "After the fixes"). The run is still red: the comparison with 2026-12-20 flagged the tail of five metrics. A second run on the same code tells a regression from noise.

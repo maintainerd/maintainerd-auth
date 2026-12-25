@@ -88,3 +88,6 @@ ticket-updates-*.md
 
 # go build ./scripts/mutate output
 /mutate
+
+# Redis snapshots of a local test stack
+*.rdb

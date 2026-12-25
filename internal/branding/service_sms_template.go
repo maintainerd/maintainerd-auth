@@ -151,14 +151,21 @@ func (s *smsTemplateService) Create(ctx context.Context, tenantID int64, name st
 		IsSystem:    false,
 	}
 
-	createdTemplate, err := s.smsTemplateRepo.Create(ctx, template)
+	var createdTemplate *SMSTemplate
+	err := s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if createdTemplate, err = s.smsTemplateRepo.Create(ctx, template); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "create", createdTemplate, auditlog.Change{After: smsTemplateSnapshot(createdTemplate)})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create sms template failed")
 		return nil, err
 	}
 
-	s.record(ctx, tenantID, "create", createdTemplate, auditlog.Change{After: smsTemplateSnapshot(createdTemplate)})
 	span.SetStatus(codes.Ok, "")
 	result := toSMSTemplateServiceDataResult(createdTemplate)
 	return &result, nil
@@ -191,7 +198,15 @@ func (s *smsTemplateService) Update(ctx context.Context, smsTemplateUUID uuid.UU
 	template.Message = message
 	template.Status = status
 
-	updatedTemplate, err := s.smsTemplateRepo.UpdateByUUID(ctx, smsTemplateUUID, template)
+	var updatedTemplate *SMSTemplate
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if updatedTemplate, err = s.smsTemplateRepo.UpdateByUUID(ctx, smsTemplateUUID, template); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "update", updatedTemplate, auditlog.Change{Before: before, After: smsTemplateSnapshot(updatedTemplate)})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update sms template failed")
@@ -200,7 +215,6 @@ func (s *smsTemplateService) Update(ctx context.Context, smsTemplateUUID uuid.UU
 
 	s.cache.Invalidate(tenantID, template.Name)
 
-	s.record(ctx, tenantID, "update", updatedTemplate, auditlog.Change{Before: before, After: smsTemplateSnapshot(updatedTemplate)})
 	span.SetStatus(codes.Ok, "")
 	result := toSMSTemplateServiceDataResult(updatedTemplate)
 	return &result, nil
@@ -232,7 +246,15 @@ func (s *smsTemplateService) UpdateStatus(ctx context.Context, smsTemplateUUID u
 	before := smsTemplateSnapshot(template)
 	template.Status = status
 
-	updatedTemplate, err := s.smsTemplateRepo.UpdateByUUID(ctx, smsTemplateUUID, template)
+	var updatedTemplate *SMSTemplate
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if updatedTemplate, err = s.smsTemplateRepo.UpdateByUUID(ctx, smsTemplateUUID, template); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "set_status", updatedTemplate, auditlog.Change{Before: map[string]any{"status": before["status"]}, After: map[string]any{"status": updatedTemplate.Status}})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update sms template status failed")
@@ -241,7 +263,6 @@ func (s *smsTemplateService) UpdateStatus(ctx context.Context, smsTemplateUUID u
 
 	s.cache.Invalidate(tenantID, template.Name)
 
-	s.record(ctx, tenantID, "set_status", updatedTemplate, auditlog.Change{Before: map[string]any{"status": before["status"]}, After: map[string]any{"status": updatedTemplate.Status}})
 	span.SetStatus(codes.Ok, "")
 	result := toSMSTemplateServiceDataResult(updatedTemplate)
 	return &result, nil
@@ -270,7 +291,13 @@ func (s *smsTemplateService) Delete(ctx context.Context, smsTemplateUUID uuid.UU
 		return nil, apperror.NewValidation("cannot delete system SMS template")
 	}
 
-	err = s.smsTemplateRepo.DeleteByUUID(ctx, smsTemplateUUID)
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		if err := s.smsTemplateRepo.DeleteByUUID(ctx, smsTemplateUUID); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "delete", template, auditlog.Change{Before: smsTemplateSnapshot(template)})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "delete sms template failed")
@@ -279,7 +306,6 @@ func (s *smsTemplateService) Delete(ctx context.Context, smsTemplateUUID uuid.UU
 	// A deleted override must stop rendering now, not after the cache TTL (DAT-009).
 	s.cache.Invalidate(tenantID, template.Name)
 
-	s.record(ctx, tenantID, "delete", template, auditlog.Change{Before: smsTemplateSnapshot(template)})
 	span.SetStatus(codes.Ok, "")
 	result := toSMSTemplateServiceDataResult(template)
 	return &result, nil

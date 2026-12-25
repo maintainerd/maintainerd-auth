@@ -208,20 +208,27 @@ func (s *emailConfigService) Update(ctx context.Context, tenantID int64, provide
 		config.TestMode = *testMode
 	}
 
-	updated, err := s.emailConfigRepo.CreateOrUpdate(ctx, config)
+	var updated *EmailConfig
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if updated, err = s.emailConfigRepo.CreateOrUpdate(ctx, config); err != nil {
+			return err
+		}
+		after := emailConfigSnapshot(updated)
+		after["password_changed"] = password != ""
+		s.audit.Record(ctx, auditlog.Event{
+			TenantID: tenantID, Action: "email_config.update", ResourceType: "email_config",
+			ResourceID: updated.EmailConfigUUID.String(), ResourceUUID: &updated.EmailConfigUUID,
+			Change: auditlog.Change{Before: before, After: after},
+		})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update email config failed")
 		return nil, apperror.NewInternal("email config save failed", err)
 	}
 
-	after := emailConfigSnapshot(updated)
-	after["password_changed"] = password != ""
-	s.audit.Record(ctx, auditlog.Event{
-		TenantID: tenantID, Action: "email_config.update", ResourceType: "email_config",
-		ResourceID: updated.EmailConfigUUID.String(), ResourceUUID: &updated.EmailConfigUUID,
-		Change: auditlog.Change{Before: before, After: after},
-	})
 	span.SetStatus(codes.Ok, "")
 	return toEmailConfigServiceDataResult(updated), nil
 }

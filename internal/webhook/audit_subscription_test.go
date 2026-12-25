@@ -47,7 +47,7 @@ func TestSubscriptionService_RecordsAuditInItsTransaction(t *testing.T) {
 	newSvc := func(t *testing.T, subs *mockWebhookEndpointEventRepo) (SubscriptionService, *txAuditLogger) {
 		db := txDB(t)
 		l := &txAuditLogger{db: db}
-		rec, err := auditlog.NewRecorder(l)
+		rec, err := auditlog.NewRecorder(l, nil)
 		require.NoError(t, err)
 		return must(NewSubscriptionService(SubscriptionServiceDeps{DB: db, Subscriptions: subs, EventTypes: ets, Audit: rec})), l
 	}

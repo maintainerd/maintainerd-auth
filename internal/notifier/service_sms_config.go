@@ -136,6 +136,26 @@ func (s *smsConfigService) GetStatus(ctx context.Context, tenantID int64) (*Conf
 	}, nil
 }
 
+// save writes the config and its audit row in one transaction.
+func (s *smsConfigService) save(ctx context.Context, config *SMSConfig, before map[string]any, tokenChanged bool) (*SMSConfig, error) {
+	var updated *SMSConfig
+	err := s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if updated, err = s.smsConfigRepo.CreateOrUpdate(ctx, config); err != nil {
+			return err
+		}
+		after := smsConfigSnapshot(updated)
+		after["auth_token_changed"] = tokenChanged
+		s.audit.Record(ctx, auditlog.Event{
+			TenantID: config.TenantID, Action: "sms_config.update", ResourceType: "sms_config",
+			ResourceID: updated.SMSConfigUUID.String(), ResourceUUID: &updated.SMSConfigUUID,
+			Change: auditlog.Change{Before: before, After: after},
+		})
+		return nil
+	})
+	return updated, err
+}
+
 // Update upserts the SMS config for a tenant. The auth token is only written
 // when a non-empty value is provided (preserves existing on blank).
 func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider, accountSID, authToken, fromNumber, senderID string, dailySendLimit *int, testMode *bool) (*SMSConfigServiceDataResult, error) {
@@ -187,20 +207,13 @@ func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider,
 		config.TestMode = *testMode
 	}
 
-	updated, err := s.smsConfigRepo.CreateOrUpdate(ctx, config)
+	updated, err := s.save(ctx, config, before, authToken != "")
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update sms config failed")
 		return nil, apperror.NewInternal("sms config save failed", err)
 	}
 
-	after := smsConfigSnapshot(updated)
-	after["auth_token_changed"] = authToken != ""
-	s.audit.Record(ctx, auditlog.Event{
-		TenantID: tenantID, Action: "sms_config.update", ResourceType: "sms_config",
-		ResourceID: updated.SMSConfigUUID.String(), ResourceUUID: &updated.SMSConfigUUID,
-		Change: auditlog.Change{Before: before, After: after},
-	})
 	span.SetStatus(codes.Ok, "")
 	return toSMSConfigServiceDataResult(updated), nil
 }

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial |
+| Status | ✅ Done |
 | Type | Performance |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-MON-06 and C-AUD-07 (the shape below the cap); the over-cap behaviour was not run, see Evidence) |
@@ -29,7 +29,7 @@ Use `CountCapped` in both repositories, return `total_is_estimate` through the h
 
 ## Acceptance criteria
 - [x] Past 10,000 matching rows the management audit log answers `total: 10000` with `total_is_estimate: true`, and the pager shows "10,000+" (the auth-event list is DAT-025).
-- [ ] Case C-MON-15 exists and passes.
+- [x] Case C-MON-15 exists and passes.
 
 ## Tests to add
 - Go integration: `TestAuthEventList_TotalIsExactWhenSmallAndCappedWhenLarge` and the audit equivalent, as for users.
@@ -38,3 +38,7 @@ Use `CountCapped` in both repositories, return `total_is_estimate` through the h
 ## Resolution 2026-12-23
 
 The management audit log list counts through `database.CountCapped` and returns `total_is_estimate` past 10,000 (`TestManagementAuditLogList_TotalIsExactWhenSmallAndCappedWhenLarge`, handler and repository unit tests). Still open: the auth-event list (DAT-025) and case C-MON-15, which needs a seeding path for 10,001 events.
+
+## Fix 2026-12-26
+
+The auth-event list has been capped since DAT-025. Case C-MON-15 now runs as `TestAuthEvents_TotalStopsAtTheCap` (integration): 9,999 events answer the exact total, 10,001 answer 10,000 with `total_is_estimate`. The events are inserted into the table, as the API cannot make that many within its rate limit. The pager's "10,000+" is covered by `DataTablePagination.test.tsx`.

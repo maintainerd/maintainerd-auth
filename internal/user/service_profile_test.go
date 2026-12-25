@@ -22,7 +22,7 @@ func newProfileSvc(profileRepo *mockProfileRepo, userRepo *mockUserRepo) Profile
 
 // newTestProfileService builds the service with a recorder that discards its rows.
 func newTestProfileService(db *gorm.DB, profileRepo ProfileRepository, userRepo UserRepository, opts ...ProfileServiceOption) ProfileService {
-	rec, err := auditlog.NewRecorder(&captureAuditLogger{})
+	rec, err := auditlog.NewRecorder(&captureAuditLogger{}, nil)
 	if err != nil {
 		panic(err)
 	}

@@ -305,7 +305,7 @@ func TestAccountService_RecordsAudit(t *testing.T) {
 		assert.Equal(t, int64(3), e.TenantID)
 		require.NotNil(t, e.ActorUserID)
 		assert.Equal(t, int64(42), *e.ActorUserID)
-		assert.Contains(t, e.Changes, `"erased":false`)
+		assert.Contains(t, e.Changes, `"immediate":false`)
 		assert.Contains(t, e.Changes, res.ScheduledFor.Format("2006-01-02"))
 	})
 	t.Run("a refused deletion records nothing", func(t *testing.T) {

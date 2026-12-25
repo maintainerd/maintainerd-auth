@@ -25,14 +25,14 @@ func (c *captureAuditLogger) Log(_ context.Context, e auditlog.LogEntry) error {
 func testAudit(t *testing.T) (*auditlog.Recorder, *captureAuditLogger) {
 	t.Helper()
 	l := &captureAuditLogger{}
-	rec, err := auditlog.NewRecorder(l)
+	rec, err := auditlog.NewRecorder(l, nil)
 	require.NoError(t, err)
 	return rec, l
 }
 
 // discardAudit is the recorder of tests that do not look at audit rows.
 func discardAudit() *auditlog.Recorder {
-	rec, err := auditlog.NewRecorder(&captureAuditLogger{})
+	rec, err := auditlog.NewRecorder(&captureAuditLogger{}, nil)
 	if err != nil {
 		panic(err)
 	}

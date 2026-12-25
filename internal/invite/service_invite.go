@@ -133,6 +133,7 @@ func (s *inviteService) SendInvite(
 	if err != nil {
 		return nil, err
 	}
+	// After the send, not in the transaction: a failed email removes the invite.
 	s.recordInvite(ctx, tenantID, "invite.send", inv.InviteUUID, auditlog.Change{After: newInviteAuditSnapshot(inv)})
 	return inv, nil
 }
@@ -349,15 +350,6 @@ func (s *inviteService) ResendInvite(
 	inviteUUID uuid.UUID,
 	tenantID int64,
 ) (*Invite, error) {
-	inv, err := s.resendInvite(ctx, inviteUUID, tenantID)
-	if err != nil {
-		return nil, err
-	}
-	s.recordInvite(ctx, tenantID, "invite.resend", inv.InviteUUID, auditlog.Change{After: map[string]any{"invite_id": inviteUUID.String()}})
-	return inv, nil
-}
-
-func (s *inviteService) resendInvite(ctx context.Context, inviteUUID uuid.UUID, tenantID int64) (*Invite, error) {
 	ctx, span := tracer.Start(ctx, "invite.resend")
 	defer span.End()
 
@@ -382,14 +374,7 @@ func (s *inviteService) resendInvite(ctx context.Context, inviteUUID uuid.UUID, 
 	}
 	expiresAt := ptr.TimePtr(time.Now().Add(s.inviteTTL()))
 
-	// The repository re-checks the status in its WHERE clause, so a concurrent
-	// acceptance between the read above and this write loses rather than being
-	// overwritten.
-	if err := s.inviteRepo.ResetForResend(ctx, inviteUUID, inviteToken, *expiresAt); err != nil {
-		if errors.Is(err, ErrInviteNotResendable) {
-			span.SetStatus(codes.Error, "invite is not resendable")
-			return nil, apperror.NewConflict("invite was settled before it could be resent")
-		}
+	if err := s.replaceToken(ctx, inviteUUID, tenantID, inviteToken, *expiresAt); err != nil {
 		return nil, err
 	}
 
@@ -449,6 +434,24 @@ func (s *inviteService) resendInvite(ctx context.Context, inviteUUID uuid.UUID, 
 	existing.ExpiresAt = expiresAt
 	existing.Status = shared.StatusPending
 	return existing, nil
+}
+
+// replaceToken gives an unsettled invite a new token and expiry. That ends the
+// old link whether or not the email then goes out, so the audit row commits
+// with it. The repository re-checks the status in its WHERE clause, so an
+// acceptance since the caller's read wins rather than being overwritten.
+func (s *inviteService) replaceToken(ctx context.Context, inviteUUID uuid.UUID, tenantID int64, token string, expiresAt time.Time) error {
+	err := database.RunInTx(ctx, s.db, func(ctx context.Context) error {
+		if err := s.inviteRepo.ResetForResend(ctx, inviteUUID, token, expiresAt); err != nil {
+			return err
+		}
+		s.recordInvite(ctx, tenantID, "invite.resend", inviteUUID, auditlog.Change{After: map[string]any{"invite_id": inviteUUID.String()}})
+		return nil
+	})
+	if errors.Is(err, ErrInviteNotResendable) {
+		return apperror.NewConflict("invite was settled before it could be resent")
+	}
+	return err
 }
 
 // requireEmailDelivery refuses an invite when no email delivery is set up.
@@ -538,11 +541,13 @@ func (s *inviteService) GetByUUID(ctx context.Context, inviteUUID uuid.UUID, ten
 // RevokeInvite marks a pending invitation as revoked. Scoped to the tenant so an
 // admin can only revoke invites belonging to their own tenant.
 func (s *inviteService) RevokeInvite(ctx context.Context, inviteUUID uuid.UUID, tenantID int64) error {
-	if err := s.revokeInvite(ctx, inviteUUID, tenantID); err != nil {
-		return err
-	}
-	s.recordInvite(ctx, tenantID, "invite.revoke", inviteUUID, auditlog.Change{Before: map[string]any{"id": inviteUUID.String()}})
-	return nil
+	return database.RunInTx(ctx, s.db, func(ctx context.Context) error {
+		if err := s.revokeInvite(ctx, inviteUUID, tenantID); err != nil {
+			return err
+		}
+		s.recordInvite(ctx, tenantID, "invite.revoke", inviteUUID, auditlog.Change{Before: map[string]any{"id": inviteUUID.String()}})
+		return nil
+	})
 }
 
 func (s *inviteService) revokeInvite(ctx context.Context, inviteUUID uuid.UUID, tenantID int64) error {

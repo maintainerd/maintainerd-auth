@@ -403,7 +403,9 @@ func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, ot
 	// address is actually theirs; a duplicate MarkUsed on a retry is harmless
 	// because the row is already the one we just consumed.
 	previousEmail := user.Email
-	if err := s.userRepo.UpdateEmail(ctx, user.UserUUID, newEmail); err != nil {
+	if err := s.audited(ctx, "account.verify_email_change", map[string]any{"email_changed": true}, func(ctx context.Context) error {
+		return s.userRepo.UpdateEmail(ctx, user.UserUUID, newEmail)
+	}); err != nil {
 		// A unique index rejected the write: someone else took the address between
 		// the availability pre-check and here. That is a 409, not a 500 — and
 		// wrapping it in NewInternal made it one, because HandleServiceError tests
@@ -434,7 +436,6 @@ func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, ot
 	s.revokeOtherSessionsAfterIdentifierChange(ctx, userID, user.TenantID)
 
 	span.SetStatus(codes.Ok, "")
-	s.recordSelf(ctx, "account.verify_email_change", map[string]any{"email_changed": true})
 	return nil
 }
 
@@ -509,7 +510,9 @@ func (s *accountService) ChangeUsername(ctx context.Context, userID int64, newUs
 		return apperror.NewValidation("username is already taken")
 	}
 
-	if err := s.userRepo.UpdateUsername(ctx, user.UserUUID, newUsername); err != nil {
+	if err := s.audited(ctx, "account.change_username", map[string]any{"new_username": newUsername}, func(ctx context.Context) error {
+		return s.userRepo.UpdateUsername(ctx, user.UserUUID, newUsername)
+	}); err != nil {
 		// The pre-check above cannot close the race with a concurrent writer. A
 		// lost race is a 409; wrapping it in NewInternal made it a 500, because
 		// HandleServiceError tests errors.As(&internal) BEFORE
@@ -524,7 +527,6 @@ func (s *accountService) ChangeUsername(ctx context.Context, userID int64, newUs
 	email.SendSecurityNotice(ctx, s.mailer, user.TenantID, user.Email, email.NoticeUsernameChanged)
 
 	span.SetStatus(codes.Ok, "")
-	s.recordSelf(ctx, "account.change_username", map[string]any{"new_username": newUsername})
 	return nil
 }
 
@@ -621,7 +623,9 @@ func (s *accountService) ChangePassword(
 	reauthRequired := revokeSessions && callerSessionUUID == nil
 
 	now := time.Now()
-	txErr := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+	// The audit row carries no password material of any kind — not the value,
+	// not its length, not a prefix.
+	txErr := s.audited(ctx, "account.change_password", map[string]any{"password_changed": true}, func(txCtx context.Context) error {
 		tx := database.Conn(txCtx, s.db)
 		if _, err := s.userRepo.UpdateByID(txCtx, user.UserID, map[string]any{
 			"password":              string(hashed),
@@ -689,9 +693,6 @@ func (s *accountService) ChangePassword(
 	s.logPasswordChangeEvent(ctx, user, true, "password changed by the account owner")
 	email.SendSecurityNotice(ctx, s.mailer, user.TenantID, user.Email, email.NoticePasswordChanged)
 
-	// The audit row carries no password material of any kind — not the value,
-	// not its length, not a prefix.
-	s.recordSelf(ctx, "account.change_password", map[string]any{"password_changed": true})
 	span.SetStatus(codes.Ok, "")
 	return &ChangePasswordResponseDTO{
 		OtherSessionsRevoked:     revokeSessions,
@@ -733,19 +734,23 @@ func (s *accountService) RevokeOtherSessions(ctx context.Context, userID int64, 
 		return apperror.NewValidation("this request is not bound to a session; use sign out everywhere instead")
 	}
 
-	if err := s.sessionRepo.RevokeAllExceptUUID(ctx, userID, keepSessionUUID, shared.SessionRevokeUserRevoke); err != nil {
+	if err := s.audited(ctx, "account.revoke_other_sessions", map[string]any{"other_sessions_revoked": true}, func(ctx context.Context) error {
+		return s.sessionRepo.RevokeAllExceptUUID(ctx, userID, keepSessionUUID, shared.SessionRevokeUserRevoke)
+	}); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "revoke other sessions failed")
 		return apperror.NewInternal("failed to revoke other sessions", err)
 	}
 
-	s.recordSelf(ctx, "account.revoke_other_sessions", map[string]any{"other_sessions_revoked": true})
 	span.SetStatus(codes.Ok, "")
 	return nil
 }
 
 // RevokeSession ends one of the caller's own sessions.
 func (s *accountService) RevokeSession(ctx context.Context, userID int64, sessionUUID uuid.UUID) error {
+	// No transaction around the revoke and its row: the revoke ends the session
+	// first and then its refresh tokens as best effort, and a failure there must
+	// not bring the session back.
 	if err := s.sessions.RevokeSession(ctx, userID, sessionUUID); err != nil {
 		return err
 	}
@@ -758,12 +763,25 @@ func (s *accountService) RevokeSession(ctx context.Context, userID int64, sessio
 }
 
 // RevokeAllSessions ends every session the caller holds ("sign out everywhere").
+// Its audit row follows it, for the reason RevokeSession gives.
 func (s *accountService) RevokeAllSessions(ctx context.Context, userID int64) error {
 	if err := s.sessions.RevokeAllSessions(ctx, userID, shared.SessionRevokeUserRevoke); err != nil {
 		return err
 	}
 	s.recordSelf(ctx, "account.revoke_all_sessions", map[string]any{"all_sessions_revoked": true})
 	return nil
+}
+
+// audited runs change and records it on the caller's own account in one
+// transaction.
+func (s *accountService) audited(ctx context.Context, action string, after map[string]any, change func(ctx context.Context) error) error {
+	return s.audit.InTx(ctx, func(ctx context.Context) error {
+		if err := change(ctx); err != nil {
+			return err
+		}
+		s.recordSelf(ctx, action, after)
+		return nil
+	})
 }
 
 // recordSelf writes the audit row of a successful change to the caller's own
@@ -1195,10 +1213,13 @@ func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, c
 		return apperror.NewInternal("failed to mark verification code used", err)
 	}
 
-	if _, err := s.userRepo.UpdateByID(ctx, userID, map[string]any{
-		"phone":             phone,
-		"is_phone_verified": true,
-		"phone_verified_at": time.Now(),
+	if err := s.audited(ctx, "account.verify_phone", map[string]any{"phone": phone, "is_phone_verified": true}, func(ctx context.Context) error {
+		_, err := s.userRepo.UpdateByID(ctx, userID, map[string]any{
+			"phone":             phone,
+			"is_phone_verified": true,
+			"phone_verified_at": time.Now(),
+		})
+		return err
 	}); err != nil {
 		// uq_users_tenant_verified_phone: SMS sign-in finds the account by phone,
 		// so two accounts must never share a verified one (IDP-022).
@@ -1216,7 +1237,6 @@ func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, c
 	}
 
 	span.SetStatus(codes.Ok, "")
-	s.recordSelf(ctx, "account.verify_phone", map[string]any{"phone": phone, "is_phone_verified": true})
 	return nil
 }
 

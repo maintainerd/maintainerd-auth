@@ -78,7 +78,7 @@ func seedTenant(t *testing.T) tenantRows {
 // the real management audit table.
 func dbAuditRecorder(t *testing.T) *auditlog.Recorder {
 	t.Helper()
-	rec, err := auditlog.NewRecorder(auditlog.NewManagementAuditLogger(auditlog.NewManagementAuditLogRepository(env.DB)))
+	rec, err := auditlog.NewRecorder(auditlog.NewManagementAuditLogger(auditlog.NewManagementAuditLogRepository(env.DB)), nil)
 	require.NoError(t, err)
 	return rec
 }

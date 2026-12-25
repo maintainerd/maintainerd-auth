@@ -257,18 +257,25 @@ func (s *brandingService) Update(ctx context.Context, tenantID int64, name, comp
 	branding.TermsOfServiceURL = termsOfServiceURL
 
 	updated := branding
-	if isNew {
-		updated, err = s.brandingRepo.Create(ctx, branding)
-	} else {
-		_, err = s.brandingRepo.UpdateByID(ctx, branding.BrandingID, brandingEditColumns(branding, true, metadata != nil))
-	}
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if isNew {
+			updated, err = s.brandingRepo.Create(ctx, branding)
+		} else {
+			_, err = s.brandingRepo.UpdateByID(ctx, branding.BrandingID, brandingEditColumns(branding, true, metadata != nil))
+		}
+		if err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "update", updated, auditlog.Change{Before: before, After: brandingSnapshot(updated)})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update branding failed")
 		return nil, err
 	}
 
-	s.record(ctx, tenantID, "update", updated, auditlog.Change{Before: before, After: brandingSnapshot(updated)})
 	span.SetStatus(codes.Ok, "")
 	return toBrandingServiceDataResult(updated), nil
 }
@@ -288,22 +295,25 @@ func (s *brandingService) Activate(ctx context.Context, brandingUUID uuid.UUID, 
 
 	// Any branding can be activated — including system themes (e.g. light/dark);
 	// activating one deactivates the rest so exactly one is active.
-	if err := s.brandingRepo.DeactivateAll(ctx, tenantID); err != nil {
-		return nil, err
-	}
-
 	b.IsActive = true
-	_, err = s.brandingRepo.UpdateByID(ctx, b.BrandingID, map[string]any{"is_active": true})
-	updated := b
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		if err := s.brandingRepo.DeactivateAll(ctx, tenantID); err != nil {
+			return err
+		}
+		if _, err := s.brandingRepo.UpdateByID(ctx, b.BrandingID, map[string]any{"is_active": true}); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "activate", b, auditlog.Change{After: map[string]any{"is_active": true}})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "activate branding failed")
 		return nil, err
 	}
 
-	s.record(ctx, tenantID, "activate", b, auditlog.Change{After: map[string]any{"is_active": true}})
 	span.SetStatus(codes.Ok, "")
-	return toBrandingServiceDataResult(updated), nil
+	return toBrandingServiceDataResult(b), nil
 }
 
 // RestoreSystem resets a seeded system theme to its canonical defaults while
@@ -340,17 +350,21 @@ func (s *brandingService) RestoreSystem(ctx context.Context, brandingUUID uuid.U
 	cols := brandingEditColumns(b, false, true)
 	cols["logo_data"] = nil
 	cols["logo_content_type"] = ""
-	_, err = s.brandingRepo.UpdateByID(ctx, b.BrandingID, cols)
-	updated := b
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		if _, err := s.brandingRepo.UpdateByID(ctx, b.BrandingID, cols); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "restore_system", b, auditlog.Change{Before: before, After: brandingSnapshot(b)})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "restore branding failed")
 		return nil, err
 	}
 
-	s.record(ctx, tenantID, "restore_system", b, auditlog.Change{Before: before, After: brandingSnapshot(b)})
 	span.SetStatus(codes.Ok, "")
-	return toBrandingServiceDataResult(updated), nil
+	return toBrandingServiceDataResult(b), nil
 }
 
 func systemBrandingThemeDefaultByName(name string) (SystemBrandingThemeDefault, bool) {
@@ -379,11 +393,13 @@ func (s *brandingService) Delete(ctx context.Context, brandingUUID uuid.UUID, te
 		return apperror.NewValidation("system branding cannot be deleted")
 	}
 
-	if err := s.brandingRepo.DeleteByUUID(ctx, brandingUUID); err != nil {
-		return err
-	}
-	s.record(ctx, tenantID, "delete", b, auditlog.Change{Before: brandingSnapshot(b)})
-	return nil
+	return s.audit.InTx(ctx, func(ctx context.Context) error {
+		if err := s.brandingRepo.DeleteByUUID(ctx, brandingUUID); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "delete", b, auditlog.Change{Before: brandingSnapshot(b)})
+		return nil
+	})
 }
 
 // GetPublic returns the active branding for public (unauthenticated) consumption.
@@ -443,15 +459,17 @@ func (s *brandingService) SetLogoData(ctx context.Context, brandingUUID uuid.UUI
 	b.LogoContentType = contentType
 	b.LogoURL = fmt.Sprintf("/public/branding/%s/logo", brandingUUID.String())
 
-	if _, err = s.brandingRepo.UpdateByID(ctx, b.BrandingID, map[string]any{
-		"logo_data": b.LogoData, "logo_content_type": b.LogoContentType, "logo_url": b.LogoURL,
-	}); err != nil {
-		return err
-	}
-	s.record(ctx, b.TenantID, "set_logo", b, auditlog.Change{After: map[string]any{
-		"logo_url": b.LogoURL, "content_type": contentType, "size": len(data),
-	}})
-	return nil
+	return s.audit.InTx(ctx, func(ctx context.Context) error {
+		if _, err := s.brandingRepo.UpdateByID(ctx, b.BrandingID, map[string]any{
+			"logo_data": b.LogoData, "logo_content_type": b.LogoContentType, "logo_url": b.LogoURL,
+		}); err != nil {
+			return err
+		}
+		s.record(ctx, b.TenantID, "set_logo", b, auditlog.Change{After: map[string]any{
+			"logo_url": b.LogoURL, "content_type": contentType, "size": len(data),
+		}})
+		return nil
+	})
 }
 
 // List returns every branding record (themes) for a tenant.
@@ -508,13 +526,20 @@ func (s *brandingService) Create(ctx context.Context, tenantID int64, name, comp
 		b.Metadata = metadata
 	}
 
-	created, err := s.brandingRepo.Create(ctx, b)
+	var created *Branding
+	err := s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if created, err = s.brandingRepo.Create(ctx, b); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "create", created, auditlog.Change{After: brandingSnapshot(created)})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create branding failed")
 		return nil, err
 	}
-	s.record(ctx, tenantID, "create", created, auditlog.Change{After: brandingSnapshot(created)})
 	return toBrandingServiceDataResult(created), nil
 }
 
@@ -558,12 +583,18 @@ func (s *brandingService) UpdateByUUID(ctx context.Context, brandingUUID uuid.UU
 	b.PrivacyPolicyURL = privacyPolicyURL
 	b.TermsOfServiceURL = termsOfServiceURL
 
-	if _, err := s.brandingRepo.UpdateByID(ctx, b.BrandingID, brandingEditColumns(b, !b.IsSystem, metadata != nil)); err != nil {
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		if _, err := s.brandingRepo.UpdateByID(ctx, b.BrandingID, brandingEditColumns(b, !b.IsSystem, metadata != nil)); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "update", b, auditlog.Change{Before: before, After: brandingSnapshot(b)})
+		return nil
+	})
+	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update branding failed")
 		return nil, err
 	}
-	s.record(ctx, tenantID, "update", b, auditlog.Change{Before: before, After: brandingSnapshot(b)})
 	return toBrandingServiceDataResult(b), nil
 }
 

@@ -1320,7 +1320,7 @@ func (c *captureAuditLogger) Log(ctx context.Context, e auditlog.LogEntry) error
 
 // discardAudit is a required recorder whose rows nobody reads.
 func discardAudit() *auditlog.Recorder {
-	rec, err := auditlog.NewRecorder(&captureAuditLogger{})
+	rec, err := auditlog.NewRecorder(&captureAuditLogger{}, nil)
 	if err != nil {
 		panic(err)
 	}
@@ -1331,7 +1331,7 @@ func discardAudit() *auditlog.Recorder {
 func testAudit(t *testing.T) (*auditlog.Recorder, *captureAuditLogger) {
 	t.Helper()
 	l := &captureAuditLogger{}
-	rec, err := auditlog.NewRecorder(l)
+	rec, err := auditlog.NewRecorder(l, nil)
 	require.NoError(t, err)
 	return rec, l
 }

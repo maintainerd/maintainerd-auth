@@ -16,7 +16,7 @@ import (
 )
 
 func newTenantMemberServiceForTest(db *gorm.DB, memberRepo TenantMemberRepository, userRepo UserReader, tenantRepo TenantRepository) TenantMemberService {
-	rec, _ := auditlog.NewRecorder(&captureAuditLogger{})
+	rec, _ := auditlog.NewRecorder(&captureAuditLogger{}, nil)
 	svc, _ := NewTenantMemberService(TenantMemberServiceDeps{
 		MemberRepo: memberRepo,
 		Users:      userRepo,

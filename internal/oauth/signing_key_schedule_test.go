@@ -193,7 +193,7 @@ func TestKeyRotationService_RotateIfDue(t *testing.T) {
 		mock.ExpectQuery(tryLock).WithArgs(signingKeyRotationLockKey).WillReturnRows(sqlmock.NewRows([]string{"ok"}).AddRow(true))
 		mock.ExpectExec(unlock).WithArgs(signingKeyRotationLockKey).WillReturnResult(sqlmock.NewResult(0, 0))
 		logs := &captureAuditLogger{}
-		rec, err := auditlog.NewRecorder(logs)
+		rec, err := auditlog.NewRecorder(logs, nil)
 		require.NoError(t, err)
 		repo := &fakeSigningKeyRepo{keys: []SigningKey{envKeyRow(t, time.Now().Add(-2*time.Hour))}}
 

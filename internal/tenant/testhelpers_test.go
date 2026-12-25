@@ -116,7 +116,7 @@ func (c *captureAuditLogger) Log(ctx context.Context, e auditlog.LogEntry) error
 func testAudit(t *testing.T) (*auditlog.Recorder, *captureAuditLogger) {
 	t.Helper()
 	l := &captureAuditLogger{}
-	rec, err := auditlog.NewRecorder(l)
+	rec, err := auditlog.NewRecorder(l, nil)
 	require.NoError(t, err)
 	return rec, l
 }

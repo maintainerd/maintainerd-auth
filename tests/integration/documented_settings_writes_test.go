@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,6 +24,7 @@ func TestDocumentedWrites_SettingsMembersAndDelivery(t *testing.T) {
 	admin, op := operator(t)
 	api := env.Internal.URL + "/api/v1"
 	tag := fmt.Sprintf("s%d", time.Now().UnixNano()%1_000_000_000)
+	sameTransaction := watchAuditTransactions(t)
 	one := func(query string, args ...any) string {
 		t.Helper()
 		var v string
@@ -43,6 +45,9 @@ func TestDocumentedWrites_SettingsMembersAndDelivery(t *testing.T) {
 			require.NoError(t, env.DB.Raw(`SELECT count(*) FROM management_audit_log WHERE management_audit_log_id > ? AND outcome = 'success' AND tenant_id = ?`,
 				last, admin.TenantID).Scan(&rows).Error)
 			assert.Positive(t, rows, "the change is audited in the tenant's log")
+			// The security settings' own row is in security_settings_audit, written
+			// in the transaction; the log's row is the route's floor row.
+			sameTransaction(t, name, strings.HasPrefix(name, "security-settings/"))
 		})
 	}
 
@@ -92,6 +97,10 @@ func TestDocumentedWrites_SettingsMembersAndDelivery(t *testing.T) {
 	write("branding activate", http.MethodPatch, "/branding/"+created.ID+"/activate", m{})
 	write("branding seeded again", http.MethodPatch, "/branding/"+seeded+"/activate", m{})
 	write("branding restore", http.MethodPatch, "/branding/"+seeded+"/restore", m{})
+
+	// An admin clears a user's second factors.
+	write("mfa reset", http.MethodPost, "/mfa/admin/users/"+userUUID+"/reset", m{})
+	write("mfa method reset", http.MethodPost, "/mfa/admin/users/"+userUUID+"/reset/totp", m{})
 
 	// A consent the user gave, withdrawn by the admin.
 	require.NoError(t, env.DB.Exec(`INSERT INTO user_consents (user_id, tenant_id, consent_type, policy_version, accepted)

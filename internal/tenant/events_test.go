@@ -152,7 +152,7 @@ func TestTenantEvents_EmitErrorRollsBack(t *testing.T) {
 			},
 		}
 		ev := &failingEvents{err: emitErr}
-		rec, err := auditlog.NewRecorder(&captureAuditLogger{})
+		rec, err := auditlog.NewRecorder(&captureAuditLogger{}, nil)
 		require.NoError(t, err)
 		svc, err := NewTenantMemberService(TenantMemberServiceDeps{
 			MemberRepo: memberRepo,

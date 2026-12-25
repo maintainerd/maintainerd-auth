@@ -209,7 +209,7 @@ func TestGRPCAuditInterceptor_CrossTenantLogsTheTarget(t *testing.T) {
 // gets the floor row.
 func TestGRPCAuditInterceptor_IsABackstopForTheServiceRow(t *testing.T) {
 	logger := &captureAuditLogger{}
-	recorder, err := auditlog.NewRecorder(logger)
+	recorder, err := auditlog.NewRecorder(logger, nil)
 	require.NoError(t, err)
 	interceptor := grpcAuditUnaryInterceptor(&Application{AuditLogger: logger})
 	ctx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{Service: "core", TenantID: 42})

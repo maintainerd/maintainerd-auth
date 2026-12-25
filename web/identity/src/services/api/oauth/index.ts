@@ -8,6 +8,7 @@ import type {
   OAuthConsentChallenge,
   OAuthConsentDecisionResult,
   OAuthConsentGrant,
+  OAuthEndSessionResult,
   OAuthPendingRequest,
 } from './types'
 
@@ -145,10 +146,19 @@ export async function denyOAuthCIBA(authReqId: string): Promise<void> {
   assertSuccess(response, 'components.api.failedTo.denyOAuthCIBARequest')
 }
 
+function endSessionPath(queryString: string): string {
+  if (!queryString) return `${BASE}/end_session`
+  return `${BASE}/end_session${queryString.startsWith('?') ? queryString : `?${queryString}`}`
+}
+
 export function oauthEndSessionURL(queryString: string): string {
-  if (!queryString) return `${API_CONFIG.BASE_URL}${BASE}/end_session`
-  const query = queryString.startsWith('?') ? queryString : `?${queryString}`
-  return `${API_CONFIG.BASE_URL}${BASE}/end_session${query}`
+  return `${API_CONFIG.BASE_URL}${endSessionPath(queryString)}`
+}
+
+/** Ends the session; the server answers where the browser goes next (UIX-252). */
+export async function endOAuthSession(queryString: string): Promise<OAuthEndSessionResult> {
+  const response = await get<ApiResponse<OAuthEndSessionResult>>(endSessionPath(queryString))
+  return unwrap(response, 'components.api.failedTo.endOAuthSession')
 }
 
 export async function continueOAuth(requestId: string): Promise<OAuthAuthorizeResult> {

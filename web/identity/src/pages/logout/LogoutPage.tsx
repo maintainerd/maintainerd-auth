@@ -25,7 +25,8 @@ export default function LogoutPage() {
   const copy = useLoginPageCopy('oauth-end-session')
   // The end_session endpoint lands here with ?error=<code> when it refused the
   // logout (bad hint, unregistered redirect): the session was NOT ended, and
-  // the user must be told so, not shown raw JSON (UIX-105).
+  // the user must be told so, not shown raw JSON (UIX-105). server_error is the
+  // request itself failing, after which the session may or may not be live (UIX-252).
   const [searchParams] = useSearchParams()
   const refused = searchParams.get('error')
 
@@ -47,7 +48,11 @@ export default function LogoutPage() {
           {refused ? (
             <AuthPageHeading
               title={t('login.logout.refusedTitle')}
-              subtitle={t('login.logout.refusedSubtitle', { detail: errorCopy(refused) ?? '' }).trim()}
+              subtitle={
+                refused === 'server_error'
+                  ? t('login.logout.failedSubtitle')
+                  : t('login.logout.refusedSubtitle', { detail: errorCopy(refused) ?? '' }).trim()
+              }
             />
           ) : (
             <AuthPageHeading title={copy.title} subtitle={copy.subtitle} />

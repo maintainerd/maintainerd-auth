@@ -822,7 +822,7 @@ func (h *ClientHandler) AddAPIs(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Add APIs to auth client
-	err = h.ClientService.AddClientAPIs(r.Context(), tenant.TenantID, ClientUUID, req.APIUUIDs, user.UserUUID)
+	err = h.ClientService.AddClientAPIs(r.Context(), tenant.TenantID, ClientUUID, req.APIUUIDs, UserActor(user.UserUUID))
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to add APIs to auth client", err)
 		return
@@ -969,7 +969,7 @@ func (h *ClientHandler) AddAPIPermissions(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	err = h.ClientService.AddClientAPIPermissions(r.Context(), tenant.TenantID, ClientUUID, apiUUID, req.PermissionUUIDs, user.UserUUID)
+	err = h.ClientService.AddClientAPIPermissions(r.Context(), tenant.TenantID, ClientUUID, apiUUID, req.PermissionUUIDs, UserActor(user.UserUUID))
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to add permissions to auth client API", err)
 		return

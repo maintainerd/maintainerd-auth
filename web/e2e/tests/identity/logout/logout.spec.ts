@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expectIdentityAccessible as expectAccessible, liveTenant, rpClient, tenantUser } from '../../../lib/qa/hosted'
-import { expect, knownBug, pageFetch, test } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { RelyingParty } from '../../../lib/rp'
 import { RP } from '../../../lib/seed'
@@ -124,13 +124,14 @@ test.describe('logout', () => {
   })
 
   test('I-OUT-07 G: the server failing the logout leaves the user with a page that explains it, not raw JSON', async ({ page, readyUser, operator }) => {
-    knownBug('UIX-252', 'Sign out is a browser navigation to the API; when it answers 5xx the person is left on a raw JSON document')
     const user = await readyUser()
     const client = await rpClient(operator, { label: 'qa-out' })
     await signedInThroughRp(page, client, user)
     await page.route('**/api/v1/oauth/end_session*', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"success":false,"error":"Internal server error"}' }))
     await page.goto(`${IDENTITY}/oauth/end_session?client_id=${client}`)
     await page.getByRole('button', { name: 'Sign out' }).click()
+    await expect(page.getByRole('heading', { name: 'Sign-out could not be completed' })).toBeVisible()
+    await expect(page).toHaveURL(`${IDENTITY}/logout?error=server_error&client_id=${client}`)
     await expect(page.locator('body')).not.toContainText('"success":false')
   })
 

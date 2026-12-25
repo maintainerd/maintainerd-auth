@@ -460,11 +460,11 @@ func (h *ClientGRPCHandler) AddClientAPIs(ctx context.Context, req *authv1.AddCl
 		}
 		apiUUIDs[i] = parsed
 	}
-	actorUUID, err := clientActorUserUUID(ctx)
+	actor, err := h.clientGrantActor(ctx, tenant.TenantID)
 	if err != nil {
 		return nil, err
 	}
-	if err := h.clientService.AddClientAPIs(ctx, tenant.TenantID, clientUUID, apiUUIDs, actorUUID); err != nil {
+	if err := h.clientService.AddClientAPIs(ctx, tenant.TenantID, clientUUID, apiUUIDs, actor); err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}
 	return &authv1.AddClientAPIsResponse{Message: "APIs added to client successfully"}, nil
@@ -538,11 +538,11 @@ func (h *ClientGRPCHandler) AddClientAPIPermissions(ctx context.Context, req *au
 		}
 		permUUIDs[i] = parsed
 	}
-	actorUUID, err := clientActorUserUUID(ctx)
+	actor, err := h.clientGrantActor(ctx, tenant.TenantID)
 	if err != nil {
 		return nil, err
 	}
-	if err := h.clientService.AddClientAPIPermissions(ctx, tenant.TenantID, clientUUID, apiUUID, permUUIDs, actorUUID); err != nil {
+	if err := h.clientService.AddClientAPIPermissions(ctx, tenant.TenantID, clientUUID, apiUUID, permUUIDs, actor); err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}
 	return &authv1.AddClientAPIPermissionsResponse{Message: "Permissions added to client API successfully"}, nil
@@ -638,6 +638,27 @@ func (h *ClientGRPCHandler) clientMutationActor(ctx context.Context, targetTenan
 		_, actorErr := middleware.GRPCActor(ctx, "client changes")
 		return ClientActor{}, actorErr
 	}
+	return serviceActorInOwnTenant(principal, targetTenantID)
+}
+
+// clientGrantActor resolves who AddClientAPIs and AddClientAPIPermissions act
+// as: clientMutationActor's exception for the clients a service provisions
+// (ECO-043). These requests name neither the client's type nor its binding, so
+// the service layer checks both on the stored client.
+func (h *ClientGRPCHandler) clientGrantActor(ctx context.Context, targetTenantID int64) (ClientActor, error) {
+	principal, err := middleware.GRPCActorOrService(ctx, "client changes")
+	if err != nil {
+		return ClientActor{}, err
+	}
+	if principal.User != nil {
+		return UserActor(principal.User.UserUUID), nil
+	}
+	return serviceActorInOwnTenant(principal, targetTenantID)
+}
+
+// serviceActorInOwnTenant is the only tenant boundary a service principal has:
+// its token's tenant must be the target.
+func serviceActorInOwnTenant(principal *middleware.GRPCPrincipal, targetTenantID int64) (ClientActor, error) {
 	if principal.TenantID == 0 || principal.TenantID != targetTenantID {
 		return ClientActor{}, status.Error(codes.PermissionDenied,
 			"a service principal may only manage clients in its own tenant")

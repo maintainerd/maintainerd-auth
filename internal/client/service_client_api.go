@@ -79,7 +79,7 @@ func (s *clientService) GetClientAPIs(ctx context.Context, tenantID int64, Clien
 }
 
 // Add APIs to auth client
-func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUIDs []uuid.UUID, actorUserUUID uuid.UUID) error {
+func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUIDs []uuid.UUID, actor ClientActor) error {
 	ctx, span := tracer.Start(ctx, "client.addAPIs")
 	defer span.End()
 	span.SetAttributes(
@@ -88,16 +88,9 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 	)
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		if _, err := s.requireActorTenantAccess(txCtx, actorUserUUID, tenantID); err != nil {
-			return err
-		}
-
-		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
+		Client, _, err := s.clientForGrant(txCtx, tenantID, ClientUUID, actor)
 		if err != nil {
 			return err
-		}
-		if Client == nil {
-			return apperror.NewNotFoundWithReason("auth client not found")
 		}
 
 		// Process each API UUID
@@ -244,7 +237,7 @@ func (s *clientService) GetClientAPIPermissions(ctx context.Context, tenantID in
 }
 
 // Add permissions to a specific API for auth client
-func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUID uuid.UUID, permissionUUIDs []uuid.UUID, actorUserUUID uuid.UUID) error {
+func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUID uuid.UUID, permissionUUIDs []uuid.UUID, actor ClientActor) error {
 	ctx, span := tracer.Start(ctx, "client.addAPIPermissions")
 	defer span.End()
 	span.SetAttributes(
@@ -254,17 +247,9 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 	)
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		actorID, err := s.requireActorTenantAccess(txCtx, actorUserUUID, tenantID)
+		Client, actorID, err := s.clientForGrant(txCtx, tenantID, ClientUUID, actor)
 		if err != nil {
 			return err
-		}
-
-		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
-		if err != nil {
-			return err
-		}
-		if Client == nil {
-			return apperror.NewNotFoundWithReason("auth client not found")
 		}
 
 		// Get auth client API relationship
@@ -308,7 +293,12 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 			granting = append(granting, shared.PermissionRef{ID: permission.PermissionID, Name: permission.Name})
 		}
 
-		if err := s.assertClientGrantWithinActorAuthority(txCtx, actorID, tenantID, granting); err != nil {
+		if actorID == nil {
+			err = assertServiceMayGrantPermissions(txCtx, Client, granting)
+		} else {
+			err = s.assertClientGrantWithinActorAuthority(txCtx, *actorID, tenantID, granting)
+		}
+		if err != nil {
 			return err
 		}
 

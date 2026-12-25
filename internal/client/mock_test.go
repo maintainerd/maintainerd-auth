@@ -235,7 +235,7 @@ func (m *mockClientService) GetClientAPIs(_ context.Context, tid int64, id uuid.
 	}
 	return nil, nil
 }
-func (m *mockClientService) AddClientAPIs(_ context.Context, tid int64, id uuid.UUID, apis []uuid.UUID, _ uuid.UUID) error {
+func (m *mockClientService) AddClientAPIs(_ context.Context, tid int64, id uuid.UUID, apis []uuid.UUID, _ ClientActor) error {
 	if m.addClientAPIsFn != nil {
 		return m.addClientAPIsFn(tid, id, apis)
 	}
@@ -268,7 +268,7 @@ func (m *mockClientService) GetClientAPIPermissions(_ context.Context, tid int64
 	}
 	return nil, nil
 }
-func (m *mockClientService) AddClientAPIPermissions(_ context.Context, tid int64, id, api uuid.UUID, perms []uuid.UUID, _ uuid.UUID) error {
+func (m *mockClientService) AddClientAPIPermissions(_ context.Context, tid int64, id, api uuid.UUID, perms []uuid.UUID, _ ClientActor) error {
 	if m.addClientAPIPermsFn != nil {
 		return m.addClientAPIPermsFn(tid, id, api, perms)
 	}

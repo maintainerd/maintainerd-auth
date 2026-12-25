@@ -1763,7 +1763,29 @@ paths:
             (bad hint, client mismatch, unregistered URI) also redirects to
             /logout with ?error=<code> and does not end the session.
         '200':
-          description: Front-channel logout page (HTML) that frames the RPs' logout URIs, then refreshes to the same destination.
+          description: >-
+            Front-channel logout page (HTML) that frames the RPs' logout URIs,
+            then refreshes to the same destination. A request whose Accept names
+            application/json (the hosted login page) gets the destination as
+            data.redirect_uri instead of any redirect; without one, front-channel
+            logout applies, nothing has ended, and the browser must open this
+            URL itself (UIX-252).
+          content:
+            text/html:
+              schema:
+                type: string
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      redirect_uri:
+                        type: string
+                        format: uri
     post:
       tags: [OAuth 2.0]
       summary: RP-Initiated Logout by form POST (same parameters as GET, form-encoded)

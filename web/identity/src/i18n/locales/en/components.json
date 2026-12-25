@@ -137,6 +137,7 @@
       "denyOAuthDeviceRequest": "Failed to deny OAuth device request",
       "approveOAuthCIBARequest": "Failed to approve OAuth CIBA request",
       "denyOAuthCIBARequest": "Failed to deny OAuth CIBA request",
+      "endOAuthSession": "Failed to sign out",
       "continueOAuthAuthorize": "Failed to continue OAuth authorize",
       "fetchMFAStatus": "Failed to fetch MFA status",
       "beginTOTPEnrollment": "Failed to begin TOTP enrollment",

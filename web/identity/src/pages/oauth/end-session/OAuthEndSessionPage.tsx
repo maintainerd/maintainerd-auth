@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import LoginLayout from '@/components/layout/LoginLayout'
 import AuthPageHeading from '@/components/auth/AuthPageHeading'
 import { Button } from '@maintainerd/maintainerd-ui'
-import { oauthEndSessionURL, useClientName } from '@/hooks/useOAuth'
+import { oauthEndSessionURL, useClientName, useEndOAuthSession } from '@/hooks/useOAuth'
 import { useTenant } from '@/hooks/useTenant'
 import { useAuth } from '@/hooks/useAuth'
 
@@ -26,9 +26,25 @@ export default function OAuthEndSessionPage() {
   const clientId = new URLSearchParams(window.location.search).get('client_id')
   const { data: clientName } = useClientName(clientId, !confirmed)
 
+  const { mutateAsync: endSession } = useEndOAuthSession()
+  const started = useRef(false)
+
+  // Asked with fetch, so a failing server is an error this app shows and not the
+  // document the browser renders (UIX-252). Only the server names the next page.
   useEffect(() => {
-    if (confirmed) window.location.assign(oauthEndSessionURL(window.location.search))
-  }, [confirmed])
+    if (!confirmed || started.current) return
+    started.current = true
+    const { search } = window.location
+    endSession(search).then(
+      // No redirect_uri: front-channel logout, whose page only the server may render.
+      ({ redirect_uri }) => window.location.assign(redirect_uri ?? oauthEndSessionURL(search)),
+      () => {
+        const query = new URLSearchParams({ error: 'server_error' })
+        if (clientId) query.set('client_id', clientId)
+        navigate(`/logout?${query}`, { replace: true })
+      },
+    )
+  }, [confirmed, endSession, clientId, navigate])
 
   if (!confirmed) {
     return (

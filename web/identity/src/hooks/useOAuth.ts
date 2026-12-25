@@ -5,6 +5,7 @@ import {
   authorizeOAuth,
   denyOAuthCIBA,
   denyOAuthDevice,
+  endOAuthSession,
   exchangeAuthorizationCode,
   fetchClientName,
   fetchOAuthConsentChallenge,
@@ -60,6 +61,10 @@ export function useExchangeAuthorizationCode() {
   return useMutation({
     mutationFn: (params: Parameters<typeof exchangeAuthorizationCode>[0]) => exchangeAuthorizationCode(params),
   })
+}
+
+export function useEndOAuthSession() {
+  return useMutation({ mutationFn: (query: string) => endOAuthSession(query) })
 }
 
 export function useClientName(clientId: string | null, enabled: boolean) {

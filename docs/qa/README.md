@@ -1971,7 +1971,7 @@ Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs a
 | I-OUT-04 | A | Stay signed in keeps the session and leaves for the home page | As stated | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
 | I-OUT-05 | A | signed out already | the logout is idempotent and ends on the signed-out page with the client kept, without an error, on every alias | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
 | I-OUT-06 | F | a double click on Sign out sends one end_session navigation | As stated | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
-| I-OUT-07 | G | the server failing the logout leaves the user with a page that explains it | not raw JSON | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ❌ [UIX-252](../planning/backlog/14-frontend/UIX-252-end-session-failure-leaves-a-raw-json-page.md) |
+| I-OUT-07 | G | the server failing the logout leaves the user with a page that explains it | not raw JSON | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
 | I-OUT-08 | H | a post-logout address the client did not register is never followed | with or without a hint | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
 | I-OUT-09 | H | a hint that is garbled | or another client's, ends nothing and redirects nowhere | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
 | I-OUT-10 | I | a logout aimed at another tenant's host does not end this tenant's session | As stated | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ❌ [MTN-023](../planning/backlog/13-multi-tenancy/MTN-023-end-session-honours-another-tenants-id-token-hint.md) |

@@ -457,3 +457,145 @@ func activeService(t *testing.T, serviceUUID uuid.UUID, tenantID int64, isSystem
 		return &shared.ServiceRef{ServiceID: 7, Status: shared.StatusActive, IsSystem: isSystem}, nil
 	}}
 }
+
+// ===========================================================================
+// Granting a service client its API and permissions (ECO-043)
+// ===========================================================================
+
+func TestClientGRPCHandler_GrantActor(t *testing.T) {
+	tenantUUID, clientUUID, apiUUID, permUUID := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
+	svc := &testClientService{
+		addClientAPIsFn: func(context.Context, int64, uuid.UUID, []uuid.UUID) error { return nil },
+		addClientAPIPermissionsFn: func(context.Context, int64, uuid.UUID, uuid.UUID, []uuid.UUID) error {
+			return nil
+		},
+	}
+	h := NewClientGRPCHandler(&mockClientTenantResolver{}, svc) // resolves every tenant to TenantID 1
+
+	for name, call := range map[string]func(context.Context) error{
+		"AddClientAPIs": func(ctx context.Context) error {
+			_, err := h.AddClientAPIs(ctx, &authv1.AddClientAPIsRequest{TenantId: tenantUUID, ClientId: clientUUID, ApiIds: []string{apiUUID}})
+			return err
+		},
+		"AddClientAPIPermissions": func(ctx context.Context) error {
+			_, err := h.AddClientAPIPermissions(ctx, &authv1.AddClientAPIPermissionsRequest{TenantId: tenantUUID, ClientId: clientUUID, ApiId: apiUUID, PermissionIds: []string{permUUID}})
+			return err
+		},
+	} {
+		t.Run(name+": a service principal acts as itself", func(t *testing.T) {
+			svc.grantActor = ClientActor{}
+			require.NoError(t, call(grpcServiceCallerCtx(1, "core")))
+			assert.Equal(t, ServiceActor("core"), svc.grantActor)
+		})
+		t.Run(name+": a delegated user stays the actor", func(t *testing.T) {
+			svc.grantActor = ClientActor{}
+			user := uuid.New()
+			require.NoError(t, call(grpcCallerCtxAs(1, user)))
+			assert.Equal(t, UserActor(user), svc.grantActor)
+		})
+		t.Run(name+": a service principal of another tenant is refused", func(t *testing.T) {
+			svc.grantActor = ClientActor{}
+			err := call(grpcServiceCallerCtx(2, "core"))
+			assertGRPCErrCode(t, err, codes.PermissionDenied)
+			assert.Contains(t, status.Convert(err).Message(), "own tenant")
+			assert.Equal(t, ClientActor{}, svc.grantActor, "the service layer is never reached")
+		})
+	}
+}
+
+func TestClientService_Grants_ServiceActor(t *testing.T) {
+	const tenantID = int64(1)
+	cUUID, apiUUID, permUUID := uuid.New(), uuid.New(), uuid.New()
+	boundServiceID := int64(7)
+	target := func(edit func(*Client)) *Client {
+		c := &Client{ClientID: 1, TenantID: tenantID, ClientType: shared.ClientTypeM2M, ServiceID: &boundServiceID, Tenant: &Tenant{TenantID: tenantID, Name: "acme"}}
+		if edit != nil {
+			edit(c)
+		}
+		return c
+	}
+
+	// build returns the service and the number of grant rows it wrote.
+	build := func(t *testing.T, c *Client, commits bool) (ClientService, *int) {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		if commits {
+			mock.ExpectCommit()
+		} else {
+			mock.ExpectRollback()
+		}
+		written := 0
+		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return c, nil }}
+		caRepo := &mockClientAPIRepo{
+			findByClientUUIDAndAPIUUIDFn: func(_, _ uuid.UUID) (*ClientAPI, error) { return &ClientAPI{ClientAPIID: 1}, nil },
+			createFn:                     func(ca *ClientAPI) (*ClientAPI, error) { written++; return ca, nil },
+		}
+		cpRepo := &mockClientPermissionRepo{createFn: func(cp *ClientPermission) (*ClientPermission, error) { written++; return cp, nil }}
+		permRepo := &mockPermissionReader{findByUUIDFn: func(any, ...string) (*Permission, error) {
+			return &Permission{PermissionID: 1, TenantID: tenantID, Name: "storage:object:read"}, nil
+		}}
+		apiRepo := &mockAPIReader{findByUUIDFn: func(any, ...string) (*API, error) { return &API{APIID: 1, TenantID: tenantID}, nil }}
+		// No user exists: a service principal must never be resolved to one.
+		noUser := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil }}
+		return newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
+			permRepo, cpRepo, caRepo, &mockClientRoleRepo{}, &mockRoleReader{}, apiRepo, noUser, nil, nil), &written
+	}
+	addAPIs := func(ctx context.Context, svc ClientService, actor ClientActor) error {
+		return svc.AddClientAPIs(ctx, tenantID, cUUID, []uuid.UUID{apiUUID}, actor)
+	}
+	addPermissions := func(ctx context.Context, svc ClientService, actor ClientActor) error {
+		return svc.AddClientAPIPermissions(ctx, tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, actor)
+	}
+	grants := map[string]func(context.Context, ClientService, ClientActor) error{"APIs": addAPIs, "permissions": addPermissions}
+	allowAll := grpcServiceCallerCtx(tenantID, "core")
+
+	for name, grant := range grants {
+		t.Run(name+": the service client is granted", func(t *testing.T) {
+			svc, written := build(t, target(nil), true)
+			require.NoError(t, grant(allowAll, svc, ServiceActor("core")))
+			assert.Equal(t, 1, *written)
+		})
+		for label, tc := range map[string]struct {
+			client *Client
+			want   string
+		}{
+			"a login client":        {target(func(c *Client) { c.ClientType = shared.ClientTypeSPA }), "m2m client bound to a service"},
+			"an unbound m2m client": {target(func(c *Client) { c.ServiceID = nil }), "m2m client bound to a service"},
+			"a system client":       {target(func(c *Client) { c.IsSystem = true }), "system auth client"},
+			"another tenant's":      {nil, "not found"},
+		} {
+			t.Run(name+": refused for "+label, func(t *testing.T) {
+				svc, written := build(t, tc.client, false)
+				require.ErrorContains(t, grant(allowAll, svc, ServiceActor("core")), tc.want)
+				assert.Zero(t, *written)
+			})
+		}
+		t.Run(name+": refused with no principal", func(t *testing.T) {
+			svc, written := build(t, target(nil), false)
+			require.ErrorContains(t, grant(allowAll, svc, ClientActor{}), "acting principal")
+			assert.Zero(t, *written)
+		})
+	}
+
+	// A client's permissions reach its tokens, so the grant is bounded by the
+	// service's own policy, one permission at a time (IAM-013).
+	t.Run("permissions: the policy is asked about each permission", func(t *testing.T) {
+		var asked []string
+		ctx := middleware.WithGRPCCallAuthorizer(allowAll, middleware.GRPCCallAuthorizer{
+			Action: "client:api:permission:create",
+			Resource: func(_ context.Context, res string) error {
+				asked = append(asked, res)
+				return status.Error(codes.PermissionDenied, "no")
+			},
+		})
+		svc, written := build(t, target(nil), false)
+		require.ErrorContains(t, addPermissions(ctx, svc, ServiceActor("core")), `may not grant "storage:object:read"`)
+		assert.Equal(t, []string{"mrn:auth:acme::permission/storage:object:read"}, asked)
+		assert.Zero(t, *written)
+	})
+	t.Run("permissions: no authorizer fails closed", func(t *testing.T) {
+		svc, written := build(t, target(nil), false)
+		require.ErrorContains(t, addPermissions(context.Background(), svc, ServiceActor("core")), "its policy does not allow it")
+		assert.Zero(t, *written)
+	})
+}

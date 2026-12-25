@@ -4,6 +4,7 @@ import {
   approveOAuthCIBA,
   approveOAuthDevice,
   authorizeOAuth,
+  endOAuthSession,
   fetchOAuthConnections,
   fetchOAuthConsentChallenge,
   oauthEndSessionURL,
@@ -34,6 +35,12 @@ describe('oauth api', () => {
 
     expect(result).toEqual({ consent_challenge: 'challenge-1' })
     expect(get).toHaveBeenCalledWith('/oauth/authorize?client_id=external&redirect_uri=https%3A%2F%2Fapp.example%2Fcb')
+  })
+
+  it('asks end_session where to go next, the query unchanged (UIX-252)', async () => {
+    vi.mocked(get).mockResolvedValueOnce({ success: true, data: { redirect_uri: 'https://app.example/bye' } })
+    expect(await endOAuthSession('?client_id=app&state=s')).toEqual({ redirect_uri: 'https://app.example/bye' })
+    expect(get).toHaveBeenCalledWith('/oauth/end_session?client_id=app&state=s')
   })
 
   it('loads public OAuth connections for a client', async () => {

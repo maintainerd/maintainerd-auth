@@ -35,6 +35,7 @@ func (m *mockClientTenantResolver) GetByUUID(ctx context.Context, tenantUUID uui
 }
 
 type testClientService struct {
+	grantActor                  ClientActor // the actor of the last API or permission grant
 	getFn                       func(ctx context.Context, filter ClientServiceGetFilter) (*ClientServiceGetResult, error)
 	getByUUIDFn                 func(ctx context.Context, clientUUID uuid.UUID, tenantID int64) (*ClientServiceDataResult, error)
 	getConfigByUUIDFn           func(ctx context.Context, clientUUID uuid.UUID, tenantID int64) (datatypes.JSON, error)
@@ -128,7 +129,8 @@ func (m *testClientService) RemoveConnection(ctx context.Context, clientUUID uui
 func (m *testClientService) GetClientAPIs(ctx context.Context, tenantID int64, clientUUID uuid.UUID) ([]ClientAPIServiceDataResult, error) {
 	return m.getClientAPIsFn(ctx, tenantID, clientUUID)
 }
-func (m *testClientService) AddClientAPIs(ctx context.Context, tenantID int64, clientUUID uuid.UUID, apiUUIDs []uuid.UUID, actorUUID uuid.UUID) error {
+func (m *testClientService) AddClientAPIs(ctx context.Context, tenantID int64, clientUUID uuid.UUID, apiUUIDs []uuid.UUID, actor ClientActor) error {
+	m.grantActor = actor
 	return m.addClientAPIsFn(ctx, tenantID, clientUUID, apiUUIDs)
 }
 func (m *testClientService) RemoveClientAPI(ctx context.Context, tenantID int64, clientUUID uuid.UUID, apiUUID uuid.UUID, actorUUID uuid.UUID) error {
@@ -152,7 +154,8 @@ func (m *testClientService) UserPermissionNamesForAudience(context.Context, int6
 func (m *testClientService) GetClientAPIPermissions(ctx context.Context, tenantID int64, clientUUID uuid.UUID, apiUUID uuid.UUID) ([]PermissionServiceDataResult, error) {
 	return m.getClientAPIPermissionsFn(ctx, tenantID, clientUUID, apiUUID)
 }
-func (m *testClientService) AddClientAPIPermissions(ctx context.Context, tenantID int64, clientUUID uuid.UUID, apiUUID uuid.UUID, permissionUUIDs []uuid.UUID, actorUUID uuid.UUID) error {
+func (m *testClientService) AddClientAPIPermissions(ctx context.Context, tenantID int64, clientUUID uuid.UUID, apiUUID uuid.UUID, permissionUUIDs []uuid.UUID, actor ClientActor) error {
+	m.grantActor = actor
 	return m.addClientAPIPermissionsFn(ctx, tenantID, clientUUID, apiUUID, permissionUUIDs)
 }
 func (m *testClientService) RemoveClientAPIPermission(ctx context.Context, tenantID int64, clientUUID uuid.UUID, apiUUID uuid.UUID, permissionUUID uuid.UUID, actorUUID uuid.UUID) error {

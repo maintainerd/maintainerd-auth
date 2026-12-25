@@ -70,6 +70,13 @@ type OAuthAuthorizeResponseDTO struct {
 	RedirectURI string `json:"redirect_uri"`
 }
 
+// OAuthEndSessionResponseDTO tells the hosted login page where the browser goes
+// after the sign-out. Without a redirect_uri nothing has ended yet: the page
+// opens the endpoint itself, for the front-channel logout page.
+type OAuthEndSessionResponseDTO struct {
+	RedirectURI string `json:"redirect_uri,omitempty"`
+}
+
 // OAuthConnectionsResponseDTO lists the login options a client offers so the
 // hosted identity app can render its login page: whether username/password is
 // available and which OAuth2 providers are connected. It never exposes provider

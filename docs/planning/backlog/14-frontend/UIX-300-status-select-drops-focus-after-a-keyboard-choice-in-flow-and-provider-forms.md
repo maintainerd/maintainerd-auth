@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-REG-19, C-IDP-22) |
@@ -24,8 +24,8 @@ A keyboard user loses their place in a long form after every select.
 Return focus to the trigger on select close, as the fixed selects do (the shared `FormSelectField` change).
 
 ## Acceptance criteria
-- [ ] After choosing an option with the keys, focus is on the select.
-- [ ] Cases C-REG-19 and C-IDP-22 pass without `knownBug`.
+- [x] After choosing an option with the keys, focus is on the select.
+- [x] Cases C-REG-19 and C-IDP-22 pass without `knownBug`.
 
 ## Tests to add
 - Console: select component test. Remove the two `knownBug('UIX-300', …)` lines.

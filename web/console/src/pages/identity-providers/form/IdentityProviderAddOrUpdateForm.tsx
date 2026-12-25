@@ -424,7 +424,6 @@ export default function IdentityProviderAddOrUpdateForm() {
                   control={control}
                   render={({ field }) => (
                     <FormSelectField
-                      key={`provider-${field.value || 'empty'}`}
                       label={t("identityProviders.columns.provider")}
                       placeholder={t("identityProviders.form.fields.providerPlaceholder")}
                       options={PROVIDER_OPTIONS}
@@ -443,7 +442,6 @@ export default function IdentityProviderAddOrUpdateForm() {
                   control={control}
                   render={({ field }) => (
                     <FormSelectField
-                      key={`status-${field.value || 'empty'}`}
                       label={t("identityProviders.columns.status")}
                       placeholder={t("identityProviders.form.fields.statusPlaceholder")}
                       options={statusOptions(t)}

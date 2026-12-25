@@ -61,4 +61,19 @@ describe("IdentityProviderAddOrUpdateForm", () => {
     expect(screen.getByLabelText(/^name/i)).toHaveValue("")
     expect(screen.getByLabelText(/display name/i)).toHaveValue("")
   })
+
+  it("keeps focus on the Status and Provider selects after a keyboard choice (UIX-300)", async () => {
+    const user = u()
+    renderWithProviders(<IdentityProviderAddOrUpdateForm />)
+
+    for (const name of [/status/i, /^provider/i]) {
+      const trigger = screen.getByRole("combobox", { name })
+      trigger.focus()
+      await user.keyboard("{Enter}")
+      await user.keyboard("{ArrowDown}")
+      await user.keyboard("{Enter}")
+      await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument())
+      expect(screen.getByRole("combobox", { name })).toHaveFocus()
+    }
+  })
 })

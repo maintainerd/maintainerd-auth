@@ -325,7 +325,6 @@ export default function RegistrationFlowAddOrUpdateForm() {
                   control={control}
                   render={({ field }) => (
                     <FormSelectField
-                      key={`status-${field.value || 'empty'}`}
                       label={t("registrationFlows.columns.status")}
                       placeholder={t("registrationFlows.form.fields.statusPlaceholder")}
                       options={statusOptions(t)}

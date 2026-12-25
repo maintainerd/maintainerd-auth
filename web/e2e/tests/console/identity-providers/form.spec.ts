@@ -497,7 +497,6 @@ test.describe('create identity provider', () => {
   })
 
   test('C-IDP-22 keyboard only: choosing a status or a provider with the keys keeps focus on the select', async ({ page }) => {
-    knownBug('UIX-300', 'choosing an option in the Status select with the keyboard drops focus to the page body (UIX-221 fixed the user form only)')
     const form = new IdpForm(page)
     await form.openCreate()
     await form.status.focus()

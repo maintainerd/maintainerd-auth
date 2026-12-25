@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Test gap |
 | Severity | Low |
 | Confidence | Confirmed (`go test -tags load -run TestHotPathPlans ./tests/load/` at 1M users, 2026-12-24) |
@@ -20,7 +20,18 @@ So the capped counts of the user list, which DAT-026 bounded, are not plan-check
 Capture through a callback on the `Raw` path too, or run the call against the real database inside a rolled-back transaction with `auto_explain`, or give `CountCapped` a dry-run-friendly form (a `Session` `Count` on the capped subquery).
 
 ## Acceptance criteria
-- [ ] The three "with total" cases run their capped count through EXPLAIN and pass.
+- [x] The three "with total" cases run their capped count through EXPLAIN and pass.
 
 ## Related
 DAT-024, DAT-026, DAT-011.
+
+## Fix 2026-12-25
+`CountCapped` counts with GORM's `Count` over the capped subquery instead of `Raw` and `Scan`. The SQL is the same and a dry run renders it. The context goes in the same `Session` as `NewDB`; a chained `WithContext` would bring the caller's joins and filters back onto the outer count.
+
+The plan check also covers the sign-in log's capped count (DAT-025), and no longer fails on a sequential scan that reads no block (next month's empty partition).
+
+**Result:** `TestHotPathPlans` at 1,000,000 users on Postgres 16, all 18 cases pass. Capped counts: email filter 9 ms, username filter 8 ms, small tenant 65 ms, sign-in log 5 ms.
+
+**Tests:** `TestCountCapped` ("a dry run renders the capped count").
+
+**DB:** none

@@ -395,8 +395,11 @@ func CountCapped(ctx context.Context, query *gorm.DB) (total int64, estimate boo
 		return pagination.TotalOmitted, false, nil
 	}
 	capped := query.Session(&gorm.Session{}).Select("1").Limit(CountCap + 1)
-	err = query.Session(&gorm.Session{}).WithContext(ctx).
-		Raw("SELECT count(*) FROM (?) AS capped", capped).Scan(&total).Error
+	// Count, not Raw and Scan: a dry run refuses those, and the load tier captures
+	// this statement from one (DAT-029). The context goes in the same Session: a
+	// chained WithContext would bring query's own clauses back onto the count.
+	err = query.Session(&gorm.Session{NewDB: true, Context: ctx}).
+		Table("(?) AS capped", capped).Count(&total).Error
 	if err != nil {
 		return 0, false, err
 	}

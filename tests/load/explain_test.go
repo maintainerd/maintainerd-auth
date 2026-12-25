@@ -162,6 +162,11 @@ func TestHotPathPlans(t *testing.T) {
 			_, err := eventRepo.FindPaginated(noTotal, authevent.AuthEventRepositoryGetFilter{TenantID: &s.bigTenant, Page: 1, Limit: 50})
 			return err
 		}, []string{"idx_auth_events_tenant_created"}},
+		{"auth events: first page, with total", func() error {
+			_, err := eventRepo.FindPaginated(ctx, authevent.AuthEventRepositoryGetFilter{TenantID: &s.bigTenant, Page: 1, Limit: 50})
+			return err
+			// The capped count (DAT-025) may stop early on any index of the tenant.
+		}, []string{"idx_auth_events_tenant_created"}},
 	}
 
 	// A partition's index is named after the partition; map it to the
@@ -191,7 +196,8 @@ func TestHotPathPlans(t *testing.T) {
 						used[parentIndex[node.Index]] = true
 						used[node.Index] = true
 					}
-					if node.Type == "Seq Scan" && largeTables[baseTable(node.Relation)] {
+					// Scanning an empty partition (next month's) reads no block.
+					if node.Type == "Seq Scan" && largeTables[baseTable(node.Relation)] && node.SharedHit+node.SharedRead > 0 {
 						t.Errorf("sequential scan of %s (%d rows) in:\n%s", node.Relation, node.ActualRows, st.sql)
 					}
 				})

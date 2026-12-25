@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { api, IDENTITY_API } from '../../../lib/stack'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
@@ -234,18 +234,22 @@ test.describe('create client', () => {
   })
 
   test('C-CLI-11 a whitespace-only display name is refused', async ({ page }) => {
-    knownBug('TEN-028', 'a display name of eight spaces passes both the form and the server: the client is saved with a blank name')
     const form = new ClientForm(page)
     await form.openCreate()
     await form.fillBasics({ name: uniqueName('qa-blank'), displayName: '        ' })
     await expectNoWrite(page, CREATE, () => form.create.click(), () => expect(form.error('Display Name')).toBeVisible())
   })
 
-  test('C-CLI-12 the name field keeps the letters typed: capitals are lower-cased, not dropped; other symbols are dropped', async ({ page }) => {
+  test('C-CLI-12 the name field keeps the letters typed: capitals are lower-cased, other symbols are kept and reported', async ({ page }) => {
     const form = new ClientForm(page)
     await form.openCreate()
     await form.name.pressSequentially('Qa-App_One')
     await expect(form.name).toHaveValue('qa-app_one')
+    await form.name.fill('')
+    await form.name.pressSequentially('Qa App!')
+    await expect(form.name).toHaveValue('qa app!')
+    await form.name.blur()
+    await expect(form.error('Name')).toHaveText('Client name can only contain lowercase letters, numbers, hyphens, and underscores')
   })
 
   test('C-CLI-13 boundaries saved by the server: 3 and 50 character names, 8 and 200 character display names, 253 character domain', async ({ page, operator }) => {

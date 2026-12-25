@@ -101,11 +101,36 @@ func grpcAuditCaller(ctx context.Context, claims *middleware.JWTClaims, fullMeth
 	return "setup-token", true
 }
 
-// Audit actions that several RPC name prefixes map onto.
+// Audit actions that several RPC name verbs map onto.
 const (
 	auditActionCreate = "create"
 	auditActionUpdate = "update"
 )
+
+// grpcAuditActions maps an RPC name's verb to its audit action. A verb missing
+// here is taken for a read, which leaves no row and no caller on the service's
+// own (ECO-043), so TestGRPCAuditTarget_CoversEveryMutatingRPC walks every RPC.
+var grpcAuditActions = []struct{ verb, action string }{
+	{"Create", auditActionCreate},
+	{"Update", auditActionUpdate},
+	{"Delete", "delete"},
+	{"Set", auditActionUpdate},
+	{"Add", "add"},
+	{"Assign", "assign"},
+	{"Remove", "remove"},
+	{"Rotate", "rotate"},
+	{"Register", auditActionCreate},
+	// ForceUserPasswordChange, VerifyUserEmail and VerifyUserPhone flip a user's state.
+	{"Force", auditActionUpdate},
+	{"Verify", auditActionUpdate},
+	// Ensure* is get-or-create (the SetupService convergence RPCs: EnsureRole,
+	// EnsureControlClient, ...) and Complete* finalizes state (CompleteSetup
+	// activates the system tenant; CompleteUserAccount flips account state).
+	{"Ensure", auditActionCreate},
+	{"Complete", auditActionUpdate},
+	// Invite* sends an invitation that grants a role on acceptance (ECO-038).
+	{"Invite", auditActionCreate},
+}
 
 // grpcAuditTarget maps a gRPC method to an (action, resourceType) pair, and reports
 // whether the method mutates anything at all.
@@ -114,46 +139,16 @@ func grpcAuditTarget(fullMethod string) (action string, resourceType string, mut
 	if idx < 0 || idx == len(fullMethod)-1 {
 		return "", "", false
 	}
-	name := fullMethod[idx+1:]
-
-	switch {
-	case strings.HasPrefix(name, "Create"):
-		action, resourceType = auditActionCreate, strings.TrimPrefix(name, "Create")
-	case strings.HasPrefix(name, "Update"):
-		action, resourceType = auditActionUpdate, strings.TrimPrefix(name, "Update")
-	case strings.HasPrefix(name, "Delete"):
-		action, resourceType = "delete", strings.TrimPrefix(name, "Delete")
-	case strings.HasPrefix(name, "Set"):
-		action, resourceType = auditActionUpdate, strings.TrimPrefix(name, "Set")
-	case strings.HasPrefix(name, "Assign"):
-		action, resourceType = "assign", strings.TrimPrefix(name, "Assign")
-	case strings.HasPrefix(name, "Remove"):
-		action, resourceType = "remove", strings.TrimPrefix(name, "Remove")
-	case strings.HasPrefix(name, "Rotate"):
-		action, resourceType = "rotate", strings.TrimPrefix(name, "Rotate")
-	case strings.HasPrefix(name, "Register"):
-		action, resourceType = auditActionCreate, strings.TrimPrefix(name, "Register")
-	// Ensure* is get-or-create (the SetupService convergence RPCs: EnsureRole,
-	// EnsureControlClient, ...) and Complete* finalizes state (CompleteSetup
-	// activates the system tenant; CompleteUserAccount flips account state).
-	// Both mutate, and without these prefixes the setup window's client/role/API
-	// provisioning never produced a row.
-	case strings.HasPrefix(name, "Ensure"):
-		action, resourceType = auditActionCreate, strings.TrimPrefix(name, "Ensure")
-	case strings.HasPrefix(name, "Complete"):
-		action, resourceType = auditActionUpdate, strings.TrimPrefix(name, "Complete")
-	// Invite* sends an invitation that grants a role on acceptance (ECO-038).
-	case strings.HasPrefix(name, "Invite"):
-		action, resourceType = auditActionCreate, strings.TrimPrefix(name, "Invite")
-	default:
-		// Get/List/Introspect/Authorize and anything else non-mutating.
-		return "", "", false
+	for _, a := range grpcAuditActions {
+		if resource, ok := strings.CutPrefix(fullMethod[idx+1:], a.verb); ok {
+			if resource == "" {
+				resource = "unknown"
+			}
+			return a.action, strings.ToLower(resource), true
+		}
 	}
-
-	if resourceType == "" {
-		resourceType = "unknown"
-	}
-	return action, strings.ToLower(resourceType), true
+	// Get/List/Introspect/Authorize and anything else non-mutating.
+	return "", "", false
 }
 
 // grpcAuditPrincipal names the calling principal as carried by the token: the

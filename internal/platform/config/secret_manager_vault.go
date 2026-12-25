@@ -134,7 +134,7 @@ func (v *vaultSecretManager) GetSecret(key string) ([]byte, error) {
 		// Recovering here rather than on a timer means the fix applies to
 		// revocation too, and there is no background goroutine to supervise.
 		if rerr := v.relogin(); rerr != nil {
-			return nil, fmt.Errorf("vault: read %q failed and re-authentication failed: %w (original: %v)", path, rerr, err)
+			return nil, fmt.Errorf("vault: read %q failed and re-authentication failed: %w (original: %w)", path, rerr, err)
 		}
 		secret, err = v.read(path)
 	}

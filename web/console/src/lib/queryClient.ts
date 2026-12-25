@@ -60,7 +60,10 @@ export const queryClient = new QueryClient({
       staleTime: 5 * 60 * 1000, // 5 minutes
     },
     mutations: {
-      retry: shouldRetry,
+      // A write is never replayed on its own: a POST that failed after its side
+      // effect (a stored row, a sent mail) would repeat it (UIX-295). A hook
+      // whose mutation is idempotent can opt in with its own `retry`.
+      retry: false,
     },
   },
 })

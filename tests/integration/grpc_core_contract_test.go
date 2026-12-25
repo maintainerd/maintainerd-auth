@@ -225,12 +225,26 @@ func TestCoreContract_UseCases(t *testing.T) {
 		ClientType: "m2m", Domain: "storage.platform.example", Status: "active", ServiceId: &svcID, Config: cfg})
 	require.NoError(t, err)
 	clID := cl.GetClient().GetClientId()
-	// (gap) ECO-043: both pass the interceptor, then their handlers still ask
-	// for a delegated user. When ECO-043 lands, these must succeed instead.
+	// Its API and permission, with the control token alone (ECO-043).
 	_, err = clients.AddClientAPIs(ctx, &authv1.AddClientAPIsRequest{TenantId: root, ClientId: clID, ApiIds: []string{apiID}})
-	assert.ErrorContains(t, err, "requires a user principal")
+	require.NoError(t, err)
 	_, err = clients.AddClientAPIPermissions(ctx, &authv1.AddClientAPIPermissionsRequest{TenantId: root, ClientId: clID, ApiId: apiID, PermissionIds: []string{permID}})
-	assert.ErrorContains(t, err, "requires a user principal")
+	require.NoError(t, err)
+	assert.Equal(t, int64(2), c.count(t, `SELECT count(*) FROM management_audit_log WHERE resource_id = ?
+		AND action IN ('add_apis', 'add_api_permissions') AND actor_user_id IS NULL AND changes->'caller'->>'principal' <> ''`, clID),
+		"both grants are attributed to the machine caller")
+	// Nothing but a service's own m2m client: neither an unbound one nor core's
+	// system client, which would widen core itself.
+	for name, sql := range map[string]string{
+		"a login client":      `SELECT client_uuid::text FROM clients WHERE client_type <> 'm2m' AND tenant_id = (SELECT tenant_id FROM tenants WHERE tenant_uuid = ?) LIMIT 1`,
+		"core's own identity": `SELECT client_uuid::text FROM clients WHERE client_type = 'm2m' AND is_system AND tenant_id = (SELECT tenant_id FROM tenants WHERE tenant_uuid = ?) LIMIT 1`,
+	} {
+		var other string
+		require.NoError(t, c.db.Raw(sql, root).Scan(&other).Error)
+		require.NotEmpty(t, other, name)
+		_, err = clients.AddClientAPIs(ctx, &authv1.AddClientAPIsRequest{TenantId: root, ClientId: other, ApiIds: []string{apiID}})
+		assert.Contains(t, []codes.Code{codes.PermissionDenied, codes.InvalidArgument}, status.Code(err), "%s: %v", name, err)
+	}
 
 	// Keyless workload identity: authorization passes; the issuer probe then
 	// refuses an issuer this test cannot serve over public HTTPS.
@@ -311,9 +325,10 @@ func TestCoreContract_UseCases(t *testing.T) {
 		for name, call := range calls {
 			assert.NoError(t, call(), name)
 		}
-		// Authorized, then NotFound: the client has no API grant yet (ECO-043).
-		_, err := clients.ListClientAPIPermissions(ctx, &authv1.ListClientAPIPermissionsRequest{TenantId: root, ClientId: clID, ApiId: apiID})
-		assert.Equal(t, codes.NotFound, status.Code(err), "%v", err)
+		granted, err := clients.ListClientAPIPermissions(ctx, &authv1.ListClientAPIPermissionsRequest{TenantId: root, ClientId: clID, ApiId: apiID})
+		require.NoError(t, err)
+		require.Len(t, granted.GetPermissions(), 1)
+		assert.Equal(t, "storage:object:read", granted.GetPermissions()[0].GetName())
 		// Get on an id that does not exist: authorized, then NotFound.
 		_, err = wif.GetWorkloadIdentityFederation(ctx, &authv1.GetWorkloadIdentityFederationRequest{TenantId: root, WorkloadIdentityFederationId: "00000000-0000-4000-8000-000000000000"})
 		assert.Equal(t, codes.NotFound, status.Code(err), "%v", err)

@@ -3,6 +3,11 @@ export interface OAuthAuthorizeResult {
   consent_challenge?: string
 }
 
+/** No redirect_uri: nothing has ended yet, the browser must open the endpoint itself. */
+export interface OAuthEndSessionResult {
+  redirect_uri?: string
+}
+
 export interface OAuthConnection {
   identifier: string
   display_name: string

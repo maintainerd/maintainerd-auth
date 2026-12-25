@@ -2,9 +2,11 @@ package oauth
 
 import (
 	"context"
+	"crypto/elliptic"
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/big"
 	"net/http"
@@ -17,6 +19,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/dpop"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -133,16 +136,16 @@ const (
 )
 
 var (
-	// assertionRSAAlgs and assertionHMACAlgs are the signing algorithms accepted on
+	// assertionKeyAlgs and assertionHMACAlgs are the signing algorithms accepted on
 	// a private_key_jwt / client_secret_jwt assertion respectively. They are
 	// declared here rather than inline at the jwtlib.Parse calls so the discovery
 	// document's token_endpoint_auth_signing_alg_values_supported (REQUIRED by OIDC
 	// Discovery 1.0 §3 once these auth methods are advertised) is derived from what
 	// is actually accepted and cannot drift from it.
-	assertionRSAAlgs  = []string{"RS256", "RS384", "RS512"}
+	assertionKeyAlgs  = []string{"PS256", "ES256", "RS256", "RS384", "RS512"}
 	assertionHMACAlgs = []string{"HS256", "HS384", "HS512"}
 
-	assertionSigningAlgValues = append(append([]string{}, assertionRSAAlgs...), assertionHMACAlgs...)
+	assertionSigningAlgValues = append(append([]string{}, assertionKeyAlgs...), assertionHMACAlgs...)
 )
 
 func authenticatePrivateKeyJWT(ctx context.Context, replay *ClientAssertionReplay, client *Client, creds OAuthClientCredentials) (*Client, *apperror.OAuthError) {
@@ -159,12 +162,12 @@ func authenticatePrivateKeyJWT(ctx context.Context, replay *ClientAssertionRepla
 
 	token, err := jwtlib.Parse(creds.ClientAssertion, func(t *jwtlib.Token) (interface{}, error) {
 		kid, _ := t.Header["kid"].(string)
-		key, err := findClientJWK(client, kid)
+		key, err := findClientJWK(client, kid, t.Method.Alg())
 		if err != nil {
 			return nil, err
 		}
 		return key, nil
-	}, jwtlib.WithLeeway(assertionClockSkew), jwtlib.WithValidMethods(assertionRSAAlgs))
+	}, jwtlib.WithLeeway(assertionClockSkew), jwtlib.WithValidMethods(assertionKeyAlgs))
 
 	if err != nil || !token.Valid {
 		return nil, apperror.NewOAuthInvalidClient("client assertion is invalid")
@@ -359,7 +362,10 @@ func validateAssertionClaims(ctx context.Context, replay *ClientAssertionReplay,
 	return nil
 }
 
-func findClientJWK(client *Client, kid string) (interface{}, error) {
+// findClientJWK returns the client's public key for an assertion signed with alg:
+// the one named by kid, or the first of the right type when the assertion names
+// none.
+func findClientJWK(client *Client, kid, alg string) (interface{}, error) {
 	// An inline JWKS is authoritative when present; jwks_uri is the registry's
 	// other, equally valid form and has to be dereferenced or the client can
 	// never authenticate (see fetchClientJWKS).
@@ -382,10 +388,6 @@ func findClientJWK(client *Client, kid string) (interface{}, error) {
 		for _, rawKey := range jwks.Keys {
 			var key struct {
 				KID string `json:"kid"`
-				KTY string `json:"kty"`
-				N   string `json:"n"`
-				E   string `json:"e"`
-				Alg string `json:"alg"`
 			}
 			if err := json.Unmarshal(rawKey, &key); err != nil {
 				continue
@@ -393,33 +395,57 @@ func findClientJWK(client *Client, kid string) (interface{}, error) {
 			if kid != "" && key.KID != kid {
 				continue
 			}
-			if key.KTY == "RSA" {
-				n := new(big.Int)
-				nBytes, err := base64.RawURLEncoding.DecodeString(key.N)
-				if err != nil {
-					continue
-				}
-				n.SetBytes(nBytes)
-
-				eBytes, err := base64.RawURLEncoding.DecodeString(key.E)
-				if err != nil {
-					continue
-				}
-				e := new(big.Int).SetBytes(eBytes)
-
-				if n.BitLen() < 2048 {
-					return nil, fmt.Errorf("RSA key too weak: %d bits (minimum 2048)", n.BitLen())
-				}
-				pubKey := &rsa.PublicKey{
-					N: n,
-					E: int(e.Int64()),
-				}
-				return pubKey, nil
+			pub, err := assertionPublicKey(rawKey, alg)
+			if err == nil || errors.Is(err, errWeakAssertionKey) {
+				return pub, err
 			}
 		}
-		return nil, fmt.Errorf("no usable RSA key found in client JWKS")
+		return nil, fmt.Errorf("no usable %s key found in client JWKS", alg)
 	}
 	return nil, fmt.Errorf("no JWKS configured for client")
+}
+
+// errWeakAssertionKey ends the key search: the key was found and is refused.
+var errWeakAssertionKey = errors.New("RSA key too weak (minimum 2048 bits)")
+
+// assertionPublicKey parses a JWK as the key type alg needs.
+func assertionPublicKey(rawKey json.RawMessage, alg string) (any, error) {
+	if alg == jwtlib.SigningMethodES256.Alg() {
+		pub, err := dpop.ECPublicKeyFromJWK(rawKey)
+		if err != nil {
+			return nil, err
+		}
+		// RFC 7518 §3.4 ties ES256 to P-256; the library does not check it.
+		if pub.Curve != elliptic.P256() {
+			return nil, fmt.Errorf("ES256 needs a P-256 key")
+		}
+		return pub, nil
+	}
+
+	var key struct {
+		KTY string `json:"kty"`
+		N   string `json:"n"`
+		E   string `json:"e"`
+	}
+	if err := json.Unmarshal(rawKey, &key); err != nil {
+		return nil, err
+	}
+	if key.KTY != "RSA" {
+		return nil, fmt.Errorf("%s needs an RSA key", alg)
+	}
+	nBytes, err := base64.RawURLEncoding.DecodeString(key.N)
+	if err != nil {
+		return nil, err
+	}
+	eBytes, err := base64.RawURLEncoding.DecodeString(key.E)
+	if err != nil {
+		return nil, err
+	}
+	n := new(big.Int).SetBytes(nBytes)
+	if n.BitLen() < 2048 {
+		return nil, fmt.Errorf("%w: %d", errWeakAssertionKey, n.BitLen())
+	}
+	return &rsa.PublicKey{N: n, E: int(new(big.Int).SetBytes(eBytes).Int64())}, nil
 }
 
 // clientHasVerificationMaterial reports whether the client can be authenticated

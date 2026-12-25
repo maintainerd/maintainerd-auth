@@ -158,4 +158,23 @@ describe("ServiceActions", () => {
     expect(screen.queryByText("Deactivate Service")).not.toBeInTheDocument()
     expect(screen.queryByText("Delete Service")).not.toBeInTheDocument()
   })
+
+  it("offers View Details only to a service:read admin (UIX-321)", async () => {
+    renderWithProviders(<ServiceActions service={makeService()} />, { session: { permissions: ["service:read"] } })
+    await u().click(screen.getByRole("button", { name: /open menu/i }))
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["View Details"])
+  })
+
+  it("offers Edit and status with service:update, and Delete with service:delete, each without the other (UIX-321)", async () => {
+    const { unmount } = renderWithProviders(<ServiceActions service={makeService()} />, { session: { permissions: ["service:update"] } })
+    await u().click(screen.getByRole("button", { name: /open menu/i }))
+    expect(await screen.findByText("Edit Service")).toBeInTheDocument()
+    expect(screen.getByText("Deactivate Service")).toBeInTheDocument()
+    expect(screen.queryByText("Delete Service")).not.toBeInTheDocument()
+    unmount()
+
+    renderWithProviders(<ServiceActions service={makeService()} />, { session: { permissions: ["service:delete"] } })
+    await u().click(screen.getByRole("button", { name: /open menu/i }))
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["View Details", "Delete Service"])
+  })
 })

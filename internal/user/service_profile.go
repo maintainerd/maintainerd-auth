@@ -363,7 +363,7 @@ func (s *profileService) CreateOrUpdateSpecificProfile(
 		} else {
 			// Verify profile belongs to user
 			if existingProfile.UserID != user.UserID {
-				return apperror.NewForbidden("profile does not belong to user")
+				return apperror.NewNotFound("profile")
 			}
 			// Use existing profile
 			profile = *existingProfile
@@ -429,10 +429,10 @@ func (s *profileService) GetByUUID(ctx context.Context, profileUUID uuid.UUID, u
 		return nil, apperror.NewNotFound("profile")
 	}
 
-	// Verify ownership
+	// Ownership miss answers 404, identical to a missing profile (IDP-044)
 	if profile.UserID != user.UserID {
 		span.SetStatus(codes.Error, "get profile failed")
-		return nil, apperror.NewForbidden("profile does not belong to user")
+		return nil, apperror.NewNotFound("profile")
 	}
 
 	// Profile.Email column was removed — hydrate the transient field from
@@ -546,10 +546,10 @@ func (s *profileService) DeleteByUUID(ctx context.Context, op ProfileOp, profile
 		return nil, apperror.NewNotFound("profile")
 	}
 
-	// Verify ownership
+	// Ownership miss answers 404, identical to a missing profile (IDP-044)
 	if profile.UserID != user.UserID {
 		span.SetStatus(codes.Error, "delete profile failed")
-		return nil, apperror.NewForbidden("profile does not belong to user")
+		return nil, apperror.NewNotFound("profile")
 	}
 
 	// Delete the profile. If it was the default, promote another of the user's
@@ -651,7 +651,7 @@ func (s *profileService) SetDefault(ctx context.Context, profileUUID uuid.UUID, 
 		return nil, apperror.NewNotFound("profile")
 	}
 	if profile.UserID != user.UserID {
-		return nil, apperror.NewForbidden("profile does not belong to user")
+		return nil, apperror.NewNotFound("profile")
 	}
 
 	profileID := profile.ProfileID

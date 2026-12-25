@@ -418,19 +418,19 @@ func TestFindClientJWK(t *testing.T) {
 	jwks := buildRSAPublicKeyJWK(t, privKey, "key-1")
 
 	t.Run("finds matching RSA key", func(t *testing.T) {
-		key, err := findClientJWK(&Client{JWKS: jwks}, "key-1")
+		key, err := findClientJWK(&Client{JWKS: jwks}, "key-1", "RS256")
 		require.NoError(t, err)
 		assert.IsType(t, &rsa.PublicKey{}, key)
 	})
 
 	t.Run("uses first RSA key when kid is empty", func(t *testing.T) {
-		key, err := findClientJWK(&Client{JWKS: jwks}, "")
+		key, err := findClientJWK(&Client{JWKS: jwks}, "", "RS256")
 		require.NoError(t, err)
 		assert.IsType(t, &rsa.PublicKey{}, key)
 	})
 
 	t.Run("invalid JWKS JSON", func(t *testing.T) {
-		key, err := findClientJWK(&Client{JWKS: []byte("{")}, "key-1")
+		key, err := findClientJWK(&Client{JWKS: []byte("{")}, "key-1", "RS256")
 		assert.Nil(t, key)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "invalid JWKS")
@@ -448,14 +448,14 @@ func TestFindClientJWK(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		key, err := findClientJWK(&Client{JWKS: raw}, "key-1")
+		key, err := findClientJWK(&Client{JWKS: raw}, "key-1", "RS256")
 		assert.Nil(t, key)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "no usable RSA")
+		assert.Contains(t, err.Error(), "no usable RS256 key")
 	})
 
 	t.Run("no JWKS configured", func(t *testing.T) {
-		key, err := findClientJWK(&Client{}, "key-1")
+		key, err := findClientJWK(&Client{}, "key-1", "RS256")
 		assert.Nil(t, key)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no JWKS")

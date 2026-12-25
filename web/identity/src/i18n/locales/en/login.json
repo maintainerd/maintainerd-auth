@@ -103,6 +103,7 @@
   "logout": {
     "refusedTitle": "Sign-out could not be completed",
     "refusedSubtitle": "The application's sign-out request was not accepted, so you are still signed in here. {detail}",
+    "failedSubtitle": "Something went wrong on our side, so you may still be signed in here. Continue to check, then try again.",
     "signInAgain": "Sign in again"
   },
   "accountLink": {

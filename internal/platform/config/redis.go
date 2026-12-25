@@ -32,9 +32,9 @@ func NewRedisClient(ctx context.Context) (*redis.Client, error) {
 		return nil, err
 	}
 	if opts.TLSConfig != nil {
-		slog.Info("Redis TLS enabled")
+		slog.InfoContext(ctx, "Redis TLS enabled")
 	} else if AppEnv == EnvProduction {
-		slog.Warn("Redis connection is not encrypted (sessions, rate limits and token denylists cross it); set REDIS_TLS=true or a rediss:// REDIS_ADDR")
+		slog.WarnContext(ctx, "Redis connection is not encrypted (sessions, rate limits and token denylists cross it); set REDIS_TLS=true or a rediss:// REDIS_ADDR")
 	}
 
 	rdb := redis.NewClient(opts)
@@ -48,7 +48,7 @@ func NewRedisClient(ctx context.Context) (*redis.Client, error) {
 		return nil, fmt.Errorf("failed to connect to Redis at %s: %w", addr, err)
 	}
 
-	slog.Info("Redis connected", "addr", addr)
+	slog.InfoContext(ctx, "Redis connected", "addr", addr)
 
 	if err := redisotel.InstrumentTracing(rdb); err != nil {
 		return nil, fmt.Errorf("failed to register redisotel tracing: %w", err)

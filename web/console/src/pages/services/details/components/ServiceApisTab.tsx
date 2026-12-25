@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { Server, Eye } from "lucide-react"
 import { InformationCard } from "@/components/card"
 import { EmptyState } from "@/components/details"
@@ -77,22 +77,10 @@ export function ServiceApisTab({ serviceId }: ServiceApisTabProps) {
             {data.rows.map((api) => (
               <div
                 key={api.api_id}
-                role="button"
-                tabIndex={0}
-                onClick={(e) => {
-                  const target = e.target as HTMLElement
-                  if (!e.currentTarget.contains(target) || target.closest("button, a")) return
-                  navigate(`/apis/${api.api_id}`, { state: navState(serviceId) })
-                }}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault()
-                  navigate(`/apis/${api.api_id}`, { state: navState(serviceId) })
-                  }
-                }}
+                // The name link covers the whole row (stretched link), so the row is
+                // one link and the menu is a sibling control, never nested (UIX-323).
                 data-md-listing-item
-                className="flex cursor-pointer items-start justify-between gap-3 rounded-lg border p-4 transition-colors hover:bg-accent/50"
+                className="relative flex items-start justify-between gap-3 rounded-lg border p-4 transition-colors hover:bg-accent/50"
               >
                 <div className="flex min-w-0 items-start gap-3">
                   <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
@@ -100,7 +88,13 @@ export function ServiceApisTab({ serviceId }: ServiceApisTabProps) {
                   </div>
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium">{api.display_name}</span>
+                      <Link
+                        to={`/apis/${api.api_id}`}
+                        state={navState(serviceId)}
+                        className="text-sm font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                      >
+                        {api.display_name}
+                      </Link>
                     </div>
                     <p className="text-sm text-muted-foreground">{api.description}</p>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -109,7 +103,9 @@ export function ServiceApisTab({ serviceId }: ServiceApisTabProps) {
                     </div>
                   </div>
                 </div>
-                <RowActions items={apiActions(api)} />
+                <div className="relative z-10">
+                  <RowActions items={apiActions(api)} />
+                </div>
               </div>
             ))}
           </div>

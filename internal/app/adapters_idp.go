@@ -30,8 +30,8 @@ func newIDPUserRepo(db *gorm.DB) idp.UserRepository {
 
 func (r *idpUserRepo) FindByUsernameAndTenantID(ctx context.Context, username string, tenantID int64) (*idp.User, error) {
 	var u idp.User
-	// Same scope as uq_users_tenant_username.
-	if err := r.Conn(ctx).Where("lower(username) = lower(?) AND tenant_id = ? AND deleted_at IS NULL", username, tenantID).First(&u).Error; err != nil {
+	// Same scope as uq_users_tenant_username; Take: ORDER BY user_id walks users_pkey.
+	if err := r.Conn(ctx).Where("lower(username) = lower(?) AND tenant_id = ? AND deleted_at IS NULL", username, tenantID).Take(&u).Error; err != nil {
 		return nil, firstOrNil(err)
 	}
 	return &u, nil

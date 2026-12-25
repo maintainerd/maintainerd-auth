@@ -14,10 +14,11 @@ import (
 // in the context. Only the path is logged: query strings carry codes and tokens.
 func RecoveryMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
 		defer func() {
 			if rvr := recover(); rvr != nil {
-				requestID, _ := r.Context().Value(RequestIDKey).(string)
-				slog.Error("panic recovered",
+				requestID, _ := ctx.Value(RequestIDKey).(string)
+				slog.ErrorContext(ctx, "panic recovered",
 					"panic", rvr,
 					"stack", string(debug.Stack()),
 					"method", logging.Sanitize(r.Method),

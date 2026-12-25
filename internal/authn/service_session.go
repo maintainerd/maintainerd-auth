@@ -11,6 +11,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 )
@@ -36,6 +37,9 @@ type SessionService interface {
 	CreateSession(ctx context.Context, userID, tenantID int64, ipAddress, userAgent string) (*UserSession, error)
 	EnforceConcurrentLimit(ctx context.Context, userUUID uuid.UUID, userID int64) error
 	ValidateAndTouch(ctx context.Context, sessionUUID uuid.UUID, userID int64) error
+	// ValidateForToken is ValidateAndTouch for a caller about to issue a token on
+	// the session: it also returns what the login established (DAT-028).
+	ValidateForToken(ctx context.Context, sessionUUID uuid.UUID, userID int64) (*shared.SessionAuthContext, error)
 }
 
 // RefreshTokenRevoker is the slice of the OAuth refresh-token store this
@@ -292,29 +296,34 @@ func (s *sessionService) EnforceConcurrentLimitWithPolicy(ctx context.Context, u
 }
 
 func (s *sessionService) ValidateAndTouch(ctx context.Context, sessionUUID uuid.UUID, userID int64) error {
+	_, err := s.ValidateForToken(ctx, sessionUUID, userID)
+	return err
+}
+
+func (s *sessionService) ValidateForToken(ctx context.Context, sessionUUID uuid.UUID, userID int64) (*shared.SessionAuthContext, error) {
 	ctx, span := tracer.Start(ctx, "session.validateAndTouch")
 	defer span.End()
 
 	sess, err := s.sessionRepo.FindActiveByUUID(ctx, userID, sessionUUID)
 	if err != nil {
 		span.RecordError(err)
-		return err
+		return nil, err
 	}
 	if sess == nil {
-		return apperror.NewUnauthorized("session not found or has been revoked")
+		return nil, apperror.NewUnauthorized("session not found or has been revoked")
 	}
 
 	now := clock.Now(s.clock)
 
 	if !sess.ExpiresAt.IsZero() && now.After(sess.ExpiresAt) {
 		_ = s.sessionRepo.RevokeByUUID(ctx, userID, sessionUUID, "session_expired")
-		return apperror.NewUnauthorized("session has expired")
+		return nil, apperror.NewUnauthorized("session has expired")
 	}
 
 	idleSince := now.Sub(sess.LastActiveAt)
 	if idleSince > time.Duration(sess.IdleTimeoutSeconds)*time.Second {
 		_ = s.sessionRepo.RevokeByUUID(ctx, userID, sessionUUID, "session_expired")
-		return apperror.NewUnauthorized("session has expired due to inactivity")
+		return nil, apperror.NewUnauthorized("session has expired due to inactivity")
 	}
 
 	// Write last_active_at at most once per touch interval: it is an indexed
@@ -326,7 +335,7 @@ func (s *sessionService) ValidateAndTouch(ctx context.Context, sessionUUID uuid.
 	}
 
 	span.SetStatus(codes.Ok, "")
-	return nil
+	return sessionAuthContext(sess), nil
 }
 
 // sessionTouchInterval is 60 s, or half the idle timeout when that is shorter,

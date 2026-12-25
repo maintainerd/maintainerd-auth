@@ -145,11 +145,13 @@ describe("ApiAddOrUpdateForm", () => {
     expect(screen.getByLabelText(/^api name/i)).toHaveValue("")
   })
 
-  it("sanitizes the API name as a slug while typing", async () => {
+  it("lower-cases the API name and reports a character it cannot hold (UIX-223)", async () => {
     renderWithProviders(<ApiAddOrUpdateForm />)
     const nameInput = screen.getByLabelText(/^api name/i)
-    await u().type(nameInput, "billing_api!")
-    expect(nameInput).toHaveValue("billingapi")
+    await u().type(nameInput, "Billing_api!")
+    expect(nameInput).toHaveValue("billing_api!")
+    await u().tab()
+    expect(await screen.findByText("API name must contain only lowercase letters, numbers, and hyphens")).toBeInTheDocument()
   })
 
   it("shows validation errors for blank required fields on create", async () => {

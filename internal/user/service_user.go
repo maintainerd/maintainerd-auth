@@ -185,6 +185,9 @@ type UserService interface {
 	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
 	// HoldsRole reports whether the user is assigned the role.
 	HoldsRole(ctx context.Context, userID, roleID int64) (bool, error)
+	// EmailTaken reports whether tenantID already has a user with the email,
+	// compared case-insensitively (invite.UserEmailReader).
+	EmailTaken(ctx context.Context, tenantID int64, email string) (bool, error)
 }
 
 type userService struct {
@@ -910,7 +913,7 @@ func (s *userService) notifyEmailReplacedByAdmin(ctx context.Context, user *User
 		BodyHTML:  fmt.Sprintf("<p>%s</p>", bodyPlain),
 		BodyPlain: bodyPlain,
 	}); err != nil {
-		slog.Error("user: failed to notify previous email of an administrative address change",
+		slog.ErrorContext(ctx, "user: failed to notify previous email of an administrative address change",
 			"error", err, "user_id", user.UserID)
 	}
 }

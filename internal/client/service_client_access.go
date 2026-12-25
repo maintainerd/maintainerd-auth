@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
@@ -20,6 +21,42 @@ func (s *clientService) requireActorTenantAccess(ctx context.Context, actorUserU
 		return 0, err
 	}
 	return actorUser.UserID, nil
+}
+
+// clientForGrant resolves who links APIs and permissions to a client, and the
+// client. The returned actor id is nil for a service principal, which may only
+// wire the m2m client of a service, the credential Create lets it mint
+// (ECO-043); the gRPC handler has pinned its token to tenantID.
+func (s *clientService) clientForGrant(ctx context.Context, tenantID int64, clientUUID uuid.UUID, actor ClientActor) (*Client, *int64, error) {
+	var actorID *int64
+	switch {
+	case actor.UserUUID != nil:
+		id, err := s.requireActorTenantAccess(ctx, *actor.UserUUID, tenantID)
+		if err != nil {
+			return nil, nil, err
+		}
+		actorID = &id
+	case actor.ServiceName == "":
+		return nil, nil, apperror.NewForbidden("granting a client an API requires an acting principal")
+	}
+
+	target, err := s.clientRepo.FindByUUIDAndTenantID(ctx, clientUUID, tenantID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if target == nil {
+		return nil, nil, apperror.NewNotFoundWithReason("auth client not found")
+	}
+	if actorID == nil {
+		if target.ClientType != shared.ClientTypeM2M || target.ServiceID == nil {
+			return nil, nil, apperror.NewForbidden(
+				"a service principal may only grant APIs to an m2m client bound to a service")
+		}
+		if target.IsSystem {
+			return nil, nil, apperror.NewValidation("system auth client cannot be updated")
+		}
+	}
+	return target, actorID, nil
 }
 
 func ValidateTenantAccess(actor *shared.ActorRef, target *Tenant) error {
@@ -65,6 +102,23 @@ func (s *clientService) assertClientGrantWithinActorAuthority(ctx context.Contex
 	}
 	if unheld := shared.FirstUnheldElevatedPermissionRef(granting, held); unheld != "" {
 		return clientGrantForbidden(unheld)
+	}
+	return nil
+}
+
+// assertServiceMayGrantPermissions is the same boundary for a service actor,
+// which holds no permissions of its own: its policy must allow this call's
+// action on each permission's MRN, as for role wiring (IAM-013).
+func assertServiceMayGrantPermissions(ctx context.Context, target *Client, granting []shared.PermissionRef) error {
+	tenantName := ""
+	if target.Tenant != nil {
+		tenantName = target.Tenant.Name
+	}
+	for _, p := range granting {
+		res := mrn.MRN{Service: "auth", Tenant: tenantName, ResourcePath: "permission/" + p.Name}.String()
+		if err := middleware.GRPCAuthorizeResource(ctx, res); err != nil {
+			return apperror.NewForbidden(fmt.Sprintf("this service may not grant %q: its policy does not allow it on %s", p.Name, res))
+		}
 	}
 	return nil
 }

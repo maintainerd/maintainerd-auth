@@ -1091,6 +1091,7 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 	})
 
 	t.Run("revoke by ID error in transaction", func(t *testing.T) {
+		initTestJWTKeysService(t)
 		db, mock := newMockDB(t)
 		expectClientLookup(mock, mockClientRows())
 		mock.ExpectBegin()
@@ -1109,8 +1110,10 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 				},
 				revokeByIDFn: func(_ int64) error { return errors.New("revoke error") },
 			},
-			&mockUserRepo{},
-			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
+			&mockUserRepo{findByIDFn: func(_ any, _ ...string) (*User, error) {
+				return &User{UserID: 1, UserUUID: uuid.New(), Email: "test@example.com"}, nil
+			}},
+			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "user-sub"}, nil }},
 			&mockAuthEventService{})
 
 		_, oerr := svc.Exchange(ctx, OAuthTokenRequestDTO{
@@ -1119,13 +1122,12 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 		}, OAuthClientCredentials{ClientID: "my-client"})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "server_error", oerr.Code)
+		require.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("user not found in transaction", func(t *testing.T) {
+	t.Run("user not found before the presented token is touched", func(t *testing.T) {
 		db, mock := newMockDB(t)
 		expectClientLookup(mock, mockClientRows())
-		mock.ExpectBegin()
-		mock.ExpectRollback()
 
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{},
 			&mockOAuthRefreshTokenRepo{
@@ -1138,7 +1140,10 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 						ExpiresAt:           time.Now().Add(7 * 24 * time.Hour),
 					}, nil
 				},
-				revokeByIDFn: func(_ int64) error { return nil },
+				revokeByIDFn: func(_ int64) error {
+					t.Error("a refused refresh must leave the presented token usable")
+					return nil
+				},
 			},
 			&mockUserRepo{
 				findByIDFn: func(_ any, _ ...string) (*User, error) {
@@ -1206,11 +1211,9 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 		assert.Contains(t, oerr.Description, "refresh_token grant")
 	})
 
-	t.Run("resolveUserSub fails in transaction", func(t *testing.T) {
+	t.Run("resolveUserSub fails before the presented token is touched", func(t *testing.T) {
 		db, mock := newMockDB(t)
 		expectClientLookup(mock, mockClientRows())
-		mock.ExpectBegin()
-		mock.ExpectRollback()
 
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{},
 			&mockOAuthRefreshTokenRepo{
@@ -1223,7 +1226,10 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 						ExpiresAt:           time.Now().Add(7 * 24 * time.Hour),
 					}, nil
 				},
-				revokeByIDFn: func(_ int64) error { return nil },
+				revokeByIDFn: func(_ int64) error {
+					t.Error("a refused refresh must leave the presented token usable")
+					return nil
+				},
 			},
 			&mockUserRepo{},
 			&mockUserIdentityRepo{
@@ -1244,8 +1250,6 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 	t.Run("requested scope not subset of stored scope", func(t *testing.T) {
 		db, mock := newMockDB(t)
 		expectClientLookup(mock, mockClientRows())
-		mock.ExpectBegin()
-		mock.ExpectRollback()
 
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{},
 			&mockOAuthRefreshTokenRepo{
@@ -1259,7 +1263,10 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 						ExpiresAt:           time.Now().Add(7 * 24 * time.Hour),
 					}, nil
 				},
-				revokeByIDFn: func(_ int64) error { return nil },
+				revokeByIDFn: func(_ int64) error {
+					t.Error("a refused refresh must leave the presented token usable")
+					return nil
+				},
 			},
 			&mockUserRepo{
 				findByIDFn: func(_ any, _ ...string) (*User, error) {
@@ -1299,8 +1306,6 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 			true, pq.StringArray{"openid"}, time.Now(), time.Now(),
 		)
 		expectClientLookup(mock, rows)
-		mock.ExpectBegin()
-		mock.ExpectRollback()
 
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{},
 			&mockOAuthRefreshTokenRepo{
@@ -1314,7 +1319,10 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 						ExpiresAt:           time.Now().Add(7 * 24 * time.Hour),
 					}, nil
 				},
-				revokeByIDFn: func(_ int64) error { return nil },
+				revokeByIDFn: func(_ int64) error {
+					t.Error("a refused refresh must leave the presented token usable")
+					return nil
+				},
 			},
 			&mockUserRepo{
 				findByIDFn: func(_ any, _ ...string) (*User, error) {
@@ -1380,9 +1388,10 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 		}, OAuthClientCredentials{ClientID: "my-client"})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "server_error", oerr.Code)
+		require.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("GenerateRandomString fails in transaction", func(t *testing.T) {
+	t.Run("GenerateRandomString fails before the presented token is touched", func(t *testing.T) {
 		initTestJWTKeysService(t)
 		orig := oauthTokenGenerateRandomString
 		defer func() { oauthTokenGenerateRandomString = orig }()
@@ -1392,8 +1401,6 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 
 		db, mock := newMockDB(t)
 		expectClientLookup(mock, mockClientRows())
-		mock.ExpectBegin()
-		mock.ExpectRollback()
 
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{},
 			&mockOAuthRefreshTokenRepo{
@@ -1407,7 +1414,10 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 						ExpiresAt:           time.Now().Add(7 * 24 * time.Hour),
 					}, nil
 				},
-				revokeByIDFn: func(_ int64) error { return nil },
+				revokeByIDFn: func(_ int64) error {
+					t.Error("a refused refresh must leave the presented token usable")
+					return nil
+				},
 			},
 			&mockUserRepo{
 				findByIDFn: func(_ any, _ ...string) (*User, error) {
@@ -1429,7 +1439,7 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 		assert.Equal(t, "server_error", oerr.Code)
 	})
 
-	t.Run("generateTokens returns OAuth error in transaction", func(t *testing.T) {
+	t.Run("generateTokens returns OAuth error before the presented token is touched", func(t *testing.T) {
 		initTestJWTKeysService(t)
 		failMint := &mockAccessTokenMinter{mintFn: func(context.Context, jwt.AccessTokenRequest) (string, error) {
 			return "", errors.New("token error")
@@ -1437,8 +1447,6 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 
 		db, mock := newMockDB(t)
 		expectClientLookup(mock, mockClientRows())
-		mock.ExpectBegin()
-		mock.ExpectRollback()
 
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{},
 			&mockOAuthRefreshTokenRepo{
@@ -1452,7 +1460,10 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 						ExpiresAt:           time.Now().Add(7 * 24 * time.Hour),
 					}, nil
 				},
-				revokeByIDFn: func(_ int64) error { return nil },
+				revokeByIDFn: func(_ int64) error {
+					t.Error("a refused refresh must leave the presented token usable")
+					return nil
+				},
 			},
 			&mockUserRepo{
 				findByIDFn: func(_ any, _ ...string) (*User, error) {

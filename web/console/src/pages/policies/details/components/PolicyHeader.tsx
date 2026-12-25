@@ -20,6 +20,7 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { useDeletePolicy, useUpdatePolicyStatus } from "@/hooks/usePolicies"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
@@ -66,6 +67,9 @@ export function PolicyHeader({ policy, policyId, afterDeleteTo }: PolicyHeaderPr
   const statusLabel = useStatusLabel()
   const deletePolicyMutation = useDeletePolicy()
   const updateStatusMutation = useUpdatePolicyStatus()
+  // Only what the caller's role can do is offered; the server refuses the rest (UIX-321).
+  const mayUpdate = useCan("policy:update")
+  const mayDelete = useCan("policy:delete")
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [statusAction, setStatusAction] = useState<StatusAction | null>(null)
 
@@ -93,7 +97,7 @@ export function PolicyHeader({ policy, policyId, afterDeleteTo }: PolicyHeaderPr
 
   // Availability mirrors the backend rules: system policies cannot be edited,
   // change status, or be deleted.
-  const statusActions = policy.is_system
+  const statusActions = !mayUpdate || policy.is_system
     ? []
     : Object.values(STATUS_ACTIONS).filter((action) => action.status !== policy.status)
 
@@ -145,52 +149,60 @@ export function PolicyHeader({ policy, policyId, afterDeleteTo }: PolicyHeaderPr
         actions={
           !policy.is_system && (
             <>
-              <Button
-                data-md-details-edit-button
-                variant="outline"
-                size="sm"
-                className="h-9 gap-2"
-                onClick={() =>
-                  navigate(`/policies/${policyId}/edit`, {
-                    state: { from: `/policies/${policyId}`, backLabel: t("policies.details.backToPolicyDetails") },
-                  })
-                }
-              >
-                <Edit className="size-4" />
-                {t("policies.header.edit")}
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
-                    <span className="sr-only">{t("common.actions.openActions")}</span>
-                    <MoreVertical className="size-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {statusActions.map((action) => (
-                    <DropdownMenuItem
-                      key={action.status}
-                      onClick={() => setStatusAction(action)}
-                      className={
-                        action.status !== "active"
-                          ? "text-destructive focus:text-destructive"
-                          : undefined
-                      }
-                    >
-                      <action.icon className="mr-2 size-4" />
-                      {t(action.labelKey)}
-                    </DropdownMenuItem>
-                  ))}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => setShowDeleteDialog(true)}
-                    className="text-destructive focus:text-destructive"
-                  >
-                    <Trash2 className="mr-2 size-4" />
-                    {t("policies.actions.delete")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {mayUpdate && (
+                <Button
+                  data-md-details-edit-button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 gap-2"
+                  onClick={() =>
+                    navigate(`/policies/${policyId}/edit`, {
+                      state: { from: `/policies/${policyId}`, backLabel: t("policies.details.backToPolicyDetails") },
+                    })
+                  }
+                >
+                  <Edit className="size-4" />
+                  {t("policies.header.edit")}
+                </Button>
+              )}
+              {(statusActions.length > 0 || mayDelete) && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
+                      <span className="sr-only">{t("common.actions.openActions")}</span>
+                      <MoreVertical className="size-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {statusActions.map((action) => (
+                      <DropdownMenuItem
+                        key={action.status}
+                        onClick={() => setStatusAction(action)}
+                        className={
+                          action.status !== "active"
+                            ? "text-destructive focus:text-destructive"
+                            : undefined
+                        }
+                      >
+                        <action.icon className="mr-2 size-4" />
+                        {t(action.labelKey)}
+                      </DropdownMenuItem>
+                    ))}
+                    {mayDelete && (
+                      <>
+                        {statusActions.length > 0 && <DropdownMenuSeparator />}
+                        <DropdownMenuItem
+                          onClick={() => setShowDeleteDialog(true)}
+                          className="text-destructive focus:text-destructive"
+                        >
+                          <Trash2 className="mr-2 size-4" />
+                          {t("policies.actions.delete")}
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </>
           )
         }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
@@ -389,7 +390,7 @@ func (s *identityProviderService) Create(ctx context.Context, in IdentityProvide
 		}
 
 		if _, err := s.idpRepo.CreateOrUpdate(ctx, newIdp); err != nil {
-			return err
+			return duplicateProviderConflict(err, in.Name)
 		}
 
 		if err := s.emailDomainRepo.ReplaceForProvider(ctx, tenant.TenantID, newIdp.IdentityProviderID, in.EmailDomains); err != nil {
@@ -417,6 +418,32 @@ func (s *identityProviderService) Create(ctx context.Context, in IdentityProvide
 
 	span.SetStatus(codes.Ok, "")
 	return toIdpServiceDataResult(createdIdp), nil
+}
+
+// Unique indexes of identity_providers that a create or update can hit after
+// the name pre-check (a concurrent writer, or an issuer another provider of the
+// tenant already uses).
+const (
+	uqProviderIssuer     = "uq_identity_providers_issuer"
+	uqProviderTenantName = "uq_identity_providers_tenant_name"
+)
+
+// duplicateProviderConflict names the field behind a unique-index violation so
+// a client can mark it (UIX-303): a duplicate issuer used to surface only as the
+// generic "A record with these values already exists". Any other error passes
+// through unchanged.
+func duplicateProviderConflict(err error, name string) error {
+	var pgErr *pgconn.PgError
+	if !errors.Is(err, gorm.ErrDuplicatedKey) || !errors.As(err, &pgErr) {
+		return err
+	}
+	switch pgErr.ConstraintName {
+	case uqProviderIssuer:
+		return apperror.NewConflict("another identity provider already uses this issuer")
+	case uqProviderTenantName:
+		return apperror.NewConflict(name + " idp already exists")
+	}
+	return err
 }
 
 func (s *identityProviderService) Update(ctx context.Context, in IdentityProviderUpdateInput) (*IdentityProviderServiceDataResult, error) {
@@ -529,7 +556,7 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 		}
 
 		if _, err := s.idpRepo.CreateOrUpdate(ctx, idp); err != nil {
-			return err
+			return duplicateProviderConflict(err, in.Name)
 		}
 
 		if err := s.emailDomainRepo.ReplaceForProvider(ctx, idp.TenantID, idp.IdentityProviderID, in.EmailDomains); err != nil {

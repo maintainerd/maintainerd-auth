@@ -60,4 +60,22 @@ describe("UserManagementPage", () => {
     expect(screen.getByTestId("tab-invitations")).toBeInTheDocument()
     expect(screen.getByRole("tab", { name: "Invitations" })).toHaveAttribute("aria-selected", "true")
   })
+
+  it("hides the Invitations tab from a role without user:invite and ignores a link to it (UIX-298)", () => {
+    searchParamsRef.current = new URLSearchParams("tab=invitations")
+    renderWithProviders(<UserManagementPage />, { session: { permissions: ["user:read", "role:read"] } })
+    expect(screen.queryByRole("tab", { name: "Invitations" })).not.toBeInTheDocument()
+    expect(screen.queryByTestId("tab-invitations")).not.toBeInTheDocument()
+    expect(screen.getByRole("tab", { name: "Users" })).toHaveAttribute("aria-selected", "true")
+  })
+
+  it("falls back to the users tab when the route default is the hidden Invitations tab", () => {
+    renderWithProviders(<UserManagementPage defaultTab="invitations" />, { session: { permissions: ["user:read"] } })
+    expect(screen.getByTestId("tab-users")).toBeInTheDocument()
+  })
+
+  it("offers the Invitations tab with user:invite", () => {
+    renderWithProviders(<UserManagementPage />, { session: { permissions: ["user:invite"] } })
+    expect(screen.getByRole("tab", { name: "Invitations" })).toBeInTheDocument()
+  })
 })

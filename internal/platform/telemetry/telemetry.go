@@ -51,7 +51,7 @@ func Init(ctx context.Context) (shutdown func(context.Context) error, err error)
 
 	if !Enabled() {
 		otel.SetTracerProvider(noop.NewTracerProvider())
-		slog.Info("OpenTelemetry tracing disabled (OTEL_ENABLED != true)")
+		slog.InfoContext(ctx, "OpenTelemetry tracing disabled (OTEL_ENABLED != true)")
 		return noopShutdown, nil
 	}
 
@@ -76,7 +76,7 @@ func Init(ctx context.Context) (shutdown func(context.Context) error, err error)
 		propagation.Baggage{},
 	))
 
-	slog.Info("OpenTelemetry tracing enabled",
+	slog.InfoContext(ctx, "OpenTelemetry tracing enabled",
 		"service", serviceName,
 		"version", appVersion,
 	)
@@ -120,7 +120,7 @@ func InitLogs(ctx context.Context) (shutdown func(context.Context) error, err er
 
 	if !Enabled() {
 		otel.SetLoggerProvider(lognoop.NewLoggerProvider())
-		slog.Info("OpenTelemetry logging disabled (OTEL_ENABLED != true)")
+		slog.InfoContext(ctx, "OpenTelemetry logging disabled (OTEL_ENABLED != true)")
 		return noopShutdown, nil
 	}
 
@@ -140,7 +140,7 @@ func InitLogs(ctx context.Context) (shutdown func(context.Context) error, err er
 	)
 	otel.SetLoggerProvider(lp)
 
-	slog.Info("OpenTelemetry logging enabled (OTLP exporter)",
+	slog.InfoContext(ctx, "OpenTelemetry logging enabled (OTLP exporter)",
 		"service", serviceName,
 		"version", appVersion,
 	)
@@ -236,7 +236,7 @@ func InitMetrics(ctx context.Context) (shutdown func(context.Context) error, err
 		return mp.Shutdown, err
 	}
 
-	slog.Info("OpenTelemetry metrics enabled (Prometheus exporter)",
+	slog.InfoContext(ctx, "OpenTelemetry metrics enabled (Prometheus exporter)",
 		"service", serviceName,
 		"version", appVersion,
 	)

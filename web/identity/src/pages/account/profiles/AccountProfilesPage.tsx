@@ -22,6 +22,7 @@ import {
 } from '@maintainerd/maintainerd-ui'
 import { ListingItemCard, ListingItemIcon, ListingItemMeta } from '@/components/details'
 import { useToast } from '@/hooks/useToast'
+import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
 import { useDeleteProfile, useProfiles, useSetDefaultProfile } from '@/hooks/useAccount'
 import type { UserProfile } from '@/services/api/account'
 import { EMPTY_VALUE, formatDateTime } from '@/lib/format'
@@ -114,6 +115,10 @@ export default function AccountProfilesPage() {
     onError: (err) => { showError(err, t('account.profiles.delete.error')); setPendingDelete(null) },
   })
 
+  // A second click while a request is in flight is ignored (UIX-306).
+  const setDefault = useMutateOnce(setDefaultMutation.mutateAsync)
+  const deleteProfile = useMutateOnce(deleteMutation.mutateAsync)
+
   // Feature the default profile on top; if the account has no profile flagged
   // as default yet, fall back to the first one so the summary card still shows.
   const defaultProfile = profiles.find((p: UserProfile) => p.is_default) ?? profiles[0]
@@ -144,7 +149,7 @@ export default function AccountProfilesPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="truncate text-lg font-semibold tracking-tight">{profileName(defaultProfile)}</h2>
                     {defaultProfile.is_default && (
-                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                      <span className="rounded-full bg-info-subtle px-2 py-0.5 text-xs font-medium text-info-text">
                         {t('account.profiles.defaultBadge')}
                       </span>
                     )}
@@ -214,7 +219,7 @@ export default function AccountProfilesPage() {
                     <ProfileActions
                       profile={profile}
                       onEdit={() => navigate(`/account/profile/${profile.profile_id}/edit`)}
-                      onSetDefault={() => setDefaultMutation.mutate(profile.profile_id)}
+                      onSetDefault={() => void setDefault(profile.profile_id)}
                       onDelete={() => setPendingDelete(profile)}
                     />
                   )}
@@ -232,7 +237,7 @@ export default function AccountProfilesPage() {
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                           <p className="truncate text-sm font-medium">{profileName(profile)}</p>
                           {profile.is_default && (
-                            <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
+                            <span className="rounded-full bg-info-subtle px-1.5 py-0.5 text-xs font-medium text-info-text">
                               {t('account.profiles.defaultBadge')}
                             </span>
                           )}
@@ -266,7 +271,7 @@ export default function AccountProfilesPage() {
             <Button
               variant="destructive"
               disabled={deleteMutation.isPending}
-              onClick={() => pendingDelete && deleteMutation.mutate(pendingDelete.profile_id)}
+              onClick={() => pendingDelete && void deleteProfile(pendingDelete.profile_id)}
             >
               {deleteMutation.isPending ? t('account.profiles.delete.deleting') : t('account.profiles.delete.action')}
             </Button>

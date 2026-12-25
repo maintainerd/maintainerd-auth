@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (per-client override not added) |
+| Status | ✅ Done (the optional per-client override is not built) |
 | Type | Performance · Configuration |
 | Severity | Medium |
 | Confidence | Confirmed — observed as 429 under the CI load smoke (TST-026, Fix 2026-12-07) |
@@ -23,8 +23,8 @@ CI stack, `tests/load/oauth_load.js` at the case 1 smoke rate of 20 rps from one
 Preserved behaviour: the success-only client bucket (a victim's public client_id cannot be exhausted by others), the failure-only IP bucket, separate buckets per endpoint, RFC 6749 JSON error with Retry-After, fail-open on a Redis error.
 
 ## Acceptance criteria
-- [ ] The two budgets are read from configuration and documented in the operator runbook.
-- [ ] A per-client override, if added, cannot exceed the instance setting.
+- [x] The two budgets are read from configuration and documented in the operator runbook.
+- [x] A per-client override, if added, cannot exceed the instance setting. (None was added.)
 
 ## Tests to add
 - `internal/platform/middleware/rate_limit_oauth_token_test.go`: configured size honoured; override applied.
@@ -36,3 +36,6 @@ OAU-008, OAU-039, TST-026 (case 1), IAM-030 (the same pattern on gRPC).
 - `OAUTH_TOKEN_CLIENT_RATE_PER_MINUTE` (default 600) and `OAUTH_TOKEN_FAIL_RATE_PER_MINUTE` (default 10) are read in `internal/platform/config/config.go` and passed to `OAuthTokenRateLimitMiddleware` in `internal/server/router.go`. A value below 1 falls back to the default. Documented in `docs/contributing/environment-variables.md`.
 - The optional per-client override is not built; it needs a client column and a migration edit.
 - Tests: `TestInit` subtest "token endpoint budgets default, configure and reject non-positive values"; the middleware tests already cover configured sizes.
+
+## Fix 2026-12-25
+The operator runbook documents both budgets (Scaling, "Token endpoint budgets"), which the first criterion asked for. A per-client override was optional and no deployment has asked for one; file a ticket if one does.

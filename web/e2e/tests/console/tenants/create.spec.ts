@@ -53,12 +53,13 @@ test.describe('create tenant', () => {
     await expect(page).toHaveURL(/\/tenants\/create$/)
   })
 
-  test('C-TEN-04 the name field only lets slug characters in, lowercased; the pattern and reserved rules refuse the rest', async ({ page }) => {
+  test('C-TEN-04 the name field lower-cases what is typed; the pattern and reserved rules refuse the rest', async ({ page }) => {
     const form = new TenantForm(page)
     await form.openCreate()
     await form.name.pressSequentially('Has Space_!')
-    await expect(form.name).toHaveValue('hasspace')
+    await expect(form.name).toHaveValue('has space_!')
     const refused: [string, string][] = [
+      ['has space_!', 'can only contain lowercase letters, numbers, and hyphens'],
       ['-leading', 'Tenant name must start and end with a letter or number'],
       ['trailing-', 'Tenant name must start and end with a letter or number'],
       ['admin', 'This tenant name is reserved by the platform. Choose a different name.'],
@@ -86,11 +87,13 @@ test.describe('create tenant', () => {
       await form.name.blur()
       await expect(form.error('Tenant Name'), `name of ${value.length}`).toHaveText(message ? [message] : [])
     }
-    // Unicode, whitespace and spaces never reach the value: the field drops them.
+    // Unicode and spaces are kept and refused by the pattern.
     for (const value of ['józef', '   ', ' padded ']) {
       await form.name.fill('')
       await form.name.pressSequentially(value)
-      await expect(form.name, JSON.stringify(value)).toHaveValue(value.replace(/[^a-z0-9-]/g, ''))
+      await form.name.blur()
+      await expect(form.name, JSON.stringify(value)).toHaveValue(value)
+      await expect(form.error('Tenant Name'), JSON.stringify(value)).toContainText('can only contain lowercase letters, numbers, and hyphens')
     }
     const display: [string, string | null][] = [
       ['d'.repeat(255), null],

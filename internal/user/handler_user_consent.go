@@ -3,8 +3,10 @@ package user
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
+	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
@@ -34,10 +36,14 @@ func (r *RecordConsentRequestDTO) Validate() error {
 	if r.ConsentType == "" {
 		return errConsentTypeRequired
 	}
+	// Trimmed first: a whitespace-only version can never match a policy document
+	// (IDP-045). The limit counts characters, as the VARCHAR(50) column does,
+	// not bytes (IDP-047).
+	r.PolicyVersion = strings.TrimSpace(r.PolicyVersion)
 	if r.PolicyVersion == "" {
 		return errPolicyVersionRequired
 	}
-	if len(r.PolicyVersion) > 50 { // user_consents.policy_version VARCHAR(50)
+	if validation.RuneLength(1, 50).Validate(r.PolicyVersion) != nil { // user_consents.policy_version VARCHAR(50)
 		return errPolicyVersionTooLong
 	}
 	if !validConsentType(r.ConsentType) {

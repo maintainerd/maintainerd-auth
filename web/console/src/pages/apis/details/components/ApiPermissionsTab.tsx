@@ -9,6 +9,7 @@ import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem
 import { PermissionFormDialog } from "./PermissionFormDialog"
 import { useApiPermissions } from "../hooks/useApiPermissions"
 import { useDeletePermission } from "@/hooks/usePermissions"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { type PaginationState } from "@tanstack/react-table"
 import type { PermissionEntity } from "@/services/api/permissions/types"
@@ -31,6 +32,10 @@ export function ApiPermissionsTab({ apiId }: ApiPermissionsTabProps) {
 
   const deletePermissionMutation = useDeletePermission()
   const { showSuccess, showError } = useToast()
+  // Only what the caller's role can do is offered; the server refuses the rest (UIX-321).
+  const mayCreate = useCan("permission:create")
+  const mayUpdate = useCan("permission:update")
+  const mayDelete = useCan("permission:delete")
 
   const table = usePaginationTable({
     pagination,
@@ -54,10 +59,12 @@ export function ApiPermissionsTab({ apiId }: ApiPermissionsTabProps) {
         description={t("apis.permissionsTab.description")}
         icon={Key}
         action={
-          <Button size="sm" className="gap-2" onClick={() => { setEditingPermission(null); setIsDialogOpen(true) }}>
-            <Plus className="h-4 w-4" />
-            {t("apis.permissionsTab.add")}
-          </Button>
+          mayCreate ? (
+            <Button size="sm" className="gap-2" onClick={() => { setEditingPermission(null); setIsDialogOpen(true) }}>
+              <Plus className="h-4 w-4" />
+              {t("apis.permissionsTab.add")}
+            </Button>
+          ) : undefined
         }
       >
         <div className="space-y-4">
@@ -80,7 +87,7 @@ export function ApiPermissionsTab({ apiId }: ApiPermissionsTabProps) {
               {data.rows.map((permission) => {
                 const actions: RowActionItem[] = []
 
-                if (!permission.is_system) {
+                if (mayUpdate && !permission.is_system) {
                   actions.push({
                     key: "edit",
                     label: t("apis.permissionsTab.edit"),
@@ -92,7 +99,7 @@ export function ApiPermissionsTab({ apiId }: ApiPermissionsTabProps) {
                   })
                 }
 
-                if (!permission.is_system) {
+                if (mayDelete && !permission.is_system) {
                   actions.push({
                     key: "remove",
                     label: t("apis.permissionsTab.delete"),

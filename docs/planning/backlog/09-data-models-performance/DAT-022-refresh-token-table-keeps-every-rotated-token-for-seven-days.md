@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (option 1 shipped; integration tests written but not yet run in CI; row-count-at-scale test left to TST-030) |
+| Status | ✅ Done |
 | Type | Performance · Scalability |
 | Severity | High |
 | Confidence | Confirmed (traced in code; row counts are an estimate) |
@@ -48,9 +48,9 @@ In every case, drop `idx_oauth_refresh_revoked` and the duplicate of `(user_id, 
 ## Tests to add
 | # | Test | Tier (unit/integration/e2e) | Status |
 |---|---|---|---|
-| 1 | Purge removes revoked rows past the window and keeps the live row of each family | integration | 🟨 Written (`TestRefreshPurge_RevokedRowsPastTheReuseWindow`), not run locally |
-| 2 | Replay of a rotated token inside the window revokes the family; outside it is `invalid_grant` | integration | 🟨 Written (`TestRefreshRetention_ReplayWindowAndPurge`), not run locally |
-| 3 | Row count after N rotations of one session stays bounded (TST-030 measures it at scale) | integration | ⬜ Todo |
+| 1 | Purge removes revoked rows past the window and keeps the live row of each family | integration | ✅ `TestRefreshPurge_RevokedRowsPastTheReuseWindow` |
+| 2 | Replay of a rotated token inside the window revokes the family; outside it is `invalid_grant` | integration | ✅ `TestRefreshRetention_ReplayWindowAndPurge` |
+| 3 | Row count after N rotations of one session stays bounded (TST-030 measures it at scale) | integration | ✅ `TestRefreshRetention_RowsStayBoundedOverRotations` |
 
 ## Related
 DAT-008 (batched purge), DAT-014 (index hygiene), OAU-016 (rotation race), TST-030 (10M-user scale test).
@@ -75,3 +75,6 @@ Option 1, the smallest: prune revoked rows after a reuse-detection window.
 **Tests.** `TestParseRefreshTokenReuseWindow` (config); `TestRefreshTokenRepo_DeleteRevokedBefore_Predicate`, `TestExpiredRowPurges_RefreshPurgeUsesReuseWindow`, `TestExpiredRowPurges_RefreshPurgeStopsOnExpiredDeleteError` (oauth); integration `TestRefreshPurge_RevokedRowsPastTheReuseWindow` and `TestRefreshRetention_ReplayWindowAndPurge` (written, not run: no Docker in the authoring environment).
 
 **Left open.** Test 3 (row count bounded after N rotations at scale) belongs to TST-030. The integration tests need a CI run.
+
+## Fix 2026-12-25
+The two integration tests that were written without a database now run and pass on Postgres 16. Test 3 is added: over four days of three rotations each, a family holds one day of rotated tokens and the live one, never more. The size of the table at 10M users stays with TST-030.

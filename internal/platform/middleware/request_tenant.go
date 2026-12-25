@@ -100,6 +100,29 @@ type GateTenant struct {
 	// the console host. Maintenance never blocks it, so an operator can always
 	// reach the console to lift it. Status does (MTN-003). IP rules still apply.
 	Console bool
+	// Client is the client that named the tenant; zero when the host did.
+	Client GateClient
+}
+
+// GateClient is what the gates' read of a client also says about it, so the
+// token endpoint does not read the same row again (DAT-028).
+type GateClient struct {
+	Identifier   string
+	ID           int64
+	Status       string
+	DPoPRequired bool
+}
+
+// GateClientFromContext returns the client identifier the gates resolved for this
+// request, with its tenant. ok is false when no gate ran or none read that client.
+func GateClientFromContext(ctx context.Context, identifier string) (GateClient, int64, bool) {
+	tenants, _ := ctx.Value(gateTenantsKey{}).([]GateTenant)
+	for _, t := range tenants {
+		if identifier != "" && t.Client.Identifier == identifier {
+			return t.Client, t.ID, true
+		}
+	}
+	return GateClient{}, 0, false
 }
 
 // TenantGateResolver maps the tenant identities a request presents to tenants.

@@ -27,9 +27,10 @@ CREATE TABLE IF NOT EXISTS user_consents (
 CREATE INDEX IF NOT EXISTS idx_user_consents_user_id ON user_consents (user_id);
 CREATE INDEX IF NOT EXISTS idx_user_consents_user_type ON user_consents (user_id, consent_type, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_user_consents_created_at ON user_consents (created_at);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_user_consents_accepted_version
-    ON user_consents (user_id, consent_type, policy_version)
-    WHERE accepted = TRUE;
+-- The ledger is append-only: a grant after a withdrawal of the same type and
+-- version is a new accepted row, so there is no unique index on the accepted
+-- rows (IDP-048). A repeated grant is made idempotent by the service, which
+-- looks at the newest row of that type before it inserts.
 
 -- DAT-015: every foreign key leads an index, so a parent delete's
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.

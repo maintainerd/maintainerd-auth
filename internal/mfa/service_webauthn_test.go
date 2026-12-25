@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
@@ -193,6 +194,24 @@ func TestWebAuthnService_BeginCeremoniesErrorPaths(t *testing.T) {
 		assert.Contains(t, err.Error(), "user not found")
 	})
 
+	// AUN-029: an account with no passkey is a client-state problem (4xx), never a 500.
+	t.Run("begin authentication without a passkey is a validation error", func(t *testing.T) {
+		called := false
+		beginWebAuthnLogin = func(*webauthn.WebAuthn, webauthn.User) (*protocol.CredentialAssertion, *webauthn.SessionData, error) {
+			called = true
+			return nil, nil, errors.New("webauthn: no credentials")
+		}
+		svc := &webAuthnService{
+			users:               &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID}},
+			mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{},
+		}
+		_, err := svc.BeginAuthentication(t.Context(), mfaTestUserID)
+		var verr *apperror.ValidationError
+		require.ErrorAs(t, err, &verr)
+		assert.Contains(t, err.Error(), "No passkey is registered")
+		assert.False(t, called)
+	})
+
 	t.Run("finish registration load session error", func(t *testing.T) {
 		svc := &webAuthnService{
 			users:               &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID}},
@@ -278,7 +297,7 @@ func TestWebAuthnService_RegistrationAndAuthenticationCeremonies(t *testing.T) {
 		}
 		svc := &webAuthnService{
 			users:               &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID}},
-			mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{},
+			mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{findByUserID: []UserMFAWebAuthnCredential{{CredentialKeyID: base64.RawURLEncoding.EncodeToString([]byte("cred-id")), PublicKey: []byte("pk")}}},
 			sessionStore:        &mockWebAuthnSessionStore{},
 			challengeRepo:       &mockWebAuthnChallengeRepo{},
 		}

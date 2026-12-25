@@ -222,7 +222,7 @@ var (
 func Init() error {
 	// Load environment variables first (best-effort; not required in production)
 	if err := godotenv.Load(); err != nil {
-		slog.Warn("no .env file found, using system environment", "err", err)
+		slog.Warn("no .env file found, using system environment", "error", err)
 	}
 
 	// Secret management provider (optional with defaults)

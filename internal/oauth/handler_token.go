@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/dpop"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 // OAuthTokenHandler handles the OAuth 2.0 token, revocation, and
@@ -111,7 +113,7 @@ func (h *OAuthTokenHandler) enforceDPoPNonce(w http.ResponseWriter, r *http.Requ
 	if h.nonceIssuer == nil || h.dpopResolver == nil {
 		return false
 	}
-	requirement, ok := h.dpopResolver.ResolveDPoPRequirement(r.Context(), creds.ClientID)
+	requirement, ok := h.dpopRequirement(r.Context(), creds.ClientID)
 	if !ok || !requirement.Required {
 		return false
 	}
@@ -129,6 +131,16 @@ func (h *OAuthTokenHandler) enforceDPoPNonce(w http.ResponseWriter, r *http.Requ
 	w.Header().Set("DPoP-Nonce", newNonce)
 	apperror.NewOAuthUseDPoPNonce("a valid DPoP nonce is required; retry with the provided nonce").WriteJSON(w)
 	return true
+}
+
+// dpopRequirement answers from the client row the tenant gates ahead of this
+// endpoint have read already (DAT-028), and looks it up when no gate read it.
+func (h *OAuthTokenHandler) dpopRequirement(ctx context.Context, clientID string) (DPoPRequirement, bool) {
+	gate, tenantID, ok := middleware.GateClientFromContext(ctx, clientID)
+	if !ok {
+		return h.dpopResolver.ResolveDPoPRequirement(ctx, clientID)
+	}
+	return DPoPRequirement{Required: gate.DPoPRequired, TenantID: tenantID, InternalClientID: gate.ID}, gate.Status == shared.StatusActive
 }
 
 // Revoke handles POST /oauth/revoke (RFC 7009). The request body is

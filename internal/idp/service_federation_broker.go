@@ -128,8 +128,8 @@ func (s *federationService) exchangeUpstreamCode(
 		// Surface the upstream provider's actual error (oauth2.RetrieveError
 		// carries the token endpoint's status + response body) so a broker
 		// exchange failure is diagnosable instead of an opaque 401.
-		slog.Warn("idp code exchange failed",
-			"provider", idp.Provider, "token_url", oauth2Cfg.Endpoint.TokenURL, "err", err.Error())
+		slog.WarnContext(ctx, "idp code exchange failed",
+			"provider", idp.Provider, "token_url", oauth2Cfg.Endpoint.TokenURL, "error", err.Error())
 		return "", nil, apperror.NewUnauthorized("failed to exchange authorization code")
 	}
 

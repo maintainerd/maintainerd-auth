@@ -82,7 +82,7 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
   )
 
   // Fetch permissions for selected API
-  const { data: permissionsData, isLoading: isLoadingPermissions } = usePermissions({
+  const { data: permissionsData, isLoading: isLoadingPermissions, isPlaceholderData } = usePermissions({
     api_id: selectedApi?.api_id,
     page: 1,
     limit: PAGE_LIMIT,
@@ -90,6 +90,9 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
     sort_order: 'asc',
     search: permissionSearchQuery || undefined,
   })
+  // The rows still answer the previous search: Select All would take rows the
+  // caller has just filtered out (UIX-324).
+  const isListStale = permissionSearchInput !== permissionSearchQuery || isPlaceholderData
 
   // Reset form when dialog opens/closes
   useEffect(() => {
@@ -258,6 +261,7 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
                     variant="ghost"
                     size="sm"
                     onClick={handleSelectAllPermissions}
+                    disabled={isListStale}
                     className="h-7 text-xs"
                   >
                     {selectedPermissions.length === permissionsData.rows.length

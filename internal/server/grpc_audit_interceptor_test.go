@@ -26,6 +26,8 @@ func TestGRPCAuditTarget(t *testing.T) {
 		"/maintainerd.auth.v1.ServiceService/AssignPolicy":         {"assign", "policy"},
 		"/maintainerd.auth.v1.ServiceService/RemovePolicy":         {"remove", "policy"},
 		"/maintainerd.auth.v1.ClientService/RotateClientSecret":    {"rotate", "clientsecret"},
+		"/maintainerd.auth.v1.ClientService/AddClientAPIs":         {"add", "clientapis"},
+		"/maintainerd.auth.v1.UserService/VerifyUserEmail":         {"update", "useremail"},
 		"/maintainerd.auth.v1.SetupService/RegisterControlService": {"create", "controlservice"},
 		"/maintainerd.auth.v1.TenantService/InviteTenantOwner":     {"create", "tenantowner"},
 	}
@@ -53,6 +55,27 @@ func TestGRPCAuditTarget(t *testing.T) {
 		_, _, ok := grpcAuditTarget(method)
 		assert.False(t, ok, method)
 	}
+}
+
+// ECO-043: Add*, Force* and Verify* were taken for reads, so those changes left
+// no floor row and the service's own row did not name the service that called.
+func TestGRPCAuditTarget_CoversEveryMutatingRPC(t *testing.T) {
+	readOnly := map[string]bool{"Authorize": true, "Introspect": true}
+	s := grpc.NewServer()
+	defer s.Stop()
+	for _, svc := range allGRPCServices(&Application{}) {
+		svc.register(s)
+	}
+	seen := 0
+	for service, info := range s.GetServiceInfo() {
+		for _, m := range info.Methods {
+			method := grpcMethod(service, m.Name)
+			_, _, audited := grpcAuditTarget(method)
+			assert.Equal(t, grpcMutating(method) && !readOnly[m.Name], audited, method)
+			seen++
+		}
+	}
+	assert.NotZero(t, seen)
 }
 
 // The row has to name the calling principal, or "who changed this" is unanswerable

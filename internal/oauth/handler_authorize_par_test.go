@@ -282,6 +282,8 @@ func TestOAuthDiscoveryHandler_OIDCDocumentCompleteness(t *testing.T) {
 	assert.Contains(t, doc["introspection_endpoint"], "/api/v1/oauth/introspect")
 	assert.Equal(t, false, doc["request_parameter_supported"])
 	assert.Equal(t, false, doc["request_uri_parameter_supported"]) // RP-hosted request objects; PAR is advertised by its endpoint (OAU-030)
+	assert.Equal(t, true, doc["authorization_response_iss_parameter_supported"], "RFC 9207 §3")
+	assert.Subset(t, doc["token_endpoint_auth_signing_alg_values_supported"], []any{"PS256", "ES256"})
 }
 
 func TestOAuthDiscoveryHandler_AuthorizationServerMetadata_AdvertisesIntrospection(t *testing.T) {

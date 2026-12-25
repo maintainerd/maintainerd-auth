@@ -84,8 +84,8 @@ func TestBrandingHandlers_PassTheCallersTenant(t *testing.T) {
 	status := map[string]any{"status": "active"}
 	calls := map[string]func(w http.ResponseWriter){
 		"branding List":     func(w http.ResponseWriter) { b.List(w, get()) },
-		"branding Create":   func(w http.ResponseWriter) { b.Create(w, body(map[string]any{"name": "n", "company_name": "Acme"})) },
-		"branding Update":   func(w http.ResponseWriter) { b.Update(w, body(map[string]any{"company_name": "Acme"})) },
+		"branding Create":   func(w http.ResponseWriter) { b.Create(w, body(map[string]any{"name": "nn", "company_name": "Acme"})) },
+		"branding Update":   func(w http.ResponseWriter) { b.Update(w, body(map[string]any{"name": "nn", "company_name": "Acme"})) },
 		"branding Activate": func(w http.ResponseWriter) { b.Activate(w, get()) },
 		"branding Restore":  func(w http.ResponseWriter) { b.RestoreSystem(w, get()) },
 		"branding Delete":   func(w http.ResponseWriter) { b.Delete(w, get()) },

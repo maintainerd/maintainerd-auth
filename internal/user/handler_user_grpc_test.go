@@ -1120,4 +1120,5 @@ func TestUserGRPCHandler_ValidatesLikeREST(t *testing.T) {
 
 func (m *testUserService) CountByStatus(context.Context, int64, string) (int64, error) { return 0, nil }
 
-func (m *testUserService) HoldsRole(context.Context, int64, int64) (bool, error) { return false, nil }
+func (m *testUserService) HoldsRole(context.Context, int64, int64) (bool, error)   { return false, nil }
+func (m *testUserService) EmailTaken(context.Context, int64, string) (bool, error) { return false, nil }

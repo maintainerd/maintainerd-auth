@@ -219,7 +219,7 @@ func (s *loginService) cacheRefreshReplay(ctx context.Context, consumedClaims jw
 	}
 	var buf bytes.Buffer
 	if err := gob.NewEncoder(&buf).Encode(resp); err != nil {
-		slog.Error("refresh rotation: failed to encode idempotent replay", "jti", logSafe(jti), "error", err)
+		slog.ErrorContext(ctx, "refresh rotation: failed to encode idempotent replay", "jti", logSafe(jti), "error", err)
 		return
 	}
 	_ = store.StoreRefreshReplay(ctx, jti, buf.Bytes(), time.Duration(policy.RefreshTokenReuseIntervalSeconds)*time.Second)
@@ -239,7 +239,7 @@ func (s *loginService) fetchRefreshReplay(ctx context.Context, jti string) *Logi
 	}
 	var resp LoginResponseDTO
 	if err := gob.NewDecoder(bytes.NewReader(payload)).Decode(&resp); err != nil {
-		slog.Error("refresh rotation: failed to decode idempotent replay", "jti", logSafe(jti), "error", err)
+		slog.ErrorContext(ctx, "refresh rotation: failed to decode idempotent replay", "jti", logSafe(jti), "error", err)
 		return nil
 	}
 	return &resp
@@ -297,7 +297,7 @@ func (s *loginService) denylistConsumedRefreshToken(ctx context.Context, claims 
 	// The refresh-scoped key below is the one rejectRefreshReuse reads.
 	if err := s.jtiDenylist.DenyJTI(ctx, refreshUsedKey(jti), ttl); err != nil {
 		// Fail loudly rather than silently leaving the parent replayable.
-		slog.Error("refresh rotation: failed to mark token consumed",
+		slog.ErrorContext(ctx, "refresh rotation: failed to mark token consumed",
 			"jti", logSafe(jti), "error", err)
 	}
 	if policy.RefreshTokenReuseIntervalSeconds > 0 {

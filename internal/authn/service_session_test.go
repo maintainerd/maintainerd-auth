@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -24,6 +25,10 @@ type mockUserSessionRepo struct {
 	revokeAllExceptFn    func(int64, uuid.UUID, string) error
 	findByUUIDFn         func(any) (*UserSession, error)
 	findLiveBrokeredFn   func(tenantID, idpID int64, idpSessionID string, userID int64) ([]UserSession, error)
+}
+
+func (m *mockUserSessionRepo) Elevate(context.Context, int64, uuid.UUID, string, time.Time, []string) error {
+	return nil
 }
 
 func (m *mockUserSessionRepo) FindLiveBrokered(_ context.Context, tenantID, idpID int64, idpSessionID string, userID int64) ([]UserSession, error) {
@@ -568,6 +573,23 @@ func TestSessionService_ValidateAndTouch(t *testing.T) {
 		svc := NewSessionService(nil, repo)
 		require.NoError(t, svc.ValidateAndTouch(context.Background(), sessionUUID, 1))
 		assert.Equal(t, 0, touches, "a session touched 10 s ago must not be written again (DAT-011)")
+	})
+
+	t.Run("a token grant gets the login's facts from the same read", func(t *testing.T) {
+		reads, now := 0, time.Now()
+		repo := &mockUserSessionRepo{findActiveByUUIDFn: func(int64, uuid.UUID) (*UserSession, error) {
+			reads++
+			return &UserSession{
+				UserSessionUUID: sessionUUID, ExpiresAt: now.Add(time.Hour), LastActiveAt: now,
+				IdleTimeoutSeconds: 3600, ACR: "2", AMR: []string{"webauthn"}, AuthTime: now.Add(-time.Hour),
+			}, nil
+		}}
+
+		facts, err := NewSessionService(nil, repo).ValidateForToken(context.Background(), sessionUUID, 1)
+
+		require.NoError(t, err)
+		assert.Equal(t, &shared.SessionAuthContext{ACR: "2", AMR: []string{"webauthn"}, AuthTime: now.Add(-time.Hour)}, facts)
+		assert.Equal(t, 1, reads, "one read validates the session and answers the token claims (DAT-028)")
 	})
 
 	t.Run("touch interval is capped by half the idle timeout", func(t *testing.T) {

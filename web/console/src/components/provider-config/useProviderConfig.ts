@@ -68,8 +68,25 @@ function seedDefaults(schema: ProviderConfigSchema | undefined): Record<string, 
   return seeded
 }
 
+/**
+ * The SAML form's Email Attribute is not a config key of its own: the server
+ * stores it as `attribute_mapping: { <saml attribute>: "email" }` (source
+ * attribute → IdentityMetadata target) and refuses `email_attribute` as an
+ * unknown key (UIX-304).
+ */
+const SAML_PROVIDER = "saml"
+const EMAIL_ATTRIBUTE_KEY = "email_attribute"
+const EMAIL_TARGET = "email"
+
+function stringMap(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {}
+  return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string"))
+}
+
 interface SplitResult {
   known: Record<string, string>
+  /** Mapping entries the form has no field for; sent back unchanged on save. */
+  otherMapping: Record<string, string>
   /** Password keys that already have a stored secret (shown as "leave blank to keep"). */
   presetSecrets: Record<string, boolean>
 }
@@ -83,6 +100,14 @@ function splitConfig(config: Record<string, unknown> | null | undefined, provide
   const fields = fieldByKey(provider)
   const known: Record<string, string> = {}
   const presetSecrets: Record<string, boolean> = {}
+  let otherMapping: Record<string, string> = {}
+
+  if (provider === SAML_PROVIDER) {
+    const mapping = stringMap(config?.attribute_mapping)
+    const emailSource = Object.keys(mapping).find((source) => mapping[source] === EMAIL_TARGET)
+    if (emailSource !== undefined) known[EMAIL_ATTRIBUTE_KEY] = emailSource
+    otherMapping = Object.fromEntries(Object.entries(mapping).filter(([source]) => source !== emailSource))
+  }
 
   Object.entries(config || {}).forEach(([key, value]) => {
     const field = fields.get(key)
@@ -103,7 +128,7 @@ function splitConfig(config: Record<string, unknown> | null | undefined, provide
     known[key] = stringifyValue(value)
   })
 
-  return { known, presetSecrets }
+  return { known, presetSecrets, otherMapping }
 }
 
 export function useProviderConfig(provider: string) {
@@ -115,14 +140,16 @@ export function useProviderConfig(provider: string) {
   const [values, setValues] = useState<Record<string, string>>(() => seedDefaults(getProviderConfigSchema(provider)))
   const [presetSecrets, setPresetSecrets] = useState<Record<string, boolean>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [otherMapping, setOtherMapping] = useState<Record<string, string>>({})
 
   const prevProviderRef = useRef(provider)
 
   /** Hydrate from an existing config (edit mode). */
   const load = useCallback(
     (config: Record<string, unknown> | null | undefined, providerForSplit: string = provider) => {
-      const { known, presetSecrets: secrets } = splitConfig(config, providerForSplit)
+      const { known, presetSecrets: secrets, otherMapping: mapping } = splitConfig(config, providerForSplit)
       setValues(known)
+      setOtherMapping(mapping)
       setPresetSecrets(secrets)
       setErrors({})
       prevProviderRef.current = providerForSplit
@@ -148,6 +175,7 @@ export function useProviderConfig(provider: string) {
     setValues(seedDefaults(getProviderConfigSchema(provider)))
 
     setPresetSecrets({})
+    setOtherMapping({})
     setErrors({})
   }, [provider])
 
@@ -285,8 +313,16 @@ export function useProviderConfig(provider: string) {
       )
     }
 
+    if (provider === SAML_PROVIDER) {
+      delete config[EMAIL_ATTRIBUTE_KEY]
+      const mapping = { ...otherMapping }
+      const emailSource = (values[EMAIL_ATTRIBUTE_KEY] ?? "").trim()
+      if (emailSource !== "") mapping[emailSource] = EMAIL_TARGET
+      if (Object.keys(mapping).length > 0) config.attribute_mapping = mapping
+    }
+
     return config
-  }, [schema, values])
+  }, [schema, values, provider, otherMapping])
 
   return {
     schema,

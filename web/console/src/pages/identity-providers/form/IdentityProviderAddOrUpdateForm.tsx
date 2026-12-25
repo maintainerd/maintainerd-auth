@@ -29,7 +29,6 @@ import {
   FormErrorSummary,
 } from "@/components/form"
 import { FormSlugField, FormSwitchSubContainer, FormUrlField } from "@/components/inputs"
-import { sanitizeName } from "@/lib/validations/regex"
 import { ConfirmationDialog } from "@/components/dialog"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import {
@@ -62,6 +61,10 @@ const statusOptions = (t: TFunction): SelectOption[] => [
 // yup emailDomains tokenizer and useProviderConfig's parseList so a value that
 // validates is split into exactly the same tokens on submit (space-separated
 // domains no longer collapse into one invalid token the backend rejects).
+// The only 409 the server words by field: "another identity provider already
+// uses this issuer". Any other conflict is the provider's name.
+const ISSUER_CONFLICT_HINTS = [["issuer", "issuer"]] as const
+
 function parseList(value: string | null | undefined): string[] {
   return (value ?? "")
     .split(/[\s,\n]+/)
@@ -291,7 +294,18 @@ export default function IdentityProviderAddOrUpdateForm() {
         allowed_audiences: "allowedAudiences",
         email_domains: "emailDomains",
       }
-      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, hintsFromFieldMap(BACKEND_FIELD_MAP))
+      const parsed = parseError(error)
+      // A 409 is a value that already exists: the issuer when the message says so,
+      // otherwise the name. The field keywords are not tried on it, because a
+      // provider's own name or the word "provider" would send it to the wrong
+      // field (UIX-303).
+      applyServerErrors(
+        parsed,
+        setError,
+        BACKEND_FIELD_MAP,
+        parsed.isConflict ? ISSUER_CONFLICT_HINTS : hintsFromFieldMap(BACKEND_FIELD_MAP),
+        "name",
+      )
       showError(error)
     }
   }
@@ -401,7 +415,6 @@ export default function IdentityProviderAddOrUpdateForm() {
                 label={t("identityProviders.form.fields.name")}
                 placeholder={t("identityProviders.form.fields.namePlaceholder")}
                 description={t("identityProviders.form.fields.nameHint")}
-                sanitize={sanitizeName}
                 disabled={fieldsDisabled}
                 error={errors.name?.message}
                 required
@@ -424,7 +437,6 @@ export default function IdentityProviderAddOrUpdateForm() {
                   control={control}
                   render={({ field }) => (
                     <FormSelectField
-                      key={`provider-${field.value || 'empty'}`}
                       label={t("identityProviders.columns.provider")}
                       placeholder={t("identityProviders.form.fields.providerPlaceholder")}
                       options={PROVIDER_OPTIONS}
@@ -443,7 +455,6 @@ export default function IdentityProviderAddOrUpdateForm() {
                   control={control}
                   render={({ field }) => (
                     <FormSelectField
-                      key={`status-${field.value || 'empty'}`}
                       label={t("identityProviders.columns.status")}
                       placeholder={t("identityProviders.form.fields.statusPlaceholder")}
                       options={statusOptions(t)}

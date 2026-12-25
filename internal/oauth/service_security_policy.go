@@ -25,7 +25,7 @@ func oauthEffectiveSessionPolicy(ctx context.Context, repo secpolicy.SecuritySet
 
 	policy, err := secpolicy.ResolveEffectiveSessionPolicy(sessionConfig, mfaConfig, oauthClientOverrides(client))
 	if err != nil {
-		slog.Warn("oauth: session policy resolution failed, falling back to defaults", "err", err)
+		slog.WarnContext(ctx, "oauth: session policy resolution failed, falling back to defaults", "error", err)
 		policy, _ = secpolicy.ResolveEffectiveSessionPolicy(nil, nil, oauthClientOverrides(client))
 	}
 	return policy
@@ -42,7 +42,7 @@ func oauthEffectiveTokenPolicy(ctx context.Context, repo secpolicy.SecuritySetti
 
 	policy, err := secpolicy.ResolveEffectiveTokenPolicy(tokenConfig, oauthClientOverrides(client))
 	if err != nil {
-		slog.Warn("oauth: token policy resolution failed, falling back to defaults", "err", err)
+		slog.WarnContext(ctx, "oauth: token policy resolution failed, falling back to defaults", "error", err)
 		policy, _ = secpolicy.ResolveEffectiveTokenPolicy(nil, oauthClientOverrides(client))
 	}
 	// clock_skew_leeway_seconds is advisory for external resource servers only;

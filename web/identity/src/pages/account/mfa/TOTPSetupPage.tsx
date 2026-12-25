@@ -21,6 +21,7 @@ import {
 import { FormCodeField } from "@/components/inputs"
 import { ListingItemIcon } from "@/components/details/ListingItemCard"
 import { useToast } from "@/hooks/useToast"
+import { useMutateOnce } from "@maintainerd/auth-platform/hooks/useSubmitOnce"
 import {
   useMfaStatus, useBeginTotpEnrollment, useFinishTotpEnrollment, useDisableTotp, useRegenerateBackupCodes,
 } from "@/hooks/useMfa"
@@ -90,6 +91,18 @@ export default function TOTPSetupPage() {
   const [copied, setCopied] = useState(false)
   const [showDisable, setShowDisable] = useState(false)
 
+  // Each step replaces the last one, so the control that had focus is gone and
+  // focus would fall to <body>: move it to the new step's heading (UIX-307).
+  const stepHeading = useRef<HTMLDivElement>(null)
+  const stepChanged = useRef(false)
+  useEffect(() => {
+    if (stepChanged.current) stepHeading.current?.focus()
+    stepChanged.current = true
+  }, [step])
+  const stepHeadingProps = {
+    ref: stepHeading, role: "heading", "aria-level": 2, tabIndex: -1, className: "text-base outline-none",
+  } as const
+
   const enrollMutation = useBeginTotpEnrollment({
     onSuccess: (res) => {
       setSecret(res.secret)
@@ -133,6 +146,12 @@ export default function TOTPSetupPage() {
     },
     onError: (e) => showError(e),
   })
+
+  // A second click while a request is in flight is ignored (UIX-306).
+  const enroll = useMutateOnce(enrollMutation.mutateAsync)
+  const verify = useMutateOnce(verifyMutation.mutateAsync)
+  const disable = useMutateOnce(disableMutation.mutateAsync)
+  const regenerate = useMutateOnce(regenerateMutation.mutateAsync)
 
   const copyCodes = async () => {
     try {
@@ -251,7 +270,7 @@ export default function TOTPSetupPage() {
                     </CardDescription>
                   </div>
                 </div>
-                <Button variant="outline" size="sm" onClick={() => regenerateMutation.mutate()} disabled={regenerateMutation.isPending}>
+                <Button variant="outline" size="sm" onClick={() => void regenerate()} disabled={regenerateMutation.isPending}>
                   {regenerateMutation.isPending ? t("mfa.totp.generating") : t("mfa.totp.regenerate")}
                 </Button>
               </div>
@@ -262,7 +281,7 @@ export default function TOTPSetupPage() {
         <ConfirmRemoveDialog
           open={showDisable}
           onOpenChange={setShowDisable}
-          onConfirm={() => disableMutation.mutate()}
+          onConfirm={() => void disable()}
           title={t("mfa.totp.remove")}
           description={t("mfa.totp.removeDescription")}
           isLoading={disableMutation.isPending}
@@ -283,7 +302,7 @@ export default function TOTPSetupPage() {
                 <Smartphone className="size-5 text-muted-foreground" />
               </ListingItemIcon>
               <div>
-                <CardTitle className="text-base">{t("mfa.totp.setupTitle")}</CardTitle>
+                <CardTitle {...stepHeadingProps}>{t("mfa.totp.setupTitle")}</CardTitle>
                 <CardDescription>{t("mfa.totp.setupDescription")}</CardDescription>
               </div>
             </div>
@@ -296,7 +315,7 @@ export default function TOTPSetupPage() {
             </ol>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => navigate(MFA_HUB_ROUTE)}>{t("common.actions.cancel")}</Button>
-              <Button onClick={() => enrollMutation.mutate()} disabled={enrollMutation.isPending}>
+              <Button onClick={() => void enroll()} disabled={enrollMutation.isPending}>
                 {enrollMutation.isPending ? t("mfa.totp.preparing") : t("mfa.totp.beginSetup")}
               </Button>
             </div>
@@ -307,7 +326,7 @@ export default function TOTPSetupPage() {
       {step === "scan" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">{t("mfa.totp.scanTitle")}</CardTitle>
+            <CardTitle {...stepHeadingProps}>{t("mfa.totp.scanTitle")}</CardTitle>
             <CardDescription>{t("mfa.totp.scanDescription")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -331,7 +350,7 @@ export default function TOTPSetupPage() {
       {step === "verify" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">{t("mfa.totp.verifyTitle")}</CardTitle>
+            <CardTitle {...stepHeadingProps}>{t("mfa.totp.verifyTitle")}</CardTitle>
           <CardDescription>{t("mfa.totp.verifyDescription", { digits })}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -347,7 +366,7 @@ export default function TOTPSetupPage() {
             />
             <div className="flex justify-between gap-2">
               <Button variant="ghost" onClick={() => { setStep("scan"); setCode("") }}>{t("common.actions.back")}</Button>
-              <Button disabled={code.length !== digits || verifyMutation.isPending} onClick={() => verifyMutation.mutate(code)}>
+              <Button disabled={code.length !== digits || verifyMutation.isPending} onClick={() => void verify(code)}>
                 {verifyMutation.isPending ? t("mfa.totp.verifying") : t("mfa.totp.verifyAndEnable")}
               </Button>
             </div>

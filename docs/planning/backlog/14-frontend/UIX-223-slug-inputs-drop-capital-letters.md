@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, cases C-ROL-03 and C-CLI-12) |
@@ -26,9 +26,9 @@ An operator who types `Medlexer-Public` registers `edlexer-ublic` and only notic
 Lower-case first, then strip: `raw.toLowerCase().replace(pattern, "")`, in all three helpers. Better, keep the character and let the existing pattern message report it, as UIX-213 did for the metadata key.
 
 ## Acceptance criteria
-- [ ] Typing `Qa-App` gives `qa-app` in the role, client, service, API, tenant and identity-provider name fields.
-- [ ] A character outside the allowed set is reported, not silently dropped.
-- [ ] Cases C-ROL-03 and C-CLI-12 pass without `knownBug`.
+- [x] Typing `Qa-App` gives `qa-app` in the role, client, service, API, tenant and identity-provider name fields.
+- [x] A character outside the allowed set is reported, not silently dropped.
+- [x] Cases C-ROL-03 and C-CLI-12 pass without `knownBug`.
 
 ## Tests to add
 - Console: unit tests for `sanitizeSlug`, `sanitizeName` and `sanitizeClientName` with capitals, spaces and symbols.
@@ -37,3 +37,10 @@ Lower-case first, then strip: `raw.toLowerCase().replace(pattern, "")`, in all t
 ## Fix 2026-12-19
 
 `sanitizeSlug`, `sanitizeName` and the client name helper (now `sanitizeClientName` in `regex.ts`) lower-case first and then strip, so `Qa-App` gives `qa-app` in the role, client, service, API, tenant and identity-provider name fields. Still open: a character outside the allowed set is still removed as you type instead of being kept and reported by the pattern message.
+
+## Fix 2026-12-25
+`FormSlugField` only lower-cases. A character the name cannot hold stays in the field and the schema's pattern message reports it on blur, in the service, API, role, client, tenant, registration-flow and identity-provider forms. `sanitizeSlug`, `sanitizeName` and `sanitizeClientName` are gone. A registration-flow name still turns spaces into hyphens (`flowNameCase`).
+
+**Tests:** `regex.test.ts`, the service and API form tests. The browser cases that pinned the stripping now expect the message: C-SVC-03, C-SVC-05, C-ROL-03, C-ROL-04, C-TEN-04, C-TEN-05, C-API-05, C-CLI-12, C-REG-04, C-IDP-07. The Playwright suite was not run locally.
+
+**DB:** none

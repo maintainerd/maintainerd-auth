@@ -57,8 +57,8 @@ func DeliverToWebhooks(
 
 	body, err := event.DeliveryBody(ctx, outbox, publicIDs)
 	if err != nil {
-		slog.Error("webhook: build payload failed",
-			"event_id", outbox.EventID, "event_type", outbox.EventType, "err", err)
+		slog.ErrorContext(ctx, "webhook: build payload failed",
+			"event_id", outbox.EventID, "event_type", outbox.EventType, "error", err)
 		return err
 	}
 
@@ -83,8 +83,8 @@ func DeliverToWebhooks(
 			FinalStatus:       "pending",
 		})
 		if err != nil {
-			slog.Error("webhook: create delivery history failed",
-				"endpoint_id", ep.WebhookEndpointID, "err", err)
+			slog.ErrorContext(ctx, "webhook: create delivery history failed",
+				"endpoint_id", ep.WebhookEndpointID, "error", err)
 			continue
 		}
 		jobs = append(jobs, deliveryJob{ep: ep, history: created})
@@ -122,7 +122,7 @@ func endpointMatchesEvent(ctx context.Context, ep WebhookEndpoint, repo WebhookE
 	}
 	matched, err := repo.ExistsByEndpointAndEventKey(ctx, ep.WebhookEndpointID, eventType)
 	if err != nil {
-		slog.Warn("webhook: subscription lookup failed", "endpoint_id", ep.WebhookEndpointID, "err", err)
+		slog.WarnContext(ctx, "webhook: subscription lookup failed", "endpoint_id", ep.WebhookEndpointID, "error", err)
 		return false
 	}
 	return matched
@@ -153,7 +153,7 @@ func attemptOnce(
 		// Undecryptable (wrong or rotated-out key). Signing with an empty HMAC key
 		// sends a payload no receiver can verify, and retrying cannot fix it, so
 		// dead-letter without counting it against the endpoint (PLT-018).
-		slog.Error("webhook: signing secret could not be decrypted; delivery not sent",
+		slog.ErrorContext(ctx, "webhook: signing secret could not be decrypted; delivery not sent",
 			"endpoint_id", ep.WebhookEndpointID, "delivery_id", history.DeliveryHistoryUUID)
 		_ = historyRepo.MoveToDeadLetter(ctx, history.DeliveryHistoryID, "webhook signing secret could not be decrypted")
 		return
@@ -192,12 +192,12 @@ func attemptOnce(
 	_ = historyRepo.MoveToDeadLetter(ctx, history.DeliveryHistoryID, deliveryErr.Error())
 	failures, err := endpointRepo.IncrementConsecutiveFailures(ctx, ep.WebhookEndpointID)
 	if err != nil {
-		slog.Warn("webhook: increment failure counter failed", "endpoint_id", ep.WebhookEndpointID, "err", err)
+		slog.WarnContext(ctx, "webhook: increment failure counter failed", "endpoint_id", ep.WebhookEndpointID, "error", err)
 		return
 	}
 	if failures >= quarantineThreshold {
 		if qErr := endpointRepo.Quarantine(ctx, ep.WebhookEndpointID); qErr != nil {
-			slog.Error("webhook: quarantine failed", "endpoint_id", ep.WebhookEndpointID, "err", qErr)
+			slog.ErrorContext(ctx, "webhook: quarantine failed", "endpoint_id", ep.WebhookEndpointID, "error", qErr)
 			return
 		}
 		// A quarantined endpoint becomes inactive, and the retrier skips inactive
@@ -205,12 +205,12 @@ func attemptOnce(
 		// (never retried, never dead-lettered) until purge. Dead-letter them now so
 		// their terminal state is explicit and observable.
 		if n, dErr := historyRepo.DeadLetterPendingByEndpoint(ctx, ep.WebhookEndpointID, "endpoint quarantined after sustained delivery failures"); dErr != nil {
-			slog.Error("webhook: dead-letter pending on quarantine failed", "endpoint_id", ep.WebhookEndpointID, "err", dErr)
+			slog.ErrorContext(ctx, "webhook: dead-letter pending on quarantine failed", "endpoint_id", ep.WebhookEndpointID, "error", dErr)
 		} else if n > 0 {
-			slog.Warn("webhook: dead-lettered orphaned pending deliveries for quarantined endpoint",
+			slog.WarnContext(ctx, "webhook: dead-lettered orphaned pending deliveries for quarantined endpoint",
 				"endpoint_id", ep.WebhookEndpointID, "count", n)
 		}
-		slog.Warn("webhook: endpoint quarantined after sustained failures",
+		slog.WarnContext(ctx, "webhook: endpoint quarantined after sustained failures",
 			"endpoint_id", ep.WebhookEndpointID, "consecutive_failures", failures)
 	}
 }

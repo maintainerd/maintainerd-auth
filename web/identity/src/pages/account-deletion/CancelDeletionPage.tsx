@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { Button, StatusMessage } from '@maintainerd/maintainerd-ui'
 import { useCancelAccountDeletion } from '@/hooks/useAccount'
+import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
 import { useFlowLink } from '@/utils/flowContext'
 
 // The emailed cancel link of a pending account deletion (D1). It asks for a
@@ -15,6 +16,8 @@ export default function CancelDeletionPage() {
   const flowTo = useFlowLink()
   const token = params.get('token') ?? ''
   const mutation = useCancelAccountDeletion(token)
+  // A second click while the request is in flight is ignored (UIX-306).
+  const cancel = useMutateOnce(mutation.mutateAsync)
 
   const backToSignIn = (
     <Button variant="outline" asChild>
@@ -63,7 +66,7 @@ export default function CancelDeletionPage() {
         title={t('status.cancelDeletion.title')}
         description={t('status.cancelDeletion.description')}
       >
-        <Button onClick={() => mutation.mutate()} disabled={mutation.isPending}>
+        <Button onClick={() => void cancel()} disabled={mutation.isPending}>
           {mutation.isPending ? t('status.cancelDeletion.cancelling') : t('status.cancelDeletion.cancel')}
         </Button>
         {backToSignIn}

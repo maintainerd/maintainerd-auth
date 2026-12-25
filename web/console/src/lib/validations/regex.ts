@@ -1,27 +1,11 @@
 export const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
 
-// Lower-case first, then strip: stripping first deleted every capital letter (UIX-223).
-export function sanitizeSlug(raw: string): string {
-  return raw.toLowerCase().replace(/[^a-z0-9:-]/g, '')
-}
-
-// Like sanitizeSlug but without the colon — for names that are plain
-// lowercase/digit/hyphen slugs (e.g. identity provider names), matching the
-// backend idpNamePattern which does not permit colons.
-export function sanitizeName(raw: string): string {
-  return raw.toLowerCase().replace(/[^a-z0-9-]/g, '')
-}
-
 // A registration-flow name. The name IS the public registration-link selector
-// (?registration_flow=<name>), so it must satisfy the backend's
-// registrationFlowNamePattern: lowercase alphanumerics separated by single
-// hyphens or underscores. Whitespace becomes a hyphen rather than vanishing, so
-// typing "partner signup" yields "partner-signup" instead of "partnersignup".
-export function sanitizeFlowName(raw: string): string {
-  return raw
-    .toLowerCase()
-    .replace(/\s+/g, '-')
-    .replace(/[^a-z0-9-_]/g, '')
+// (?registration_flow=<name>). Whitespace becomes a hyphen, so typing "partner
+// signup" yields "partner-signup"; anything else the pattern refuses is kept and
+// reported by it (UIX-223).
+export function flowNameCase(raw: string): string {
+  return raw.toLowerCase().replace(/\s+/g, '-')
 }
 
 // An OAuth2 / OIDC scope token. Permits the shapes real providers use — plain
@@ -91,9 +75,4 @@ export function formatPhone(value: string): string {
   if (digits.length <= 10) return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 10)}`
 
   return `+${digits.slice(0, 1)} (${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7, PHONE_DIGIT_LIMIT)}`
-}
-
-// A client name: lowercase letters, digits, hyphen and underscore.
-export function sanitizeClientName(raw: string): string {
-  return raw.toLowerCase().replace(/[^a-z0-9-_]/g, '')
 }

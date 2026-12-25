@@ -1,6 +1,7 @@
 package seeder
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -25,7 +26,7 @@ func SeedIdentityProviders(db *gorm.DB, tenantID int64) (*model.IdentityProvider
 		return &existing, nil
 	}
 
-	if err != gorm.ErrRecordNotFound {
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		slog.Error("Error checking default identity provider", "error", err)
 		return nil, err
 	}
@@ -43,6 +44,8 @@ func SeedIdentityProviders(db *gorm.DB, tenantID int64) (*model.IdentityProvider
 		Provider:             "maintainerd",
 		ProviderType:         shared.IDPTypeSystem,
 		Identifier:           idpIdentifier,
+		// Explicit: the model no longer relies on a GORM column default (IDP-042).
+		AllowRegistration: true,
 		Config: datatypes.JSON([]byte(`{
 			"allow_registration": true,
 			"allow_login": true,

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { FileText, Plus, Eye, Trash2 } from "lucide-react"
 import { Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
@@ -9,6 +9,7 @@ import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem
 import { PolicyAssignDialog } from "./PolicyAssignDialog"
 import { useServicePolicies } from "../hooks/useServicePolicies"
 import { useServicePolicyMutations } from "../hooks/useServicePolicyMutations"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { type PaginationState } from "@tanstack/react-table"
 import type { Policy } from "@/services/api/policies/types"
@@ -43,6 +44,9 @@ export function ServicePoliciesTab({ serviceId }: ServicePoliciesTabProps) {
 
   const { removePolicy: removePolicyMutation } = useServicePolicyMutations(serviceId)
   const { showSuccess, showError } = useToast()
+  // Only what the caller's role can do is offered; the server refuses the rest (UIX-321).
+  const mayAssign = useCan("service:policy:assign")
+  const mayRemove = useCan("service:policy:remove")
 
   const removePolicy = async (policy: Policy) => {
     try {
@@ -66,19 +70,21 @@ export function ServicePoliciesTab({ serviceId }: ServicePoliciesTabProps) {
       },
     ]
 
-    items.push({
-      key: "remove",
-      label: t("services.policiesTab.remove"),
-      icon: Trash2,
-      destructive: true,
-      separatorBefore: true,
-      onSelect: () => removePolicy(policy),
-      confirm: {
-        title: t("services.policiesTab.removeTitle"),
-        description: t("services.policiesTab.removeDescription"),
-        confirmText: t("common.actions.remove"),
-      },
-    })
+    if (mayRemove) {
+      items.push({
+        key: "remove",
+        label: t("services.policiesTab.remove"),
+        icon: Trash2,
+        destructive: true,
+        separatorBefore: true,
+        onSelect: () => removePolicy(policy),
+        confirm: {
+          title: t("services.policiesTab.removeTitle"),
+          description: t("services.policiesTab.removeDescription"),
+          confirmText: t("common.actions.remove"),
+        },
+      })
+    }
 
     return items
   }
@@ -90,10 +96,12 @@ export function ServicePoliciesTab({ serviceId }: ServicePoliciesTabProps) {
         description={t("services.policiesTab.description")}
         icon={FileText}
         action={
-          <Button size="sm" className="gap-2" onClick={() => setIsDialogOpen(true)}>
-            <Plus className="h-4 w-4" />
-            {t("services.policiesTab.add")}
-          </Button>
+          mayAssign ? (
+            <Button size="sm" className="gap-2" onClick={() => setIsDialogOpen(true)}>
+              <Plus className="h-4 w-4" />
+              {t("services.policiesTab.add")}
+            </Button>
+          ) : undefined
         }
       >
         <div className="space-y-4">
@@ -116,22 +124,10 @@ export function ServicePoliciesTab({ serviceId }: ServicePoliciesTabProps) {
               {data.rows.map((policy) => (
                 <div
                   key={policy.policy_id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={(e) => {
-                    const target = e.target as HTMLElement
-                    if (!e.currentTarget.contains(target) || target.closest("button, a")) return
-                    navigate(`/policies/${policy.policy_id}`, { state: navState })
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.target !== e.currentTarget) return
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault()
-                      navigate(`/policies/${policy.policy_id}`, { state: navState })
-                    }
-                  }}
+                  // The name link covers the whole row (stretched link), so the row is
+                  // one link and the menu is a sibling control, never nested (UIX-323).
                   data-md-listing-item
-                  className="flex cursor-pointer items-start justify-between gap-3 rounded-lg border p-4 transition-colors hover:bg-accent/50"
+                  className="relative flex items-start justify-between gap-3 rounded-lg border p-4 transition-colors hover:bg-accent/50"
                 >
                   <div className="flex min-w-0 items-start gap-3">
                     <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
@@ -139,13 +135,21 @@ export function ServicePoliciesTab({ serviceId }: ServicePoliciesTabProps) {
                     </div>
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-medium">{policy.name}</span>
+                        <Link
+                          to={`/policies/${policy.policy_id}`}
+                          state={navState}
+                          className="text-sm font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                        >
+                          {policy.name}
+                        </Link>
                         <SystemBadge isSystem={policy.is_system} />
                       </div>
                       <p className="text-sm text-muted-foreground">{policy.description}</p>
                     </div>
                   </div>
-                  <RowActions items={policyActions(policy)} />
+                  <div className="relative z-10">
+                    <RowActions items={policyActions(policy)} />
+                  </div>
                 </div>
               ))}
             </div>

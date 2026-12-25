@@ -66,23 +66,23 @@ func runTenantRetention(ctx context.Context, purger RetentionPurger, retentionPe
 	// keep every other expired tenant (and its users' PII) forever (DAT-006).
 	ids, err := purger.ExpiredTenantIDs(ctx, cutoff)
 	if err != nil {
-		slog.Error("tenant retention purge failed", "error", err)
+		slog.ErrorContext(ctx, "tenant retention purge failed", "error", err)
 		return
 	}
 	var purged int
 	for _, id := range ids {
 		if err := purger.PurgeTenant(ctx, id); err != nil {
-			slog.Error("tenant retention purge failed", "tenant_id", id, "error", err)
+			slog.ErrorContext(ctx, "tenant retention purge failed", "tenant_id", id, "error", err)
 			continue
 		}
 		purged++
 	}
 	if purged > 0 {
-		slog.Info("tenant retention purged deleted tenants", "count", purged)
+		slog.InfoContext(ctx, "tenant retention purged deleted tenants", "count", purged)
 	}
 	// Released slugs past their reservation are free again (MTN-018).
 	if err := purger.PruneSlugHistory(ctx, time.Now().Add(-SlugReservationPeriod)); err != nil {
-		slog.Error("tenant slug history prune failed", "error", err)
+		slog.ErrorContext(ctx, "tenant slug history prune failed", "error", err)
 	}
 }
 

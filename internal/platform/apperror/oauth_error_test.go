@@ -120,7 +120,7 @@ func TestOAuthError_RedirectURI(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			assert.Equal(t, tc.expected, tc.err.RedirectURI(tc.redirectURI, tc.state))
+			assert.Equal(t, tc.expected, tc.err.RedirectURI(tc.redirectURI, tc.state, ""))
 		})
 	}
 }
@@ -133,7 +133,7 @@ func TestOAuthErrorConstructors(t *testing.T) {
 		status      int
 	}{
 		{"InvalidRequest", NewOAuthInvalidRequest, "invalid_request", 400},
-		{"UnauthorizedClient", NewOAuthUnauthorizedClient, "unauthorized_client", 401},
+		{"UnauthorizedClient", NewOAuthUnauthorizedClient, "unauthorized_client", 400},
 		{"AccessDenied", NewOAuthAccessDenied, "access_denied", 403},
 		{"UnsupportedResponseType", NewOAuthUnsupportedResponseType, "unsupported_response_type", 400},
 		{"InvalidScope", NewOAuthInvalidScope, "invalid_scope", 400},

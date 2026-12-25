@@ -13,6 +13,7 @@ import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { ConfirmationDialog } from "@/components/dialog"
 import { DetailLayout, DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { useInvite, useResendInvite, useRevokeInvite } from "@/hooks/useInvites"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
 import { formatDateTime } from "@/lib/format"
 
@@ -28,14 +29,15 @@ export default function InviteDetailsPage() {
   const { data: invite, isLoading, isError, error } = useInvite(inviteId)
   const isPending = invite?.status === "pending"
 
-  const resend = async () => {
+  // A second click while the request is in flight is ignored (UIX-296).
+  const resend = useSubmitOnce(async () => {
     try {
       await resendMutation.mutateAsync(inviteId!)
       showSuccess(t("invitations.toasts.resent"))
     } catch (error) {
       showError(error)
     }
-  }
+  })
 
   const revoke = async () => {
     try {

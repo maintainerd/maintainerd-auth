@@ -26,3 +26,15 @@ export function buildRegistrationUrl(
   })
   return `${origin}/register?${params.toString()}`
 }
+
+/**
+ * A registration flow is redeemed from a public link, so the server refuses
+ * system roles and inactive roles ("system roles cannot be assigned to a
+ * registration flow", internal/idp/service_registration_flow.go). Both are
+ * visible on the role, so no picker offers them (UIX-299). The third refusal,
+ * a role carrying an administrative permission, needs each role's permission
+ * set and stays a server-side message.
+ */
+export function assignableFlowRoles<R extends { is_system: boolean; status: string }>(roles: readonly R[] | undefined): R[] {
+  return (roles ?? []).filter((role) => !role.is_system && role.status === 'active')
+}

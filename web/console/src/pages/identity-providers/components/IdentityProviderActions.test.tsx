@@ -46,3 +46,25 @@ describe("IdentityProviderActions", () => {
     await waitFor(() => expect(showSuccessMock).toHaveBeenCalledWith("Identity provider status updated to Active"))
   })
 })
+
+describe("IdentityProviderActions gating (UIX-298)", () => {
+  const labels = async (permissions: string[]) => {
+    const u = userEvent.setup({ pointerEventsCheck: 0 })
+    renderWithProviders(<IdentityProviderActions provider={{ ...provider, status: "active" }} />, { session: { permissions } })
+    await u.click(screen.getByRole("button", { name: /open menu/i }))
+    return (await screen.findAllByRole("menuitem")).map((item) => item.textContent)
+  }
+
+  it("offers only View to a role that holds idp:read", async () => {
+    expect(await labels(["idp:read"])).toEqual(["View Details"])
+  })
+
+  it("offers Edit and the status change with idp:update, not Delete", async () => {
+    const items = await labels(["idp:update"])
+    expect(items).toEqual(["View Details", "Edit Provider", "Deactivate Provider"])
+  })
+
+  it("offers Delete with idp:delete alone", async () => {
+    expect(await labels(["idp:delete"])).toEqual(["View Details", "Delete Provider"])
+  })
+})

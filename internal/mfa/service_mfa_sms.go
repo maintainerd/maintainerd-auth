@@ -86,19 +86,19 @@ func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) 
 	tenantID := mfaUserTenantID(ctx, s.users, userID)
 	provider, smsErr := sms.NewProviderFromConfig(ctx, s.messenger, tenantID)
 	if smsErr != nil {
-		slog.Warn("SMS provider init failed; MFA enrollment OTP not delivered", "err", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
+		slog.WarnContext(ctx, "SMS provider init failed; MFA enrollment OTP not delivered", "error", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otpCode}
 		msg, tplErr := sms.RenderTemplate(s.messenger, "sms:mfa:enroll", tenantID, data)
 		if tplErr != nil {
-			slog.Warn("SMS template render failed, using fallback", "err", tplErr)
+			slog.WarnContext(ctx, "SMS template render failed, using fallback", "error", tplErr)
 			msg = fmt.Sprintf("Your MFA verification code is: %s", otpCode)
 		}
 		if sendErr := provider.Send(ctx, phone, msg); sendErr != nil {
-			slog.Error("SMS enrollment send failed", "err", sendErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
+			slog.ErrorContext(ctx, "SMS enrollment send failed", "error", sendErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
 		}
 	} else {
-		slog.Warn("no SMS provider configured; MFA enrollment OTP not delivered", "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
+		slog.WarnContext(ctx, "no SMS provider configured; MFA enrollment OTP not delivered", "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
 	}
 
 	span.SetStatus(codes.Ok, "")

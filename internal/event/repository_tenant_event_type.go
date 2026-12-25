@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
@@ -37,7 +38,7 @@ func (r *tenantEventTypeRepository) FindByTenantIDAndEventTypeID(ctx context.Con
 	var tet TenantEventType
 	err := r.Conn(ctx).Where("event_type_id = ?", eventTypeID).Scopes(database.TenantScope(tenantID)).First(&tet).Error
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
 		}
 		return nil, err

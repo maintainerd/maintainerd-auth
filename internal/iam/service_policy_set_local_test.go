@@ -49,7 +49,7 @@ func TestServiceAuthorization_LocalPolicySets(t *testing.T) {
 	ask := func(svc ServiceAuthorizationService, action string, tenantID int64) Decision {
 		return svc.Authorize(ctx, AuthzRequest{Principal: user.String(), PrincipalType: PrincipalTypeUser, Action: action, Resource: "r", TenantID: tenantID})
 	}
-	invalidate := func(c *cache.Cache) { NewDBAuthorizationTokenInvalidator(nil, c, c).InvalidatePolicySets(ctx) }
+	invalidate := func(c *cache.Cache) { NewDBAuthorizationTokenInvalidator(nil, nil, c, c).InvalidatePolicySets(ctx) }
 
 	t.Run("a warm decision neither reads the database nor decodes the Redis copy", func(t *testing.T) {
 		mr := miniredis.RunT(t)

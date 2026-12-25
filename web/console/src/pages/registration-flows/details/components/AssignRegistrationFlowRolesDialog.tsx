@@ -14,7 +14,9 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import { useRoles } from "@/hooks/useRoles"
 import { useAssignRegistrationFlowRoles } from "@/hooks/useRegistrationFlows"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
+import { assignableFlowRoles } from "../utils"
 import { SelectableOptionRow } from "@/components/inputs"
 import { useTranslation } from "react-i18next"
 
@@ -66,22 +68,18 @@ export function AssignRegistrationFlowRolesDialog({
     )
   }
 
+  // Select All acts on the rows the list shows (assignable, matching the search),
+  // never on roles it hides, which the server would refuse (UIX-301).
   const handleSelectAll = () => {
-    if (!rolesData?.rows) return
-    
-    const availableRoles = rolesData.rows.filter(
-      role => !existingRoleIds.includes(role.role_id)
+    const listedIds = filteredRoles.map(role => role.role_id)
+    setSelectedRoles(prev =>
+      listedIds.every(id => prev.includes(id))
+        ? prev.filter(id => !listedIds.includes(id))
+        : [...new Set([...prev, ...listedIds])]
     )
-    const availableRoleIds = availableRoles.map(r => r.role_id)
-    
-    if (selectedRoles.length === availableRoleIds.length) {
-      setSelectedRoles([])
-    } else {
-      setSelectedRoles(availableRoleIds)
-    }
   }
 
-  const handleSubmit = async () => {
+  const handleSubmit = useSubmitOnce(async () => {
     if (selectedRoles.length === 0) {
       showError(t("registrationFlows.assignRoles.selectError"))
       return
@@ -98,7 +96,7 @@ export function AssignRegistrationFlowRolesDialog({
     } catch (error) {
       showError(error)
     }
-  }
+  })
 
   const isLoading = assignRolesMutation.isPending
 
@@ -108,9 +106,9 @@ export function AssignRegistrationFlowRolesDialog({
   // than letting the operator pick something that will be rejected on save. The
   // administrative-permission case needs each role's permission set, so it stays
   // a server-side refusal whose message names the offending permission.
-  const assignableRoles = rolesData?.rows.filter(
-    role => !existingRoleIds.includes(role.role_id) && !role.is_system && role.status === "active"
-  ) || []
+  const assignableRoles = assignableFlowRoles(rolesData?.rows).filter(
+    role => !existingRoleIds.includes(role.role_id)
+  )
 
   const filteredRoles = assignableRoles.filter(role =>
     role.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -118,6 +116,8 @@ export function AssignRegistrationFlowRolesDialog({
   )
 
   const availableRolesCount = assignableRoles.length
+  const allListedSelected =
+    filteredRoles.length > 0 && filteredRoles.every(role => selectedRoles.includes(role.role_id))
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -134,7 +134,7 @@ export function AssignRegistrationFlowRolesDialog({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <Label>{t("registrationFlows.assignRoles.selectLabel")}</Label>
-              {availableRolesCount > 0 && (
+              {filteredRoles.length > 0 && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -142,7 +142,7 @@ export function AssignRegistrationFlowRolesDialog({
                   onClick={handleSelectAll}
                   className="h-7 text-xs"
                 >
-                  {selectedRoles.length === availableRolesCount
+                  {allListedSelected
                     ? t("registrationFlows.assignRoles.deselectAll")
                     : t("registrationFlows.assignRoles.selectAll")}
                 </Button>

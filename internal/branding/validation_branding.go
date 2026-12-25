@@ -2,6 +2,7 @@ package branding
 
 import (
 	"net/url"
+	"strings"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/go-ozzo/ozzo-validation/v4/is"
@@ -22,6 +23,16 @@ var httpURL = validation.By(func(value any) error {
 	}
 	return nil
 })
+
+// validBrandingName requires a trimmed name of 2-100 characters: the console
+// addresses a theme by it (delete confirmation, search, sort) (PLT-053).
+func validBrandingName(value any) error {
+	name, _ := value.(string)
+	return validation.Validate(strings.TrimSpace(name),
+		validation.Required.Error("Name is required"),
+		validation.RuneLength(2, 100).Error("Name must be between 2 and 100 characters"),
+	)
+}
 
 // Validate validates the branding update request.
 func (r BrandingUpdateRequestDTO) Validate() error {
@@ -46,9 +57,7 @@ func (r BrandingUpdateRequestDTO) Validate() error {
 			validation.RuneLength(0, 2048).Error("Favicon URL must not exceed 2048 characters"),
 			validation.When(r.FaviconURL != "", is.URL.Error("Favicon URL must be a valid URL"), httpURL),
 		),
-		validation.Field(&r.Name,
-			validation.RuneLength(0, 100).Error("Name must not exceed 100 characters"),
-		),
+		validation.Field(&r.Name, validation.By(validBrandingName)),
 		validation.Field(&r.Layout,
 			validation.In(
 				shared.BrandingLayoutCentered,

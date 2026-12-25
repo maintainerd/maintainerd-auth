@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 )
@@ -30,6 +31,9 @@ type UserSessionRepository interface {
 	// caller's own session would log them out for doing the right thing.
 	RevokeAllExceptUUID(ctx context.Context, userID int64, keepSessionUUID uuid.UUID, reason string) error
 	DeleteExpired(ctx context.Context) (int64, error)
+	// Elevate records a completed step-up on the user's live session: acr, a
+	// fresh auth_time, and the session's amr with amr added (distinct).
+	Elevate(ctx context.Context, userID int64, sessionUUID uuid.UUID, acr string, authTime time.Time, amr []string) error
 	// FindLiveBrokered lists the tenant's live sessions brokered through the
 	// identity provider: those recording the upstream session idpSessionID
 	// when it is set, otherwise every one of userID's.
@@ -95,6 +99,15 @@ func (r *userSessionRepository) RevokeByUUID(ctx context.Context, userID int64, 
 			"revoked_at":     &now,
 			"revoked_reason": &reason,
 		}).Error
+}
+
+func (r *userSessionRepository) Elevate(ctx context.Context, userID int64, sessionUUID uuid.UUID, acr string, authTime time.Time, amr []string) error {
+	return r.Conn(ctx).Exec(
+		`UPDATE user_sessions SET acr = ?, auth_time = ?,
+		   amr = ARRAY(SELECT DISTINCT unnest(amr || ?::text[]))
+		 WHERE user_session_uuid = ? AND user_id = ? AND revoked_at IS NULL`,
+		acr, authTime, pq.StringArray(amr), sessionUUID, userID,
+	).Error
 }
 
 func (r *userSessionRepository) RevokeAllByUserID(ctx context.Context, userID int64, reason string) error {

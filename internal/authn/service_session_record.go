@@ -45,11 +45,11 @@ func (s *sessionRecordService) ResolveSessionAuthContext(ctx context.Context, se
 	if err != nil || session == nil || session.IsRevoked() {
 		return nil, err
 	}
-	return &shared.SessionAuthContext{
-		ACR:      session.ACR,
-		AMR:      []string(session.AMR),
-		AuthTime: session.AuthTime,
-	}, nil
+	return sessionAuthContext(session), nil
+}
+
+func sessionAuthContext(session *UserSession) *shared.SessionAuthContext {
+	return &shared.SessionAuthContext{ACR: session.ACR, AMR: []string(session.AMR), AuthTime: session.AuthTime}
 }
 
 func (s *sessionRecordService) EndSessions(ctx context.Context, userID int64, sessionUUID *uuid.UUID, reason string) error {

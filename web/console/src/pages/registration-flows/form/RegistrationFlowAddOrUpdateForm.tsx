@@ -29,13 +29,14 @@ import {
 } from "@/components/form"
 import { FormSlugField, FormSwitchSubContainer, FormSearchableSelectField, FormCheckboxSubContainer } from "@/components/inputs"
 import { registrationFlowSchema, type RegistrationFlowFormData } from "@/lib/validations"
-import { sanitizeFlowName } from "@/lib/validations/regex"
+import { flowNameCase } from "@/lib/validations/regex"
 import {
   useRegistrationFlow,
   useCreateRegistrationFlow,
   useUpdateRegistrationFlow,
   useRegistrationFlowRoles,
 } from "@/hooks/useRegistrationFlows"
+import { assignableFlowRoles } from "../details/utils"
 import { useClients } from "@/hooks/useClients"
 import { useRoles } from "@/hooks/useRoles"
 import { useToast } from "@/hooks/useToast"
@@ -93,7 +94,8 @@ export default function RegistrationFlowAddOrUpdateForm() {
     sort_by: "name",
     sort_order: "asc",
   })
-  const roleOptions = rolesData?.rows ?? []
+  // System and inactive roles are refused by the server, so they are not offered (UIX-299).
+  const roleOptions = assignableFlowRoles(rolesData?.rows)
 
   // The flow's currently-assigned roles, needed to hydrate the picker on edit.
   const { data: existingRolesData, isLoading: isFetchingFlowRoles } = useRegistrationFlowRoles(
@@ -311,7 +313,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
                   label={t("registrationFlows.form.fields.name")}
                   placeholder={t("registrationFlows.form.fields.namePlaceholder")}
                   description={t("registrationFlows.form.fields.nameHint")}
-                  sanitize={sanitizeFlowName}
+                  normalize={flowNameCase}
                   disabled={isLoading || existingFlow?.is_system}
                   error={errors.name?.message}
                   required
@@ -323,7 +325,6 @@ export default function RegistrationFlowAddOrUpdateForm() {
                   control={control}
                   render={({ field }) => (
                     <FormSelectField
-                      key={`status-${field.value || 'empty'}`}
                       label={t("registrationFlows.columns.status")}
                       placeholder={t("registrationFlows.form.fields.statusPlaceholder")}
                       options={statusOptions(t)}

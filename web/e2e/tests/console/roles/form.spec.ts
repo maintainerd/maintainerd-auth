@@ -49,13 +49,14 @@ test.describe('create role', () => {
     await expect(form.name).toHaveAttribute('aria-invalid', 'true')
   })
 
-  test('C-ROL-03 the name field only lets slug characters in; what it keeps is lowercase', async ({ page }) => {
+  test('C-ROL-03 the name field lower-cases what is typed, and reports a character it cannot hold', async ({ page }) => {
     const form = new RoleForm(page)
     await form.openCreate()
-    // Whitespace and symbols are dropped as you type; a role named by what the
-    // person typed must not lose its letters.
+    // Nothing typed disappears: a role is named by what the person typed.
     await form.name.pressSequentially('has space!')
-    await expect(form.name).toHaveValue('hasspace')
+    await expect(form.name).toHaveValue('has space!')
+    await form.name.blur()
+    await expect(form.error('Name')).toHaveText('Role name must contain only lowercase letters, numbers, hyphens, and colons')
     await form.name.fill('')
     await form.name.pressSequentially('read:Users')
     await expect(form.name).toHaveValue('read:users')
@@ -75,13 +76,13 @@ test.describe('create role', () => {
       await form.name.blur()
       await expect(form.error('Name'), `name ${JSON.stringify(value)}`).toHaveText(message ? [message] : [])
     }
-    // Unicode and whitespace never reach the value: the field drops them, so the
-    // length rule sees what is left.
+    // Unicode and whitespace are kept and refused by the pattern.
     for (const value of ['józef', '   ', ' padded ']) {
       await form.name.fill('')
       await form.name.pressSequentially(value)
       await form.name.blur()
-      await expect(form.name, `name ${JSON.stringify(value)}`).toHaveValue(value.replace(/[^a-z0-9:-]/g, ''))
+      await expect(form.name, `name ${JSON.stringify(value)}`).toHaveValue(value)
+      await expect(form.error('Name'), `name ${JSON.stringify(value)}`).toHaveText('Role name must contain only lowercase letters, numbers, hyphens, and colons')
     }
     await form.description.fill('d'.repeat(100))
     await form.description.blur()

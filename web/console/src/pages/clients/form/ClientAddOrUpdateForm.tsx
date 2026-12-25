@@ -43,7 +43,6 @@ import type {
   ClientCredentialsResponse,
   ReplaceClientUrisRequest
 } from "@/services/api/clients/types"
-import { sanitizeClientName } from "@/lib/validations/regex"
 import { CLIENT_TYPE_OPTIONS, getClientTypeCapability, localizeOptions } from "./clientTypeConfig"
 import type { UriEntry } from "./UriListField"
 import { ClientCredentialsPanel } from "./ClientCredentialsPanel"
@@ -362,7 +361,6 @@ export default function ClientAddOrUpdateForm() {
                   label={t("clients.form.nameLabel")}
                   placeholder={t("clients.form.namePlaceholder")}
                   description={t("clients.form.nameDescription")}
-                  sanitize={sanitizeClientName}
                   disabled={isSystemClient || isLoading}
                   error={errors.name?.message}
                   required

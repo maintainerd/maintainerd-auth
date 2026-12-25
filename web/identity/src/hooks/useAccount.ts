@@ -32,6 +32,7 @@ import {
   verifyEmailChange,
   verifyPhone,
   withdrawConsent,
+  type AccountDataExport,
   type AccountDeletionResult,
   type ChangePasswordResult,
   type ConsentType,
@@ -104,7 +105,7 @@ export function useWithdrawConsent(options?: MutationOptions<void, ConsentType>)
   return useInvalidatingMutation(accountKeys.consents(), (type: ConsentType) => withdrawConsent(type), options)
 }
 
-export function useRequestDataExport(options?: MutationOptions<{ download_url?: string; message?: string }>) {
+export function useRequestDataExport(options?: MutationOptions<AccountDataExport>) {
   return useMutation({ ...options, mutationFn: requestDataExport })
 }
 

@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { ApiForm, findApis, getApi, hex, HEADER_KBD, openListingFor, seedApi, seedService, SERVER_ERROR, SERVER_ERROR_TEXT } from './apis'
@@ -68,12 +68,13 @@ test.describe('create api', () => {
     }
   })
 
-  test('C-API-05 the API name field keeps lowercase letters, digits and hyphens', async ({ page }) => {
+  test('C-API-05 the API name field lower-cases what is typed, and reports a character it cannot hold', async ({ page }) => {
     const form = new ApiForm(page)
     await form.openCreate()
     await form.name.pressSequentially('Billing_API v2')
-    // Capitals are lower-cased (and the rest removed), as the field's hint promises.
-    await expect(form.name).toHaveValue('billingapiv2')
+    await expect(form.name).toHaveValue('billing_api v2')
+    await form.name.blur()
+    await expect(form.error('API Name')).toHaveText('API name must contain only lowercase letters, numbers, and hyphens')
   })
 
   test('C-API-06 boundaries: name 2/3/50/51, display name 2/3/50/51, description 200/201, identifier 255/256', async ({ page }) => {
@@ -144,7 +145,6 @@ test.describe('create api', () => {
   })
 
   test('C-API-10 a display name of only spaces is refused', async ({ page, operator }) => {
-    knownBug('TEN-028', 'a display name of only spaces passes the form and the server, so the API is saved with a blank name (same bug as the client display name)')
     const service = await seedService(operator)
     const form = new ApiForm(page)
     await form.openCreate()

@@ -23,6 +23,8 @@ export interface LiveTenant extends Tenant {
 
 /** A tenant created active (a new one starts pending and refuses every sign-in), with self sign-up open as its default. */
 export async function liveTenant(operator: Operator, label = 'qa-tenant'): Promise<LiveTenant> {
+  // Every case that signs up in the tenant waits for its mail: do not rely on another spec having pointed delivery at the sink.
+  await useMailSink(operator)
   const tenant = await operator.tenant(label)
   await operator.api('PUT', `/api/v1/tenants/${tenant.id}/status`, { status: 'active' })
   const origin = `https://${tenant.name}.identity.e2e.localhost:4001`

@@ -212,10 +212,16 @@ func TestResolveSessionAuthContext(t *testing.T) {
 			},
 		}}
 
-		facts := svc.resolveSessionAuthContext(ctx, &sessionUUID)
+		facts := svc.resolveSessionAuthContext(ctx, &tokenSession{id: sessionUUID})
 		assert.Equal(t, jwt.ACRLevel2, facts.ACR)
 		assert.Equal(t, []string{jwt.AMRWebAuthn}, facts.AMR)
 		assert.Equal(t, authTime, facts.AuthTime)
+	})
+
+	t.Run("facts read while validating the session are not read again", func(t *testing.T) {
+		svc := &oauthTokenService{sessionAuthResolver: fakeSessionAuthResolver{err: errors.New("must not be called")}}
+		facts := svc.resolveSessionAuthContext(ctx, &tokenSession{id: sessionUUID, auth: &SessionAuthContext{ACR: jwt.ACRLevel2}})
+		assert.Equal(t, jwt.ACRLevel2, facts.ACR)
 	})
 
 	t.Run("no session falls back to single-factor password", func(t *testing.T) {
@@ -227,14 +233,14 @@ func TestResolveSessionAuthContext(t *testing.T) {
 
 	t.Run("no resolver wired falls back to single-factor password", func(t *testing.T) {
 		svc := &oauthTokenService{}
-		facts := svc.resolveSessionAuthContext(ctx, &sessionUUID)
+		facts := svc.resolveSessionAuthContext(ctx, &tokenSession{id: sessionUUID})
 		assert.Equal(t, jwt.ACRLevel1, facts.ACR)
 		assert.Equal(t, []string{jwt.AMRPassword}, facts.AMR)
 	})
 
 	t.Run("a resolver error falls back rather than failing issuance", func(t *testing.T) {
 		svc := &oauthTokenService{sessionAuthResolver: fakeSessionAuthResolver{err: errors.New("db down")}}
-		facts := svc.resolveSessionAuthContext(ctx, &sessionUUID)
+		facts := svc.resolveSessionAuthContext(ctx, &tokenSession{id: sessionUUID})
 		assert.Equal(t, jwt.ACRLevel1, facts.ACR)
 		assert.Equal(t, []string{jwt.AMRPassword}, facts.AMR)
 	})
@@ -243,7 +249,7 @@ func TestResolveSessionAuthContext(t *testing.T) {
 		svc := &oauthTokenService{sessionAuthResolver: fakeSessionAuthResolver{
 			result: &SessionAuthContext{AMR: []string{jwt.AMRMagicLink}},
 		}}
-		facts := svc.resolveSessionAuthContext(ctx, &sessionUUID)
+		facts := svc.resolveSessionAuthContext(ctx, &tokenSession{id: sessionUUID})
 		assert.Equal(t, jwt.ACRLevel1, facts.ACR)
 		assert.Equal(t, []string{jwt.AMRMagicLink}, facts.AMR)
 	})

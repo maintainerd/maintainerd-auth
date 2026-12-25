@@ -37,7 +37,7 @@ The protocol core is carefully built in many places: authorization codes are has
 | ✅ Done | [OAU-027](OAU-027-user-tokens-carry-full-api-permissions-regardless-of-consent.md) | 🟡 Medium | Design change | (in-flight) User access tokens embed the user's full API permission set regardless of the scopes the user consented to | Confirmed |
 | 🔁 Duplicate | [OAU-028](OAU-028-dcr-clients-never-connected-to-identity-provider.md) | 🟡 Medium | Bug | Dynamically registered clients are never connected to an identity provider, so no user can complete a login with them (→ TEN-013) | Confirmed |
 | ✅ Done | [OAU-039](OAU-039-client-secret-verification-costs-300ms-of-cpu-per-request.md) | 🟡 Medium | Performance | Every client-secret check is a bcrypt-12 hash (~300 ms of CPU), which caps the token and introspection endpoints at a few requests per second per core | Confirmed |
-| 🟨 Partial | [OAU-040](OAU-040-token-endpoint-per-client-budget-is-hard-coded.md) | 🟡 Medium | Performance | The token endpoint's per-client budget (600 a minute) and per-IP failure budget are hard-coded | Confirmed |
+| ✅ Done | [OAU-040](OAU-040-token-endpoint-per-client-budget-is-hard-coded.md) | 🟡 Medium | Performance | The token endpoint's per-client budget (600 a minute) and per-IP failure budget are hard-coded | Confirmed |
 | ✅ Done | [OAU-029](OAU-029-client-assertion-replay-guard-gaps.md) | ⚪ Low | Security | Client-assertion jti replay guard is per-process, globally keyed, and forgets a jti before the assertion expires | Confirmed |
 | ✅ Done | [OAU-030](OAU-030-discovery-metadata-inaccuracies.md) | ⚪ Low | Spec compliance | Discovery metadata advertises capabilities that do not exist and omits required members | Confirmed |
 | ✅ Done | [OAU-031](OAU-031-userinfo-endpoint-conformance-gaps.md) | ⚪ Low | Spec compliance | UserInfo endpoint deviates from OIDC Core §5.3 (no POST, no openid check, non-RFC 6750 401, sparse claims) | Confirmed |
@@ -48,4 +48,7 @@ The protocol core is carefully built in many places: authorization codes are has
 | ✅ Done | [OAU-036](OAU-036-code-replay-still-revokes-all-client-refresh-families.md) | ⚪ Low | Bug | Code replay still revokes every refresh token of the user+client, contradicting the per-code revocation next to it | Likely |
 | ✅ Done | [OAU-037](OAU-037-acr-values-matched-by-exact-string.md) | ⚪ Low | Bug | `acr_values` is matched by exact string, so a stronger session fails a weaker request | Confirmed |
 | ✅ Done | [OAU-038](OAU-038-token-exchange-drops-dpop-sender-binding.md) | ⚪ Low | Security | Token exchange turns a DPoP-bound subject token into an unbound bearer token | Confirmed |
+| ✅ Done | [OAU-042](OAU-042-the-par-endpoint-answers-200-ok-rfc-9126-2-2-requires-201-created.md) | ⚪ Low | Bug | The PAR endpoint answers 200 OK; RFC 9126 §2.2 requires 201 Created | Confirmed |
+| ✅ Done | [OAU-043](OAU-043-par-accepts-a-request-uri-and-request-inside-the-pushed-request.md) | ⚪ Low | Bug | PAR accepts a `request_uri` (and `request`) inside the pushed request | Confirmed |
+| ✅ Done | [OAU-044](OAU-044-unauthorized-client-is-answered-with-http-401-rfc-6749-5-2-gives-it-40.md) | ⚪ Low | Bug | `unauthorized_client` is answered with HTTP 401; RFC 6749 §5.2 gives it 400 | Confirmed |
 <!-- index:end -->

@@ -51,7 +51,7 @@ export function AddClientApiPermissionsDialog({
   const { searchInput, debouncedValue: permissionSearchQuery, handleSearchChange, handleKeyDown, setSearchValue } =
     useDebouncedSearch()
 
-  const { data: permissionsData, isLoading: isLoadingPermissions } = usePermissions({
+  const { data: permissionsData, isLoading: isLoadingPermissions, isPlaceholderData } = usePermissions({
     api_id: apiId,
     page: 1,
     limit: PAGE_LIMIT,
@@ -59,6 +59,9 @@ export function AddClientApiPermissionsDialog({
     sort_order: 'asc',
     search: permissionSearchQuery || undefined,
   })
+  // The rows still answer the previous search: Select All would take rows the
+  // caller has just filtered out (UIX-324).
+  const isListStale = searchInput !== permissionSearchQuery || isPlaceholderData
 
   // Reset form when dialog opens/closes
   useEffect(() => {
@@ -138,6 +141,7 @@ export function AddClientApiPermissionsDialog({
                   variant="ghost"
                   size="sm"
                   onClick={handleSelectAllPermissions}
+                  disabled={isListStale}
                   className="h-7 text-xs"
                 >
                   {selectedPermissions.length === availablePermissions.length

@@ -88,5 +88,5 @@ func TestNewOAuthConstructors_InvalidTargetAndDPoPNonce(t *testing.T) {
 func TestOAuthError_RedirectURI_UnparseableFallsBack(t *testing.T) {
 	e := NewOAuthAccessDenied("no")
 	bad := "http://[::1"
-	assert.Equal(t, bad, e.RedirectURI(bad, "s"), "an unparseable URI is returned unchanged, never half-built")
+	assert.Equal(t, bad, e.RedirectURI(bad, "s", "https://op.example"), "an unparseable URI is returned unchanged, never half-built")
 }

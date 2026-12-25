@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { SettingsCard } from '@/components/card'
 import { Button } from '@maintainerd/maintainerd-ui'
+import { UnsavedChangesDialog } from '@/components/UnsavedChangesDialog'
+import { useUnsavedChangesGuard } from '@maintainerd/auth-platform/hooks/useUnsavedChangesGuard'
 
 const SECURITY_ROUTE = '/account/security'
 
@@ -33,6 +35,7 @@ export function SecurityFormPage({
   alert,
   children,
   footer,
+  dirty = false,
 }: {
   title: string
   description: string
@@ -53,14 +56,22 @@ export function SecurityFormPage({
   children: ReactNode
   /** Secondary content between the fields and the actions (e.g. a reset link). */
   footer?: ReactNode
+  /** Whether the form holds edits that leaving would discard (UIX-315). */
+  dirty?: boolean
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(dirty)
 
   return (
     <AccountLayout title={t('account.security.title')}>
       <Link
         to={SECURITY_ROUTE}
+        onClick={(event) => {
+          if (!dirty) return
+          event.preventDefault()
+          guard(() => navigate(SECURITY_ROUTE))
+        }}
         className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeft className="size-4" /> {t('account.security.back')}
@@ -70,7 +81,7 @@ export function SecurityFormPage({
         {/* Fills the card, matching ProfileFormPage. A max-width here left the
             fields floating in a half-empty card on desktop and made these pages
             look unlike every other form in the account area. */}
-        <form onSubmit={onSubmit} className="w-full space-y-4">
+        <form onSubmit={onSubmit} noValidate className="w-full space-y-4">
           {alert && (
             <p
               role="alert"
@@ -88,7 +99,7 @@ export function SecurityFormPage({
               type="button"
               variant="outline"
               className="w-full sm:w-auto"
-              onClick={() => navigate(SECURITY_ROUTE)}
+              onClick={() => guard(() => navigate(SECURITY_ROUTE))}
             >
               {cancelLabel ?? t('common.actions.cancel')}
             </Button>
@@ -100,6 +111,7 @@ export function SecurityFormPage({
           </div>
         </form>
       </SettingsCard>
+      <UnsavedChangesDialog open={isPromptOpen} onStay={cancelLeave} onLeave={confirmLeave} />
     </AccountLayout>
   )
 }

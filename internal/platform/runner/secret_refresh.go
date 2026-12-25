@@ -23,7 +23,7 @@ func StartSecretRefreshRunner(ctx context.Context, period time.Duration) {
 	for {
 		select {
 		case <-ctx.Done():
-			slog.Info("secret_refresh: runner stopped")
+			slog.InfoContext(ctx, "secret_refresh: runner stopped")
 			return
 		case <-ticker.C:
 			refreshSecrets()
@@ -38,12 +38,12 @@ func refreshSecrets() {
 func refreshJWTKeys() {
 	priv, err := config.LoadSecret("JWT_PRIVATE_KEY")
 	if err != nil {
-		slog.Warn("secret_refresh: failed to reload JWT_PRIVATE_KEY", "err", err)
+		slog.Warn("secret_refresh: failed to reload JWT_PRIVATE_KEY", "error", err)
 		return
 	}
 	pub, err := config.LoadSecret("JWT_PUBLIC_KEY")
 	if err != nil {
-		slog.Warn("secret_refresh: failed to reload JWT_PUBLIC_KEY", "err", err)
+		slog.Warn("secret_refresh: failed to reload JWT_PUBLIC_KEY", "error", err)
 		return
 	}
 
@@ -55,7 +55,7 @@ func refreshJWTKeys() {
 	config.JWTPublicKey = pub
 
 	if err := jwt.InitJWTKeys(); err != nil {
-		slog.Warn("secret_refresh: JWT key re-init failed", "err", err)
+		slog.Warn("secret_refresh: JWT key re-init failed", "error", err)
 		return
 	}
 	slog.Info("secret_refresh: JWT keys refreshed")

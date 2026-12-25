@@ -138,4 +138,24 @@ describe("PolicyHeader", () => {
     expect(screen.queryByRole("button", { name: /edit/i })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /open actions/i })).not.toBeInTheDocument()
   })
+
+  it("offers no write to a policy:read admin (UIX-321)", () => {
+    renderWithProviders(<PolicyHeader policy={makePolicy()} policyId="p1" />, { session: { permissions: ["policy:read"] } })
+    expect(screen.queryByRole("button", { name: /edit/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /open actions/i })).not.toBeInTheDocument()
+  })
+
+  it("offers only what policy:update or policy:delete allows (UIX-321)", async () => {
+    const { unmount } = renderWithProviders(<PolicyHeader policy={makePolicy()} policyId="p1" />, { session: { permissions: ["policy:update"] } })
+    expect(screen.getByRole("button", { name: /edit/i })).toBeInTheDocument()
+    await u().click(screen.getByRole("button", { name: /open actions/i }))
+    expect(await screen.findByText("Deactivate Policy")).toBeInTheDocument()
+    expect(screen.queryByText("Delete Policy")).not.toBeInTheDocument()
+    unmount()
+
+    renderWithProviders(<PolicyHeader policy={makePolicy()} policyId="p1" />, { session: { permissions: ["policy:delete"] } })
+    expect(screen.queryByRole("button", { name: /edit/i })).not.toBeInTheDocument()
+    await u().click(screen.getByRole("button", { name: /open actions/i }))
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["Delete Policy"])
+  })
 })

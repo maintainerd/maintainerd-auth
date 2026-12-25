@@ -95,7 +95,7 @@ func startBackgroundWorkers(ctx context.Context, application *app.App) (wait fun
 	// auth_events has no DEFAULT partition, so the current month is ensured
 	// before anything serves; the manager then pre-creates the next months daily.
 	if err := application.AuthEventPartitions.EnsurePartitions(ctx); err != nil {
-		slog.Warn("partition manager: initial ensure failed", "err", err)
+		slog.WarnContext(ctx, "partition manager: initial ensure failed", "error", err)
 	}
 	run(func() {
 		partitions(ctx, database.NewJobLock(application.DB, partitionLockKey), application.AuthEventPartitions, 24*time.Hour)
@@ -126,7 +126,7 @@ func startBackgroundWorkers(ctx context.Context, application *app.App) (wait fun
 		select {
 		case <-done:
 		case <-time.After(workerDrainTimeout):
-			slog.Warn("background workers did not stop in time; shutting down without them")
+			slog.WarnContext(ctx, "background workers did not stop in time; shutting down without them")
 		}
 	}
 }
@@ -139,7 +139,7 @@ func startGRPC(ctx context.Context, serverApplication *appserver.Application) (w
 	go func() {
 		defer close(done)
 		if err := startGRPCServer(ctx, serverApplication); err != nil {
-			slog.Error("gRPC server error", "error", err)
+			slog.ErrorContext(ctx, "gRPC server error", "error", err)
 		}
 	}()
 	return func() { <-done }

@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom"
 import { Archive, Edit, Eye, Pause, Play, Trash2, XCircle, type LucideIcon } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useDeleteService, useUpdateServiceStatus } from "@/hooks/useServices"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { Service, ServiceStatus } from "@/services/api/services/types"
 import { useTranslation } from "react-i18next"
@@ -57,6 +58,9 @@ export function ServiceActions({ service }: ServiceActionsProps) {
   const statusLabel = useStatusLabel()
   const deleteServiceMutation = useDeleteService()
   const updateStatusMutation = useUpdateServiceStatus()
+  // Only what the caller's role can do is offered; the server refuses the rest (UIX-321).
+  const mayUpdate = useCan("service:update")
+  const mayDelete = useCan("service:delete")
 
   const changeStatus = async (status: ServiceStatus) => {
     try {
@@ -72,7 +76,7 @@ export function ServiceActions({ service }: ServiceActionsProps) {
 
   // Availability mirrors the backend rules: system services cannot be edited,
   // change status, or be deleted.
-  const statusActions = service.is_system
+  const statusActions = !mayUpdate || service.is_system
     ? []
     : Object.values(STATUS_ACTIONS)
         .filter((action) => action.status !== service.status)
@@ -98,7 +102,7 @@ export function ServiceActions({ service }: ServiceActionsProps) {
       icon: Eye,
       onSelect: () => navigate(`/services/${service.service_id}`),
     },
-    ...(!service.is_system
+    ...(mayUpdate && !service.is_system
       ? [
           {
             key: "edit",
@@ -109,7 +113,7 @@ export function ServiceActions({ service }: ServiceActionsProps) {
         ]
       : []),
     ...statusActions,
-    ...(!service.is_system
+    ...(mayDelete && !service.is_system
       ? [
           {
             key: "delete",

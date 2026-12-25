@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -98,16 +97,16 @@ func (s *mfaService) SendStepUpSMS(ctx context.Context, userID int64) error {
 	tenantID := mfaUserTenantID(ctx, s.users, userID)
 	provider, smsErr := sms.NewProviderFromConfig(ctx, s.messenger, tenantID)
 	if smsErr != nil {
-		slog.Warn("SMS provider init failed; MFA step-up OTP not delivered", "err", smsErr, "phone", phoneRecord.Phone, "otp", security.RedactedOTP(otpCode))
+		slog.WarnContext(ctx, "SMS provider init failed; MFA step-up OTP not delivered", "error", smsErr, "phone", phoneRecord.Phone, "otp", security.RedactedOTP(otpCode))
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otpCode}
 		msg, tplErr := sms.RenderTemplate(s.messenger, "sms:mfa:stepup", tenantID, data)
 		if tplErr != nil {
-			slog.Warn("SMS template render failed, using fallback", "err", tplErr)
+			slog.WarnContext(ctx, "SMS template render failed, using fallback", "error", tplErr)
 			msg = fmt.Sprintf("Your step-up code is: %s", otpCode)
 		}
 		if sendErr := provider.Send(ctx, phoneRecord.Phone, msg); sendErr != nil {
-			slog.Error("SMS step-up send failed", "err", sendErr)
+			slog.ErrorContext(ctx, "SMS step-up send failed", "error", sendErr)
 		}
 	}
 
@@ -164,7 +163,7 @@ func (s *mfaService) SendStepUpEmailOTP(ctx context.Context, userID int64) error
 	}
 	rendered, renderErr := email.RenderTemplate(s.mailer, "user:mfa:stepup", tenantID, data)
 	if renderErr != nil {
-		slog.Warn("email OTP template render failed", "err", renderErr)
+		slog.WarnContext(ctx, "email OTP template render failed", "error", renderErr)
 		return apperror.NewInternal("failed to render email OTP template", renderErr)
 	}
 	if sendErr := email.SendEmail(ctx, s.mailer, email.SendEmailParams{
@@ -177,7 +176,7 @@ func (s *mfaService) SendStepUpEmailOTP(ctx context.Context, userID int64) error
 		BodyHTML:  rendered.BodyHTML,
 		BodyPlain: rendered.BodyPlain,
 	}); sendErr != nil {
-		slog.Error("email OTP send failed", "err", sendErr)
+		slog.ErrorContext(ctx, "email OTP send failed", "error", sendErr)
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -308,15 +307,10 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 // either way; a failure only leaves the session at its old level.
 func (s *mfaService) elevateSession(ctx context.Context, userID int64, sessionID string, amr []string) {
 	sessionUUID, err := uuid.Parse(sessionID)
-	if s.db == nil || err != nil {
+	if s.sessions == nil || err != nil {
 		return
 	}
-	if err := s.db.WithContext(ctx).Exec(
-		`UPDATE user_sessions SET acr = ?, auth_time = ?,
-		   amr = ARRAY(SELECT DISTINCT unnest(amr || ?::text[]))
-		 WHERE user_session_uuid = ? AND user_id = ? AND revoked_at IS NULL`,
-		jwt.ACRLevel2, clock.Now(s.clock), pq.StringArray(amr), sessionUUID, userID,
-	).Error; err != nil {
+	if err := s.sessions.ElevateSession(ctx, userID, sessionUUID, jwt.ACRLevel2, clock.Now(s.clock), amr); err != nil {
 		slog.WarnContext(ctx, "step-up: could not elevate the session", "error", err)
 	}
 }

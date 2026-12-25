@@ -162,4 +162,16 @@ describe("ApiPermissionsTab", () => {
 
     await waitFor(() => expect(showErrorMock).toHaveBeenCalledWith(err))
   })
+
+  it("offers each permission write only to a caller who holds it (UIX-321)", async () => {
+    useApiPermissionsMock.mockReturnValue({ data: response([makePermission()]), isLoading: false, isError: false })
+    const { unmount } = renderWithProviders(<ApiPermissionsTab apiId="a1" />, { session: { permissions: ["api:read", "permission:read"] } })
+    expect(screen.queryByRole("button", { name: "Add Permission" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /open menu/i })).not.toBeInTheDocument()
+    unmount()
+
+    renderWithProviders(<ApiPermissionsTab apiId="a1" />, { session: { permissions: ["permission:update"] } })
+    await u().click(screen.getByRole("button", { name: /open menu/i }))
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["Edit Permission"])
+  })
 })

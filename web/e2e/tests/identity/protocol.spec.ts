@@ -181,8 +181,8 @@ test.describe('logout', () => {
     await page.goto(`${IDENTITY}/oauth/end_session?client_id=${seed.rpClientId}`)
     await expect(page.getByRole('heading', { name: 'Sign out?' })).toBeVisible()
     await page.getByRole('button', { name: 'Sign out' }).click()
-    await expect(page).toHaveURL(new RegExp(`^${IDENTITY}/`))
-    await expect(page.getByRole('heading', { name: 'Sign out?' })).toBeHidden()
+    // The button asks the API first and leaves the page on its answer (UIX-252).
+    await expect(page).toHaveURL(new RegExp(`^${IDENTITY}/logout`))
 
     await rp.authorize()
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()

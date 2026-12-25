@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { Edit, Eye, Trash2, Play, XCircle, type LucideIcon } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useDeleteApi, useUpdateApiStatus } from "@/hooks/useApis"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { Api, ApiStatus } from "@/services/api/api/types"
 import { useStatusLabel } from "@/components/badges"
@@ -40,6 +41,9 @@ export function ApiActions({ api }: ApiActionsProps) {
   const statusLabel = useStatusLabel()
   const deleteApiMutation = useDeleteApi()
   const updateStatusMutation = useUpdateApiStatus()
+  // Only what the caller's role can do is offered; the server refuses the rest (UIX-321).
+  const mayUpdate = useCan("api:update")
+  const mayDelete = useCan("api:delete")
 
   const changeStatus = async (status: ApiStatus) => {
     try {
@@ -55,7 +59,7 @@ export function ApiActions({ api }: ApiActionsProps) {
 
   // Availability mirrors the backend rules: system APIs cannot be edited,
   // change status, or be deleted.
-  const statusActions = api.is_system
+  const statusActions = !mayUpdate || api.is_system
     ? []
     : Object.values(STATUS_ACTIONS)
         .filter((action) => action.status !== api.status)
@@ -81,7 +85,7 @@ export function ApiActions({ api }: ApiActionsProps) {
       icon: Eye,
       onSelect: () => navigate(`/apis/${api.api_id}`),
     },
-    ...(!api.is_system
+    ...(mayUpdate && !api.is_system
       ? [
           {
             key: "edit",
@@ -92,7 +96,7 @@ export function ApiActions({ api }: ApiActionsProps) {
         ]
       : []),
     ...statusActions,
-    ...(!api.is_system
+    ...(mayDelete && !api.is_system
       ? [
           {
             key: "delete",

@@ -26,7 +26,6 @@ import {
 import { FormSlugField } from "@/components/inputs"
 import { ConfirmationDialog } from "@/components/dialog"
 import { serviceSchema, type ServiceFormData } from "@/lib/validations"
-import { sanitizeName } from "@/lib/validations/regex"
 import { useService, useCreateService, useUpdateService } from "@/hooks/useServices"
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
@@ -240,7 +239,6 @@ export default function ServiceAddOrUpdateForm() {
                   label={t("services.header.serviceName")}
                   placeholder={t("services.form.fields.namePlaceholder")}
                   description={t("services.form.fields.nameHint")}
-                  sanitize={sanitizeName}
                   disabled={existingService?.is_system || isLoading}
                   error={errors.name?.message}
                   required

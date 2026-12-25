@@ -80,6 +80,9 @@ type InviteRepository interface {
 	// CountPendingByRegistrationFlowID counts tenantID's live pending invites
 	// that redeem through the flow.
 	CountPendingByRegistrationFlowID(ctx context.Context, tenantID, registrationFlowID int64) (int64, error)
+	// FindPendingByEmail returns tenantID's live pending invite for the address
+	// (compared case-insensitively), or nil. An invite past its expiry is not live.
+	FindPendingByEmail(ctx context.Context, tenantID int64, email string) (*Invite, error)
 }
 
 type inviteRepository struct {
@@ -242,4 +245,24 @@ func (r *inviteRepository) CountPendingByRegistrationFlowID(ctx context.Context,
 		Scopes(database.TenantScope(tenantID)).
 		Count(&count).Error
 	return count, err
+}
+
+func (r *inviteRepository) FindPendingByEmail(ctx context.Context, tenantID int64, email string) (*Invite, error) {
+	email = strings.TrimSpace(email)
+	if email == "" {
+		return nil, nil
+	}
+	var invite Invite
+	err := r.Conn(ctx).
+		Where("lower(invited_email) = lower(?) AND status = ? AND (expires_at IS NULL OR expires_at > ?)",
+			email, shared.StatusPending, time.Now()).
+		Scopes(database.TenantScope(tenantID)).
+		First(&invite).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &invite, nil
 }

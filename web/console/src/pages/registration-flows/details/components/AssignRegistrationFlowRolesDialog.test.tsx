@@ -187,3 +187,64 @@ describe("AssignRegistrationFlowRolesDialog — grantable-role cap", () => {
     expect(screen.getByRole("checkbox", { name: /buyer/i })).toBeInTheDocument()
   })
 })
+
+describe("AssignRegistrationFlowRolesDialog — double click (UIX-296)", () => {
+  it("sends one request when Assign Roles is double-clicked while in flight", async () => {
+    vi.clearAllMocks()
+    useRolesMock.mockReturnValue({ data: { rows: ROLES, total: 2 }, isLoading: false })
+    assignMutateAsync.mockImplementation(() => new Promise(() => {}))
+    renderDialog()
+    await u().click(screen.getByRole("checkbox", { name: /seller/i }))
+    await u().dblClick(screen.getByRole("button", { name: /assign roles/i }))
+    expect(assignMutateAsync).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("AssignRegistrationFlowRolesDialog — Select All follows the list (UIX-301)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    useRolesMock.mockReturnValue({
+      data: { rows: [...ROLES, SYSTEM_ROLE, INACTIVE_ROLE], total: 4, page: 1, limit: 100, total_pages: 1 },
+      isLoading: false,
+    })
+  })
+
+  it("selects only the roles the search leaves listed, and the counter matches", async () => {
+    const user = u()
+    renderDialog()
+    await user.type(screen.getByPlaceholderText(/search roles/i), "seller")
+    await user.click(screen.getByRole("button", { name: /select all/i }))
+
+    expect(screen.getByText("1 role selected")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: /deselect all/i }))
+    expect(screen.queryByText(/role selected/)).not.toBeInTheDocument()
+  })
+
+  it("sends only assignable roles after Select All", async () => {
+    assignMutateAsync.mockResolvedValueOnce(ROLES)
+    const user = u()
+    renderDialog()
+    await user.click(screen.getByRole("button", { name: /select all/i }))
+    await user.click(screen.getByRole("button", { name: /assign roles/i }))
+
+    await waitFor(() =>
+      expect(assignMutateAsync).toHaveBeenCalledWith({ registrationFlowId: "f1", data: { role_ids: ["r1", "r2"] } }),
+    )
+  })
+
+  it("keeps a selection made outside the current search when Select All is used", async () => {
+    const user = u()
+    renderDialog()
+    await user.click(screen.getByRole("checkbox", { name: /buyer/i }))
+    await user.type(screen.getByPlaceholderText(/search roles/i), "seller")
+    await user.click(screen.getByRole("button", { name: /select all/i }))
+    expect(screen.getByText("2 roles selected")).toBeInTheDocument()
+  })
+
+  it("offers no Select All when nothing is listed", async () => {
+    const user = u()
+    renderDialog()
+    await user.type(screen.getByPlaceholderText(/search roles/i), "zzz")
+    expect(screen.queryByRole("button", { name: /select all/i })).not.toBeInTheDocument()
+  })
+})

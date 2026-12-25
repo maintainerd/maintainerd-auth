@@ -13,6 +13,8 @@ import {
   ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
 import { useAddClientIdentityProvider, useClients } from "@/hooks/useClients"
+import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
 import { SelectableOptionRow } from "@/components/inputs"
 import type { Client } from "@/services/api/clients/types"
@@ -31,6 +33,9 @@ const clientTypeLabel = (clientType: string) =>
     ? i18n.t(CLIENT_TYPE_LABEL_KEYS[clientType as keyof typeof CLIENT_TYPE_LABEL_KEYS])
     : clientType
 
+/** One page is all the picker fetches; the search narrows it on the server. */
+const PAGE_LIMIT = 100
+
 interface ConnectClientDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -47,41 +52,39 @@ export function ConnectClientDialog({
   existingClientIds,
 }: ConnectClientDialogProps) {
   const { t } = useTranslation()
-  const [searchQuery, setSearchQuery] = useState("")
   const [selectedClientIds, setSelectedClientIds] = useState<string[]>([])
   const { showSuccess, showError } = useToast()
   const addConnectionMutation = useAddClientIdentityProvider()
 
-  const { data: clientsData, isLoading } = useClients({
+  // The search is sent to the server (`search` matches every text column), not
+  // applied to the first page: filtering 100 loaded rows in the browser made
+  // client 101 and later impossible to connect (UIX-305, as UIX-225).
+  const { searchInput, debouncedValue: searchQuery, handleSearchChange, handleKeyDown, setSearchValue } =
+    useDebouncedSearch()
+
+  const { data: clientsData, isLoading, isPlaceholderData } = useClients({
     page: 1,
-    limit: 100,
+    limit: PAGE_LIMIT,
     sort_by: "display_name",
     sort_order: "asc",
+    search: searchQuery || undefined,
   })
+  // The rows still answer the previous search: Select All would take rows the
+  // caller has just filtered out (UIX-324).
+  const isListStale = searchInput !== searchQuery || isPlaceholderData
 
   useEffect(() => {
     if (!open) {
-      setSearchQuery("")
+      setSearchValue("")
       setSelectedClientIds([])
     }
-  }, [open])
+  }, [open, setSearchValue])
 
   const availableClients = useMemo(() => {
     const existing = new Set(existingClientIds)
-    const q = searchQuery.trim().toLowerCase()
-
-    return (clientsData?.rows ?? [])
-      .filter((client) => !existing.has(client.client_id))
-      .filter((client) => {
-        if (!q) return true
-        return [
-          client.display_name,
-          client.name,
-          client.domain ?? "",
-          clientTypeLabel(client.client_type),
-        ].some((value) => value.toLowerCase().includes(q))
-      })
-  }, [clientsData?.rows, existingClientIds, searchQuery])
+    return (clientsData?.rows ?? []).filter((client) => !existing.has(client.client_id))
+  }, [clientsData?.rows, existingClientIds])
+  const hasMoreMatches = (clientsData?.total ?? 0) > (clientsData?.rows.length ?? 0)
 
   const availableClientIds = availableClients.map((client) => client.client_id)
   const isSubmitting = addConnectionMutation.isPending
@@ -108,7 +111,8 @@ export function ConnectClientDialog({
     return parts.join(" · ")
   }
 
-  const handleSubmit = async () => {
+  // A second click while the request is in flight is ignored (UIX-296).
+  const handleSubmit = useSubmitOnce(async () => {
     if (selectedClientIds.length === 0) {
       showError(t("identityProviders.connectClient.selectError"))
       return
@@ -135,7 +139,7 @@ export function ConnectClientDialog({
     } catch (error) {
       showError(error)
     }
-  }
+  })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -152,7 +156,7 @@ export function ConnectClientDialog({
             <div className="flex items-center justify-between">
               <Label>{t("identityProviders.connectClient.selectLabel")}</Label>
               {availableClientIds.length > 0 && (
-                <Button type="button" variant="ghost" size="sm" onClick={toggleAll} className="h-7 text-xs">
+                <Button type="button" variant="ghost" size="sm" onClick={toggleAll} disabled={isListStale} className="h-7 text-xs">
                   {selectedClientIds.length === availableClientIds.length ? t("identityProviders.connectClient.deselectAll") : t("identityProviders.connectClient.selectAll")}
                 </Button>
               )}
@@ -162,8 +166,9 @@ export function ConnectClientDialog({
               <Search className="absolute left-2 top-2.5 size-4 text-muted-foreground" />
               <Input
                 placeholder={t("identityProviders.connectClient.searchPlaceholder")}
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
+                value={searchInput}
+                onChange={(event) => handleSearchChange(event.target.value)}
+                onKeyDown={handleKeyDown}
                 className="pl-8"
               />
             </div>
@@ -190,6 +195,12 @@ export function ConnectClientDialog({
               ))
             )}
           </div>
+
+          {!isLoading && hasMoreMatches && (
+            <p className="text-xs text-muted-foreground">
+              {t("identityProviders.connectClient.moreMatches", { shown: clientsData?.rows.length ?? 0, total: clientsData?.total ?? 0 })}
+            </p>
+          )}
 
           {selectedClientIds.length > 0 && (
             <p className="text-sm text-muted-foreground">

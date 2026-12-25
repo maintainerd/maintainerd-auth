@@ -6,6 +6,7 @@ import { SettingsCard } from '@/components/card'
 import { Button, ListSkeleton } from '@maintainerd/maintainerd-ui'
 import { ListingItemCard, ListingItemMeta } from '@/components/details'
 import { useToast } from '@/hooks/useToast'
+import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
 import { formatDateTime } from '@/lib/format'
 import { formatUserAgent } from '@maintainerd/auth-platform/lib/userAgent'
 import { useRevokeTrustedDevice, useTrustedDevices } from '@/hooks/useAccount'
@@ -72,7 +73,7 @@ function DeviceRow({
               {label}
             </p>
             {device.current && (
-              <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+              <span className="inline-flex items-center rounded-full bg-info-subtle px-2 py-0.5 text-xs font-medium text-info-text">
                 {t('account.devices.thisDevice')}
               </span>
             )}
@@ -122,6 +123,9 @@ export default function AccountDevicesPage() {
     onError: (err) => showError(err, t('account.devices.revokeError')),
   })
 
+  // A second click while the request is in flight is ignored (UIX-306).
+  const revoke = useMutateOnce(revokeMutation.mutateAsync)
+
   return (
     <AccountLayout title={t('account.devices.title')}>
       <SettingsCard
@@ -142,7 +146,7 @@ export default function AccountDevicesPage() {
               <DeviceRow
                 key={device.uuid}
                 device={device}
-                onRevoke={(uuid) => revokeMutation.mutate(uuid)}
+                onRevoke={(uuid) => void revoke(uuid)}
                 revoking={revokeMutation.isPending}
               />
             ))}

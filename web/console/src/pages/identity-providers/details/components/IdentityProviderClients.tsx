@@ -1,11 +1,12 @@
 import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { AppWindow, Eye, Globe, Link2, Unlink } from "lucide-react"
 import { Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
 import { EmptyState, StatusBadge } from "@/components/details"
 import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem } from "@/components/data-table"
 import { useClients, useRemoveClientIdentityProvider } from "@/hooks/useClients"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { Client } from "@/services/api/clients/types"
 import { type PaginationState } from "@tanstack/react-table"
@@ -35,6 +36,9 @@ export function IdentityProviderClients({ providerId, providerName }: IdentityPr
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const removeConnectionMutation = useRemoveClientIdentityProvider()
+  // Connecting and disconnecting are writes on the client's connections (UIX-298).
+  const mayConnect = useCan("client:identity_provider:create")
+  const mayDisconnect = useCan("client:identity_provider:delete")
 
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [connectDialogOpen, setConnectDialogOpen] = useState(false)
@@ -83,10 +87,12 @@ export function IdentityProviderClients({ providerId, providerName }: IdentityPr
       description={t("identityProviders.clients.description")}
       icon={AppWindow}
       action={
-        <Button onClick={() => setConnectDialogOpen(true)} size="sm">
-          <Link2 className="mr-2 h-4 w-4" />
-          {t("identityProviders.clients.connect")}
-        </Button>
+        mayConnect ? (
+          <Button onClick={() => setConnectDialogOpen(true)} size="sm">
+            <Link2 className="mr-2 h-4 w-4" />
+            {t("identityProviders.clients.connect")}
+          </Button>
+        ) : undefined
       }
     >
       <div className="space-y-4">
@@ -106,7 +112,7 @@ export function IdentityProviderClients({ providerId, providerName }: IdentityPr
 
         {data && connectedClients.length > 0 && connectedClients.map((client) => {
           const connection = getProviderConnection(client)
-          const canDisconnect = Boolean(connection?.identity_provider && !connection.identity_provider.is_system)
+          const canDisconnect = mayDisconnect && Boolean(connection?.identity_provider && !connection.identity_provider.is_system)
           const actions: RowActionItem[] = [
             {
               key: "view",
@@ -136,22 +142,10 @@ export function IdentityProviderClients({ providerId, providerName }: IdentityPr
           return (
             <div
               key={client.client_id}
-              role="button"
-              tabIndex={0}
-              onClick={(e) => {
-                const target = e.target as HTMLElement
-                if (!e.currentTarget.contains(target) || target.closest("button, a")) return
-                navigate(`/clients/${client.client_id}`)
-              }}
-              onKeyDown={(e) => {
-                if (e.target !== e.currentTarget) return
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault()
-                  navigate(`/clients/${client.client_id}`)
-                }
-              }}
+              // The name link covers the whole row (stretched link), so the row is
+              // one link and the menu is a sibling control, never nested (UIX-323).
               data-md-listing-item
-              className="flex cursor-pointer items-start justify-between gap-3 rounded-lg border p-4 transition-colors hover:bg-accent/50"
+              className="relative flex items-start justify-between gap-3 rounded-lg border p-4 transition-colors hover:bg-accent/50"
             >
               <div className="flex min-w-0 items-start gap-3">
                 <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
@@ -159,7 +153,12 @@ export function IdentityProviderClients({ providerId, providerName }: IdentityPr
                 </div>
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold">{client.display_name}</span>
+                    <Link
+                      to={`/clients/${client.client_id}`}
+                      className="text-sm font-semibold after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                    >
+                      {client.display_name}
+                    </Link>
                     <StatusBadge status={client.status} />
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -174,7 +173,9 @@ export function IdentityProviderClients({ providerId, providerName }: IdentityPr
                   </div>
                 </div>
               </div>
-              <RowActions items={actions} />
+              <div className="relative z-10">
+                <RowActions items={actions} />
+              </div>
             </div>
           )
         })}

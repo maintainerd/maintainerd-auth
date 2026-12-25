@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { findPermissions, foreignApi, foreignPermission, getPermission, HEADER_KBD, openListingFor, permissionName, seedApi, seedPermission } from './permissions'
 
@@ -11,7 +11,6 @@ test.describe.configure({ timeout: 90_000 })
 
 test.describe('permission denied for a lesser role', () => {
   test('C-PRM-30 a permission:read-only admin sees the list but is not offered New Permission', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-233', 'New Permission is offered to a role that holds permission:read only')
     const reader = await operator.role(['permission:read', 'user:read'], 'qa-prm-reader')
     const lesser = await readyUser({ roleIds: [reader.id] })
     const target = await seedPermission(operator, await seedApi(operator))

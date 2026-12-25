@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { getService, HEADER_KBD, openDetails, openListingFor, openSystemRow, policyUrl, seedPolicy, seedService, serviceName, servicePolicyNames, systemService } from './services'
 
@@ -145,7 +145,6 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-SVC-91 a service:read-only admin is not offered Edit, status changes, Delete, Add Policy or Remove from Service', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-233', 'service row menu, details header and Policies tab offer write actions the caller\'s role cannot perform')
     const lesser = await reader(operator, readyUser)
     const svc = await seedService(operator)
     const pol = await seedPolicy(operator)

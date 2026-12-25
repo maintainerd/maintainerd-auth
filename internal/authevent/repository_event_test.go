@@ -346,6 +346,18 @@ func TestAuthEventRepository_CountByEventType(t *testing.T) {
 	})
 }
 
+// DAT-028: the mock refuses a BEGIN it was not told to expect.
+func TestAuthEventRepository_CreateIsOneStatement(t *testing.T) {
+	db, mock := newAuthEventMockGormDB(t)
+	mock.ExpectQuery(`INSERT INTO "auth_events"`).
+		WillReturnRows(sqlmock.NewRows([]string{"auth_event_id"}).AddRow(7))
+
+	_, err := NewAuthEventRepository(db).Create(context.Background(), &AuthEvent{TenantID: 1, Category: "AUTHN"})
+
+	require.NoError(t, err)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
 func TestAuthEventRepository_JoinsTheTransactionInCtx(t *testing.T) {
 	db, mock := newAuthEventMockGormDB(t)
 	mock.ExpectBegin()

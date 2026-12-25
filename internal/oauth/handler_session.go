@@ -9,6 +9,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cookie"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
@@ -54,13 +55,19 @@ func (h *OAuthSessionHandler) EndSession(w http.ResponseWriter, r *http.Request)
 	// Collected before the session ends: they are the RPs it authenticated to.
 	frontchannel := h.sessionService.FrontchannelLogoutURIs(r.Context(), req)
 
+	if len(frontchannel) > 0 && wantsJSON(r) {
+		// Only a document may frame the RPs' logout URIs: end nothing yet.
+		writeEndSessionJSON(w, "")
+		return
+	}
+
 	redirectURI, oerr := h.sessionService.EndSession(r.Context(), req)
 	if oerr != nil {
 		// The browser arrives here by top-level navigation, so a JSON body is a
 		// dead end. The hosted login's /logout page explains it, branded. The
 		// session is NOT ended and nothing is sent to an unvalidated URI
 		// (UIX-105).
-		http.Redirect(w, r, logoutLandingURL(r, clientID, oerr.Code), http.StatusFound) // nosemgrep
+		sendAfterEndSession(w, r, logoutLandingURL(r, clientID, oerr.Code))
 		return
 	}
 
@@ -80,8 +87,31 @@ func (h *OAuthSessionHandler) EndSession(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Safe: redirectURI is the logout landing page or an exact match of the client's registered logout_uri (validateClientPostLogoutRedirect).
-	http.Redirect(w, r, redirectURI, http.StatusFound) // nosemgrep
+	sendAfterEndSession(w, r, redirectURI)
+}
+
+// wantsJSON is true for the hosted login page's own fetch. A browser navigation
+// never names application/json, and a relying party may send the browser here
+// directly, so the redirect stays the default.
+func wantsJSON(r *http.Request) bool {
+	return strings.Contains(r.Header.Get("Accept"), "application/json")
+}
+
+// sendAfterEndSession sends the browser to target. The hosted login page gets
+// it as JSON and navigates itself, so that a failure of this endpoint is an
+// error it can show and not the document the browser renders (UIX-252).
+func sendAfterEndSession(w http.ResponseWriter, r *http.Request, target string) {
+	if wantsJSON(r) {
+		writeEndSessionJSON(w, target)
+		return
+	}
+	// Safe: target is the logout landing page or an exact match of the client's registered logout_uri (validateClientPostLogoutRedirect).
+	http.Redirect(w, r, target, http.StatusFound) // nosemgrep
+}
+
+func writeEndSessionJSON(w http.ResponseWriter, target string) {
+	w.Header().Set("Cache-Control", "no-store")
+	resp.Success(w, OAuthEndSessionResponseDTO{RedirectURI: target}, "Continue the sign-out")
 }
 
 // logoutLandingURL is the hosted login's /logout page on the request's own

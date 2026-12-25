@@ -809,3 +809,23 @@ func TestIdentityProviderValidate_HTTPSRule(t *testing.T) {
 		require.NoError(t, d.Validate())
 	})
 }
+
+// IDP-043: a display name of blanks is empty, and the length counts what is stored.
+func TestIdentityProviderDisplayName_Trimmed(t *testing.T) {
+	for name, v := range map[string]string{"blanks": "     ", "tabs": "\t\t\t", "one char padded": "  a  ", "empty": ""} {
+		t.Run("create "+name, func(t *testing.T) {
+			d := validIDPCreate()
+			d.DisplayName = v
+			require.Error(t, d.Validate())
+		})
+		t.Run("update "+name, func(t *testing.T) {
+			d := IdentityProviderUpdateRequestDTO{Name: "test-idp", DisplayName: v, Provider: "maintainerd", ProviderType: "system", Status: "active", Config: datatypes.JSON(`{}`)}
+			require.Error(t, d.Validate())
+		})
+	}
+	d := validIDPCreate()
+	d.DisplayName = "  ok  "
+	assert.NoError(t, d.Validate())
+	u := IdentityProviderUpdateRequestDTO{Name: "test-idp", DisplayName: "ok", Provider: "maintainerd", ProviderType: "system", Status: "active", Config: datatypes.JSON(`{}`)}
+	assert.NoError(t, u.Validate(), "the update fixture is valid apart from the display name")
+}

@@ -3,6 +3,7 @@ package cache
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -213,7 +214,7 @@ func (c *Cache) GetRefreshReplay(ctx context.Context, jti string) (payload []byt
 		return nil, false, nil
 	}
 	val, err := c.rdb.Get(ctx, refreshReplayKey(jti)).Bytes()
-	if err == redis.Nil {
+	if errors.Is(err, redis.Nil) {
 		return nil, false, nil
 	}
 	if err != nil {
@@ -298,7 +299,7 @@ func policySetKey(gen, key string) string { return "pdp:set:" + gen + ":" + key 
 // Redis could not be read; callers then skip the cache.
 func (c *Cache) PolicySetGeneration(ctx context.Context) (string, bool) {
 	gen, err := c.rdb.Get(ctx, policySetGenKey).Result()
-	if err == redis.Nil {
+	if errors.Is(err, redis.Nil) {
 		return "0", true
 	}
 	return gen, err == nil

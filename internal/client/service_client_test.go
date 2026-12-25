@@ -950,7 +950,7 @@ func TestClientService_GrantMutations_RequireActorTenantAccess(t *testing.T) {
 		"foreign actor": foreignActor,
 	} {
 		t.Run(name+" cannot add APIs", func(t *testing.T) {
-			err := buildSvc(t, userRepo).AddClientAPIs(context.Background(), tenantID, cUUID, []uuid.UUID{apiUUID}, actorUUID)
+			err := buildSvc(t, userRepo).AddClientAPIs(context.Background(), tenantID, cUUID, []uuid.UUID{apiUUID}, UserActor(actorUUID))
 			require.Error(t, err)
 		})
 		t.Run(name+" cannot remove an API", func(t *testing.T) {
@@ -958,7 +958,7 @@ func TestClientService_GrantMutations_RequireActorTenantAccess(t *testing.T) {
 			require.Error(t, err)
 		})
 		t.Run(name+" cannot add API permissions", func(t *testing.T) {
-			err := buildSvc(t, userRepo).AddClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, actorUUID)
+			err := buildSvc(t, userRepo).AddClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, UserActor(actorUUID))
 			require.Error(t, err)
 		})
 		t.Run(name+" cannot remove an API permission", func(t *testing.T) {

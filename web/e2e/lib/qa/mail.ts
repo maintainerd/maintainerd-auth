@@ -69,6 +69,23 @@ function parse(file: string): Mail {
   return { file, to: stored.to.map((t) => t.toLowerCase()), subject, body, links }
 }
 
+const parsed = new Map<string, Mail>()
+
+/** Every message the sink holds, oldest first (parsed once per file). */
+export function allMails(): Mail[] {
+  let files: string[] = []
+  try {
+    files = readdirSync(MAIL_DIR).filter((f) => f.endsWith('.json')).sort()
+  } catch {
+    return []
+  }
+  return files.map((f) => {
+    let mail = parsed.get(f)
+    if (!mail) parsed.set(f, (mail = parse(f)))
+    return mail
+  })
+}
+
 /** Every message the sink holds for `address`, oldest first. */
 export function mailsFor(address: string): Mail[] {
   let files: string[] = []

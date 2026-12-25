@@ -2,6 +2,7 @@ package mfa
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"strings"
@@ -40,7 +41,7 @@ func (s *mfaService) TrustedDeviceValid(ctx context.Context, userID, tenantID in
 			userID, tenantID, hash, now).
 		First(&rec).Error
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return false, nil
 		}
 		return false, apperror.NewInternal("trusted device lookup failed", err)

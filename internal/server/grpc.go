@@ -72,7 +72,7 @@ func startGRPCServerOn(ctx context.Context, application *Application, addr strin
 	if !config.GRPCEnabled {
 		// Said once, at startup, because the other way an operator learns this is a
 		// caller failing with connection refused against a healthy instance.
-		slog.Info("gRPC disabled; no listener bound (standalone deployment)",
+		slog.InfoContext(ctx, "gRPC disabled; no listener bound (standalone deployment)",
 			"addr", addr,
 			"enable_runtime_services_with", "GRPC_ENABLED=true",
 			"enable_provisioning_with", "CONTROL_PLANE_ENABLED=true")
@@ -113,14 +113,14 @@ func serveGRPC(ctx context.Context, application *Application, lis net.Listener) 
 	drained := make(chan struct{})
 	go func() {
 		<-ctx.Done()
-		slog.Info("gRPC shutdown signal received, draining connections...")
+		slog.InfoContext(ctx, "gRPC shutdown signal received, draining connections...")
 		healthServer.SetServingStatus("", healthpb.HealthCheckResponse_NOT_SERVING)
 		stopped := make(chan struct{})
 		go func() { s.GracefulStop(); close(stopped) }()
 		select {
 		case <-stopped:
 		case <-time.After(grpcDrainTimeout):
-			slog.Warn("gRPC drain timed out; closing remaining connections")
+			slog.WarnContext(ctx, "gRPC drain timed out; closing remaining connections")
 			s.Stop()
 		}
 		close(drained)
@@ -131,7 +131,7 @@ func serveGRPC(ctx context.Context, application *Application, lis net.Listener) 
 		}
 	}()
 
-	slog.Info("gRPC server starting",
+	slog.InfoContext(ctx, "gRPC server starting",
 		"addr", shared.DefaultGRPCAddr,
 		"services", len(services),
 		"control_plane", config.ControlPlaneEnabled,

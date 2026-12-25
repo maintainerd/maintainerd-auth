@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from "react"
+import { useState, useEffect, type SyntheticEvent } from "react"
 import { Plus, Search } from "lucide-react"
 import {
   Button,
@@ -17,6 +17,7 @@ import { usePolicies } from "@/hooks/usePolicies"
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
 import { useServicePolicyMutations } from "../hooks/useServicePolicyMutations"
 import { useToast } from "@/hooks/useToast"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useTranslation } from "react-i18next"
 
 /**
@@ -50,7 +51,7 @@ export function PolicyAssignDialog({
   const { showSuccess, showError } = useToast()
   const { assignPolicy } = useServicePolicyMutations(serviceId)
 
-  const { data: policiesData, isLoading: isLoadingPolicies } = usePolicies(
+  const { data: policiesData, isLoading: isLoadingPolicies, isPlaceholderData } = usePolicies(
     {
       page: 1,
       limit: PAGE_LIMIT,
@@ -60,6 +61,9 @@ export function PolicyAssignDialog({
     },
     { enabled: open }
   )
+  // The rows still answer the previous search: Select All would take rows the
+  // caller has just filtered out (UIX-324).
+  const isListStale = searchInput !== debouncedValue || isPlaceholderData
 
   useEffect(() => {
     if (!open) {
@@ -76,8 +80,8 @@ export function PolicyAssignDialog({
     )
   }
 
-  const handleSubmit = async (e?: FormEvent) => {
-    e?.preventDefault()
+  // `disabled` follows a render, so it does not stop a double click (UIX-322).
+  const submit = useSubmitOnce(async () => {
     if (selectedPolicies.length === 0) {
       showError(t("services.assignPolicies.selectError"))
       return
@@ -93,6 +97,11 @@ export function PolicyAssignDialog({
     } catch (error) {
       showError(error)
     }
+  })
+
+  const handleSubmit = (e: SyntheticEvent) => {
+    e.preventDefault()
+    void submit()
   }
 
   const isLoading = assignPolicy.isPending
@@ -149,7 +158,7 @@ export function PolicyAssignDialog({
                     id="select-all-policies"
                     checked={selectAllState}
                     onCheckedChange={handleSelectAll}
-                    disabled={isLoading}
+                    disabled={isLoading || isListStale}
                   />
                   <Label
                     htmlFor="select-all-policies"

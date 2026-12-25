@@ -2,24 +2,25 @@ package app
 
 import (
 	"context"
-	"errors"
 
+	"github.com/maintainerd/maintainerd-auth/internal/client"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"gorm.io/gorm"
+	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 )
 
 // tenantGateResolver backs the public pre-auth tenant gates (IP restriction,
 // maintenance, status). It resolves the tenant a request authenticates against
-// from its client_id, and the request host's tenant from its slug, each in one
-// query, and keeps "not found" (ok=false) apart from a lookup failure (err),
-// which the gates fail closed on. Mirrors oauthDPoPRequirementResolver.
+// from its client_id, and the request host's tenant from its slug, through the
+// client and tenant repositories (ARC-004 row 20), and keeps "not found"
+// (ok=false) apart from a lookup failure (err), which the gates fail closed on.
+// Both repositories return a nil row together with any error.
 type tenantGateResolver struct {
-	db *gorm.DB
+	clients client.ClientGateRepository
+	tenants tenant.TenantRepository
 }
 
-func newTenantGateResolver(db *gorm.DB) *tenantGateResolver {
-	return &tenantGateResolver{db: db}
+func newTenantGateResolver(clients client.ClientGateRepository, tenants tenant.TenantRepository) *tenantGateResolver {
+	return &tenantGateResolver{clients: clients, tenants: tenants}
 }
 
 // ResolveTenantBySlug resolves a tenant subdomain slug. The bare system host has
@@ -29,57 +30,39 @@ func (a *tenantGateResolver) ResolveTenantBySlug(ctx context.Context, slug strin
 	if slug == "" {
 		return middleware.GateTenant{}, false, nil
 	}
-	var row struct {
-		TenantID int64
-		Status   string
+	t, err := a.tenants.FindByName(ctx, slug)
+	if t == nil {
+		return middleware.GateTenant{}, false, err
 	}
-	err := a.db.WithContext(ctx).Table("tenants").
-		Select("tenant_id, status").
-		Where("name = ? AND deleted_at IS NULL", slug).
-		Take(&row).Error
-	return gateResult(middleware.GateTenant{ID: row.TenantID, Status: row.Status}, err)
+	return middleware.GateTenant{ID: t.TenantID, Status: t.Status}, true, nil
 }
 
 // ResolveTenantByClientID resolves the tenant that owns a client identifier.
 // Console marks the tenant's seeded admin-console client, the operator path the
 // maintenance gate leaves open (the status gate does not, MTN-003).
 func (a *tenantGateResolver) ResolveTenantByClientID(ctx context.Context, clientID string) (middleware.GateTenant, bool, error) {
-	var row struct {
-		TenantID int64
-		Status   string
-		IsSystem bool
-		Name     string
+	c, err := a.clients.FindGateByIdentifier(ctx, clientID)
+	if c == nil {
+		return middleware.GateTenant{}, false, err
 	}
-	err := a.db.WithContext(ctx).Table("clients").
-		Select("clients.tenant_id, tenants.status, clients.is_system, clients.name").
-		Joins("JOIN tenants ON tenants.tenant_id = clients.tenant_id AND tenants.deleted_at IS NULL").
-		Where("clients.identifier = ? AND clients.deleted_at IS NULL", clientID).
-		Take(&row).Error
-	return gateResult(middleware.GateTenant{
-		ID:      row.TenantID,
-		Status:  row.Status,
-		Console: row.IsSystem && row.Name == shared.SystemClientNameAuthConsole,
-	}, err)
+	t, err := a.tenants.FindByID(ctx, c.TenantID)
+	if t == nil {
+		return middleware.GateTenant{}, false, err
+	}
+	return middleware.GateTenant{
+		ID:      t.TenantID,
+		Status:  t.Status,
+		Console: c.IsConsole(),
+		Client:  middleware.GateClient{Identifier: clientID, ID: c.ClientID, Status: c.Status, DPoPRequired: c.DPoPRequired},
+	}, true, nil
 }
 
 // TenantStatusByID reads a live tenant's status for the post-auth check on
 // session-less credentials (middleware.TokenTenantActive, MTN-003).
 func (a *tenantGateResolver) TenantStatusByID(ctx context.Context, tenantID int64) (string, bool, error) {
-	var row struct{ Status string }
-	err := a.db.WithContext(ctx).Table("tenants").
-		Select("status").
-		Where("tenant_id = ? AND deleted_at IS NULL", tenantID).
-		Take(&row).Error
-	t, ok, err := gateResult(middleware.GateTenant{Status: row.Status}, err)
-	return t.Status, ok, err
-}
-
-func gateResult(t middleware.GateTenant, err error) (middleware.GateTenant, bool, error) {
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return middleware.GateTenant{}, false, nil
+	t, err := a.tenants.FindByID(ctx, tenantID)
+	if t == nil {
+		return "", false, err
 	}
-	if err != nil {
-		return middleware.GateTenant{}, false, err
-	}
-	return t, true, nil
+	return t.Status, true, nil
 }

@@ -61,7 +61,7 @@ type authEventRepository struct {
 // NewAuthEventRepository creates a new AuthEventRepository backed by the supplied DB.
 func NewAuthEventRepository(db *gorm.DB) AuthEventRepository {
 	return &authEventRepository{
-		BaseRepository: database.NewBaseRepository[AuthEvent](db, "auth_event_uuid", "auth_event_id"),
+		BaseRepository: database.NewBareCreateRepository[AuthEvent](db, "auth_event_uuid", "auth_event_id"),
 	}
 }
 

@@ -112,6 +112,22 @@ func TestCountCapped(t *testing.T) {
 		})
 	}
 
+	// DAT-029: the filters belong to the subquery alone, and a dry run renders the
+	// statement, which is how the load tier reads its plan.
+	t.Run("a dry run renders the capped count", func(t *testing.T) {
+		db, _ := open(t)
+		var sent []string
+		require.NoError(t, db.Callback().Query().After("gorm:query").Register("test:sql", func(tx *gorm.DB) {
+			if tx.Statement.Table != "rows" {
+				sent = append(sent, tx.Statement.SQL.String())
+			}
+		}))
+		_, _, err := CountCapped(context.Background(), db.Session(&gorm.Session{DryRun: true}).Model(&softRow{}).Where("row_id > ?", 0).Order("row_id"))
+		require.NoError(t, err)
+		require.Len(t, sent, 1)
+		assert.Regexp(t, `^SELECT count\(\*\) FROM \(SELECT 1 FROM "rows" WHERE .* LIMIT \$2\) AS capped$`, sent[0])
+	})
+
 	t.Run("skipped when the caller opted out", func(t *testing.T) {
 		db, mock := open(t)
 		total, estimate, err := CountCapped(pagination.WithoutTotal(context.Background()), db.Model(&softRow{}))

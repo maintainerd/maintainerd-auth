@@ -48,7 +48,7 @@ export function AssignClientRolesDialog({
   const { searchInput, debouncedValue: searchQuery, handleSearchChange, handleKeyDown, setSearchValue } =
     useDebouncedSearch()
 
-  const { data: rolesData, isLoading: isLoadingRoles } = useRoles(
+  const { data: rolesData, isLoading: isLoadingRoles, isPlaceholderData } = useRoles(
     {
       page: 1,
       limit: PAGE_LIMIT,
@@ -58,6 +58,9 @@ export function AssignClientRolesDialog({
     },
     { enabled: open }
   )
+  // The rows still answer the previous search: Select All would take rows the
+  // caller has just filtered out (UIX-324).
+  const isListStale = searchInput !== searchQuery || isPlaceholderData
 
   useEffect(() => {
     if (!open) {
@@ -141,6 +144,7 @@ export function AssignClientRolesDialog({
                   variant="ghost"
                   size="sm"
                   onClick={handleSelectAll}
+                  disabled={isListStale}
                   className="h-7 text-xs"
                 >
                   {selectedRoles.length === availableRolesCount

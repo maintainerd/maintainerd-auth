@@ -10,6 +10,33 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// fakeUserAccess is the user domain's side of an access change.
+type fakeUserAccess struct {
+	usersByRole map[int64][]int64
+	subs        []string
+	roleErr     error
+	revokeErr   error
+	subsErr     error
+	revoked     [][]int64
+}
+
+func (f *fakeUserAccess) UserIDsByRoleIDs(_ context.Context, roleIDs []int64) ([]int64, error) {
+	var out []int64
+	for _, id := range roleIDs {
+		out = append(out, f.usersByRole[id]...)
+	}
+	return out, f.roleErr
+}
+
+func (f *fakeUserAccess) RevokeTokens(_ context.Context, userIDs []int64) error {
+	f.revoked = append(f.revoked, userIDs)
+	return f.revokeErr
+}
+
+func (f *fakeUserAccess) IdentitySubs(context.Context, []int64) ([]string, error) {
+	return f.subs, f.subsErr
+}
+
 type recordingInvalidator struct {
 	subs []string
 }
@@ -23,27 +50,16 @@ func (r *recordingInvalidator) InvalidateAllUsers(context.Context)             {
 func (r *recordingInvalidator) InvalidateTenant(context.Context, int64)        {}
 
 func TestDBAuthorizationTokenInvalidator_InvalidateRoleChange(t *testing.T) {
-	db, mock := newMockGormDB(t)
+	db, _ := newMockGormDB(t)
 	cacheInvalidator := &recordingInvalidator{}
 	sets := &countingPolicySets{}
-	invalidator := NewDBAuthorizationTokenInvalidator(db, cacheInvalidator, sets)
-
-	mock.ExpectQuery(`SELECT DISTINCT "user_id" FROM "user_roles" WHERE role_id IN \(\$1\)`).
-		WithArgs(int64(7)).
-		WillReturnRows(sqlmock.NewRows([]string{"user_id"}).AddRow(int64(11)).AddRow(int64(12)))
-	mock.ExpectBegin()
-	mock.ExpectExec(`UPDATE "user_tokens" SET "is_revoked"=\$1 WHERE user_id IN \(\$2,\$3\)`).
-		WithArgs(true, int64(11), int64(12)).
-		WillReturnResult(sqlmock.NewResult(0, 2))
-	mock.ExpectCommit()
-	mock.ExpectQuery(`SELECT DISTINCT "sub" FROM "user_identities" WHERE user_id IN \(\$1,\$2\) AND sub <> ''`).
-		WithArgs(int64(11), int64(12)).
-		WillReturnRows(sqlmock.NewRows([]string{"sub"}).AddRow("sub-11").AddRow("sub-12"))
+	users := &fakeUserAccess{usersByRole: map[int64][]int64{7: {11, 12}}, subs: []string{"sub-11", "sub-12"}}
+	invalidator := NewDBAuthorizationTokenInvalidator(db, users, cacheInvalidator, sets)
 
 	require.NoError(t, invalidator.InvalidateRoleChange(context.Background(), 7))
+	assert.Equal(t, [][]int64{{11, 12}}, users.revoked)
 	assert.ElementsMatch(t, []string{"sub-11", "sub-12"}, cacheInvalidator.subs)
 	assert.Equal(t, 1, sets.n, "role permissions feed users' PDP policy sets (IAM-029)")
-	assert.NoError(t, mock.ExpectationsWereMet())
 
 	require.NoError(t, invalidator.InvalidateRoleChange(context.Background()))
 	assert.Equal(t, 1, sets.n, "no role, nothing to retire")
@@ -52,7 +68,7 @@ func TestDBAuthorizationTokenInvalidator_InvalidateRoleChange(t *testing.T) {
 func TestDBAuthorizationTokenInvalidator_EdgeCases(t *testing.T) {
 	t.Run("constructor uses nop invalidator when nil", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
-		got := NewDBAuthorizationTokenInvalidator(db, nil, nil)
+		got := NewDBAuthorizationTokenInvalidator(db, nil, nil, nil)
 		assert.NotNil(t, got)
 	})
 
@@ -65,25 +81,24 @@ func TestDBAuthorizationTokenInvalidator_EdgeCases(t *testing.T) {
 		require.NoError(t, invalidator.InvalidateRoleChange(context.Background(), 1))
 		require.NoError(t, invalidator.InvalidatePermissionChange(context.Background(), 1))
 		db, _ := newMockGormDB(t)
-		invalidator = &dbAuthorizationTokenInvalidator{db: db}
+		invalidator = &dbAuthorizationTokenInvalidator{db: db, users: &fakeUserAccess{}}
 		require.NoError(t, invalidator.InvalidateRoleChange(context.Background()))
 	})
 
 	t.Run("role lookup error is returned", func(t *testing.T) {
-		db, mock := newMockGormDB(t)
-		invalidator := NewDBAuthorizationTokenInvalidator(db, nil, nil)
-		mock.ExpectQuery(`SELECT DISTINCT "user_id" FROM "user_roles".*`).
-			WillReturnError(errors.New("pluck error"))
+		db, _ := newMockGormDB(t)
+		users := &fakeUserAccess{roleErr: errors.New("pluck error")}
+		invalidator := NewDBAuthorizationTokenInvalidator(db, users, nil, nil)
 
 		err := invalidator.InvalidateRoleChange(context.Background(), 7)
 
 		require.Error(t, err)
-		assert.NoError(t, mock.ExpectationsWereMet())
+		assert.Empty(t, users.revoked)
 	})
 
 	t.Run("permission lookup error is returned", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		invalidator := NewDBAuthorizationTokenInvalidator(db, nil, nil)
+		invalidator := NewDBAuthorizationTokenInvalidator(db, &fakeUserAccess{}, nil, nil)
 		mock.ExpectQuery(`SELECT DISTINCT "role_id" FROM "role_permissions".*`).
 			WillReturnError(errors.New("pluck error"))
 
@@ -95,7 +110,7 @@ func TestDBAuthorizationTokenInvalidator_EdgeCases(t *testing.T) {
 
 	t.Run("permission change with no roles is noop after lookup", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		invalidator := NewDBAuthorizationTokenInvalidator(db, nil, nil)
+		invalidator := NewDBAuthorizationTokenInvalidator(db, &fakeUserAccess{}, nil, nil)
 		mock.ExpectQuery(`SELECT DISTINCT "role_id" FROM "role_permissions".*`).
 			WillReturnRows(sqlmock.NewRows([]string{"role_id"}))
 
@@ -104,37 +119,27 @@ func TestDBAuthorizationTokenInvalidator_EdgeCases(t *testing.T) {
 	})
 
 	t.Run("invalidate users update error is returned", func(t *testing.T) {
-		db, mock := newMockGormDB(t)
-		invalidator := &dbAuthorizationTokenInvalidator{db: db, cacheInvalidator: &recordingInvalidator{}}
-		mock.ExpectBegin()
-		mock.ExpectExec(`UPDATE "user_tokens".*`).WillReturnError(errors.New("update error"))
-		mock.ExpectRollback()
+		invalidator := &dbAuthorizationTokenInvalidator{users: &fakeUserAccess{revokeErr: errors.New("update error")}, cacheInvalidator: &recordingInvalidator{}}
 
 		err := invalidator.invalidateUsers(context.Background(), []int64{11})
 
 		require.Error(t, err)
-		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
 	t.Run("invalidate users with empty users is noop", func(t *testing.T) {
-		db, _ := newMockGormDB(t)
-		invalidator := &dbAuthorizationTokenInvalidator{db: db, cacheInvalidator: &recordingInvalidator{}}
+		users := &fakeUserAccess{}
+		invalidator := &dbAuthorizationTokenInvalidator{users: users, cacheInvalidator: &recordingInvalidator{}}
 
 		require.NoError(t, invalidator.invalidateUsers(context.Background(), nil))
+		assert.Empty(t, users.revoked)
 	})
 
 	t.Run("invalidate users sub lookup error is returned", func(t *testing.T) {
-		db, mock := newMockGormDB(t)
-		invalidator := &dbAuthorizationTokenInvalidator{db: db, cacheInvalidator: &recordingInvalidator{}}
-		mock.ExpectBegin()
-		mock.ExpectExec(`UPDATE "user_tokens".*`).WillReturnResult(sqlmock.NewResult(0, 1))
-		mock.ExpectCommit()
-		mock.ExpectQuery(`SELECT DISTINCT "sub" FROM "user_identities".*`).WillReturnError(errors.New("sub error"))
+		invalidator := &dbAuthorizationTokenInvalidator{users: &fakeUserAccess{subsErr: errors.New("sub error")}, cacheInvalidator: &recordingInvalidator{}}
 
 		err := invalidator.invalidateUsers(context.Background(), []int64{11})
 
 		require.Error(t, err)
-		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
 
@@ -162,55 +167,45 @@ func TestDBAuthorizationTokenInvalidator_InvalidateUsers(t *testing.T) {
 	})
 
 	t.Run("no users touches nothing", func(t *testing.T) {
-		db, mock := newMockGormDB(t)
+		users := &fakeUserAccess{}
 		cacheInvalidator := &recordingInvalidator{}
-		require.NoError(t, NewDBAuthorizationTokenInvalidator(db, cacheInvalidator, nil).InvalidateUsers(context.Background()))
+		require.NoError(t, NewDBAuthorizationTokenInvalidator(nil, users, cacheInvalidator, nil).InvalidateUsers(context.Background()))
 		assert.Empty(t, cacheInvalidator.subs)
-		assert.NoError(t, mock.ExpectationsWereMet())
+		assert.Empty(t, users.revoked)
 	})
 
 	t.Run("revokes the users' tokens and clears their cached context", func(t *testing.T) {
-		db, mock := newMockGormDB(t)
+		users := &fakeUserAccess{subs: []string{"sub-11", "sub-12"}}
 		cacheInvalidator := &recordingInvalidator{}
-		mock.ExpectBegin()
-		mock.ExpectExec(`UPDATE "user_tokens" SET "is_revoked"=\$1 WHERE user_id IN \(\$2,\$3\)`).
-			WithArgs(true, int64(11), int64(12)).
-			WillReturnResult(sqlmock.NewResult(0, 2))
-		mock.ExpectCommit()
-		mock.ExpectQuery(`SELECT DISTINCT "sub" FROM "user_identities" WHERE user_id IN \(\$1,\$2\) AND sub <> ''`).
-			WithArgs(int64(11), int64(12)).
-			WillReturnRows(sqlmock.NewRows([]string{"sub"}).AddRow("sub-11").AddRow("sub-12"))
 
-		require.NoError(t, NewDBAuthorizationTokenInvalidator(db, cacheInvalidator, nil).InvalidateUsers(context.Background(), 11, 12))
+		require.NoError(t, NewDBAuthorizationTokenInvalidator(nil, users, cacheInvalidator, nil).InvalidateUsers(context.Background(), 11, 12))
+		assert.Equal(t, [][]int64{{11, 12}}, users.revoked)
 		assert.ElementsMatch(t, []string{"sub-11", "sub-12"}, cacheInvalidator.subs)
-		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
 	t.Run("revocation error is returned and no cache is cleared", func(t *testing.T) {
-		db, mock := newMockGormDB(t)
+		users := &fakeUserAccess{revokeErr: errors.New("update error"), subs: []string{"sub-11"}}
 		cacheInvalidator := &recordingInvalidator{}
-		mock.ExpectBegin()
-		mock.ExpectExec(`UPDATE "user_tokens".*`).WillReturnError(errors.New("update error"))
-		mock.ExpectRollback()
 
-		err := NewDBAuthorizationTokenInvalidator(db, cacheInvalidator, nil).InvalidateUsers(context.Background(), 11)
+		err := NewDBAuthorizationTokenInvalidator(nil, users, cacheInvalidator, nil).InvalidateUsers(context.Background(), 11)
 		require.EqualError(t, err, "update error")
 		assert.Empty(t, cacheInvalidator.subs)
-		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
 
 func TestDBAuthorizationTokenInvalidator_InvalidatePolicySets(t *testing.T) {
 	t.Run("forwards to the PDP's policy-set invalidator", func(t *testing.T) {
 		sets := &countingPolicySets{}
-		NewDBAuthorizationTokenInvalidator(nil, nil, sets).InvalidatePolicySets(context.Background())
+		NewDBAuthorizationTokenInvalidator(nil, nil, nil, sets).InvalidatePolicySets(context.Background())
 		assert.Equal(t, 1, sets.n)
 	})
 
 	t.Run("nil receiver and unwired invalidator are noops", func(t *testing.T) {
 		var nilInv *dbAuthorizationTokenInvalidator
 		assert.NotPanics(t, func() { nilInv.InvalidatePolicySets(context.Background()) })
-		assert.NotPanics(t, func() { NewDBAuthorizationTokenInvalidator(nil, nil, nil).InvalidatePolicySets(context.Background()) })
+		assert.NotPanics(t, func() {
+			NewDBAuthorizationTokenInvalidator(nil, nil, nil, nil).InvalidatePolicySets(context.Background())
+		})
 	})
 }
 
@@ -225,7 +220,7 @@ func TestDBAuthorizationTokenInvalidator_InvalidateAPIChange_Errors(t *testing.T
 		mock.ExpectQuery(`SELECT DISTINCT "role_permissions"."role_id" FROM "role_permissions".*`).
 			WillReturnError(errors.New("pluck error"))
 
-		err := NewDBAuthorizationTokenInvalidator(db, cacheInvalidator, nil).InvalidateAPIChange(context.Background(), 4)
+		err := NewDBAuthorizationTokenInvalidator(db, &fakeUserAccess{}, cacheInvalidator, nil).InvalidateAPIChange(context.Background(), 4)
 		require.EqualError(t, err, "pluck error")
 		assert.Empty(t, cacheInvalidator.subs)
 		assert.NoError(t, mock.ExpectationsWereMet())

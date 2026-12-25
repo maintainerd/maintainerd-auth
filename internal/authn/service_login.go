@@ -227,6 +227,9 @@ func (s *loginService) EnforcePhoneVerification(ctx context.Context, user *User,
 // Used by external applications on port 8081.
 func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, password string, clientID, tenantID *string) (result *LoginResponseDTO, err error) {
 	ctx, span := tracer.Start(ctx, "login.public")
+	// Sign-in loads the lockout, threat, password, registration and session
+	// policies from one settings row and never writes it: read it once.
+	ctx = secpolicy.WithSettingsReadMemo(ctx)
 	defer func() {
 		if err != nil {
 			span.RecordError(err)
@@ -351,8 +354,13 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 		}
 	}
 
-	passwordValid := verifyLoginPassword(user, password, userLookupErr == nil,
+	passwordValid, hashErr := verifyLoginPassword(ctx, user, password, userLookupErr == nil,
 		secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, tenantIDForRL).HashAlgorithm)
+	if hashErr != nil {
+		// Shed, not checked: the password was never compared, so it is neither
+		// a failure for the lockout nor a success.
+		return nil, apperror.NewServiceUnavailable("sign-in is busy, retry shortly")
+	}
 
 	// Check if authentication succeeded
 	if !passwordValid || user == nil || user.Password == nil {
@@ -492,7 +500,7 @@ func (s *loginService) checkPasswordExpiry(ctx context.Context, user *User, tena
 	if clock.Now(s.clock).After(deadline) {
 		user.ForcePasswordChange = true
 		if err := s.userRepo.UpdateByID(ctx, user.UserID, map[string]any{"force_password_change": true}); err != nil {
-			slog.Warn("failed to set force_password_change", "user_id", user.UserID, "err", err)
+			slog.WarnContext(ctx, "failed to set force_password_change", "user_id", user.UserID, "error", err)
 		}
 	}
 }
@@ -504,7 +512,7 @@ func (s *loginService) checkTemporaryPasswordExpiry(ctx context.Context, user *U
 	if clock.Now(s.clock).Before(*user.TemporaryPasswordExpiresAt) {
 		return nil
 	}
-	slog.Warn("temporary password expired", "user_id", user.UserID, "tenant_id", tenantID)
+	slog.WarnContext(ctx, "temporary password expired", "user_id", user.UserID, "tenant_id", tenantID)
 	if s.authEventService != nil {
 		s.authEventService.Log(ctx, authevent.AuthEventInput{
 			TenantID:    tenantID,
@@ -530,12 +538,19 @@ func (s *loginService) IssueMagicLinkSession(ctx context.Context, sub string, us
 // verifyLoginPassword compares against the user's hash, or, when there is no
 // usable user, against a dummy in the tenant's hash algorithm so both paths
 // cost the same (PLT-004).
-func verifyLoginPassword(user *User, password string, lookupOK bool, hashAlgorithm string) bool {
+// comparePasswordForLogin is security.ComparePasswordContext; a var so a test
+// can make the hashing slots busy.
+var comparePasswordForLogin = security.ComparePasswordContext
+
+// verifyLoginPassword compares the password, or a dummy one for an unknown
+// user at the same cost. The error is security.ErrPasswordHashingBusy: the
+// server's hashing slots stayed taken, so nothing was compared.
+func verifyLoginPassword(ctx context.Context, user *User, password string, lookupOK bool, hashAlgorithm string) (bool, error) {
 	if lookupOK && user != nil && user.Password != nil {
-		return security.ComparePassword([]byte(*user.Password), []byte(password))
+		return comparePasswordForLogin(ctx, []byte(*user.Password), []byte(password))
 	}
-	_ = security.ComparePassword(security.DummyPasswordHash(hashAlgorithm), []byte(password))
-	return false
+	_, err := comparePasswordForLogin(ctx, security.DummyPasswordHash(ctx, hashAlgorithm), []byte(password))
+	return false, err
 }
 
 func (s *loginService) recordFailedLogin(ctx context.Context, rateLimitIdentifier, clientID string, client *Client, at time.Time, lockoutPolicy *security.RateLimitConfig) {
@@ -762,10 +777,10 @@ func (s *loginService) checkCompromisedPassword(ctx context.Context, user *User,
 		return
 	}
 	if security.CheckHIBPPassword(ctx, []byte(password)) {
-		slog.Warn("compromised password detected at login, forcing password change", "user_id", user.UserID)
+		slog.WarnContext(ctx, "compromised password detected at login, forcing password change", "user_id", user.UserID)
 		user.ForcePasswordChange = true
 		if err := s.userRepo.UpdateByID(ctx, user.UserID, map[string]any{"force_password_change": true}); err != nil {
-			slog.Warn("failed to set force_password_change for compromised credential", "user_id", user.UserID, "err", err)
+			slog.WarnContext(ctx, "failed to set force_password_change for compromised credential", "user_id", user.UserID, "error", err)
 		}
 		s.authEventService.Log(ctx, authevent.AuthEventInput{
 			TenantID:    tenantID,
@@ -794,7 +809,7 @@ func (s *loginService) updateLoginTimestamps(ctx context.Context, user *User) {
 		"last_login_at": now,
 		"login_count":   gorm.Expr("login_count + 1"),
 	}); err != nil {
-		slog.Warn("failed to update login timestamps", "user_id", user.UserID, "err", err)
+		slog.WarnContext(ctx, "failed to update login timestamps", "user_id", user.UserID, "error", err)
 	}
 }
 

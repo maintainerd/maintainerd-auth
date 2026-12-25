@@ -22,4 +22,10 @@ describe('LogoutPage', () => {
     expect(screen.getByRole('heading', { name: 'Sign-out could not be completed' })).toBeInTheDocument()
     expect(screen.queryByText(/invalid_request/)).not.toBeInTheDocument()
   })
+
+  it('does not claim the session is still live when the server failed (UIX-252)', () => {
+    renderWithProviders(<LogoutPage />, { route: '/logout?error=server_error', path: '/logout' })
+    expect(screen.getByRole('heading', { name: 'Sign-out could not be completed' })).toBeInTheDocument()
+    expect(screen.getByText(/you may still be signed in here/)).toBeInTheDocument()
+  })
 })

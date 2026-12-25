@@ -197,6 +197,9 @@ func (m *mockSessionService) EnforceConcurrentLimit(ctx context.Context, userUUI
 func (m *mockSessionService) ValidateAndTouch(ctx context.Context, sessionUUID uuid.UUID, userID int64) error {
 	return nil
 }
+func (m *mockSessionService) ValidateForToken(ctx context.Context, sessionUUID uuid.UUID, userID int64) (*shared.SessionAuthContext, error) {
+	return nil, m.ValidateAndTouch(ctx, sessionUUID, userID)
+}
 
 func validOIDCConfigJSON() datatypes.JSON {
 	return datatypes.JSON(json.RawMessage(`{"issuer":"https://accounts.google.com","client_id":"test-client","scopes":["openid","email"]}`))

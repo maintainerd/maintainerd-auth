@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildProfilePayload, validateNotCleared } from './profilePayload'
+import { buildProfilePayload, validateMaxChars, validateNotCleared } from './profilePayload'
 
 const values = {
   display_name: 'Ada L',
@@ -104,5 +104,23 @@ describe('validateNotCleared', () => {
 
   it('allows any non-empty value', () => {
     expect(validateNotCleared('Display name', 'Ada L')('Ada Lovelace')).toBe(true)
+  })
+})
+
+describe('validateMaxChars (UIX-311)', () => {
+  const check = validateMaxChars('First name', 100)
+
+  it('counts characters like the server (RuneLength), not UTF-16 units', () => {
+    expect(check('\u{1F600}'.repeat(100))).toBe(true)
+    expect(check('\u{1F600}'.repeat(101))).toBe('First name must be at most 100 characters.')
+  })
+
+  it('accepts 100 BMP letters and refuses 101', () => {
+    expect(check('Ж'.repeat(100))).toBe(true)
+    expect(check('Ж'.repeat(101))).not.toBe(true)
+  })
+
+  it('counts the trimmed value, which is what is sent', () => {
+    expect(check(`  ${'a'.repeat(100)}  `)).toBe(true)
   })
 })

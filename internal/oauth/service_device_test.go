@@ -670,6 +670,7 @@ func TestOAuthDeviceService_ExchangeToken(t *testing.T) {
 		_, oerr := svc.ExchangeToken(ctx, OAuthDeviceTokenRequestDTO{DeviceCode: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "access_denied", oerr.Code)
+		assert.Equal(t, 400, oerr.StatusCode) // RFC 8628 §3.5 / RFC 6749 §5.2
 	})
 
 	t.Run("expired status", func(t *testing.T) {

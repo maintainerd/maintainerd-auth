@@ -54,13 +54,13 @@ test.describe('create service', () => {
     await expect(form.displayName).toHaveAttribute('aria-invalid', 'true')
   })
 
-  test('C-SVC-03 invalid characters in the name are stripped as typed, so no pattern error can be reached; the server is the only gate', async ({ page }) => {
+  test('C-SVC-03 invalid characters in the name stay in the field and are reported, not dropped', async ({ page }) => {
     const form = new ServiceForm(page)
     await form.openCreate()
     await form.name.fill('bad name!_ü')
-    await expect(form.name).toHaveValue('badname')
+    await expect(form.name).toHaveValue('bad name!_ü')
     await form.name.blur()
-    await expect(form.error('Service Name')).toHaveCount(0)
+    await expect(form.error('Service Name')).toHaveText('Service name must contain only lowercase letters, numbers, and hyphens')
     await form.displayName.fill('x')
     await form.displayName.blur()
     await expect(form.error('Display Name')).toHaveText('Display name must be at least 3 characters')
@@ -86,7 +86,7 @@ test.describe('create service', () => {
     await check('Service Name', 'abc', null)
     await check('Service Name', 'a'.repeat(50), null)
     await check('Service Name', 'a'.repeat(51), 'Service name must not exceed 50 characters')
-    await check('Service Name', '   ', 'Service name is required')
+    await check('Service Name', '   ', 'Service name must contain only lowercase letters, numbers, and hyphens')
     await check('Display Name', 'ab', 'Display name must be at least 3 characters')
     await check('Display Name', 'abc', null)
     await check('Display Name', 'd'.repeat(100), null)

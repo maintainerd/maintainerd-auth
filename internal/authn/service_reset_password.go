@@ -261,7 +261,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 		security.ResetFailedAttemptsWithConfig(fmt.Sprintf("%d:%s", user.TenantID, key), lockoutPolicy)
 		if s.lockoutRepo != nil {
 			if err := s.lockoutRepo.ClearLockout(ctx, user.TenantID, key); err != nil {
-				slog.Warn("failed to clear lockout after password reset", "user_id", user.UserID, "err", err)
+				slog.WarnContext(ctx, "failed to clear lockout after password reset", "user_id", user.UserID, "error", err)
 			}
 		}
 	}

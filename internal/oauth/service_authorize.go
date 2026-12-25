@@ -458,7 +458,7 @@ func rpError(oerr *apperror.OAuthError, req OAuthAuthorizeRequestDTO) *apperror.
 			return oerr
 		}
 	}
-	oerr.RedirectTo = oerr.RedirectURI(req.RedirectURI, req.State)
+	oerr.RedirectTo = oerr.RedirectURI(req.RedirectURI, req.State, jwt.TokenIssuer(""))
 	return oerr
 }
 
@@ -797,7 +797,7 @@ func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAut
 		oauthErr := apperror.NewOAuthAccessDenied("the resource owner denied the request")
 		span.SetStatus(codes.Ok, "consent denied")
 		return &OAuthConsentDecisionResult{
-			RedirectURI: oauthErr.RedirectURI(challenge.RedirectURI, state),
+			RedirectURI: oauthErr.RedirectURI(challenge.RedirectURI, state, jwt.TokenIssuer("")),
 		}, nil
 	}
 
@@ -1100,6 +1100,11 @@ func (s *oauthAuthorizeService) issueAuthorizationCode(ctx context.Context, clie
 func buildAuthCodeRedirect(redirectURI, code, state string) string {
 	params := url.Values{}
 	params.Set("code", code)
+	// RFC 9207: the client checks that the answer comes from the server it asked,
+	// which stops a mix-up between two authorization servers.
+	if issuer := jwt.TokenIssuer(""); issuer != "" {
+		params.Set("iss", issuer)
+	}
 	if state != "" {
 		params.Set("state", state)
 	}

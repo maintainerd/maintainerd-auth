@@ -4,6 +4,7 @@ import { Eye, Edit, Play, Pause, Trash2 } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import type { Policy, PolicyStatus } from "@/services/api/policies/types"
 import { useDeletePolicy, useUpdatePolicyStatus } from "@/hooks/usePolicies"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { useStatusLabel } from "@/components/badges"
 
@@ -18,6 +19,9 @@ export function PolicyActions({ policy }: PolicyActionsProps) {
   const statusLabel = useStatusLabel()
   const deletePolicyMutation = useDeletePolicy()
   const updateStatusMutation = useUpdatePolicyStatus()
+  // Only what the caller's role can do is offered; the server refuses the rest (UIX-321).
+  const mayUpdate = useCan("policy:update")
+  const mayDelete = useCan("policy:delete")
 
   const changeStatus = async (status: PolicyStatus) => {
     try {
@@ -31,7 +35,8 @@ export function PolicyActions({ policy }: PolicyActionsProps) {
   // Availability mirrors the backend rules: system policies cannot be edited,
   // change status, or be deleted.
   const isActive = policy.status === "active"
-  const canMutate = !policy.is_system
+  const canUpdate = mayUpdate && !policy.is_system
+  const canDelete = mayDelete && !policy.is_system
 
   const items: RowActionItem[] = [
     {
@@ -40,7 +45,7 @@ export function PolicyActions({ policy }: PolicyActionsProps) {
       icon: Eye,
       onSelect: () => navigate(`/policies/${policy.policy_id}`),
     },
-    ...(canMutate
+    ...(canUpdate
       ? [
           {
             key: "edit",
@@ -50,7 +55,7 @@ export function PolicyActions({ policy }: PolicyActionsProps) {
           } satisfies RowActionItem,
         ]
       : []),
-    ...(canMutate
+    ...(canUpdate
       ? isActive
         ? [
             {
@@ -80,7 +85,7 @@ export function PolicyActions({ policy }: PolicyActionsProps) {
             } satisfies RowActionItem,
           ]
       : []),
-    ...(canMutate
+    ...(canDelete
       ? [
           {
             key: "delete",

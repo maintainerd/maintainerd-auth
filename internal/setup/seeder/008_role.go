@@ -1,6 +1,7 @@
 package seeder
 
 import (
+	"errors"
 	"log/slog"
 
 	"github.com/google/uuid"
@@ -55,7 +56,7 @@ func SeedRoles(db *gorm.DB, tenantID int64) (map[string]model.Role, error) {
 			continue
 		}
 
-		if err != gorm.ErrRecordNotFound {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			slog.Error("Error checking role", "name", roleDef.role.Name, "error", err)
 			return nil, err
 		}

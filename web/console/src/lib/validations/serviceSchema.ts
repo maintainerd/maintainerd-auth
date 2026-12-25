@@ -36,6 +36,8 @@ export const serviceSchema = yup.object({
     ),
   displayName: yup
     .string()
+    // Trim first: a display name of blanks is empty (TEN-028).
+    .trim()
     .required(lazyT('validation.service.displayNameRequired'))
     .test(minChars(
       SERVICE_LIMITS.displayNameMin,

@@ -1208,6 +1208,9 @@ func (m *mockSessionService) ValidateAndTouch(ctx context.Context, sessionUUID u
 	}
 	return nil
 }
+func (m *mockSessionService) ValidateForToken(ctx context.Context, sessionUUID uuid.UUID, userID int64) (*shared.SessionAuthContext, error) {
+	return nil, m.ValidateAndTouch(ctx, sessionUUID, userID)
+}
 
 // ---------------------------------------------------------------------------
 // TestLoginPublic_WithSession – verify generateTokenResponse session paths

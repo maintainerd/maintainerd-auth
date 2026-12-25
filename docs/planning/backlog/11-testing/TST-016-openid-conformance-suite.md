@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (the first CI run of the nightly job, which gives the first back-channel logout and FAPI 2.0 results; the OP gaps FAPI-1 to FAPI-5 found by case 8) |
+| Status | 🟨 Partial (the OpenID Connect and logout plans run nightly without unexpected failures; FAPI-1 and FAPI-2 fixed 2026-12-25, their nightly result is pending; FAPI-3 to FAPI-5 need a FAPI client profile) |
 | Type | Test harness · CI gate |
 | Severity | High |
 | Tier | E2E (Conformance) |
@@ -124,3 +124,17 @@ The first fix (#144) ran the runner on the image's system Python and added `pyth
 - Bump the base tag and the `playwright==` pin together; the import check does not catch a browser/package mismatch, only a missing package.
 
 Verified: the image built locally with Docker (the sandbox proxy's CA was injected for pip, in a scratch copy of the context only); the build-time import passes; in the built image `playwright.sync_api` launches the image's Chromium (140.0.7339.16) headless under the venv's python. Not run: the plans themselves (`make conformance` needs the suite image and the release image), and the runner has no `--help` (it starts the suite), so no dry run of `conformance.py` was possible.
+
+## Fix 2026-12-25
+
+**The nightly job runs.** The conformance job of the 2026-12-24 nightly succeeded: 36 PASSED, 13 REVIEW, 11 WARNING, 3 SKIPPED and 45 FAILED over 108 modules. All 45 failures are FAPI 2.0 modules on the expected list, under FAPI-1 and FAPI-3.
+
+**FAPI-1.** `private_key_jwt` accepts PS256 and ES256 besides the RS algorithms, and discovery lists them first. The key is chosen by the type the algorithm needs, and ES256 only with a P-256 key. RS256 stays accepted: refusing it is part of a FAPI profile, not a default.
+
+**FAPI-2.** Every authorization response, a code or an error, carries `iss` (RFC 9207), and both discovery documents say so with `authorization_response_iss_parameter_supported`.
+
+Tests: `TestAuthenticatePrivateKeyJWT_ModernAlgorithms` (also a stranger's key, a key of the wrong type, a P-384 key and ES384, all refused), `TestBuildAuthCodeRedirect`, `TestAuthorize_ErrorsAfterRedirectValidationGoToTheClient`, the discovery test in `handler_authorize_par_test.go`.
+
+**Next:** read the first nightly after this lands, delete the modules that now pass from `expected-failures.json`, and give FAPI-3 to FAPI-5 their own entries.
+
+**Behaviour for applications:** an additional `iss` parameter arrives at the callback. RFC 6749 §4.1.2 requires clients to ignore parameters they do not know.

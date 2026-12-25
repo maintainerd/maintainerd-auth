@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -82,7 +83,7 @@ func (r *outboxRepository) FindByEventID(ctx context.Context, eventID uuid.UUID)
 	var row Outbox
 	err := r.Conn(ctx).Where("event_id = ?", eventID).First(&row).Error
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
 		}
 		return nil, err

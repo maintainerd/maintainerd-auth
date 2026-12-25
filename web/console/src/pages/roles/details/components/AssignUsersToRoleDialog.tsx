@@ -45,9 +45,12 @@ export function AssignUsersToRoleDialog({
   const { searchInput, debouncedValue: searchQuery, handleSearchChange, handleKeyDown, setSearchValue } =
     useDebouncedSearch()
 
-  const { data: usersData, isLoading } = useUsers(
+  const { data: usersData, isLoading, isPlaceholderData } = useUsers(
     { page: 1, limit: PAGE_LIMIT, sort_by: "username", sort_order: "asc", search: searchQuery || undefined },
   )
+  // The rows still answer the previous search: Select All would take rows the
+  // caller has just filtered out (UIX-324).
+  const isListStale = searchInput !== searchQuery || isPlaceholderData
 
   useEffect(() => {
     if (!open) {
@@ -121,7 +124,7 @@ export function AssignUsersToRoleDialog({
           <div className="flex items-center justify-between">
             <Label>{t("roles.assignUsersDialog.selectUsers")}</Label>
             {availableUsers.length > 0 && (
-              <Button type="button" variant="ghost" size="sm" onClick={handleSelectAll} className="h-7 text-xs">
+              <Button type="button" variant="ghost" size="sm" onClick={handleSelectAll} disabled={isListStale} className="h-7 text-xs">
                 {selectedUserIds.length === availableUsers.length ? t("roles.assignUsersDialog.deselectAll") : t("roles.assignUsersDialog.selectAll")}
               </Button>
             )}

@@ -164,6 +164,15 @@ Example for 3 replicas with Postgres `max_connections = 100` and `reserved = 10`
 DB_MAX_OPEN_CONNS = (100 − 10) / 3 = 30
 ```
 
+### Token endpoint budgets
+
+`/oauth/token` and `/oauth/introspect` each allow one client 600 successful
+responses a minute, and one IP 10 failed ones; past that they answer 429 with
+`Retry-After`. A backend that exchanges codes for all of its users can need more:
+raise `OAUTH_TOKEN_CLIENT_RATE_PER_MINUTE`. The limit covers every client of the
+instance; there is no per-client setting. Raise `OAUTH_TOKEN_FAIL_RATE_PER_MINUTE`
+only for many users behind one IP, because it slows secret guessing.
+
 ### Session stickiness
 
 Cookie-based sessions (`__Host-access_token`) don't require stickiness — the JWT is self-contained. If using reference tokens, all instances share the same Redis denylist.

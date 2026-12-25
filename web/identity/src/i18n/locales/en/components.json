@@ -125,6 +125,7 @@
   "api": {
     "failedTo": {
       "authorizeOAuthRequest": "Failed to authorize OAuth request",
+      "exportAccountData": "Failed to export your data",
       "fetchOAuthConnections": "Failed to fetch OAuth connections",
       "fetchClient": "Failed to fetch client",
       "fetchOAuthConsentChallenge": "Failed to fetch OAuth consent challenge",
@@ -137,6 +138,7 @@
       "denyOAuthDeviceRequest": "Failed to deny OAuth device request",
       "approveOAuthCIBARequest": "Failed to approve OAuth CIBA request",
       "denyOAuthCIBARequest": "Failed to deny OAuth CIBA request",
+      "endOAuthSession": "Failed to sign out",
       "continueOAuthAuthorize": "Failed to continue OAuth authorize",
       "fetchMFAStatus": "Failed to fetch MFA status",
       "beginTOTPEnrollment": "Failed to begin TOTP enrollment",

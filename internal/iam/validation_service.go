@@ -15,6 +15,7 @@ func (r ServiceCreateOrUpdateRequestDTO) Validate() error {
 		),
 		validation.Field(&r.DisplayName,
 			validation.Required.Error("Display name is required"),
+			shared.NotBlank("Display name is required"),
 			validation.RuneLength(3, 100).Error("Display name must be between 3 and 100 characters"),
 		),
 		validation.Field(&r.Description,

@@ -144,4 +144,23 @@ describe("PolicyActions", () => {
     expect(screen.queryByText("Deactivate Policy")).not.toBeInTheDocument()
     expect(screen.queryByText("Delete Policy")).not.toBeInTheDocument()
   })
+
+  it("offers View Details only to a policy:read admin (UIX-321)", async () => {
+    renderWithProviders(<PolicyActions policy={makePolicy()} />, { session: { permissions: ["policy:read"] } })
+    await u().click(screen.getByRole("button", { name: /open menu/i }))
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["View Details"])
+  })
+
+  it("offers Edit and status with policy:update, and Delete with policy:delete, each without the other (UIX-321)", async () => {
+    const { unmount } = renderWithProviders(<PolicyActions policy={makePolicy()} />, { session: { permissions: ["policy:update"] } })
+    await u().click(screen.getByRole("button", { name: /open menu/i }))
+    expect(await screen.findByText("Edit Policy")).toBeInTheDocument()
+    expect(screen.getByText("Deactivate Policy")).toBeInTheDocument()
+    expect(screen.queryByText("Delete Policy")).not.toBeInTheDocument()
+    unmount()
+
+    renderWithProviders(<PolicyActions policy={makePolicy()} />, { session: { permissions: ["policy:delete"] } })
+    await u().click(screen.getByRole("button", { name: /open menu/i }))
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["View Details", "Delete Policy"])
+  })
 })

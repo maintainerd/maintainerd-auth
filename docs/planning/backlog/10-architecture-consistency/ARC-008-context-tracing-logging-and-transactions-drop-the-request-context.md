@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (repository and transaction context done; ctx-aware logging and platform `context.Background()` open) |
+| Status | 🟨 Partial (repository, transaction and request-scoped logging context done; platform `context.Background()` and the log calls of functions that take no context are open) |
 | Type | Architecture · Maintainability (observability, cancellation) |
 | Severity | Medium |
 | Confidence | Confirmed (the effect on trace trees follows from otelgorm needing the statement ctx; not checked in a live Jaeger) |
@@ -85,3 +85,14 @@ TARGET-ARCHITECTURE R8, R13, R14.
 
 ## Related
 PLT-014 (what is put into logs/spans), PLT-021, ARC-014, ARC-016
+
+## Fix 2026-12-25
+Every log call made where a context is in scope now passes it (`slog.*Context`), so a log line exported through the OpenTelemetry bridge carries the trace and span of its request. The error key is `error` everywhere; about 60 calls wrote `err`, which split log searches in two.
+
+`errorlint` is at zero as well: sentinel errors are compared with `errors.Is`, typed errors with `errors.As`, and the Vault re-authentication error wraps both causes.
+
+97 allow-list entries are deleted from `.golangci.yml` (626 to 529), among them all of `sloglint` and `errorlint`, so both rules now hold for new code without exceptions. Twelve of the 97 are G706 (log injection): gosec does not model the `Context` variants. The JSON handler escapes values, which was the recorded reason for each of them.
+
+**Open:** 74 log calls in functions that take no context, 60 of them in the seeder, and `context.Background()` in `platform/{jwt,security,sms,email}`.
+
+**Behaviour:** log output only. The key change matters to anyone who filters logs on `err`.

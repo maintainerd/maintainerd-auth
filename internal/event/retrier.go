@@ -80,7 +80,7 @@ func (r *BackgroundRetrier) processRetries(ctx context.Context) {
 
 	records, err := r.retryRepo.FindPendingRetries(ctx)
 	if err != nil {
-		slog.Error("retrier: find pending failed", "err", err)
+		slog.ErrorContext(ctx, "retrier: find pending failed", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find pending failed")
 		return
@@ -112,10 +112,10 @@ func (r *BackgroundRetrier) processRetries(ctx context.Context) {
 // dead-letter + endpoint quarantine). The retrier only schedules the work.
 func (r *BackgroundRetrier) retryOne(ctx context.Context, record DeliveryRetryRecord) {
 	if err := r.deliveryFn(ctx, record); err != nil {
-		slog.Warn("retrier: delivery attempt error (will be retried)",
+		slog.WarnContext(ctx, "retrier: delivery attempt error (will be retried)",
 			"delivery_history_id", record.DeliveryHistoryID,
 			"event_type", record.EventType,
-			"err", err,
+			"error", err,
 		)
 	}
 }

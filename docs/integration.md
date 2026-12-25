@@ -126,7 +126,7 @@ The caller must be a **confidential client** (public clients are refused) of the
 
 ## 7. DPoP (optional)
 
-Send a `DPoP` proof header (RFC 9449) on the token request and the token is bound to your key: it carries `cnf.jkt` and `token_type: DPoP`. If the server answers `use_dpop_nonce`, retry with the `DPoP-Nonce` it returned. CORS allows the `DPoP` header and exposes `DPoP-Nonce` and `WWW-Authenticate`, so a browser app can use it.
+Send a `DPoP` proof header (RFC 9449) on the token request and the token is bound to your key: it carries `cnf.jkt` and `token_type: DPoP`. If the server answers `use_dpop_nonce`, retry with the `DPoP-Nonce` it returned. To bind the authorization code to the key as well, send its JWK thumbprint as `dpop_jkt` on the authorize request, or send a `DPoP` proof with the pushed request (PAR); the code is then redeemed only with a proof from that key. CORS allows the `DPoP` header and exposes `DPoP-Nonce` and `WWW-Authenticate`, so a browser app can use it.
 
 An API that receives a DPoP-bound token must require `Authorization: DPoP <token>` with a valid proof whose key thumbprint equals `cnf.jkt`, and refuse the same token as `Bearer`.
 

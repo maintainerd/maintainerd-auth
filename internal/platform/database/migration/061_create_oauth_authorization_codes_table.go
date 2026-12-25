@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS oauth_authorization_codes (
     code_challenge                TEXT          NOT NULL,
     code_challenge_method         VARCHAR(10)   NOT NULL DEFAULT 'S256',
     audience                      VARCHAR(512),
+    -- RFC 9449 §10: the only DPoP key the code may be redeemed with.
+    dpop_jkt                      VARCHAR(43),
     -- The user_sessions row this code was authorized from, carried so the minted
     -- tokens can be stamped with a sid claim. Without it an OAuth token is not
     -- attributable to a session, and logout cannot revoke just that session — it

@@ -33,13 +33,13 @@ var (
 	dpopRequestURL       func(*http.Request) string
 )
 
-// ConfigureDPoPBinding installs the resource-side DPoP enforcement used by
-// JWTAuthMiddleware. Call once at startup, before serving.
-//
-// Until this is called, a sender-constrained token cannot be used at all: the
-// enforcement below fails closed rather than degrading to bearer semantics, since
-// silently accepting a bound token without its proof is exactly the theft scenario
-// DPoP exists to prevent.
+// DPoPProof is the request's DPoP header. Repeated headers are combined with a
+// comma (RFC 9110 §5.3), which no validator accepts as a JWT: RFC 9449 §4.3
+// allows one proof, and reading only the first would ignore the rest.
+func DPoPProof(r *http.Request) string {
+	return strings.Join(r.Header.Values("DPoP"), ",")
+}
+
 // DPoPPublicURL is the URL a DPoP proof's htu must name for path on request r.
 // It is the public API URL, except when the request arrived through one of
 // this deployment's frontend hosts (a tenant identity or console subdomain that
@@ -70,6 +70,13 @@ func forwardedPrefix(r *http.Request) string {
 	return p
 }
 
+// ConfigureDPoPBinding installs the resource-side DPoP enforcement used by
+// JWTAuthMiddleware. Call once at startup, before serving.
+//
+// Until this is called, a sender-constrained token cannot be used at all: the
+// enforcement below fails closed rather than degrading to bearer semantics, since
+// silently accepting a bound token without its proof is exactly the theft scenario
+// DPoP exists to prevent.
 func ConfigureDPoPBinding(validator DPoPBindingValidator, requestURL func(*http.Request) string) {
 	dpopBindingValidator = validator
 	dpopRequestURL = requestURL
@@ -119,7 +126,7 @@ func enforceDPoPBinding(r *http.Request, scheme, token string, rawClaims map[str
 		return r, errDPoPRequired
 	}
 
-	proof := r.Header.Get("DPoP")
+	proof := DPoPProof(r)
 	if strings.TrimSpace(proof) == "" {
 		return r, errDPoPRequired
 	}

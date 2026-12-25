@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS oauth_consent_challenges (
     code_challenge               TEXT          NOT NULL,
     code_challenge_method        VARCHAR(10)   NOT NULL DEFAULT 'S256',
     audience                     VARCHAR(512),
+    -- dpop_jkt of the request, copied to the code (RFC 9449 §10).
+    dpop_jkt                     VARCHAR(43),
     response_type                VARCHAR(10)   NOT NULL DEFAULT 'code',
     expires_at                   TIMESTAMPTZ   NOT NULL,
     created_at                   TIMESTAMPTZ   NOT NULL DEFAULT NOW(),

@@ -45,6 +45,7 @@ func (r *OAuthPARRequestDTO) Validate() error {
 		validation.Field(&r.Scope,
 			validation.RuneLength(0, 1024).Error("scope must not exceed 1024 characters"),
 		),
+		validation.Field(&r.DPoPJKT, validation.Match(jwkThumbprintPattern).Error("dpop_jkt must be a base64url SHA-256 JWK thumbprint")),
 		validation.Field(&r.Nonce,
 			validation.RuneLength(0, 512).Error("nonce must not exceed 512 characters"),
 		),

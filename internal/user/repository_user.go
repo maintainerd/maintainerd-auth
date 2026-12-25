@@ -383,7 +383,7 @@ func (r *userRepository) scopeUsers(ctx context.Context, query *gorm.DB, filter 
 	// identities (the system maintainerd identity plus each linked provider), so
 	// a plain JOIN would list them once per identity.
 	//
-	// A deleted user has no identity left (deleteUser hard-deletes them), so the
+	// A deleted user has no identity left (DeleteByUUID hard-deletes them), so the
 	// deleted listing is scoped by the tenant kept on the users row itself.
 	scopeByIdentity := filter.TenantID != nil && !filter.Deleted
 	if filter.TenantID != nil {

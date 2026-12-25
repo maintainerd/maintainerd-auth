@@ -21,6 +21,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/require"
@@ -1298,15 +1299,22 @@ func namedRefs(names []string) []shared.PermissionRef {
 }
 
 // captureAuditLogger records the serialized change payloads so a test can assert
-// what does — and does not — reach the management audit log.
+// what does — and does not — reach the management audit log. With db set, it
+// also notes whether each row was written inside the transaction ctx carries.
 type captureAuditLogger struct {
 	changes []string
 	entries []auditlog.LogEntry
+	db      *gorm.DB
+	inTx    []bool
 }
 
-func (c *captureAuditLogger) Log(_ context.Context, e auditlog.LogEntry) error {
+func (c *captureAuditLogger) Log(ctx context.Context, e auditlog.LogEntry) error {
 	c.changes = append(c.changes, e.Changes)
 	c.entries = append(c.entries, e)
+	if c.db != nil {
+		_, tx := database.Conn(ctx, c.db).Statement.ConnPool.(gorm.TxCommitter)
+		c.inTx = append(c.inTx, tx)
+	}
 	return nil
 }
 

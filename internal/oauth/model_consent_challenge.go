@@ -28,7 +28,9 @@ type OAuthConsentChallenge struct {
 	// Audience is the registered API identifier the authorize request named
 	// (RFC 8707), already validated against client_apis. It rides the consent
 	// round-trip onto the issued code so the exchange mints `aud` for that API.
-	Audience  *string   `gorm:"column:audience"`
+	Audience *string `gorm:"column:audience"`
+	// DPoPJKT is the request's dpop_jkt, copied to the code (RFC 9449 §10).
+	DPoPJKT   *string   `gorm:"column:dpop_jkt"`
 	ExpiresAt time.Time `gorm:"column:expires_at;not null"`
 	CreatedAt time.Time `gorm:"column:created_at;autoCreateTime;not null"`
 

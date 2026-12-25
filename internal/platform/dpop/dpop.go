@@ -151,7 +151,7 @@ func ValidateProof(
 	}
 
 	htm, _ := mc["htm"].(string)
-	if !strings.EqualFold(htm, method) {
+	if htm != method { // methods are case-sensitive (RFC 9110 §9.1)
 		return nil, fmt.Errorf("DPoP proof htm %q does not match request method %q", htm, method)
 	}
 
@@ -263,6 +263,11 @@ func extractPublicKeyAndThumbprint(jwkRaw any) (crypto.PublicKey, string, error)
 		return nil, "", fmt.Errorf("cannot unmarshal JWK: %w", err)
 	}
 
+	// RFC 9449 §4.3: a proof that ships its private key proves nothing.
+	if _, private := jwkMap["d"]; private {
+		return nil, "", errors.New("JWK must not contain a private key")
+	}
+
 	kty, _ := jwkMap["kty"].(string)
 	switch kty {
 	case "EC":
@@ -356,7 +361,7 @@ func parseRSAJWK(jwkMap map[string]any, _ []byte) (*rsa.PublicKey, string, error
 
 // htuMatches compares a proof's htu claim against the actual request URL per
 // RFC 9449 §4.3: query and fragment are excluded, scheme and host are
-// case-insensitive, and the PATH is case-sensitive.
+// case-insensitive, a default port is ignored, and the PATH is case-sensitive.
 //
 // The previous implementation folded case across the whole URL, so a proof issued
 // for /oauth/Token satisfied a request to /oauth/token — paths are case-sensitive,
@@ -373,10 +378,20 @@ func htuMatches(htu, requestURL string) bool {
 	if !strings.EqualFold(proofURL.Scheme, actual.Scheme) {
 		return false
 	}
-	if !strings.EqualFold(proofURL.Host, actual.Host) {
+	if !strings.EqualFold(hostWithoutDefaultPort(proofURL), hostWithoutDefaultPort(actual)) {
 		return false
 	}
 	return normalizeHTUPath(proofURL.EscapedPath()) == normalizeHTUPath(actual.EscapedPath())
+}
+
+// hostWithoutDefaultPort drops the scheme's own port, which names the same
+// resource (RFC 3986 §6.2.3).
+func hostWithoutDefaultPort(u *url.URL) string {
+	port := map[string]string{"https": ":443", "http": ":80"}[strings.ToLower(u.Scheme)]
+	if port == "" {
+		return u.Host
+	}
+	return strings.TrimSuffix(u.Host, port)
 }
 
 // normalizeHTUPath treats an empty path and "/" as the same resource, which is the

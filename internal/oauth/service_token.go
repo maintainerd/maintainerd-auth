@@ -329,6 +329,12 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 		return nil, apperror.NewOAuthInvalidGrant("code_verifier provided but the authorization request carried no code_challenge")
 	}
 
+	// RFC 9449 §10: a code bound to a DPoP key is redeemed only with that key.
+	if authCode.DPoPJKT != nil && *authCode.DPoPJKT != req.DPoPThumbprint {
+		span.SetStatus(codes.Error, "dpop_jkt mismatch")
+		return nil, apperror.NewOAuthInvalidGrant("the DPoP proof key does not match the dpop_jkt of the authorization request")
+	}
+
 	// Mark the code as used — one-time use is enforced at the application level.
 	// A conflict here is a concurrent redemption of the same code: that is the
 	// caller's invalid_grant (RFC 6749 §5.2), not a server fault.

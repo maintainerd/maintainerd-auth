@@ -45,11 +45,13 @@ const (
 
 // Env is one booted stack. Close it from TestMain after m.Run.
 type Env struct {
-	DB       *gorm.DB
-	Redis    *redis.Client
-	App      *app.App
-	Public   *httptest.Server
-	Internal *httptest.Server
+	DB *gorm.DB
+	// Statements records what GORM sends to DB.
+	Statements *StatementLog
+	Redis      *redis.Client
+	App        *app.App
+	Public     *httptest.Server
+	Internal   *httptest.Server
 
 	closers []func()
 }
@@ -146,6 +148,8 @@ func Boot(ctx context.Context) (env *Env, err error) {
 	if env.DB, err = config.InitDB(ctx); err != nil {
 		return nil, err
 	}
+	env.Statements = &StatementLog{Interface: env.DB.Logger}
+	env.DB.Logger = env.Statements
 	if env.Redis, err = config.NewRedisClient(ctx); err != nil {
 		return nil, err
 	}

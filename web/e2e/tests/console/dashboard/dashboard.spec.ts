@@ -53,6 +53,7 @@ test.describe('dashboard', () => {
   })
 
   test('C-DSH-04 Recent Activity lists the latest five events as the API returned them; View all opens /monitoring?tab=logs', async ({ page }) => {
+    await leaveLandingPage(page)
     const events = page.waitForResponse((r) => RECENT.test(new URL(r.url()).pathname + new URL(r.url()).search))
     await page.goto('/dashboard')
     const body = (await (await events).json()) as { data: { rows: { event_type: string }[] } }

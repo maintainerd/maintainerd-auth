@@ -41,17 +41,18 @@ func TestUserService_ForcePasswordChange(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
 		userUUID := uuid.New()
-		ur.findByUUIDFn = func(any, ...string) (*User, error) {
-			return &User{
-				UserUUID: userUUID,
-				UserID:   100,
-				UserIdentities: []UserIdentity{
-					{TenantID: 1},
-				},
-			}, nil
+		// Like the real repository: no identities unless they are asked for.
+		ur.findByUUIDFn = func(_ any, preloads ...string) (*User, error) {
+			u := &User{UserUUID: userUUID, UserID: 100}
+			if len(preloads) > 0 {
+				u.UserIdentities = []UserIdentity{{TenantID: 1}}
+			}
+			return u, nil
 		}
 		ur.setForcePasswordChangeFn = func(uuid.UUID, bool) error { return nil }
-		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
+		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
 		err := svc.ForcePasswordChange(context.Background(), userUUID, 1, true, userUUID)
 		require.NoError(t, err)
 	})

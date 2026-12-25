@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (the OpenID Connect and logout plans run nightly without unexpected failures; FAPI-1 and FAPI-2 fixed 2026-12-25, their nightly result is pending; FAPI-3 to FAPI-5 need a FAPI client profile) |
+| Status | 🟨 Partial (the OpenID Connect and logout plans run nightly without unexpected failures; FAPI-1 and FAPI-2 fixed and confirmed by the nightly of 2026-12-25; RS256 refusal and FAPI-3 to FAPI-5 need a FAPI client profile) |
 | Type | Test harness · CI gate |
 | Severity | High |
 | Tier | E2E (Conformance) |
@@ -138,3 +138,24 @@ Tests: `TestAuthenticatePrivateKeyJWT_ModernAlgorithms` (also a stranger's key, 
 **Next:** read the first nightly after this lands, delete the modules that now pass from `expected-failures.json`, and give FAPI-3 to FAPI-5 their own entries.
 
 **Behaviour for applications:** an additional `iss` parameter arrives at the callback. RFC 6749 §4.1.2 requires clients to ignore parameters they do not know.
+
+## Fix 2026-12-25 (third pass)
+
+**The nightly after FAPI-1 and FAPI-2** (run 51771583168): 65 PASSED, 17 REVIEW, 11 WARNING, 4 SKIPPED and 11 FAILED, against 45 FAILED the night before. The job still ended red, on one warning that no list covered (`…-refresh-token`). The eleven failures are no longer masked by client authentication, so each has its own cause:
+
+| Module (`fapi2-security-profile-final-…`) | Cause | Now |
+|---|---|---|
+| `ensure-mismatched-dpop-jkt-fails`, `ensure-token-endpoint-fails-with-mismatched-dpop-proof-jkt`, `…-with-mismatched-dpop-jkt` | `dpop_jkt` was ignored, and so was a DPoP proof sent to PAR. RFC 9449 §10 and §10.1 require both of a server that supports DPoP and PAR | Fixed: the code is bound to the key and redeemed only with a proof signed by it |
+| `ensure-holder-of-key-required` | A `dpop_required` client that sends no proof got `use_dpop_nonce` | Fixed: `invalid_dpop_proof`, still with a `DPoP-Nonce` for the retry |
+| `dpop-negative-tests` | Two bad requests were accepted: a proof whose `jwk` header contains the private key, and a request with two `DPoP` headers, of which only the first was read (RFC 9449 §4.3) | Both refused. An `htm` in the wrong case is refused too, and an `htu` that spells out the default port is accepted (a suite warning) |
+| `happy-flow` | The suite's second client pushes a `redirect_uri` with a query that the harness had not registered (inferred: PAR refused only that client) | Harness registers it |
+| `user-rejects-authentication` | The module needs a refusal, and the seeded clients ask for no consent | Listed as a harness limit |
+| `ensure-signed-client-assertion-with-RS256-fails`, `ensure-unsigned-authorization-request-without-using-par-fails`, `ensure-token-endpoint-fails-with-expired-auth-code`, `ensure-invalid-client-assertions-fail` | FAPI-1 (RS256), FAPI-3, FAPI-4, FAPI-5: stricter than the defaults for ordinary clients | Listed, each with its own reason |
+
+`expected-failures.json` now holds those five modules instead of 53. The refresh-token warning is on `warnings-allowlist.json`: no refresh token is issued without `offline_access`.
+
+`dpop_jkt` is carried by every path that ends in a code: the direct authorize, the consent challenge, the login round trip, the broker session and PAR. Tests: `TestAuthorizationCode_BoundToDPoPKey` (integration), `TestValidateProof_RefusesPrivateKeyAndMethodCase`, `TestEnforceDPoPNonce_RequiredNoNonce_Issues400`.
+
+The nightly workflow takes `conformance_only` when it is started by hand, so a branch can run just this job.
+
+**Left:** the FAPI client profile (RS256 refusal, PAR only, 60-second codes, issuer-only `aud`), which is optional; a human review of the REVIEW screenshots for certification.

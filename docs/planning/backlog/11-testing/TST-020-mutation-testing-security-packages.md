@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (case 1: 12 of 13 security packages have a baseline row and are gated; authn needs one from the next complete nightly; case 6: CODEOWNERS for the waiver file is owner work, there is no `.github/CODEOWNERS`) |
+| Status | 🟨 Partial (case 1 done: all 13 security packages have a baseline row and are gated; case 6: CODEOWNERS for the waiver file is owner work, there is no `.github/CODEOWNERS`) |
 | Type | CI gate · Test quality |
 | Severity | Medium |
 | Tier | Mutation |
@@ -89,3 +89,5 @@ Two causes, both in `scripts/mutate`:
 
 ## Fix 2026-12-25
 The nightly run 51565224701 finished jwt (88.5 %), mfa (86.0 %), federation (86.0 %) and webhook (90.0 %) for the first time, so each has a row in `docs/testing/mutation-baseline.md` and the gate now fails when one drops. Eight of that run's sixteen oauth shards were cancelled at their time limit; `ci(mutation): run only the tests that execute a mutant's line` landed on `main` after it. authn has no row until a nightly finishes with its gate job reached.
+
+Nightly 51771583168 (2026-12-25) finished every shard and its gate: authn measures 78.5 % (963 killed, 264 lived), and has its row.

@@ -24,7 +24,9 @@ type OAuthAuthorizeRequest struct {
 	// Audience is the registered API identifier the authorize request named
 	// (RFC 8707), already validated against client_apis. The broker leg round-
 	// trips through an external IdP, so it must survive here to reach the code.
-	Audience   *string `gorm:"column:audience"`
+	Audience *string `gorm:"column:audience"`
+	// DPoPJKT is the request's dpop_jkt, copied to the code (RFC 9449 §10).
+	DPoPJKT    *string `gorm:"column:dpop_jkt"`
 	ScreenHint *string `gorm:"column:screen_hint"`
 	// Prompt is the request's OIDC prompt: login/select_account make
 	// ContinueAuthorize require a login newer than the request (OAU-014).

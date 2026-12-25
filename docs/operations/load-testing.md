@@ -198,7 +198,21 @@ One run each on a GitHub-hosted runner, before (run 50607813171, 2026-12-20) and
 
 The refresh scenario changed between the runs (a paced rate and a burst instead of a closed loop), so its two figures are not one measurement repeated.
 
-The regression check flagged `/authorize`, code exchange, userinfo, `client_credentials` and the deep page. For the first three the medians did not move (5.1 to 5.5 ms, 8.5 to 7.3 ms, 1.8 to 1.7 ms); only the slowest tenth did. That points at the runner or at background work after the purge rather than at the requests, but one run cannot tell. A second run on the same code decides it.
+The regression check flagged `/authorize`, code exchange, userinfo, `client_credentials` and the deep page. For the first three the medians did not move (5.1 to 5.5 ms, 8.5 to 7.3 ms, 1.8 to 1.7 ms); only the slowest tenth did. That points at the runner or at background work after the purge rather than at the requests, but one run cannot tell.
+
+A second run on the same code (run 51772758060, same day) settles it: the tail was the runner. Every step passes and the regression check is clean.
+
+| p95 (ms) | First run | Second run |
+|---|---|---|
+| Password login / failed login | 224 / 142 | 103 / 64 |
+| Refresh-token rotation, paced / 50 chains at once | 41 / 763 | 10.2 / 574 |
+| Introspect | 33 | 5.0 |
+| `Authorize` (gRPC, 80 rps) | 2.5 | 1.8 |
+| OAuth `/authorize` / code exchange / userinfo | 155 / 173 / 25 | 12.1 / 14.7 / 3.8 |
+| `client_credentials` | 115 | 70 |
+| User list / auth-events list, first page | 38 / 22 | 19.6 / 8.3 |
+| Admin search, rare / common term | 142 / 579 | 115 / 451 |
+| Deep keyset page | 41 | 27.8 |
 
 Sizes at 1M users (heap / indexes): `oauth_refresh_tokens` 5.65 GiB / 5.48 GiB (the token-hash unique index alone is 2.32 GiB), `auth_events` 0.65 / 1.76 GiB, `user_sessions` 0.72 / 0.75 GiB, `users` 253 / 426 MiB, `user_identities` 165 / 234 MiB, `profiles` 131 / 187 MiB. They are measured after the purge, which does not shrink files, so they include its dead space until `VACUUM FULL` or reuse. The step list, k6 summaries and the full report are in each run's `scale-report` artifact.
 

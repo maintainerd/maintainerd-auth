@@ -22,17 +22,22 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/dpop"
 	"github.com/maintainerd/maintainerd-auth/tests/integration/harness"
 )
 
 // dpopProof signs a fresh RFC 9449 proof (new jti each call) with key; a
-// non-empty nonce is carried as the server nonce claim.
-func dpopProof(t *testing.T, key *ecdsa.PrivateKey, method, htu, nonce string) string {
+// non-empty nonce is carried as the server nonce claim, and accessToken, when
+// given, is hashed into ath as a resource request needs.
+func dpopProof(t *testing.T, key *ecdsa.PrivateKey, method, htu, nonce string, accessToken ...string) string {
 	t.Helper()
 	b64 := base64.RawURLEncoding.EncodeToString
 	claims := jwtlib.MapClaims{"jti": uuid.NewString(), "htm": method, "htu": htu, "iat": time.Now().Unix()}
 	if nonce != "" {
 		claims["nonce"] = nonce
+	}
+	if len(accessToken) > 0 {
+		claims["ath"] = dpop.AccessTokenHash(accessToken[0])
 	}
 	tok := jwtlib.NewWithClaims(jwtlib.SigningMethodES256, claims)
 	tok.Header["typ"] = "dpop+jwt"

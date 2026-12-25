@@ -31,6 +31,8 @@ type OAuthAuthorizationCode struct {
 	// so without this binding the exchange fell back to aud = the client's own
 	// identifier and every audience-checking resource server rejected the token.
 	Audience *string `gorm:"column:audience"`
+	// DPoPJKT is the only DPoP key the code may be redeemed with (RFC 9449 §10).
+	DPoPJKT *string `gorm:"column:dpop_jkt"`
 	// UserSessionUUID is the browser session this code was authorized from. It
 	// rides through token exchange to become the `sid` claim, which is what lets
 	// logout revoke exactly one session instead of all of them.

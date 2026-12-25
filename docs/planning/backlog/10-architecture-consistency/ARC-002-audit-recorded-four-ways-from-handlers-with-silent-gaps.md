@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (done: rows 1–9, 11–17; the audit row can be written inside the business transaction (`database.RunInTx`), and webhook subscriptions, every iam mutation, every transactional client mutation and every tenant mutation do. Open: row 10, i.e. each audited service moving its write and its `Record` call into one `RunInTx` as its domain migrates to ADR-0005 (unit C); idp's provider mutations and the registration-flow delete and role assignment now do; left are the tenant-member and invite rows, the registration-flow rows that re-read after commit, user, and the single-write services; and secpolicy's separate `security_settings_audit` store) |
+| Status | 🟨 Partial (done: rows 1–9, 11–17; the audit row can be written inside the business transaction (`database.RunInTx`), and webhook subscriptions, every iam mutation, every transactional client mutation and every tenant mutation do. Open: row 10, i.e. each audited service moving its write and its `Record` call into one `RunInTx` as its domain migrates to ADR-0005 (unit C); idp's provider mutations and the registration-flow delete and role assignment now do; so do the admin's changes to a user; left are the tenant-member and invite rows, the registration-flow rows that re-read after commit, the user domain's profile, settings, account and session rows, and the single-write services; and secpolicy's separate `security_settings_audit` store) |
 | Type | Security-relevant design · Consistency |
 | Severity | High |
 | Confidence | Confirmed |
@@ -360,3 +360,13 @@ Row 10, idp (ADR-0005 unit C, part 9, branch `arc-c-forwarding-adapters`):
 - Tests: the idp `captureAuditLogger` notes whether each row was written inside the transaction ctx carries; `TestIdentityProviderService_Create/success`, `TestIdentityProviderService_DeleteByUUID/success_→_deleted_clears_child_rows`, `TestIdentityProviderService_RecordsAudit` (update, set status) and the registration-flow `Delete` and `AssignRoles` success tests assert it.
 
 Left (row 10): the tenant-member and invite rows from part 5, the four registration-flow rows above, user, and the single-write services; secpolicy's separate `security_settings_audit` store.
+
+## Fix 2026-12-25
+
+Row 10, user (branch `batch-5`): the ten admin changes to a user (`user.create`, `update`, `set_status`, `verify_email`, `verify_phone`, `set_password`, `force_password_change`, `delete`, `assign_roles`, `remove_role`) write their audit row inside their `RunInTx`, as the last step before commit. The wrappers in `service_user_audit.go` that recorded after the commit are folded into the methods. Verify email, verify phone and force password change opened no transaction before; they do now. Nothing that can fail the call follows any of the commits.
+
+Found on the way and fixed: **`PUT /users/{id}/force-password-change` answered 404 for every user**, so the console's "Force Password Change" never worked. The tenant check reads the user's identities and the lookup did not load them; the unit test's mock always supplied them.
+
+Tests: `TestUserService_AuditRowIsInTheChangesTransaction` (all ten), `TestUserAdminChanges_LandWithOneAuditRow` (integration: nine actions over REST, each takes effect and leaves one row), and the force-password-change unit test now returns identities only when they are asked for.
+
+Left (row 10): the tenant-member and invite rows from part 5, the four registration-flow rows from part 9, the user domain's profile, settings, account, session and identity-link rows, and the single-write services; secpolicy's separate `security_settings_audit` store.

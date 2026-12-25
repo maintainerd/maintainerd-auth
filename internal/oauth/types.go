@@ -34,6 +34,9 @@ type OAuthAuthorizeRequestDTO struct {
 	Audience string `json:"audience"`
 	Resource string `json:"resource"`
 
+	// DPoPJKT is the thumbprint of the DPoP key the code is bound to (RFC 9449 §10).
+	DPoPJKT string `json:"dpop_jkt"`
+
 	// RequestURI is the RFC 9126 PAR handle. When present every other
 	// authorization parameter is taken from the pushed request instead of the
 	// query string.
@@ -384,6 +387,7 @@ type OAuthPARRequestDTO struct {
 	UILocales           string `json:"ui_locales"`
 	IdpHint             string `json:"idp_hint"`
 	ScreenHint          string `json:"screen_hint"`
+	DPoPJKT             string `json:"dpop_jkt"`
 	// Client credentials (from body when token_endpoint_auth_method=client_secret_post)
 	ClientSecret string `json:"client_secret"`
 }

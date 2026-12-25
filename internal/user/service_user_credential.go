@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"fmt"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"strings"
 	"time"
 
@@ -21,12 +22,12 @@ import (
 	"go.opentelemetry.io/otel/codes"
 )
 
-func (s *userService) forceUserPasswordChange(ctx context.Context, userUUID uuid.UUID, tenantID int64, force bool, actorUUID uuid.UUID) error {
+func (s *userService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUID, tenantID int64, force bool, actorUUID uuid.UUID) error {
 	ctx, span := tracer.Start(ctx, "user.forcePasswordChange")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
 
-	user, err := s.userRepo.FindByUUID(ctx, userUUID)
+	user, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.Tenant") // the tenant check below reads them
 	if err != nil || user == nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "user not found")
@@ -46,7 +47,13 @@ func (s *userService) forceUserPasswordChange(ctx context.Context, userUUID uuid
 		return err
 	}
 
-	if err := s.userRepo.SetForcePasswordChange(ctx, userUUID, force); err != nil {
+	if err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		if e := s.userRepo.SetForcePasswordChange(txCtx, userUUID, force); e != nil {
+			return e
+		}
+		s.recordUser(txCtx, tenantID, "user.force_password_change", userUUID, auditlog.Change{After: map[string]any{"force_password_change": force}})
+		return nil
+	}); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "force password change update failed")
 		return apperror.NewInternal("failed to update force_password_change", err)
@@ -72,7 +79,7 @@ func (s *userService) forceUserPasswordChange(ctx context.Context, userUUID uuid
 //
 // temporary=true marks the credential as one-time — the user is forced to
 // choose their own on next login and the temp-password expiry clock starts.
-func (s *userService) setUserPassword(ctx context.Context, userUUID uuid.UUID, tenantID int64, newPassword string, temporary bool, actorUserUUID uuid.UUID) error {
+func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenantID int64, newPassword string, temporary bool, actorUserUUID uuid.UUID) error {
 	ctx, span := tracer.Start(ctx, "user.setPassword")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID), attribute.Bool("password.temporary", temporary))
@@ -165,7 +172,12 @@ func (s *userService) setUserPassword(ctx context.Context, userUUID uuid.UUID, t
 		// the account owner, so there is no session of theirs worth preserving,
 		// and an admin reset is the remedy for a suspected compromise.
 		s.notifyLogout(txCtx, user.UserID)
-		return s.revokeLiveCredentials(txCtx, user.UserID, shared.SessionRevokePasswordReset)
+		if e := s.revokeLiveCredentials(txCtx, user.UserID, shared.SessionRevokePasswordReset); e != nil {
+			return e
+		}
+		// No password material of any kind reaches the row.
+		s.recordUser(txCtx, tenantID, "user.set_password", userUUID, auditlog.Change{After: map[string]any{"password_set": true, "temporary": temporary}})
+		return nil
 	})
 	if txErr != nil {
 		span.RecordError(txErr)

@@ -63,6 +63,9 @@ func OAuthPublicRoute(
 	if tokenExchangeHandler != nil && tokenHandler != nil {
 		tokenExchangeHandler.dpopStore = tokenHandler.dpopStore
 	}
+	if parHandler != nil && tokenHandler != nil {
+		parHandler.dpopStore = tokenHandler.dpopStore
+	}
 
 	r.Route("/oauth", func(r chi.Router) {
 		r.Use(middleware.RequestSizeLimitMiddleware(1024 * 1024))

@@ -6,17 +6,17 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"gorm.io/datatypes"
 
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
 
-// The user service's audited mutations (ARC-002). Each public method runs the
-// write and, when it succeeds, records the row the admin handler used to
-// write, so the REST and gRPC transports are audited the same way. A refused
-// or failed call records nothing; the route backstop's floor row covers it.
+// The user service's audit rows (ARC-002). The service records them, not the
+// handlers, so the REST and gRPC transports are audited the same way. A change
+// to a user writes its row in its own transaction; the mutations below open
+// none and record after the write. A refused or failed call records nothing;
+// the route backstop's floor row covers it.
 
 // userSnapshot is the one flat shape both snapshots below take.
 func userSnapshot(username, email, phone, status string, emailVerified, phoneVerified bool) map[string]any {
@@ -62,97 +62,6 @@ func (s *userService) recordUser(ctx context.Context, tenantID int64, action str
 		TenantID: tenantID, Action: action, ResourceType: "user",
 		ResourceID: userUUID.String(), ResourceUUID: &userUUID, Change: change,
 	})
-}
-
-func (s *userService) Create(ctx context.Context, username string, email *string, phone *string, password string, status string, metadata datatypes.JSON, tenantUUID string, creatorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
-	result, tenantID, err := s.createUser(ctx, username, email, phone, password, status, metadata, tenantUUID, creatorUserUUID)
-	if err != nil {
-		return nil, err
-	}
-	s.recordUser(ctx, tenantID, "user.create", result.UserUUID, auditlog.Change{After: userAuditSnapshot(result)})
-	return result, nil
-}
-
-func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID int64, username string, email *string, phone *string, status string, metadata datatypes.JSON, updaterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
-	result, before, err := s.updateUser(ctx, userUUID, tenantID, username, email, phone, status, metadata, updaterUserUUID)
-	if err != nil {
-		return nil, err
-	}
-	s.recordUser(ctx, tenantID, "user.update", userUUID, auditlog.Change{Before: before, After: userAuditSnapshot(result)})
-	return result, nil
-}
-
-func (s *userService) SetStatus(ctx context.Context, userUUID uuid.UUID, tenantID int64, status string, updaterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
-	result, previousStatus, err := s.setUserStatus(ctx, userUUID, tenantID, status, updaterUserUUID)
-	if err != nil {
-		return nil, err
-	}
-	s.recordUser(ctx, tenantID, "user.set_status", userUUID, auditlog.Change{
-		Before: map[string]any{auditKeyStatus: previousStatus}, After: map[string]any{auditKeyStatus: status},
-	})
-	return result, nil
-}
-
-func (s *userService) VerifyEmail(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
-	result, err := s.verifyUserEmail(ctx, userUUID, tenantID, actorUserUUID)
-	if err != nil {
-		return nil, err
-	}
-	s.recordUser(ctx, tenantID, "user.verify_email", userUUID, auditlog.Change{After: map[string]any{"is_email_verified": true}})
-	return result, nil
-}
-
-func (s *userService) VerifyPhone(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
-	result, err := s.verifyUserPhone(ctx, userUUID, tenantID, actorUserUUID)
-	if err != nil {
-		return nil, err
-	}
-	s.recordUser(ctx, tenantID, "user.verify_phone", userUUID, auditlog.Change{After: map[string]any{"is_phone_verified": true}})
-	return result, nil
-}
-
-func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenantID int64, newPassword string, temporary bool, actorUserUUID uuid.UUID) error {
-	if err := s.setUserPassword(ctx, userUUID, tenantID, newPassword, temporary, actorUserUUID); err != nil {
-		return err
-	}
-	// No password material of any kind reaches the row.
-	s.recordUser(ctx, tenantID, "user.set_password", userUUID, auditlog.Change{After: map[string]any{"password_set": true, "temporary": temporary}})
-	return nil
-}
-
-func (s *userService) DeleteByUUID(ctx context.Context, userUUID uuid.UUID, tenantID int64, deleterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
-	result, err := s.deleteUser(ctx, userUUID, tenantID, deleterUserUUID)
-	if err != nil {
-		return nil, err
-	}
-	s.recordUser(ctx, tenantID, "user.delete", userUUID, auditlog.Change{Before: map[string]any{"id": userUUID.String()}})
-	return result, nil
-}
-
-func (s *userService) AssignUserRoles(ctx context.Context, userUUID uuid.UUID, roleUUIDs []uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
-	result, err := s.assignUserRoles(ctx, userUUID, roleUUIDs, tenantID, actorUserUUID)
-	if err != nil {
-		return nil, err
-	}
-	s.recordUser(ctx, tenantID, "user.assign_roles", userUUID, auditlog.Change{After: map[string]any{"role_ids": roleUUIDs}})
-	return result, nil
-}
-
-func (s *userService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, actorUUID uuid.UUID) (*UserServiceDataResult, error) {
-	result, err := s.removeUserRole(ctx, userUUID, roleUUID, tenantID, actorUUID)
-	if err != nil {
-		return nil, err
-	}
-	s.recordUser(ctx, tenantID, "user.remove_role", userUUID, auditlog.Change{After: map[string]any{"role_id": roleUUID.String()}})
-	return result, nil
-}
-
-func (s *userService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUID, tenantID int64, force bool, actorUUID uuid.UUID) error {
-	if err := s.forceUserPasswordChange(ctx, userUUID, tenantID, force, actorUUID); err != nil {
-		return err
-	}
-	s.recordUser(ctx, tenantID, "user.force_password_change", userUUID, auditlog.Change{After: map[string]any{"force_password_change": force}})
-	return nil
 }
 
 func (s *userService) RevokeUserSession(ctx context.Context, userUUID uuid.UUID, tenantID int64, sessionUUID uuid.UUID) error {

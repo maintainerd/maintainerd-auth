@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"errors"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -29,6 +30,9 @@ const (
 	errCodeAccessDenied  = "access_denied"
 	errCodeLoginRequired = "login_required"
 )
+
+// jwkThumbprintPattern is an unpadded base64url SHA-256 (RFC 7638), a dpop_jkt value.
+var jwkThumbprintPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 
 // tokenTypeBearer is the token_type of an unbound access token (RFC 6750).
 const tokenTypeBearer = "Bearer"
@@ -121,6 +125,7 @@ func (r *OAuthAuthorizeRequestDTO) Validate() error {
 		validation.Field(&r.Scope,
 			validation.RuneLength(0, 1024).Error("scope must not exceed 1024 characters"),
 		),
+		validation.Field(&r.DPoPJKT, validation.Match(jwkThumbprintPattern).Error("dpop_jkt must be a base64url SHA-256 JWK thumbprint")),
 		validation.Field(&r.Nonce,
 			validation.RuneLength(0, 512).Error("nonce must not exceed 512 characters"),
 		),

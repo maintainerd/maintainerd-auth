@@ -15,6 +15,7 @@ Against the owner's expectation:
 | Status | ID | Severity | Type | Title | Confidence |
 |---|---|---|---|---|---|
 | ✅ Done | [IAM-001](IAM-001-grpc-user-profile-wif-handlers-trust-request-tenant.md) | 🔴 Critical | Security | gRPC UserService, UserProfileService and WorkloadIdentityFederationService act on whatever tenant the request names, so callers can reach other tenants | Confirmed |
+| ⬜ Todo | [IAM-045](IAM-045-nobody-can-grant-a-permission-of-their-own-api.md) | 🔴 Critical | Bug | Nobody can grant a permission they created for their own API, so roles and m2m clients cannot use custom APIs | Confirmed |
 | ✅ Done | [IAM-002](IAM-002-policy-attachment-bypasses-privilege-containment.md) | 🟠 High | Security | Attaching a policy to a service skips the "you cannot grant what you do not hold" rule and ignores is_system, so admins can mint over-privileged machine principals or disable the control principal | Confirmed |
 | ✅ Done | [IAM-003](IAM-003-service-local-permission-names-still-keyed-by-bare-name.md) | 🟠 High | Security | Permission names are now unique only per service (in-flight), but containment checks, route guards, setup and the DB still key on the bare name | Confirmed |
 | ✅ Done | [IAM-004](IAM-004-wif-issued-audience-unverified.md) | 🟠 High | Security | Workload-identity tokens are addressed to any audience string a tenant admin types, and carry scopes the same admin chooses | Confirmed |

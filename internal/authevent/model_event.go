@@ -11,7 +11,9 @@ import (
 // AuthEvent represents a security event stored in the auth_events table.
 // Events are immutable (append-only) following OWASP tamper-protection guidance.
 type AuthEvent struct {
-	AuthEventID   int64          `gorm:"column:auth_event_id;primaryKey;not null"`
+	// autoIncrement is explicit: GORM does not assume it for one column of a
+	// composite key and wrote 0 instead of leaving the sequence to fill it (DAT-030).
+	AuthEventID   int64          `gorm:"column:auth_event_id;primaryKey;autoIncrement;not null"`
 	AuthEventUUID uuid.UUID      `gorm:"column:auth_event_uuid;type:uuid;not null"`
 	TenantID      int64          `gorm:"column:tenant_id;not null"`
 	ActorUserID   *int64         `gorm:"column:actor_user_id"`

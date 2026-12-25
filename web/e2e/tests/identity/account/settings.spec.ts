@@ -174,13 +174,15 @@ test.describe('preferences', () => {
   test('I-ACC-91 J: a dirty form is not lost silently by a reload', async ({ page }) => {
     await openSettings(page)
     await pickTimezone(page, MANILA)
-    let prompted = false
-    page.on('dialog', (dialog) => {
-      prompted = true
-      void dialog.dismiss()
-    })
-    await expectNoWrite(page, SAVE, () => page.reload({ waitUntil: 'commit' }).catch(() => undefined), () => expect(page.getByRole('combobox', { name: 'Timezone' })).toBeVisible())
-    expect(prompted, 'the browser asked before leaving').toBe(true)
+    // A dismissed prompt cancels the reload, whose promise then never settles.
+    const reload = async () => {
+      const dialog = page.waitForEvent('dialog', { timeout: 5000 })
+      void page.reload({ waitUntil: 'commit' }).catch(() => undefined)
+      const prompt = await dialog
+      expect(prompt.type()).toBe('beforeunload')
+      await prompt.dismiss()
+    }
+    await expectNoWrite(page, SAVE, reload, () => expect(page.getByRole('combobox', { name: 'Timezone' })).toHaveText(MANILA))
     expect((await mySettings(page)).status).toBe(404)
   })
 

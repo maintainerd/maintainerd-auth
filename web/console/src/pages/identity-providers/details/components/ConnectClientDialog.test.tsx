@@ -71,6 +71,21 @@ describe("ConnectClientDialog", () => {
     expect(connectMutateAsync).toHaveBeenCalledTimes(1)
   })
 
+  // UIX-324: until the results of a new search arrive, the list holds rows the
+  // caller has just filtered out, and Select All would connect every one of them.
+  it("offers Select All only when the rows answer the search in the box", async () => {
+    const { rerender } = renderWithProviders(<ConnectClientDialog {...props} />)
+    const selectAll = () => screen.getByRole("button", { name: "Select All" })
+    expect(selectAll()).toBeEnabled()
+    await u().type(screen.getByPlaceholderText("Search clients…"), "late")
+    expect(selectAll()).toBeDisabled()
+
+    useClientsMock.mockReturnValue({ data: { rows: [client("c1", "Storefront")], total: 1 }, isLoading: false, isPlaceholderData: true })
+    await u().keyboard("{Enter}")
+    rerender(<ConnectClientDialog {...props} />)
+    expect(selectAll()).toBeDisabled()
+  })
+
   // UIX-305: the term goes to the server, so client 101 and later are reachable.
   it("sends the search term to the server instead of filtering the first page", async () => {
     renderWithProviders(<ConnectClientDialog {...props} />)

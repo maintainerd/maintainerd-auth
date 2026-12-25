@@ -51,13 +51,16 @@ export function ConnectProviderDialog({
   const { searchInput, debouncedValue: searchQuery, handleSearchChange, handleKeyDown, setSearchValue } =
     useDebouncedSearch()
 
-  const { data: providersData, isLoading } = useIdentityProviders({
+  const { data: providersData, isLoading, isPlaceholderData } = useIdentityProviders({
     page: 1,
     limit: PAGE_LIMIT,
     sort_by: "display_name",
     sort_order: "asc",
     search: searchQuery || undefined,
   })
+  // The rows still answer the previous search: Select All would take rows the
+  // caller has just filtered out (UIX-324).
+  const isListStale = searchInput !== searchQuery || isPlaceholderData
 
   useEffect(() => {
     if (!open) {
@@ -140,7 +143,7 @@ export function ConnectProviderDialog({
             <div className="flex items-center justify-between">
               <Label>{t("clients.connectProvider.selectLabel")}</Label>
               {availableProviderIds.length > 0 && (
-                <Button type="button" variant="ghost" size="sm" onClick={toggleAll} className="h-7 text-xs">
+                <Button type="button" variant="ghost" size="sm" onClick={toggleAll} disabled={isListStale} className="h-7 text-xs">
                   {selectedProviderIds.length === availableProviderIds.length ? t("clients.assignRoles.deselectAll") : t("clients.assignRoles.selectAll")}
                 </Button>
               )}

@@ -170,13 +170,13 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 19 | 14 | 40 | 40/40 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 25 | 20 | 50 | 48/50 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
-| [09-data-models-performance](09-data-models-performance/README.md) | 1 | 10 | 10 | 8 | 29 | 24/29 | 0 |
+| [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 25/30 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 3/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 23/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 10 | 85 | 66 | 161 | 160/161 | 0 |
-| **Total** | **16** | **95** | **267** | **177** | **555** | **509/555** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 10 | 86 | 66 | 162 | 161/162 | 0 |
+| **Total** | **16** | **96** | **268** | **177** | **557** | **511/557** | **27** |
 
 ### All tickets (most severe first)
 
@@ -228,6 +228,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [DAT-009](09-data-models-performance/DAT-009-cached-user-context-survives-privilege-and-account-changes.md) | 09-data-models-performance | 🟠 High | Security | The Redis user-context cache (10 min) is not invalidated on ownership transfer, API/service deletion, erasure or contact changes; one tenant's client edit flushes every tenant; and the event write gate can stay stale forever | Confirmed |
 | ✅ Done | [DAT-022](09-data-models-performance/DAT-022-refresh-token-table-keeps-every-rotated-token-for-seven-days.md) | 09-data-models-performance | 🟠 High | Performance | The refresh-token table keeps every rotated token for 7 days, so at 10M users it holds hundreds of millions of rows | Confirmed |
 | ✅ Done | [DAT-025](09-data-models-performance/DAT-025-auth-event-list-counts-every-event-of-the-tenant.md) | 09-data-models-performance | 🟠 High | Performance | The admin auth-event list counts every event of the tenant on each call: seconds at 5M events | Confirmed |
+| ✅ Done | [DAT-030](09-data-models-performance/DAT-030-every-auth-event-is-stored-with-id-zero.md) | 09-data-models-performance | 🟠 High | Bug | Every auth event is stored with id 0, so cursor paging stops after one page and colliding events are lost | Confirmed |
 | ✅ Done | [ECO-002](08-ecosystem-sdk-integration/ECO-002-global-issuer-and-discovery-cannot-express-tenant-login-host.md) | 08-ecosystem-sdk-integration | 🟠 High | Design change | One global issuer and discovery document for all tenants, so a non-system tenant's app fails with `invalid_request: unknown client_id` unless the developer hand-builds a tenant host | Confirmed |
 | ✅ Done | [ECO-003](08-ecosystem-sdk-integration/ECO-003-sdk-verifiers-do-not-require-issuer-audience-or-exp.md) | 08-ecosystem-sdk-integration | 🟠 High | Security | SDK token verifiers treat `iss`, `aud` (and in JS, `exp`) as optional, and the README examples omit them, so any token the deployment ever signed passes | Confirmed |
 | ✅ Done | [ECO-004](08-ecosystem-sdk-integration/ECO-004-sdk-private-key-jwt-omits-client-id.md) | 08-ecosystem-sdk-integration | 🟠 High | Bug | Both SDKs' `private_key_jwt` credentials omit `client_id`, so auth refuses every token request they make | Confirmed |
@@ -585,6 +586,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-317](14-frontend/UIX-317-an-open-select-list-leaves-the-page-shell-aria-hidden-with-focusable-c.md) | 14-frontend | 🟡 Medium | Bug | An open select list leaves the page shell aria-hidden with focusable content and an unreachable scroll area | Confirmed |
 | ✅ Done | [UIX-318](14-frontend/UIX-318-a-withdrawn-consent-renders-an-icon-only-button-with-no-accessible-nam.md) | 14-frontend | 🟡 Medium | Bug | A withdrawn consent renders an icon-only button with no accessible name | Confirmed |
 | ✅ Done | [UIX-323](14-frontend/UIX-323-service-policy-and-provider-tab-rows-nest-a-button-inside-a-button.md) | 14-frontend | 🟡 Medium | Bug | Service, policy and identity-provider tab rows nest the "Open menu" button inside a role=button row | Confirmed |
+| ✅ Done | [UIX-324](14-frontend/UIX-324-select-all-takes-rows-the-search-has-filtered-out.md) | 14-frontend | 🟡 Medium | Bug | Select All picks the rows of the previous search while the new results are loading | Confirmed |
 | 🟨 Partial | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |

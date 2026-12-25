@@ -280,7 +280,7 @@ function PermissionPicker({
   // client-side made permission 101 impossible to attach.
   const { searchInput, debouncedValue, handleSearchChange, handleKeyDown } = useDebouncedSearch()
 
-  const { data: permissionsData, isLoading: isLoadingPermissions } = usePermissions({
+  const { data: permissionsData, isLoading: isLoadingPermissions, isPlaceholderData } = usePermissions({
     api_id: apiId,
     page: 1,
     limit: PAGE_LIMIT,
@@ -288,6 +288,9 @@ function PermissionPicker({
     sort_order: 'asc',
     name: debouncedValue || undefined,
   })
+  // The rows still answer the previous search: Select All would take rows the
+  // caller has just filtered out (UIX-324).
+  const isListStale = searchInput !== debouncedValue || isPlaceholderData
 
   // The API has no "exclude these ids" filter, so permissions the role already
   // holds are the one thing still dropped client-side.
@@ -340,7 +343,7 @@ function PermissionPicker({
               id="select-all-permissions"
               checked={selectAllState}
               onCheckedChange={handleSelectAllPermissions}
-              disabled={disabled}
+              disabled={disabled || isListStale}
             />
             <Label
               htmlFor="select-all-permissions"

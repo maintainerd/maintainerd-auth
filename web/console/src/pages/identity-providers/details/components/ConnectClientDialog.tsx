@@ -62,13 +62,16 @@ export function ConnectClientDialog({
   const { searchInput, debouncedValue: searchQuery, handleSearchChange, handleKeyDown, setSearchValue } =
     useDebouncedSearch()
 
-  const { data: clientsData, isLoading } = useClients({
+  const { data: clientsData, isLoading, isPlaceholderData } = useClients({
     page: 1,
     limit: PAGE_LIMIT,
     sort_by: "display_name",
     sort_order: "asc",
     search: searchQuery || undefined,
   })
+  // The rows still answer the previous search: Select All would take rows the
+  // caller has just filtered out (UIX-324).
+  const isListStale = searchInput !== searchQuery || isPlaceholderData
 
   useEffect(() => {
     if (!open) {
@@ -153,7 +156,7 @@ export function ConnectClientDialog({
             <div className="flex items-center justify-between">
               <Label>{t("identityProviders.connectClient.selectLabel")}</Label>
               {availableClientIds.length > 0 && (
-                <Button type="button" variant="ghost" size="sm" onClick={toggleAll} className="h-7 text-xs">
+                <Button type="button" variant="ghost" size="sm" onClick={toggleAll} disabled={isListStale} className="h-7 text-xs">
                   {selectedClientIds.length === availableClientIds.length ? t("identityProviders.connectClient.deselectAll") : t("identityProviders.connectClient.selectAll")}
                 </Button>
               )}

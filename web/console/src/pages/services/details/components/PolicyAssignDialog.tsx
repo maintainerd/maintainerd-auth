@@ -51,7 +51,7 @@ export function PolicyAssignDialog({
   const { showSuccess, showError } = useToast()
   const { assignPolicy } = useServicePolicyMutations(serviceId)
 
-  const { data: policiesData, isLoading: isLoadingPolicies } = usePolicies(
+  const { data: policiesData, isLoading: isLoadingPolicies, isPlaceholderData } = usePolicies(
     {
       page: 1,
       limit: PAGE_LIMIT,
@@ -61,6 +61,9 @@ export function PolicyAssignDialog({
     },
     { enabled: open }
   )
+  // The rows still answer the previous search: Select All would take rows the
+  // caller has just filtered out (UIX-324).
+  const isListStale = searchInput !== debouncedValue || isPlaceholderData
 
   useEffect(() => {
     if (!open) {
@@ -155,7 +158,7 @@ export function PolicyAssignDialog({
                     id="select-all-policies"
                     checked={selectAllState}
                     onCheckedChange={handleSelectAll}
-                    disabled={isLoading}
+                    disabled={isLoading || isListStale}
                   />
                   <Label
                     htmlFor="select-all-policies"

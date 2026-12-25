@@ -143,7 +143,7 @@ test.describe('activate and restore', () => {
     await page.keyboard.press('Enter')
     await expect(page.getByRole('menu')).toBeVisible()
     expect(page.url()).toBe(listUrl)
-    await page.keyboard.press('ArrowDown')
+    // Opened from the keyboard, the menu focuses its first item.
     await expect(page.getByRole('menuitem', { name: 'View Details' })).toBeFocused()
     await page.keyboard.press('ArrowDown')
     await expect(page.getByRole('menuitem', { name: 'Edit Branding' })).toBeFocused()

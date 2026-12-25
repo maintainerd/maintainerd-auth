@@ -220,6 +220,9 @@ describe("AddRolePermissionsDialog", () => {
     await waitFor(() => expect(screen.queryByText("orders:write")).not.toBeInTheDocument(), {
       timeout: DEBOUNCE_TIMEOUT,
     })
+    // Select All waits for the rows that answer the search (UIX-324).
+    expect(selectAll()).toBeDisabled()
+    await waitFor(() => expect(selectAll()).toBeEnabled(), { timeout: DEBOUNCE_TIMEOUT })
 
     await u().click(selectAll())
 

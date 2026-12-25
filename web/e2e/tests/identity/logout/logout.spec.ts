@@ -149,7 +149,7 @@ test.describe('logout', () => {
       await signedInThroughRp(page, client, user)
       await page.goto(`${IDENTITY}/oauth/end_session?${new URLSearchParams({ client_id: client, post_logout_redirect_uri: target })}`)
       await page.getByRole('button', { name: 'Sign out' }).click()
-      await expect.poll(() => new URL(page.url()).origin, { message: target }).toBe(IDENTITY)
+      await expect(page, target).toHaveURL(new RegExp(`^${IDENTITY}/logout`))
       await page.context().clearCookies()
     }
   })

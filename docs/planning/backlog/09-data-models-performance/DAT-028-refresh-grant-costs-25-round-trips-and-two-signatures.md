@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟡 Partial — 15 statements and signing outside the transaction done 2026-12-25; throughput not yet measured on the 4 vCPU stack |
+| Status | 🟨 Partial — 15 statements and signing outside the transaction done 2026-12-25; throughput not yet measured on the 4 vCPU stack |
 | Type | Performance |
 | Severity | Low |
 | Confidence | Confirmed (pg_stat_statements over 2,000 refreshes, cgroup CPU per container, server CPU profile; local copy of the TST-030 stack at 1M users, 4 vCPU) |

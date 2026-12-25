@@ -259,7 +259,7 @@ Scope: the wizard's two forms, the server's setup rules and refusals, and the si
 
 [Inventory](inventory.md#c2) · specs in [`web/e2e/tests/console/tenants/`](../../web/e2e/tests/console/tenants/) · 99 cases: 84 ✅, 15 ❌ on 12 tickets (run 2026-12-23, [report](reports/2026-12-23-a/summary.md)).
 
-Scope: create, edit, status changes and delete of a tenant; the Members tab (add, change role, invite, transfer ownership, remove); the listing and details pages; and the access rules around them. Existing coverage: `suspended-tenant.spec.ts` (a suspended tenant cannot be signed in to). Notes for readers of the cases: a tenant is always created pending and becomes active when its first owner is added (MTN-018); adding a pool user as a member gives the tenant its own copy of the account, so member rows are matched by email; the stack has no email provider, so a real invitation cannot be sent (C-TEN-84) and the invite dialog is exercised with the send stubbed; no user can sign in to a regular tenant on this stack (C-TEN-143).
+Scope: create, edit, status changes and delete of a tenant; the Members tab (add, change role, invite, transfer ownership, remove); the listing and details pages; and the access rules around them. Existing coverage: `suspended-tenant.spec.ts` (a suspended tenant cannot be signed in to). Notes for readers of the cases: a tenant is always created pending and becomes active when its first owner is added (MTN-018); adding a pool user as a member gives the tenant its own copy of the account, so member rows are matched by email; the invite dialog is exercised with the send stubbed; a tenant's owner is made through a real invitation read from the SMTP sink (`lib/qa/tenantAdmin.ts`, C-TEN-143).
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
@@ -362,7 +362,7 @@ Scope: create, edit, status changes and delete of a tenant; the Members tab (add
 | C-TEN-140 | I | Another tenant's members and an unknown tenant answer 404 on every member route (crafted requests) | As described | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
 | C-TEN-141 | I | A tenant's users are not in the root tenant's user list or search | As described | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
 | C-TEN-142 | E, I | Tenant names are global | A second tenant cannot take another tenant's name, in any case | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
-| C-TEN-143 | H, I | A regular tenant's console has no Tenants area (root only), and its admin cannot read or write another tenant's resources | Route refused; 403 or 404 from that browser | — | ⬜ not run: no user can sign in to a regular tenant on this stack. Root IT cannot give a tenant user a verified email or a role it does not hold itself, and email delivery is not configured, so the tenant's console cannot be reached with a session. Isolation is covered from the root side in C-TEN-79, C-TEN-140 to C-TEN-142 |
+| C-TEN-143 | H, I | The owner of a regular tenant signs in on the tenant's own hosts: no Tenants area (root only), only their own tenant and users, and another tenant's records cannot be read or written | Route refused; 403 or 404 from that browser; nothing changes | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
 
 ### Console › Clients (`C-CLI`)
 

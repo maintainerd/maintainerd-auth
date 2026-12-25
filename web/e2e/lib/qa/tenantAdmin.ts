@@ -19,6 +19,8 @@ interface Page<T> {
 export class TenantAdmin {
   private constructor(
     readonly tenant: Tenant,
+    /** Signs in with NEXT_PASSWORD, on the tenant's own hosts. */
+    readonly username: string,
     private readonly consoleApi: APIRequestContext,
     private readonly token: string,
   ) {}
@@ -38,7 +40,7 @@ export class TenantAdmin {
       for (const k of ['invite_token', 'expires', 'sig', 'email', 'client_id']) query.set(k, link.searchParams.get(k) ?? '')
       await call(identityApi, 'POST', `/api/v1/register/invite?${query}`, { body: { username, password: NEXT_PASSWORD } })
       const session = await login(identityApi, consoleClient, username, NEXT_PASSWORD)
-      return new TenantAdmin(tenant, await apiFromRandomIp(CONSOLE_API), session.access_token!)
+      return new TenantAdmin(tenant, username, await apiFromRandomIp(CONSOLE_API), session.access_token!)
     } finally {
       await identityApi.dispose()
     }

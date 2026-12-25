@@ -253,7 +253,7 @@ Scope: the wizard's two forms, the server's setup rules and refusals, and the si
 | C-SET-72 | H | The wizard's pages for a signed-in admin do not show a form either | As described | [shell.spec.ts](../../web/e2e/tests/console/setup/shell.spec.ts) | ✅ |
 | C-SET-90 | E | — | — | — | ➖ the wizard creates the first tenant and admin, so nothing exists to duplicate (the server's lock is C-SET-40); tenant-name uniqueness is C-TEN-09 |
 | C-SET-91 | I | — | — | — | ➖ a single tenant exists at setup |
-| C-SET-92 | A, H | First-run wizard end to end on an empty database, through the UI with `SETUP_BOOTSTRAP_TOKEN` | Lands signed-in on the dashboard; the setup endpoints then refuse | — | ⬜ not run: `global-setup.ts` completes first-run before any spec, so the wizard is driven against a stubbed status (C-SET-01…30) and the server rules with crafted requests (C-SET-40…50); the end-to-end run needs a Playwright project with its own empty database. Run by hand on 2026-12-23 it found [UIX-259](../planning/backlog/14-frontend/UIX-259-first-run-wizard-admin-step-always-fails.md) |
+| C-SET-92 | A, H | First-run wizard end to end on an empty database, through the UI with `SETUP_BOOTSTRAP_TOKEN` | The admin signs in and lands on the dashboard; the setup pages and endpoints then refuse | [wizard.spec.ts](../../web/e2e/tests/first-run/wizard.spec.ts), its own Playwright configuration | ✅ |
 
 ### Console › Tenants (`C-TEN`)
 

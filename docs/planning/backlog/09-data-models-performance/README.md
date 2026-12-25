@@ -65,6 +65,8 @@ A review of the schema and hot paths for 10M users found the structure sound: te
 | 🟨 Partial | [DAT-019](DAT-019-tables-redeclared-by-up-to-eight-diverging-projection-structs.md) | ⚪ Low | Tech debt | 75 tables are mapped by 133 Go structs — `tenants` and `clients` are each re-declared 8 times with different columns and tags, and some adapters can write those partial copies back | Confirmed |
 | 🟨 Partial | [DAT-020](DAT-020-repository-layer-conventions-are-inconsistent.md) | ⚪ Low | Tech debt | The repository layer has no single convention — unscoped base CRUD on tenant tables, mixed not-found semantics, a cross-tenant `ListAll`, and stale schema comments | Confirmed |
 | ✅ Done | [DAT-021](DAT-021-service-list-pages-run-two-count-queries-per-row.md) | ⚪ Low | Performance | Service list pages run two COUNT queries per row, ignore their errors, and the helper's comment says the opposite | Confirmed |
+| ⬜ Todo | [DAT-028](DAT-028-refresh-grant-costs-25-round-trips-and-two-signatures.md) | ⚪ Low | Performance | A refresh grant costs 25 database round trips and two RSA signatures, about 8 ms of CPU: 50 back-to-back refresh chains saturate a 4 vCPU host | Confirmed |
+| ⬜ Todo | [DAT-029](DAT-029-load-tier-plan-check-cannot-capture-capped-counts.md) | ⚪ Low | Test gap | The load tier's plan check fails every "with total" list case: GORM dry-run cannot capture the capped count | Confirmed |
 <!-- index:end -->
 
 See [MODEL-CATALOG.md](MODEL-CATALOG.md) for the per-table view (75 tables).

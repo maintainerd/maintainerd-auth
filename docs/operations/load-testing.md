@@ -124,7 +124,7 @@ The **Scale baseline** workflow (`.github/workflows/scale.yml`, weekly and on `w
 `SCENARIO=scale` is the smoke shape at `RATE_MULT` (default 10): `client_credentials` 50/s, metadata 500/s, code + PKCE 50 flows/s, introspect/userinfo 50/s, `Authorize` 80 rps. Three things differ from a plain 10x, each for a measured reason:
 
 - **Login runs at 2x** (`LOGIN_RATE_MULT`, 12 password checks a second). At 10x the bcrypt checks saturate the 4 vCPUs that also host Postgres and k6, and the p95 is the queue (29 s p95 in the first attempt, at 100k users).
-- **20 refresh chains**, not 50. The server's pool is 25 connections and a refresh holds one in its transaction while it reads through a second one (`oauth/service_token.go`, the refresh grant), so 25 concurrent refreshes wedge it until the requests time out. 50 chains reproduced this on an almost empty database. See *Findings*.
+- **Refresh: a burst, then a paced rate.** 50 chains (`REFRESH_VUS`, 5 x `RATE_MULT`) send their first refresh at once (`name:refresh_burst`, p95 < 2 s): more refreshes in flight than the 25-connection pool, which wedged the server until OAU-041. Each chain then refreshes 4 more times, once a second on its own slot (chain i at i/50 of each second), so the paced refreshes (`name:refresh`, p95 < 300 ms) arrive evenly at 50 a second, the `client_credentials` rate. Back-to-back chains are a closed loop, which on this runner measures the queue (see *Refresh at 50 chains*).
 - The per-client token budget and the PDP per-principal budget are raised (`compose.scale.yml`), or the run measures the limiters. `max_concurrent_sessions` is raised so concurrent code flows signing in as one user are not revoked by the cap of 5.
 
 The admin search probes (rare term: one user; common term: a last name shared by 5 % of the users; a keyset page at the middle of the tenant's users, newest first) run after the login scenario, so a saturated hash pool does not skew them.
@@ -206,7 +206,37 @@ The first runs found these; none is fixed here.
 3. **The first page of the user list costs 0.6-1.2 s at 1M users** (capped count and the page, both through `user_id IN (SELECT user_id FROM user_identities WHERE tenant_id = ?)`), against 20 ms at 100k; the keyset page after a cursor stays at 12 ms.
 4. **Introspect p95 sits at its 50 ms threshold at 10x** (52 ms at 100k; 48 ms and 81 ms in two runs at 1M, so it is noise-bound).
 
+Corrected 2026-12-24 (*Scale thresholds at 1M users*): the login p95 at 1M came from the username and email lookups walking `users_pkey`, not from item 2. Item 4 was the unbounded password hashing at the start of the code-flow scenario, not noise.
+
 A first 1M run also showed refresh rotation failing outright: the seed took longer than the 30-minute idle timeout of the session the refresh chains hang off. `seed.py refresh` now mints the chains again after the bulk seed.
+
+### Scale thresholds at 1M users (2026-12-24)
+
+Runs 50607813171 (`main`, 20 refresh chains, before OAU-041) and 51516555982 (`scale-refresh-50`, 50 chains) failed seven thresholds. Each cause was found on a local copy of the job (same scripts, 1M users, a 4 vCPU / 16 GB VM) with `pg_stat_statements`, `pg_stat_activity` sampling and server CPU profiles, then confirmed in CI (run 51547577134, branch `perf-scale-thresholds`).
+
+| p95 | `main` / 50 chains | After | Target | Cause | Fix |
+|---|---|---|---|---|---|
+| login | 12.17 s / 5.92 s | 136 ms | 400 ms | The username and email lookups used GORM `First`, whose `ORDER BY user_id LIMIT 1` let the planner walk `users_pkey` and filter all 1.1M users (0.3 s idle, 1.3 s and 3.1 s mean under load) instead of probing `uq_users_tenant_username` / `uq_users_tenant_email` (0.08 ms). Postgres was CPU-bound on it for the whole run. | `Take` (the match is unique per tenant) |
+| login_failure | 5.54 s / 14.28 s | 70 ms | 400 ms | The same, twice: an unknown identifier with an `@` tries both lookups. | the same |
+| user_list | 2.2 s / 3.21 s | 30 ms | 300 ms | Queued behind the login scans (its own queries: 1.3 ms and 0.1 ms in `pg_stat_statements`). | the same |
+| auth_events_list | 5.82 s / 1.57 s | 18 ms | 300 ms | The same (DAT-025 had already capped the count). | the same |
+| introspect | 82 ms / 70 ms | 8 ms | 50 ms | The 50 code-flow VUs sign in at once: 50 unbounded argon2id hashes (64 MiB, 4 lanes each: 200 goroutines, 3.2 GB) took the CPUs from every other request for about 1.5 s. Median 1.8 ms, max 2.2 s. | Hashing bounded to GOMAXPROCS threads; a sign-in past 5 s of waiting is shed with 503 |
+| client_credentials | 85 ms / 272 ms | 117 ms | 150 ms | Its tail is the refresh burst that overlaps it (median 7 ms). | the refresh changes |
+| refresh | 462 ms / 886 ms | 787 ms back-to-back | 300 ms | 30 round trips per refresh, six of them the same `security_settings` row; and the scenario, a closed loop (below). | One settings read per grant; the paced scenario |
+
+`client_credentials` already passed on `main`; it failed with 50 back-to-back chains. Introspect's 82 ms came with the unbounded hashing; the shed path never triggered in the runs.
+
+#### Refresh at 50 chains
+
+A refresh costs about 8 ms of CPU on this runner: 4.6 ms in the server (two RSA signatures are about a third of it), 2.8 ms in Postgres and the rest in nginx and the kernel. It takes 25 database round trips after the settings fix (30 before). Throughput saturates near 300 a second in short bursts and 455 a second sustained. Measured locally, each chain refreshing 5 times back to back:
+
+| Chains | 1 | 5 | 10 | 20 | 30 | 50 |
+|---|---|---|---|---|---|---|
+| median | 7 ms | 13 ms | 28 ms | 48 ms | 78 ms | 140 ms |
+| p95 | 9 ms | 58 ms | 74 ms | 171 ms | 191 ms | 236 ms |
+| refreshes/s | 124 | 214 | 265 | 264 | 289 | 306 |
+
+The median grows with the number of chains while throughput stays flat: by Little's law the latency is chains / throughput, a measure of the queue. On the CI runner, about 1.5x slower and shared with the other scenarios, 50 chains gave 886 ms before the settings fix and 787 ms after it, with the median at 349 ms and 284 ms. The 300 ms target therefore applies at the scale rate (50 refreshes a second, paced), and the burst keeps the concurrency check with its own bound. Locally the paced p95 is 20-21 ms and the burst p95 419-533 ms. The remaining per-refresh cost is DAT-028.
 
 ### Run it
 

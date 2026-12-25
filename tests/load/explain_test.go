@@ -114,6 +114,22 @@ func TestHotPathPlans(t *testing.T) {
 			_, err := userRepo.FindPaginated(ctx, user.UserRepositoryGetFilter{TenantID: &s.bigTenant, Email: str(s.username + "@"), Page: 1, Limit: 20})
 			return err
 		}, []string{"idx_users_email_trgm"}},
+		// Sign-in resolves the identifier by username, then by email when it
+		// holds an @: both must probe the unique index. With First's ORDER BY
+		// user_id the planner walked users_pkey and filtered every user, which
+		// no Seq Scan check sees; an unknown identifier paid it twice.
+		{"login: user by username", func() error {
+			_, err := userRepo.FindByUsernameAndTenantID(ctx, s.username, s.bigTenant)
+			return err
+		}, []string{"uq_users_tenant_username"}},
+		{"login: unknown username", func() error {
+			_, err := userRepo.FindByUsernameAndTenantID(ctx, "nobody@load.test", s.bigTenant)
+			return err
+		}, []string{"uq_users_tenant_username"}},
+		{"login: unknown email", func() error {
+			_, err := userRepo.FindByEmailAndTenantID(ctx, "nobody@load.test", s.bigTenant)
+			return err
+		}, []string{"uq_users_tenant_email"}},
 		{"token: authorization code by hash", func() error {
 			_, err := codeRepo.FindByCodeHash(ctx, s.codeHash)
 			return err

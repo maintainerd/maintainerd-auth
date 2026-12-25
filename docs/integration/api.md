@@ -8,7 +8,7 @@ In the console, under the tenant that owns the API:
 
 1. **Services → Create**, then **APIs → Create** under it. Set the **identifier** to an absolute `https://` URI you own (e.g. `https://orders.example.com`), or leave it empty for a generated `urn:maintainerd:api:…`. Identifiers are unique across all tenants and are the token `aud`.
 2. Add the API's **permissions** (e.g. `orders:read`, `orders:write`), and grant them to users through **roles**, or to m2m clients directly.
-3. On every client that calls this API: **Client → APIs → link** this API. A client can only get tokens for APIs it is linked to.
+3. On every client that calls this API: **Client → APIs → link** this API. A client can only get tokens for APIs it is linked to. A client that asks for consent (the default) must also request the permissions as scopes ([integration §4](../integration.md#4-tokens-for-your-api-audience)).
 4. Note the tenant's **UUID**: the `tenant_id` claim of any token the tenant issues. Every tenant's tokens share one issuer and one key set, so the tenant check is what keeps another tenant's tokens out.
 
 | Value | Example |
@@ -72,5 +72,5 @@ The middleware checks the signature, `typ: at+jwt`, issuer, audience, tenant, `e
 | `aud` mismatch | The caller sent no `audience`, so `aud` is its `client_id`; or it is not linked to this API |
 | `iss` mismatch | The verifier was configured with the login host instead of `APP_PUBLIC_HOSTNAME` |
 | `typ` refused | An ID token or refresh token was sent as the bearer |
-| Token valid but no `permissions` | The user's roles grant no permission of this API, or the token was minted for another audience |
+| Token valid but no `permissions` | The user's roles grant no permission of this API; the client asks for consent and did not request the permissions as scopes; or the token was minted for another audience |
 | Unknown `kid` right after a key rotation | The JWKS cache is stale. jose and both SDKs refetch on an unknown `kid` |

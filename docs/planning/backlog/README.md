@@ -166,7 +166,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 8 | 15 | 13 | 38 | 38/38 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 15 | 5 | 29 | 29/29 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
-| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 20 | 11 | 45 | 43/45 | 0 |
+| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 20 | 11 | 45 | 44/45 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 19 | 14 | 40 | 40/40 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 25 | 20 | 50 | 48/50 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 10 | 86 | 66 | 162 | 161/162 | 0 |
-| **Total** | **17** | **96** | **268** | **177** | **558** | **511/558** | **27** |
+| **Total** | **17** | **96** | **268** | **177** | **558** | **512/558** | **27** |
 
 ### All tickets (most severe first)
 
@@ -186,7 +186,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [DAT-001](09-data-models-performance/DAT-001-schema-allows-rows-to-reference-another-tenants-rows.md) | 09-data-models-performance | 🔴 Critical | Security | The schema lets a row in tenant B reference a user, client, role or IdP of tenant A (no tenant-consistent foreign keys), and two live write paths already do it | Confirmed |
 | 🔁 Duplicate | [ECO-001](08-ecosystem-sdk-integration/ECO-001-discovery-front-channel-endpoints-point-at-json-api.md) | 08-ecosystem-sdk-integration | 🔴 Critical | Bug | Discovery advertises JSON/bearer-only API routes as the browser front-channel endpoints, so no standard OIDC library can log a user in or out (→ OAU-002) | Confirmed |
 | ✅ Done | [IAM-001](05-iam-pdp-grpc-federation/IAM-001-grpc-user-profile-wif-handlers-trust-request-tenant.md) | 05-iam-pdp-grpc-federation | 🔴 Critical | Security | gRPC UserService, UserProfileService and WorkloadIdentityFederationService act on whatever tenant the request names, so callers can reach other tenants | Confirmed |
-| ⬜ Todo | [IAM-045](05-iam-pdp-grpc-federation/IAM-045-nobody-can-grant-a-permission-of-their-own-api.md) | 05-iam-pdp-grpc-federation | 🔴 Critical | Bug | Nobody can grant a permission they created for their own API, so roles and m2m clients cannot use custom APIs | Confirmed |
+| ✅ Done | [IAM-045](05-iam-pdp-grpc-federation/IAM-045-nobody-can-grant-a-permission-of-their-own-api.md) | 05-iam-pdp-grpc-federation | 🔴 Critical | Bug | Nobody can grant a permission they created for their own API, so roles and m2m clients cannot use custom APIs | Confirmed |
 | ✅ Done | [IDP-001](06-idp-users-privacy/IDP-001-federated-identity-lookup-ignores-identity-provider.md) | 06-idp-users-privacy | 🔴 Critical | Security | Federated sign-in resolves users by provider *slug* + `sub`, so an upstream IdP can sign in as any user of another IdP with the same slug — including every built-in (system) account | Confirmed |
 | 🔁 Duplicate | [IDP-002](06-idp-users-privacy/IDP-002-user-and-profile-grpc-cross-tenant-access.md) | 06-idp-users-privacy | 🔴 Critical | Security | User and UserProfile gRPC handlers act on whatever `tenant_id` the request names — a service principal of tenant A can read and modify tenant B's users (→ IAM-001) | Confirmed |
 | ✅ Done | [OAU-001](02-oauth-oidc-flows/OAU-001-any-client-access-token-accepted-as-interactive-session.md) | 02-oauth-oidc-flows | 🔴 Critical | Security | Any client's access token is accepted as the user's interactive login session at /authorize, /consent, device and CIBA approval | Confirmed |

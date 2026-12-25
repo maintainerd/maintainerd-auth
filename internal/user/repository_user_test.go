@@ -25,8 +25,9 @@ import (
 func TestUserRepository_EffectivePermissions(t *testing.T) {
 	db, mock := newMockGormDB(t)
 	repo := NewUserRepository(db)
-	mock.ExpectQuery(`SELECT DISTINCT permissions\.permission_id AS id,permissions\.name AS name FROM "user_roles"`).
-		WithArgs(int64(42), shared.StatusActive, shared.StatusActive, int64(1)).
+	mock.ExpectQuery(`SELECT permissions\.permission_id AS id,permissions\.name AS name FROM "user_roles".* UNION .*permissions\.is_system = FALSE`).
+		WithArgs(int64(42), shared.StatusActive, shared.StatusActive, int64(1),
+			int64(42), shared.StatusActive, shared.StatusActive, shared.RoleSuperAdmin, int64(1)).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "name"}).AddRow(7, "reports:read").AddRow(9, "reports:read"))
 
 	held, err := repo.EffectivePermissions(context.Background(), 42, 1)

@@ -42,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   header. An `htu` that spells out the default port is accepted.
 
 ### Fixed
+- A super-admin can grant the permissions of the tenant's own APIs. Nobody could: a permission
+  created after setup was held by no one, and an admin may grant only what they hold.
 - `GET /openapi.json` answered 500 because the spec had duplicate keys.
 - `PUT /users/{id}/force-password-change` answered 404 for every user, so the console action did
   nothing.

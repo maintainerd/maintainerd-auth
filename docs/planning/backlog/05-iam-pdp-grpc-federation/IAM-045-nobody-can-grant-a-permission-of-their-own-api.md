@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Critical |
 | Confidence | Confirmed (reproduced over REST on a fresh install, 2026-12-25) |
@@ -25,18 +25,32 @@ The browser tests use seeded permissions "instead of minting new ones" for this 
 An operator who protects their own API with this server cannot give any user or machine client a permission of that API. The `permissions` claim for a custom API is always empty.
 
 ## Recommended fix
-Keep the containment rule and restore what it rests on: creating a permission also attaches it to the tenant's super-admin role, in the same transaction. The rule then lets a super-admin grant it, and still refuses an admin with a lesser role.
+Keep the containment rule and restore what it rests on, in the one query that every grant check reads (`EffectivePermissions` in `internal/user/repository_user.go`): the holder of the tenant's seeded super-admin role also counts as holding the tenant's own custom permissions.
 
-It opens no way up: `reservedPermissionNamespaces` (`internal/iam/validation_permission.go`) already refuses a custom permission in a namespace the seeder uses, and `PermissionMiddleware` matches seeded names. Pin both with tests.
-
-Not recommended: exempting custom APIs from the rule. Any admin with `role:permission:create` could then give themselves every permission of every custom API.
+Considered and not chosen:
+- Attaching each new permission to the super-admin role. It writes a row per permission, misses the permissions that already exist, and signs the super-admins out whenever a custom permission changes, because a change ends the sessions of its holders.
+- Exempting custom APIs from the rule. Any admin with `role:permission:create` could then give themselves every permission of every custom API.
 
 ## Acceptance criteria
-- [ ] A super-admin grants a new permission to a role and to an m2m client; a user with the role gets it in the token for that API.
-- [ ] An admin without super-admin who may create permissions still cannot grant one they do not hold.
-- [ ] No reserved name can be created, by create or by rename.
-- [ ] Permissions created through gRPC behave the same.
+- [x] A super-admin grants a new permission to a role and to an m2m client; a user with the role gets it in the token for that API.
+- [x] An admin without super-admin who may create permissions still cannot grant one they do not hold.
+- [x] No reserved name can be created, by create or by rename.
+- [x] Permissions created through gRPC behave the same.
 
 ## Tests to add
 - Integration: the journey of `docs/integration/api.md`, from the API to the token's `permissions`.
 - Browser: the roles case with a freshly created permission.
+
+## Fix 2026-12-26
+`EffectivePermissions` is a union of the roles' permissions and, for an active seeded super-admin role, the tenant's active permissions with `is_system = FALSE`. It is read only by the "may this actor grant or manage this" checks (role, user, client, policy, workload federation), so no request is authorized by it and no token changes.
+
+It opens no way up:
+- A seeded permission still needs the role to carry it, so a tenant's super-admin does not gain the root-only ones.
+- The role must be the seeded one (`is_system`), not one named like it, active, and in the same tenant.
+- A custom permission cannot carry a guarded name: every namespace the seeder and the route guards use is in `reservedPermissionNamespaces`, on create and on rename.
+
+A super-admin could not manage a user who held a custom permission either; the same query fixes that.
+
+`docs/integration.md` and `docs/integration/api.md` now say that a client that asks for consent (the default) must request the permissions as scopes. Without it the token has no `permissions`, by design (OAU-027), and the guide did not mention it.
+
+Tests: `TestCustomAPI_PermissionsReachItsTokens` (the guide's journey to a user's and a machine's token, the lesser admin refused, the reserved names refused), `TestGrantAuthority_ActorAndRolePermissions` (the query's limits), `TestUserRepository_EffectivePermissions`. gRPC creates permissions through the same service, and its grants are authorized by the caller's policy, not by this rule. The browser case with a new permission is left to the roles lane.

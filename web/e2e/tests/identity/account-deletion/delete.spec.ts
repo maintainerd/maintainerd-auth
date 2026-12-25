@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, test } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { api, IDENTITY, IDENTITY_API } from '../../../lib/stack'
@@ -62,7 +62,6 @@ test.describe('delete account', () => {
   })
 
   test('I-DEL-18 after the request the scheduled-for-deletion confirmation stays on screen', async ({ page, readyUser }) => {
-    knownBug('UIX-309', 'the deletion confirmation page flashes and is replaced by the sign-in page')
     test.slow()
     const user = await readyUser({ label: 'qa-del' })
     await signInToIdentity(page, user)

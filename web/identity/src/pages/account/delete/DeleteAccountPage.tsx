@@ -37,13 +37,19 @@ export default function DeleteAccountPage() {
 
   const mutation = useDeleteAccount({
     onSuccess: async (result) => {
+      // Land on the confirmation first. Dropping the local session while this
+      // page is still mounted lets the route guard send the person to /login
+      // over the confirmation, which then never stays on screen (UIX-309). The
+      // confirmation is an open route, so it renders signed out too.
+      const params = new URLSearchParams({ on: result.scheduled_for })
+      if (result.erased) params.set('erased', '1')
+      navigate(`${ACCOUNT_DELETION_SCHEDULED_ROUTE}?${params}`, { replace: true })
       // Every session was revoked with the request; drop the local one too.
       try {
         await logout()
-      } finally {
-        const params = new URLSearchParams({ on: result.scheduled_for })
-        if (result.erased) params.set('erased', '1')
-        navigate(`${ACCOUNT_DELETION_SCHEDULED_ROUTE}?${params}`, { replace: true })
+      } catch {
+        // The session is already gone server-side, so /logout may refuse; the
+        // local state is cleared either way.
       }
     },
     onError: (err) => {

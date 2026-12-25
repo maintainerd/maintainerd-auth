@@ -70,4 +70,50 @@ describe("ConnectClientDialog", () => {
     await u().dblClick(screen.getByRole("button", { name: /connect/i }))
     expect(connectMutateAsync).toHaveBeenCalledTimes(1)
   })
+
+  // UIX-305: the term goes to the server, so client 101 and later are reachable.
+  it("sends the search term to the server instead of filtering the first page", async () => {
+    renderWithProviders(<ConnectClientDialog {...props} />)
+    expect(useClientsMock).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 100, search: undefined }))
+    await u().type(screen.getByPlaceholderText("Search clients…"), "late-client{Enter}")
+    expect(useClientsMock).toHaveBeenLastCalledWith(expect.objectContaining({ search: "late-client" }))
+  })
+
+  it("connects a client that was past the first page once the search finds it", async () => {
+    connectMutateAsync.mockResolvedValue(undefined)
+    useClientsMock.mockImplementation((params: { search?: string }) => ({
+      data: params.search
+        ? { rows: [client("c101", "Client 101")], total: 1 }
+        : { rows: [client("c1", "Storefront")], total: 101 },
+      isLoading: false,
+    }))
+    renderWithProviders(<ConnectClientDialog {...props} />)
+    await u().type(screen.getByPlaceholderText("Search clients…"), "101{Enter}")
+    await u().click(await screen.findByRole("checkbox", { name: /client 101/i }))
+    await u().click(screen.getByRole("button", { name: /connect/i }))
+    expect(connectMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ clientId: "c101" }))
+  })
+
+  it("says so when more clients match than the page lists", () => {
+    useClientsMock.mockReturnValue({ data: { rows: [client("c1", "Storefront")], total: 140 }, isLoading: false })
+    renderWithProviders(<ConnectClientDialog {...props} />)
+    expect(screen.getByText("Showing the first 1 of 140 matches. Refine your search to narrow the list.")).toBeInTheDocument()
+  })
+
+  it("shows no hint when every match is listed, and drops the clients already connected", () => {
+    renderWithProviders(<ConnectClientDialog {...props} existingClientIds={["c1"]} />)
+    expect(screen.queryByText(/refine your search/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
+    expect(screen.getByText("All clients are already connected")).toBeInTheDocument()
+  })
+
+  it("says nothing matched while a search is active", async () => {
+    useClientsMock.mockImplementation((params: { search?: string }) => ({
+      data: { rows: params.search ? [] : [client("c1", "Storefront")], total: params.search ? 0 : 1 },
+      isLoading: false,
+    }))
+    renderWithProviders(<ConnectClientDialog {...props} />)
+    await u().type(screen.getByPlaceholderText("Search clients…"), "zzz{Enter}")
+    expect(await screen.findByText("No clients found matching your search")).toBeInTheDocument()
+  })
 })

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Likely (read from the code; the four cases failed after the rebase onto `main`, not re-run against a stack) |
@@ -24,9 +24,9 @@ An operator with 150 clients cannot connect the 101st to an identity provider fr
 Send the typed text as the debounced `search` parameter, show the `moreMatches` hint when the total exceeds the page, and keep dropping the already connected clients client-side, as `ConnectProviderDialog` does.
 
 ## Acceptance criteria
-- [ ] Typing in the dialog sends a `search` request; a client past the first 100 is found and connected.
-- [ ] The hint shows when more clients match than are listed.
-- [ ] Cases C-IDP-90, C-IDP-91, C-IDP-93 and C-IDP-97 pass without the UIX-305 `knownBug`.
+- [x] Typing in the dialog sends a `search` request; a client past the first 100 is found and connected.
+- [x] The hint shows when more clients match than are listed.
+- [x] Cases C-IDP-90, C-IDP-91, C-IDP-93 and C-IDP-97 pass without the UIX-305 `knownBug`.
 
 ## Tests to add
 - Console: a component test with 100+ clients where the match is on page 2. Remove the four `knownBug` lines.

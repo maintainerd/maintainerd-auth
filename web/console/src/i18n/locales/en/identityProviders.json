@@ -114,6 +114,7 @@
     "loading": "Loading clients…",
     "noResults": "No clients found matching your search",
     "allConnected": "All clients are already connected",
+    "moreMatches": "Showing the first {shown} of {total} matches. Refine your search to narrow the list.",
     "selected": "{count, plural, one {# client selected} other {# clients selected}}",
     "connecting": "Connecting…",
     "submit": "Connect",

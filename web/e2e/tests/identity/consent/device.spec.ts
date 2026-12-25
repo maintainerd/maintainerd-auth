@@ -11,8 +11,6 @@ import { createClient, DEVICE_GRANT, pollDevice, startDevice, pageForm } from '.
 
 const APPROVE = { method: 'POST', path: '/api/v1/oauth/device' } as const
 const INVALID = 'This code is not valid or has expired. Check the code on your device.'
-// The hosted login's copyright footer fails contrast on every LoginLayout screen: UIX-245.
-const LOGIN_FOOTER = { exclude: ['.text-muted-foreground\\/70'] }
 
 test.describe('device authorization', () => {
   test.describe.configure({ timeout: 60_000 })
@@ -258,10 +256,10 @@ test.describe('device authorization', () => {
     await page.goto('/device')
     const box = page.getByRole('textbox', { name: 'User code' })
     await expect(box).toBeVisible()
-    await expectAccessible(page, 'device: entry', LOGIN_FOOTER)
+    await expectAccessible(page, 'device: entry')
     await page.getByRole('button', { name: 'Continue' }).click()
     await expect(page.getByRole('alert')).toBeVisible()
-    await expectAccessible(page, 'device: entry with error', LOGIN_FOOTER)
+    await expectAccessible(page, 'device: entry with error')
 
     await box.focus()
     await page.keyboard.press('ControlOrMeta+A')
@@ -269,12 +267,12 @@ test.describe('device authorization', () => {
     await page.keyboard.press('Enter')
     const approve = page.getByRole('button', { name: 'Approve' })
     await expect(approve).toBeVisible()
-    await expectAccessible(page, 'device: review', LOGIN_FOOTER)
+    await expectAccessible(page, 'device: review')
     for (let i = 0; i < 12 && !(await approve.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
     await expect(approve).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { name: 'Device approved' })).toBeVisible()
-    await expectAccessible(page, 'device: approved', LOGIN_FOOTER)
+    await expectAccessible(page, 'device: approved')
   })
 
   test('I-CON-33 L no raw translation key on the device entry, review, result and error states', async ({ page, operator, readyUser }) => {

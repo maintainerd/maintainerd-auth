@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, test } from '../../../lib/qa/fixtures'
+import { expect, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { RP } from '../../../lib/seed'
 import { api, IDENTITY, IDENTITY_API } from '../../../lib/stack'
@@ -266,7 +266,6 @@ test.describe('authorize in the browser', () => {
   })
 
   test('P-OAU-31 the authorize error page passes axe (WCAG 2.1 A/AA)', async ({ page, operator }) => {
-    knownBug('UIX-245', 'the hosted-login footer text fails colour contrast (2.96:1)')
     const client = await createClient(operator, { type: 'spa' })
     await page.goto(`${IDENTITY}/oauth/authorize?response_type=code&client_id=${client.id}&redirect_uri=https://evil.example/cb&code_challenge=${pkce().challenge}&code_challenge_method=S256&scope=openid&state=s`)
     await expect(page.getByRole('alert')).toBeVisible()

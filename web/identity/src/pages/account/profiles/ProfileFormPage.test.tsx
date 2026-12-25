@@ -157,6 +157,22 @@ describe('ProfileFormPage', () => {
     expect(payload.last_name).toBeUndefined()
     expect(payload.profile_url).toBeUndefined()
   })
+  // UIX-310: native validation ran before the schema and showed the browser's
+  // bubble; the form's own message must be the only voice.
+  it('shows the form\'s own message for text that is not a URL, on the field, with aria-invalid', async () => {
+    const user = userEvent.setup()
+    fetchProfilesMock.mockResolvedValue([])
+    renderWithProviders(<ProfileFormPage />, { route: '/account/profile/new', path: '/account/profile/new' })
+
+    await user.type(screen.getByLabelText(/First name/), 'Ada')
+    await user.type(screen.getByLabelText('Avatar URL'), 'not a url')
+    await user.click(screen.getByRole('button', { name: 'Create profile' }))
+
+    expect(await screen.findByText('Enter a full URL, starting with https://')).toBeInTheDocument()
+    expect(screen.getByLabelText('Avatar URL')).toHaveAttribute('aria-invalid', 'true')
+    expect(createProfileMock).not.toHaveBeenCalled()
+  })
+
   it('a double click on Save sends one update (UIX-306)', async () => {
     const user = userEvent.setup()
     updateProfileMock.mockReturnValue(new Promise(() => {}))

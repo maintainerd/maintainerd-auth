@@ -174,7 +174,7 @@ export default function ProfileFormPage() {
           description={t('account.profiles.form.description')}
           contentClassName="space-y-6"
         >
-          <form onSubmit={onSubmit} className="space-y-4">
+          <form onSubmit={onSubmit} noValidate className="space-y-4">
             <AvatarField
               mode={avatarMode}
               onModeChange={(next) => {

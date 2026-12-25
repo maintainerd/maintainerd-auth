@@ -80,13 +80,15 @@ test.describe('change email', () => {
     await expect(fieldError(page, 'Current password')).toHaveText('Current password is required.')
     await expect(email).toHaveAttribute('aria-invalid', 'true')
 
-    // C: a host without a dot gets the form's message; text that is no address at all never leaves the browser.
+    // C: a host without a dot and text that is no address at all get the form's message on the field, never the browser's bubble.
     await password.fill(user.password)
     await email.fill('a@b')
     await expectNoWrite(page, CHANGE, () => send.click(), () => expect(fieldError(page, 'New email address')).toHaveText('Enter a valid email address.'))
     for (const bad of ['not-an-email', 'two words@e2e.test', '@e2e.test']) {
       await email.fill(bad)
-      await expectNoWrite(page, CHANGE, () => send.click(), () => expect(email).toHaveValue(bad))
+      await expectNoWrite(page, CHANGE, () => send.click(), () => expect(fieldError(page, 'New email address')).toHaveText('Enter a valid email address.'))
+      await expect(email).toHaveValue(bad)
+      await expect(email).toHaveAttribute('aria-invalid', 'true')
     }
 
     // D: an address over the 254-character limit is refused by the server, on the field.

@@ -64,6 +64,7 @@ var repositoryUnscopedAllowList = []unscoped{
 	{"internal/client/repository_client.go: clientRepository.FindSystem", rootOnly},
 	{"internal/client/repository_client.go: clientRepository.FindSystemByTenantIdentifier", rootOnly},
 	{"internal/client/repository_client.go: clientRepository.FindSystemByTenantIdentifierAndName", rootOnly},
+	{"internal/client/repository_client_gate.go: clientGateRepository.FindGateByIdentifier", byPublicID},
 	{"internal/client/repository_client_identity_provider.go: clientIdentityProviderRepository.FindByClientAndProvider", byOwnerKey},
 	{"internal/client/repository_client_identity_provider.go: clientIdentityProviderRepository.FindByClientID", byOwnerKey},
 	{"internal/client/repository_client_identity_provider.go: clientIdentityProviderRepository.UnsetDefaultForClient", byOwnerKey},

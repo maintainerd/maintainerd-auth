@@ -230,7 +230,7 @@ func doDeliveryRequest(
 		return 0, "", fmt.Errorf("destination rejected: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body)) //nolint:gosec // G704: ValidateDeliveryURL checked the URL and SafeDeliveryClient checks the IP at dial time
 	if err != nil {
 		return 0, "", err
 	}
@@ -244,7 +244,7 @@ func doDeliveryRequest(
 
 	// Shared SSRF-hardened client: pins the resolved IP at dial time (closes the
 	// DNS-rebinding TOCTOU) and re-validates https on every redirect hop.
-	resp, err := SafeDeliveryClient.Do(req)
+	resp, err := SafeDeliveryClient.Do(req) //nolint:gosec // G704: ValidateDeliveryURL checked the URL and SafeDeliveryClient checks the IP at dial time
 	if err != nil {
 		return 0, "", err
 	}

@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -47,7 +48,7 @@ func normalizeYAMLDoc(v any) any {
 	case map[interface{}]interface{}:
 		out := make(map[string]any, len(val))
 		for k, v2 := range val {
-			out[k.(string)] = normalizeYAMLDoc(v2)
+			out[fmt.Sprint(k)] = normalizeYAMLDoc(v2)
 		}
 		return out
 	case []any:

@@ -14,7 +14,8 @@ import (
 // metadataObject keeps users.metadata a JSON object (chk_users_metadata_object,
 // DAT-016): absent is fine; null, arrays and scalars are a 400, not a 500.
 func metadataObject(value any) error {
-	raw := bytes.TrimSpace(value.(datatypes.JSON))
+	metadata, _ := value.(datatypes.JSON)
+	raw := bytes.TrimSpace(metadata)
 	if len(raw) == 0 || raw[0] == '{' {
 		return nil
 	}
@@ -26,7 +27,7 @@ func (dto UserCreateRequestDTO) Validate() error {
 		validation.Field(&dto.Username, validation.Required, validation.RuneLength(3, 50)),
 		validation.Field(&dto.Email, validation.When(dto.Email != nil,
 			validation.By(func(value interface{}) error {
-				if email := value.(*string); email != nil && *email != "" {
+				if email, _ := value.(*string); email != nil && *email != "" {
 					if !valid.IsValidEmail(*email) {
 						return errors.New("email must be a valid email address")
 					}
@@ -36,7 +37,7 @@ func (dto UserCreateRequestDTO) Validate() error {
 		)),
 		validation.Field(&dto.Phone, validation.When(dto.Phone != nil,
 			validation.By(func(value interface{}) error {
-				if phone := value.(*string); phone != nil && *phone != "" {
+				if phone, _ := value.(*string); phone != nil && *phone != "" {
 					if !valid.IsValidPhoneNumber(*phone) {
 						return errors.New("phone must be a valid phone number")
 					}
@@ -58,7 +59,7 @@ func (dto UserUpdateRequestDTO) Validate() error {
 		validation.Field(&dto.Username, validation.Required, validation.RuneLength(3, 50)),
 		validation.Field(&dto.Email, validation.When(dto.Email != nil,
 			validation.By(func(value interface{}) error {
-				if email := value.(*string); email != nil && *email != "" {
+				if email, _ := value.(*string); email != nil && *email != "" {
 					if !valid.IsValidEmail(*email) {
 						return errors.New("email must be a valid email address")
 					}
@@ -68,7 +69,7 @@ func (dto UserUpdateRequestDTO) Validate() error {
 		)),
 		validation.Field(&dto.Phone, validation.When(dto.Phone != nil,
 			validation.By(func(value interface{}) error {
-				if phone := value.(*string); phone != nil && *phone != "" {
+				if phone, _ := value.(*string); phone != nil && *phone != "" {
 					if !valid.IsValidPhoneNumber(*phone) {
 						return errors.New("phone must be a valid phone number")
 					}

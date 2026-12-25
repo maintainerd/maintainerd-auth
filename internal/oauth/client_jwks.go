@@ -82,7 +82,7 @@ func clientJWKSResolveAndValidate(ctx context.Context, network, addr string) (ne
 }
 
 func newClientJWKSHTTPClient() *http.Client {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport := security.NewTransport()
 	transport.DialContext = clientJWKSResolveAndValidate
 	// A proxy from HTTPS_PROXY would be dialled instead of the validated address.
 	transport.Proxy = nil
@@ -125,7 +125,7 @@ func fetchClientJWKS(rawURI string) ([]byte, error) {
 		return entry.raw, nil
 	}
 
-	resp, err := clientJWKSHTTPClient.Get(uri) //nolint:noctx // shortcut: no request context reaches client authentication (see authentication.go); the client carries its own timeout
+	resp, err := clientJWKSHTTPClient.Get(uri) //nolint:noctx,gosec // shortcut: no request context reaches client authentication (see authentication.go); the client carries its own timeout. G704: the URI is validated and every hop checks its IP at dial time
 	if err != nil {
 		return nil, fmt.Errorf("jwks_uri fetch failed")
 	}

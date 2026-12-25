@@ -168,15 +168,15 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 20 | 11 | 45 | 43/45 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 19 | 14 | 40 | 40/40 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 25 | 20 | 50 | 48/50 | 2 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 25 | 20 | 50 | 49/50 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 4/22 | 0 |
-| [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 23/30 | 0 |
+| [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 24/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 10 | 86 | 66 | 162 | 161/162 | 0 |
-| **Total** | **17** | **96** | **268** | **177** | **558** | **513/558** | **27** |
+| **Total** | **17** | **96** | **268** | **177** | **558** | **515/558** | **27** |
 
 ### All tickets (most severe first)
 
@@ -460,7 +460,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-036](07-platform-infra/PLT-036-probes-unbounded-and-grpc-health-flips-late.md) | 07-platform-infra | 🟡 Medium | Bug | Readiness probes have no timeout of their own, gRPC health flips to NOT_SERVING only after HTTP has drained, and HTTP servers have no ReadHeaderTimeout | Confirmed |
 | 🟨 Partial | [PLT-037](07-platform-infra/PLT-037-no-zero-downtime-upgrade-path.md) | 07-platform-infra | 🟡 Medium | Design change | There is no zero-downtime upgrade path: migrations run at boot on every replica, there is no migrate command, and no expand/contract rule exists for after v0.2.0 | Confirmed |
 | ✅ Done | [PLT-038](07-platform-infra/PLT-038-no-tested-backup-and-restore.md) | 07-platform-infra | 🟡 Medium | Best practice | Backup and restore are three lines of runbook text: no point-in-time recovery guidance, no tooling and no tested restore drill | Confirmed |
-| 🟨 Partial | [PLT-040](07-platform-infra/PLT-040-spa-origins-miss-hsts-and-nosniff-and-allow-any-https-image.md) | 07-platform-infra | 🟡 Medium | Security hardening | The console and identity origins send no HSTS in production, serve `/config.js` without `nosniff`, and their CSP allows images from any HTTPS origin and inline styles | Confirmed |
+| ✅ Done | [PLT-040](07-platform-infra/PLT-040-spa-origins-miss-hsts-and-nosniff-and-allow-any-https-image.md) | 07-platform-infra | 🟡 Medium | Security hardening | The console and identity origins send no HSTS in production, serve `/config.js` without `nosniff`, and their CSP allows images from any HTTPS origin and inline styles | Confirmed |
 | ✅ Done | [PLT-043](07-platform-infra/PLT-043-audit-rows-of-updates-carry-no-before-value.md) | 07-platform-infra | 🟡 Medium | Bug | Audit rows of updates and status changes carry only the new value, and their payloads have a different shape per action | Confirmed |
 | ✅ Done | [PLT-046](07-platform-infra/PLT-046-template-content-is-stored-without-any-check.md) | 07-platform-infra | 🟡 Medium | Bug | Template bodies, SMS messages and IP rule descriptions are stored without a content check (blank, unparsable, unbounded) | Confirmed |
 | ✅ Done | [PLT-047](07-platform-infra/PLT-047-messaging-config-apis-store-values-the-forms-refuse.md) | 07-platform-infra | 🟡 Medium | Bug | The email and SMS config APIs store values the forms refuse: a padded host, a javascript: logo URL, a negative daily limit, a malformed From Number | Confirmed |
@@ -498,7 +498,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | 🟨 Partial | [TST-021](11-testing/TST-021-contract-core-auth-and-sdk.md) | 11-testing | 🟡 Medium | Test gap | No contract tests between core and auth (the proto copies have drifted) or between the SDKs and the server | — |
 | ✅ Done | [TST-022](11-testing/TST-022-frontend-oauth-and-csrf-tests.md) | 11-testing | 🟡 Medium | Test gap | Frontend OAuth pages, the SPA state check and the CSRF wiring are untested; no coverage thresholds | — |
 | 🟨 Partial | [TST-023](11-testing/TST-023-ci-gates-and-honest-tiers.md) | 11-testing | 🟡 Medium | CI gate | CI does not run integration or e2e, has no per-package coverage gate, and Codecov ignores the router authz wiring | — |
-| 🟨 Partial | [TST-024](11-testing/TST-024-dast-zap-and-sast-rules.md) | 11-testing | 🟡 Medium | CI gate | No DAST; SAST has no project-specific rules and golangci-lint enables only govet and staticcheck | — |
+| ✅ Done | [TST-024](11-testing/TST-024-dast-zap-and-sast-rules.md) | 11-testing | 🟡 Medium | CI gate | No DAST; SAST has no project-specific rules and golangci-lint enables only govet and staticcheck | — |
 | ✅ Done | [TST-025](11-testing/TST-025-at-rest-encryption-and-log-redaction.md) | 11-testing | 🟡 Medium | Test gap | At-rest encryption and log-redaction invariants are only unit-tested; no raw-row or flow-level log capture proof | — |
 | ✅ Done | [TST-029](11-testing/TST-029-core-contract-not-pinned-by-tests.md) | 11-testing | 🟡 Medium | Test gap | No test pins the core contract as documented: each use case with its minimum grant, everything else denied, and the examples in core.md | Confirmed |
 | 🟨 Partial | [TST-030](11-testing/TST-030-no-test-proves-the-schema-at-10m-users.md) | 11-testing | 🟡 Medium | Test gap | No test proves the schema and hot paths at 10M users; load tests run on a small seeded database | Confirmed |

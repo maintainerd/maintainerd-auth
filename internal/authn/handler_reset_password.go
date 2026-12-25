@@ -96,24 +96,9 @@ func (h *ResetPasswordHandler) resetFromSignedURL(w http.ResponseWriter, r *http
 	startTime := time.Now()
 
 	// Extract security context
-	clientIP := r.Context().Value(middleware.ClientIPKey)
-	userAgent := r.Context().Value(middleware.UserAgentKey)
-	requestID := r.Context().Value(middleware.RequestIDKey)
-
-	// Convert context values to strings safely
-	clientIPStr := ""
-	userAgentStr := ""
-	requestIDStr := ""
-
-	if clientIP != nil {
-		clientIPStr = clientIP.(string)
-	}
-	if userAgent != nil {
-		userAgentStr = userAgent.(string)
-	}
-	if requestID != nil {
-		requestIDStr = requestID.(string)
-	}
+	clientIPStr, _ := r.Context().Value(middleware.ClientIPKey).(string)
+	userAgentStr, _ := r.Context().Value(middleware.UserAgentKey).(string)
+	requestIDStr, _ := r.Context().Value(middleware.RequestIDKey).(string)
 
 	// Validate signed URL parameters first (security critical)
 	signedParams, err := signedurl.ValidateSignedURL(signedurl.PurposeResetPassword, r.URL.Query())

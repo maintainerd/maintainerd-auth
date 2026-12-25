@@ -103,7 +103,8 @@ func (dto CreateTenantRequestDTO) Validate() error {
 		validation.Field(&dto.Metadata,
 			validation.When(dto.Metadata != nil,
 				validation.By(func(value any) error {
-					return value.(*TenantMetadataDTO).Validate()
+					metadata, _ := value.(*TenantMetadataDTO)
+					return metadata.Validate()
 				}),
 			),
 		),

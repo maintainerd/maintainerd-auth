@@ -173,7 +173,10 @@ func authenticatePrivateKeyJWT(ctx context.Context, replay *ClientAssertionRepla
 		return nil, apperror.NewOAuthInvalidClient("client assertion is invalid")
 	}
 
-	claims := token.Claims.(jwtlib.MapClaims)
+	claims, ok := token.Claims.(jwtlib.MapClaims)
+	if !ok {
+		return nil, apperror.NewOAuthInvalidClient("client assertion is invalid")
+	}
 
 	if err := validateAssertionClaims(ctx, replay, claims, client); err != nil {
 		return nil, apperror.NewOAuthInvalidClient(err.Error())
@@ -206,7 +209,10 @@ func authenticateClientSecretJWT(ctx context.Context, replay *ClientAssertionRep
 		return nil, apperror.NewOAuthInvalidClient("client assertion is invalid")
 	}
 
-	claims := token.Claims.(jwtlib.MapClaims)
+	claims, ok := token.Claims.(jwtlib.MapClaims)
+	if !ok {
+		return nil, apperror.NewOAuthInvalidClient("client assertion is invalid")
+	}
 
 	if err := validateAssertionClaims(ctx, replay, claims, client); err != nil {
 		return nil, apperror.NewOAuthInvalidClient(err.Error())

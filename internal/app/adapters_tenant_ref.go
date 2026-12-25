@@ -27,8 +27,8 @@ func (r *tenantRefResolverAdapter) TenantUUIDByID(ctx context.Context, id int64)
 	if id <= 0 {
 		return uuid.Nil, false
 	}
-	if v, ok := r.idToUUID.Load(id); ok {
-		return v.(uuid.UUID), true
+	if u, ok := loadAs[uuid.UUID](&r.idToUUID, id); ok {
+		return u, true
 	}
 	t, err := r.repo.FindByID(ctx, id)
 	if err != nil || t == nil {
@@ -42,8 +42,8 @@ func (r *tenantRefResolverAdapter) TenantIDByUUID(ctx context.Context, u uuid.UU
 	if u == uuid.Nil {
 		return 0, false
 	}
-	if v, ok := r.uuidToID.Load(u); ok {
-		return v.(int64), true
+	if id, ok := loadAs[int64](&r.uuidToID, u); ok {
+		return id, true
 	}
 	t, err := r.repo.FindByUUID(ctx, u)
 	if err != nil || t == nil {

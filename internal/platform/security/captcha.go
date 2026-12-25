@@ -92,13 +92,13 @@ func VerifyCaptcha(ctx context.Context, responseToken, remoteIP string) error {
 	reqCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, verifyURL, strings.NewReader(form.Encode()))
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, verifyURL, strings.NewReader(form.Encode())) //nolint:gosec // G704: the URL is operator config (CAPTCHA_VERIFY_URL)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-	resp, err := captchaHTTPClient.Do(req)
+	resp, err := captchaHTTPClient.Do(req) //nolint:gosec // G704: the URL is operator config (CAPTCHA_VERIFY_URL)
 	if err != nil {
 		return err
 	}

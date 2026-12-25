@@ -380,7 +380,7 @@ func runMutant(pkg string, m mutant, tmp string, i int, lim testLimit, env []str
 	must(err)
 	mutated := string(src[:m.offset]) + m.To + string(src[m.offset+m.length:])
 	path := filepath.Join(tmp, fmt.Sprintf("m%d_%s", i, filepath.Base(m.File)))
-	must(os.WriteFile(path, []byte(mutated), 0o600))
+	must(os.WriteFile(path, []byte(mutated), 0o600)) //nolint:gosec // G703: developer tool; paths come from the local checkout
 	abs, _ := filepath.Abs(m.File)
 	overlay := filepath.Join(tmp, fmt.Sprintf("m%d.json", i))
 	b, _ := json.Marshal(map[string]map[string]string{"Replace": {abs: path}})
@@ -447,7 +447,7 @@ func changedLines(file, rev string) map[int]bool {
 	if rev == "" {
 		return nil
 	}
-	out, _ := exec.CommandContext(context.Background(), "git", "diff", "-U0", rev, "--", file).Output()
+	out, _ := exec.CommandContext(context.Background(), "git", "diff", "-U0", rev, "--", file).Output() //nolint:gosec // G204: developer tool; runs git diff on the local checkout
 	lines := map[int]bool{}
 	hunk := regexp.MustCompile(`^@@ -\S+ \+(\d+)(?:,(\d+))? @@`)
 	for _, l := range strings.Split(string(out), "\n") {

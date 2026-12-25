@@ -1323,7 +1323,8 @@ func validateToken(ctx context.Context, tokenString string, parserOpts ...jwtlib
 	}
 
 	parser := jwtlib.NewParser(parserOpts...)
-	token, err := parser.Parse(tokenString, func(t *jwtlib.Token) (interface{}, error) {
+	claims := jwtlib.MapClaims{}
+	_, err := parser.ParseWithClaims(tokenString, claims, func(t *jwtlib.Token) (interface{}, error) {
 		// Validate signing method (prevent algorithm confusion attacks)
 		if method, ok := t.Method.(*jwtlib.SigningMethodRSA); ok {
 			if method != jwtlib.SigningMethodRS256 {
@@ -1351,10 +1352,6 @@ func validateToken(ctx context.Context, tokenString string, parserOpts ...jwtlib
 		span.SetStatus(codes.Error, "token parsing failed")
 		return nil, fmt.Errorf("token parsing failed: %w", err)
 	}
-
-	// Extract and validate claims
-	// jwtlib.Parse with no error guarantees MapClaims and token.Valid == true
-	claims := token.Claims.(jwtlib.MapClaims)
 
 	// Additional security validations
 	if err := validateTokenClaims(claims); err != nil {

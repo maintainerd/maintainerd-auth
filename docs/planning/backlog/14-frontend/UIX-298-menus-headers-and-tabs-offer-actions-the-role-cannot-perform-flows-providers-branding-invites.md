@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-REG-111, C-IDP-111, C-BRD-81, C-INV-81) |
@@ -28,8 +28,8 @@ A read-only operator is shown controls that cannot work, and learns it from an e
 Wrap each control in the `useCanAccess`/`can(permission)` gate the user and role menus use (`registration-flow:update|delete`, `idp:update|delete|create`, `client:identity_provider:create|delete`, `branding:update|activate|delete`, `user:invite` for the tab).
 
 ## Acceptance criteria
-- [ ] A read-only role sees no write control in these four areas, in menus, headers and tabs.
-- [ ] Cases C-REG-111, C-IDP-111, C-BRD-81 and C-INV-81 pass without `knownBug`.
+- [x] A read-only role sees no write control in these four areas, in menus, headers and tabs.
+- [x] Cases C-REG-111, C-IDP-111, C-BRD-81 and C-INV-81 pass without `knownBug`.
 
 ## Tests to add
 - Console: gating tests per component. Remove the four `knownBug('UIX-298', …)` lines.

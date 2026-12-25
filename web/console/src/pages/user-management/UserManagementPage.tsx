@@ -2,6 +2,7 @@ import { Mail, Shield, Users } from "lucide-react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { TabsContent, TabsList, TabsTrigger } from "@maintainerd/maintainerd-ui"
+import { useCan } from "@/hooks/useAccess"
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { PageHeader } from "@/components/layout"
 import { UserListing } from "@/pages/users/components/UserListing"
@@ -16,7 +17,8 @@ const TABS = [
 
 export type UserManagementTab = typeof TABS[number]["value"]
 
-const TAB_VALUES = new Set<string>(TABS.map((tab) => tab.value))
+/** Invitations are listed, sent, resent and revoked under one permission (UIX-298). */
+const INVITE_PERMISSION = "user:invite"
 
 export default function UserManagementPage({
   defaultTab = "users",
@@ -27,10 +29,16 @@ export default function UserManagementPage({
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
+  // A role without user:invite is not offered the Invitations tab, and a
+  // ?tab=invitations link opens the default tab instead of a list that answers 403.
+  const mayInvite = useCan(INVITE_PERMISSION)
+  const tabs = TABS.filter((tab) => tab.value !== "invitations" || mayInvite)
+  const tabValues = new Set<string>(tabs.map((tab) => tab.value))
+
   const requestedTab = searchParams.get("tab")
-  const activeTab: UserManagementTab = TAB_VALUES.has(requestedTab || "")
+  const activeTab: UserManagementTab = tabValues.has(requestedTab || "")
     ? requestedTab as UserManagementTab
-    : defaultTab
+    : tabValues.has(defaultTab) ? defaultTab : "users"
 
   const handleTabChange = (tab: string) => {
     navigate(`/user-management?tab=${tab}`)
@@ -45,7 +53,7 @@ export default function UserManagementPage({
 
       <DetailTabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList>
-          {TABS.map(({ value, labelKey, icon: Icon }) => (
+          {tabs.map(({ value, labelKey, icon: Icon }) => (
             <TabsTrigger key={value} value={value} className="gap-2">
               <Icon className="size-4" />
               {t(labelKey)}
@@ -59,9 +67,11 @@ export default function UserManagementPage({
         <TabsContent value="roles">
           <RoleListing tableInCard />
         </TabsContent>
-        <TabsContent value="invitations">
-          <InvitationListing tableInCard />
-        </TabsContent>
+        {mayInvite && (
+          <TabsContent value="invitations">
+            <InvitationListing tableInCard />
+          </TabsContent>
+        )}
       </DetailTabs>
     </div>
   )

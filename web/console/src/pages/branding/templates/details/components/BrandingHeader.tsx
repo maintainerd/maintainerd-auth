@@ -12,6 +12,7 @@ import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { DeleteConfirmationDialog, ConfirmationDialog } from "@/components/dialog"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { useDeleteBranding, useActivateBranding, useRestoreBranding } from "@/hooks/useBranding"
+import { useCan, useCanAccess } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { formatDateTime } from "@/lib/format"
 import { isHex } from "../../themeTokens"
@@ -42,6 +43,14 @@ export function BrandingHeader({ branding, brandingId }: BrandingHeaderProps) {
 
   const listUrl = `/branding?tab=themes`
   const detailBase = `/branding/templates`
+
+  // The header offers only what the caller's role can do; the server refuses the rest
+  // (UIX-298). Restore is an update of the theme on the server.
+  const mayEdit = useCanAccess()(`${detailBase}/${brandingId}/edit`)
+  const canActivate = useCan("branding:activate") && !branding.is_active
+  const canRestore = mayEdit && branding.is_system
+  const canDelete = useCan("branding:delete") && !branding.is_system
+  const hasMenu = canActivate || canRestore || canDelete
 
   const handleDelete = async () => {
     try {
@@ -105,51 +114,55 @@ export function BrandingHeader({ branding, brandingId }: BrandingHeaderProps) {
         attributes={attributes}
         actions={
           <>
-            <Button
-              data-md-details-edit-button
-              variant="outline"
-              size="sm"
-              className="h-9 gap-2"
-              onClick={() =>
-                navigate(`${detailBase}/${brandingId}/edit`, {
-                  state: { from: `${detailBase}/${brandingId}`, backLabel: t("branding.themes.backToDetails") },
-                })
-              }
-            >
-              <Edit className="size-4" />
-              {t("branding.themes.header.edit")}
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
-                  <span className="sr-only">{t("common.actions.openActions")}</span>
-                  <MoreVertical className="size-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {!branding.is_active && (
-                  <DropdownMenuItem onClick={() => setShowActivateDialog(true)}>
-                    <CheckCircle2 className="mr-2 size-4" />
-                    {t("branding.themes.actions.activate")}
-                  </DropdownMenuItem>
-                )}
-                {branding.is_system && (
-                  <DropdownMenuItem onClick={() => setShowRestoreDialog(true)}>
-                    <RotateCcw className="mr-2 size-4" />
-                    {t("branding.themes.header.restore")}
-                  </DropdownMenuItem>
-                )}
-                {!branding.is_system && (
-                  <DropdownMenuItem
-                    onClick={() => setShowDeleteDialog(true)}
-                    className="text-destructive focus:text-destructive"
-                  >
-                    <Trash2 className="mr-2 size-4" />
-                    {t("branding.themes.actions.delete")}
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {mayEdit && (
+              <Button
+                data-md-details-edit-button
+                variant="outline"
+                size="sm"
+                className="h-9 gap-2"
+                onClick={() =>
+                  navigate(`${detailBase}/${brandingId}/edit`, {
+                    state: { from: `${detailBase}/${brandingId}`, backLabel: t("branding.themes.backToDetails") },
+                  })
+                }
+              >
+                <Edit className="size-4" />
+                {t("branding.themes.header.edit")}
+              </Button>
+            )}
+            {hasMenu && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
+                    <span className="sr-only">{t("common.actions.openActions")}</span>
+                    <MoreVertical className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {canActivate && (
+                    <DropdownMenuItem onClick={() => setShowActivateDialog(true)}>
+                      <CheckCircle2 className="mr-2 size-4" />
+                      {t("branding.themes.actions.activate")}
+                    </DropdownMenuItem>
+                  )}
+                  {canRestore && (
+                    <DropdownMenuItem onClick={() => setShowRestoreDialog(true)}>
+                      <RotateCcw className="mr-2 size-4" />
+                      {t("branding.themes.header.restore")}
+                    </DropdownMenuItem>
+                  )}
+                  {canDelete && (
+                    <DropdownMenuItem
+                      onClick={() => setShowDeleteDialog(true)}
+                      className="text-destructive focus:text-destructive"
+                    >
+                      <Trash2 className="mr-2 size-4" />
+                      {t("branding.themes.actions.delete")}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </>
         }
       />

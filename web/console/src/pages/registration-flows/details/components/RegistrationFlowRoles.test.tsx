@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest"
 import { screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { renderWithProviders } from "@/test/utils"
 import { RegistrationFlowRoles } from "./RegistrationFlowRoles"
 
@@ -36,5 +37,21 @@ describe("RegistrationFlowRoles", () => {
     const menu = screen.getByRole("button", { name: /open menu/i })
     expect(link.contains(menu)).toBe(false)
     expect(menu.closest("a")).toBeNull()
+  })
+})
+
+describe("RegistrationFlowRoles gating (UIX-298)", () => {
+  it("offers neither Assign Role nor Remove to a role that holds registration-flow:read", async () => {
+    renderWithProviders(<RegistrationFlowRoles registrationFlowId="f1" />, { session: { permissions: ["registration-flow:read"] } })
+    expect(screen.queryByRole("button", { name: /assign role/i })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /open menu/i }))
+    expect(await screen.findAllByRole("menuitem")).toHaveLength(1)
+  })
+
+  it("offers both with registration-flow:update", async () => {
+    renderWithProviders(<RegistrationFlowRoles registrationFlowId="f1" />, { session: { permissions: ["registration-flow:update"] } })
+    expect(screen.getByRole("button", { name: /assign role/i })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /open menu/i }))
+    expect(await screen.findAllByRole("menuitem")).toHaveLength(2)
   })
 })

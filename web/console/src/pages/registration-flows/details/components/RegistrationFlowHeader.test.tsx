@@ -90,3 +90,21 @@ describe("RegistrationFlowHeader", () => {
     expect(screen.queryByRole("button", { name: /open actions/i })).not.toBeInTheDocument()
   })
 })
+
+describe("RegistrationFlowHeader gating (UIX-298)", () => {
+  it("offers no Edit and no actions menu to a role that holds registration-flow:read", () => {
+    renderWithProviders(<RegistrationFlowHeader registrationFlow={makeFlow()} registrationFlowId="f1" />, {
+      session: { permissions: ["registration-flow:read"] },
+    })
+    expect(screen.queryByRole("button", { name: /edit/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /open actions/i })).not.toBeInTheDocument()
+  })
+
+  it("offers Edit and the actions menu with :update and :delete", () => {
+    renderWithProviders(<RegistrationFlowHeader registrationFlow={makeFlow()} registrationFlowId="f1" />, {
+      session: { permissions: ["registration-flow:update", "registration-flow:delete"] },
+    })
+    expect(screen.getByRole("button", { name: /edit/i })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /open actions/i })).toBeInTheDocument()
+  })
+})

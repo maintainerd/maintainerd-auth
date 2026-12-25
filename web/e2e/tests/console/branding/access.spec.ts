@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { foreignResources } from '../../../lib/qa/tenantAdmin'
 import { brandingByName, getBranding, HEADER_KBD, openDetails, openListingFor, seedBranding, slug } from './branding'
@@ -28,7 +28,6 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-BRD-81 a branding:read-only admin is not offered Edit, Set as Active, Restore or Delete', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-298', 'the branding card menu and details header offer Edit, Set as Active, Restore and Delete to a role that only holds branding:read (same class as UIX-233)')
     const lesser = await reader(operator, readyUser)
     const target = await seedBranding(operator)
     await signInToConsole(page, lesser)

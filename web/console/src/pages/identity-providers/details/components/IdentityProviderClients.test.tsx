@@ -122,3 +122,25 @@ describe("IdentityProviderClients", () => {
     expect(screen.queryByText("Disconnect")).not.toBeInTheDocument()
   })
 })
+
+describe("IdentityProviderClients gating (UIX-298)", () => {
+  const connected = () => mockClients([makeClient({ connections: [makeConnection()] })])
+
+  it("offers neither Connect nor Disconnect to a role without the connection permissions", async () => {
+    connected()
+    renderWithProviders(<IdentityProviderClients providerId="idp1" providerName="Google" />, { session: { permissions: ["client:identity_provider:read"] } })
+    expect(screen.queryByRole("button", { name: /^connect/i })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Open menu" }))
+    expect(await screen.findAllByRole("menuitem")).toHaveLength(1)
+  })
+
+  it("offers Connect with :create and Disconnect with :delete", async () => {
+    connected()
+    renderWithProviders(<IdentityProviderClients providerId="idp1" providerName="Google" />, {
+      session: { permissions: ["client:identity_provider:create", "client:identity_provider:delete"] },
+    })
+    expect(screen.getByRole("button", { name: /^connect/i })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Open menu" }))
+    expect(await screen.findAllByRole("menuitem")).toHaveLength(2)
+  })
+})

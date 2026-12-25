@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom"
 import { Eye, Edit, Trash2, Play, Pause } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useDeleteRegistrationFlow, useUpdateRegistrationFlowStatus } from "@/hooks/useRegistrationFlows"
+import { useCan, useCanAccess } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { RegistrationFlow, RegistrationFlowStatus } from "@/services/api/registration-flows/types"
 import { useTranslation } from "react-i18next"
@@ -16,6 +17,10 @@ export function RegistrationFlowActions({ registrationFlow }: RegistrationFlowAc
   const { showSuccess, showError } = useToast()
   const updateStatusMutation = useUpdateRegistrationFlowStatus()
   const deleteMutation = useDeleteRegistrationFlow()
+  // The menu offers only what the caller's role can do; the server refuses the rest (UIX-298).
+  const mayEdit = useCanAccess()(`/registration-flows/${registrationFlow.registration_flow_id}/edit`)
+  const mayUpdate = useCan("registration-flow:update")
+  const mayDelete = useCan("registration-flow:delete")
 
   const changeStatus = async (status: RegistrationFlowStatus) => {
     try {
@@ -28,9 +33,9 @@ export function RegistrationFlowActions({ registrationFlow }: RegistrationFlowAc
 
   // Availability mirrors the backend rules: system flows can't change status or be deleted.
   const isActive = registrationFlow.status === "active"
-  const canActivate = !registrationFlow.is_system && !isActive
-  const canDeactivate = !registrationFlow.is_system && isActive
-  const canDelete = !registrationFlow.is_system
+  const canActivate = mayUpdate && !registrationFlow.is_system && !isActive
+  const canDeactivate = mayUpdate && !registrationFlow.is_system && isActive
+  const canDelete = mayDelete && !registrationFlow.is_system
 
   const items: RowActionItem[] = [
     {
@@ -39,12 +44,16 @@ export function RegistrationFlowActions({ registrationFlow }: RegistrationFlowAc
       icon: Eye,
       onSelect: () => navigate(`/registration-flows/${registrationFlow.registration_flow_id}`),
     },
-    {
-      key: "edit",
-      label: t("registrationFlows.actions.edit"),
-      icon: Edit,
-      onSelect: () => navigate(`/registration-flows/${registrationFlow.registration_flow_id}/edit`),
-    },
+    ...(mayEdit
+      ? [
+          {
+            key: "edit",
+            label: t("registrationFlows.actions.edit"),
+            icon: Edit,
+            onSelect: () => navigate(`/registration-flows/${registrationFlow.registration_flow_id}/edit`),
+          } satisfies RowActionItem,
+        ]
+      : []),
     ...(canActivate
       ? [
           {

@@ -49,3 +49,17 @@ describe("IdentityProviderHeader", () => {
     await waitFor(() => expect(showSuccessMock).toHaveBeenCalledWith("Identity provider status updated to Active"))
   })
 })
+
+describe("IdentityProviderHeader gating (UIX-298)", () => {
+  it("offers no Edit and no actions menu to a role that holds idp:read", () => {
+    renderWithProviders(<IdentityProviderHeader provider={provider} providerId="idp1" />, { session: { permissions: ["idp:read"] } })
+    expect(screen.queryByRole("button", { name: /edit/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /open actions/i })).not.toBeInTheDocument()
+  })
+
+  it("offers Edit and the menu with idp:update", () => {
+    renderWithProviders(<IdentityProviderHeader provider={provider} providerId="idp1" />, { session: { permissions: ["idp:update"] } })
+    expect(screen.getByRole("button", { name: /edit/i })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /open actions/i })).toBeInTheDocument()
+  })
+})

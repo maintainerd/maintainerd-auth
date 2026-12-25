@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-INV-41, C-REG-77, C-IDP-97) |
@@ -26,8 +26,8 @@ A second assign or connect is refused or repeated work (409/duplicate role); a s
 Guard the handler with a ref set synchronously on the first click (or the shared `useSubmitOnce` of the fixed dialogs) and disable the button from it.
 
 ## Acceptance criteria
-- [ ] A double click on each of the three buttons sends one request.
-- [ ] Cases C-INV-41, C-REG-77 and C-IDP-97 pass without `knownBug`.
+- [x] A double click on each of the three buttons sends one request.
+- [x] Cases C-INV-41, C-REG-77 and C-IDP-97 pass without `knownBug`.
 
 ## Tests to add
 - Console: one component test per button (two clicks, one mutation). Remove the three `knownBug` lines.

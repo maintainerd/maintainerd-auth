@@ -37,7 +37,6 @@ test.describe('flow roles', () => {
   })
 
   test('C-REG-77 double click Assign Roles: one POST', async ({ page, operator }) => {
-    knownBug('UIX-296', 'the Assign Roles dialog of a registration flow accepts a second click while the first request is in flight (same class as UIX-226)')
     const { role, user } = await roleHolder(operator)
     const flow = await seedFlow(operator)
     await signInToConsole(page, user)

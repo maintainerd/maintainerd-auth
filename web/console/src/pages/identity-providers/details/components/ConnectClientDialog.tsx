@@ -13,6 +13,7 @@ import {
   ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
 import { useAddClientIdentityProvider, useClients } from "@/hooks/useClients"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
 import { SelectableOptionRow } from "@/components/inputs"
 import type { Client } from "@/services/api/clients/types"
@@ -108,7 +109,8 @@ export function ConnectClientDialog({
     return parts.join(" · ")
   }
 
-  const handleSubmit = async () => {
+  // A second click while the request is in flight is ignored (UIX-296).
+  const handleSubmit = useSubmitOnce(async () => {
     if (selectedClientIds.length === 0) {
       showError(t("identityProviders.connectClient.selectError"))
       return
@@ -135,7 +137,7 @@ export function ConnectClientDialog({
     } catch (error) {
       showError(error)
     }
-  }
+  })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

@@ -1,4 +1,4 @@
-# Release Pre-Flight & Sign-Off (v0.1.0)
+# Release Pre-Flight & Sign-Off
 
 Run this checklist immediately before the manual `git tag` + Docker image build/publish. It covers checklist items **K3** (clean-DB migration proof), **K4** (end-to-end smoke), and **K7** (security & scale sign-off). Automated gates (K1 build/test/lint, K2 frontend build, K5 image build, K6 secret scan) run in CI; this document is the human gate.
 
@@ -61,4 +61,4 @@ See [Production Edge & Security Hardening](edge-and-security-hardening.md).
 - [ ] **Port exposure split:** only `:8081` (data API) and `:3001` (identity) are internet-facing; `:8080` (control), `:3000` (console), `:8082` (metrics), `:50051` (gRPC) are private/VPN-only.
 - [ ] **Hardened securityContext** applied (`runAsNonRoot`, `readOnlyRootFilesystem` + `/tmp` emptyDir, drop `ALL` caps, `seccompProfile: RuntimeDefault`), `DB_SSLMODE=verify-full` (`require` encrypts without checking the certificate), `REDIS_TLS=true` or a `rediss://` `REDIS_ADDR`.
 
-Sign-off: _name / date / commit SHA_ recorded in the GitHub release notes. Only tag `v0.1.0` once every box above is checked.
+Sign-off: _name / date / commit SHA_ recorded in the GitHub release notes. Only push the release tag once every box above is checked.

@@ -1,4 +1,4 @@
-import { expect, pageFetch, knownBug, test, toast } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, test, toast } from '../../../lib/qa/fixtures'
 import { expectExactlyOneWrite } from '../../../lib/qa/writes'
 import { Authenticator, currentStep } from '../../../lib/totp'
 import { adoptAuthenticator, apiSession, apiSessionBackup, apiSessionNoMfa, authenticatorOf, enrolTotp, HUB, loginRaw, mfaVerifyRaw, signIn, statusOf } from './mfa'

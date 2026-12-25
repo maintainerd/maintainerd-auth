@@ -1,6 +1,6 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
 import { slug } from '../../../lib/qa/authSeed'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { CREATE, getIdp, HEADER_KBD, IdpForm, SAML_CERT, seedIdp, SERVER_ERROR, SERVER_ERROR_TEXT, update } from './idp'

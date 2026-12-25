@@ -14,6 +14,12 @@ export const test = base.extend<{ seed: Seed }>({
     await use({ 'X-Forwarded-For': clientIp(n) })
   },
   seed: async ({}, use) => use(readSeed()),
+  // A page may still be loading a list through a mocked route when its test ends:
+  // that handler then fails on a disposed response, and must not fail the test.
+  page: async ({ page }, use) => {
+    await use(page)
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+  },
 })
 
 /** The user's authenticator app: a code for each prompt, never one reused. */

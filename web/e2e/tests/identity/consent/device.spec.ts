@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, test } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite } from '../../../lib/qa/writes'
 import { IDENTITY } from '../../../lib/stack'
@@ -91,7 +91,8 @@ test.describe('device authorization', () => {
       .poll(async () => (await pollDevice(client.clientId, device.deviceCode)).body.access_token !== undefined, { timeout: 30_000, intervals: [5_500] })
       .toBe(true)
     await page.getByRole('button', { name: 'Continue' }).click()
-    await expect(page).toHaveURL(new RegExp(`^${IDENTITY}/login-success`))
+    // /login-success only passes through: with nothing to resume it goes to the account.
+    await expect(page).toHaveURL(`${IDENTITY}/account/profile`)
   })
 
   test('I-CON-35 Deny: the device is told access_denied with HTTP 400 and the page says Device denied', async ({ page, operator, readyUser }) => {

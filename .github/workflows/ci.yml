@@ -501,6 +501,13 @@ jobs:
           npm ci --prefix ..
           npm ci
 
+      # Playwright strips types without checking them, so nothing else would notice.
+      - name: Type-check and lint the specs
+        if: ${{ matrix.shard == 1 }}
+        run: |
+          npm run typecheck
+          npm run lint
+
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 

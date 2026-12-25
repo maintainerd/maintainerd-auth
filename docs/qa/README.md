@@ -2285,7 +2285,7 @@ Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs a
 | I-ACC-88 | G | a 500 shows the message and keeps the choice; a real 400 from the server is shown too | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ✅ |
 | I-ACC-89 | H | signed out, the page sends to sign-in and /user-settings answers 401 | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ✅ |
 | I-ACC-90 | I | preferences are per user: another user sees none and cannot change or delete them | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ✅ |
-| I-ACC-91 | J | a dirty form is not lost silently by a reload | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | 🔧 [UIX-315](../planning/backlog/14-frontend/UIX-315-no-identity-form-asks-before-a-reload-or-navigation-discards-unsaved-c.md) |
+| I-ACC-91 | J | a dirty form is not lost silently by a reload | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ✅ |
 | I-ACC-92 | K | choose and save from the keyboard; axe on the form and after saving | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ✅ |
 | I-ACC-93 | L | no raw translation key on the form, the toast or the error state | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ✅ |
 | I-ACC-94 | K | the open timezone list passes axe | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ✅ |

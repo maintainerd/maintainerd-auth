@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { slug } from '../../../lib/qa/authSeed'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
@@ -146,7 +146,6 @@ test.describe('flow roles', () => {
   })
 
   test('C-REG-76 axe scan and raw-key check: the Roles tab with a role and the row menu', async ({ page, operator }) => {
-    knownBug('UIX-302', 'the role rows of a registration flow nest a menu button inside a clickable row: axe nested-interactive (same class as UIX-220 and UIX-234)')
     const { role, user } = await roleHolder(operator)
     await signInToConsole(page, user)
     const flow = await flowWithRole(page, operator, role)

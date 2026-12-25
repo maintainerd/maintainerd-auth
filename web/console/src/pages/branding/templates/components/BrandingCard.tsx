@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom"
+import { Link } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { Card } from "@maintainerd/maintainerd-ui"
 import { EMPTY_VALUE } from "@/lib/format"
@@ -23,25 +23,16 @@ const PREVIEW_KEYS = [
 
 export function BrandingCard({ branding }: { branding: Branding }) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
 
   const tokens = tokensFromMetadata(branding.metadata)
   const uiTemplate = getAuthUiTemplate(authUiTemplateIdFromMetadata(branding.metadata, branding.layout))
   const palette = PREVIEW_KEYS.map((k) => tokens[k]).filter(isHex)
-  const open = () => navigate(`/branding/templates/${branding.branding_id}`, { state: brandingThemesBackState() })
 
   return (
     <Card
-      role="button"
-      tabIndex={0}
-      onClick={open}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault()
-          open()
-        }
-      }}
-      className="cursor-pointer gap-0 overflow-hidden py-0 transition-colors hover:border-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      // The name link covers the whole card (stretched link), so the card is one
+      // link and the menu is a sibling control, never nested (UIX-302).
+      className="relative cursor-pointer gap-0 overflow-hidden py-0 transition-colors hover:border-primary/40 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring"
     >
       {/* Palette preview band */}
       <div className="flex h-20 w-full border-b" aria-hidden>
@@ -57,7 +48,13 @@ export function BrandingCard({ branding }: { branding: Branding }) {
       <div className="flex items-start justify-between gap-3 p-4">
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2">
-            <span className="truncate font-medium">{branding.name || t("branding.themes.card.untitled")}</span>
+            <Link
+              to={`/branding/templates/${branding.branding_id}`}
+              state={brandingThemesBackState()}
+              className="truncate font-medium after:absolute after:inset-0 focus-visible:outline-none"
+            >
+              {branding.name || t("branding.themes.card.untitled")}
+            </Link>
             <SystemBadge isSystem={branding.is_system} />
           </div>
           <p className="truncate text-sm text-muted-foreground">{branding.company_name || EMPTY_VALUE}</p>
@@ -67,7 +64,7 @@ export function BrandingCard({ branding }: { branding: Branding }) {
           </div>
         </div>
 
-        <div role="presentation" onClick={(e) => e.stopPropagation()}>
+        <div className="relative z-10">
           <BrandingActions branding={branding} />
         </div>
       </div>

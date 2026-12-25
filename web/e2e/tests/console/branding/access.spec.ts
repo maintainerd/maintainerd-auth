@@ -82,7 +82,6 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-BRD-85 axe scan of the read-only grid', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-302', 'every template card is a button that contains the menu button: axe nested-interactive on the Themes grid (same class as UIX-220 and UIX-234)')
     const lesser = await reader(operator, readyUser)
     const target = await seedBranding(operator)
     await signInToConsole(page, lesser)

@@ -84,6 +84,8 @@ Without an audience, an access token's `aud` is your `client_id`. That token is 
 3. **Link the client to the API** (client → APIs). A client can only ask for APIs it is linked to.
 4. Send `audience=<identifier>` on the authorize request (or the `client_credentials` request). `resource=<identifier>` (RFC 8707) works too, since every identifier is an absolute URI. Sending both with different values fails. (The seeded API and APIs created before identifiers became URIs keep an `api-…` identifier, which only `audience` can name.)
 
+5. If the client asks for consent (**Require consent**, on by default), also request the permissions as **scopes**, e.g. `scope=openid orders:read`, and add them to the client's allowed scopes. Such a client gets only the permissions the user consented to. A client that asks for no consent gets all of the user's permissions for the API.
+
 The token then has `aud` = the API identifier and a `permissions` array with the user's permissions **for that API**. An audience the client is not linked to fails with `invalid_target`.
 
 The audience is stored with the refresh token. A refresh **keeps the same audience** when it names none, re-checks the client → API link, and refuses a different audience (`invalid_target`). Refreshing also keeps the user's login session alive; once the session has ended, refresh returns `invalid_grant`.

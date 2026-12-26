@@ -68,9 +68,10 @@ type UserRepository interface {
 	FindByUUIDIncludingDeleted(ctx context.Context, userUUID uuid.UUID) (*User, error)
 	FindSuperAdmin(ctx context.Context) (*User, error)
 	FindRoles(ctx context.Context, userID int64) ([]Role, error)
-	// EffectivePermissions returns the permission rows a user actually holds in
-	// a tenant, through active, non-deleted roles and permissions. It is the
-	// authority for "may this actor grant this?".
+	// EffectivePermissions returns the permission rows a user holds in a tenant,
+	// through active, non-deleted roles and permissions, and for a super-admin
+	// the tenant's own custom permissions too. It is the authority for "may this
+	// actor grant this?" only; requests are authorized by the roles' permissions.
 	EffectivePermissions(ctx context.Context, userID, tenantID int64) ([]shared.PermissionRef, error)
 	// IsTenantOwner reports whether the user is the tenant's owner.
 	IsTenantOwner(ctx context.Context, userID, tenantID int64) (bool, error)
@@ -280,22 +281,33 @@ func (r *userRepository) FindBySubAndClientID(ctx context.Context, sub string, c
 	return &user, nil
 }
 
-// EffectivePermissions resolves what the actor can actually do in a tenant
-// right now, filtered exactly the way the request auth context is filtered so a
+// EffectivePermissions resolves what the actor may grant in a tenant right
+// now, filtered exactly the way the request auth context is filtered so a
 // deleted or deactivated grant cannot satisfy the escalation guard.
 func (r *userRepository) EffectivePermissions(ctx context.Context, userID, tenantID int64) ([]shared.PermissionRef, error) {
-	var held []shared.PermissionRef
-	err := r.Conn(ctx).
-		Table("user_roles").
-		Joins("JOIN roles ON roles.role_id = user_roles.role_id").
-		Joins("JOIN role_permissions ON role_permissions.role_id = roles.role_id").
-		Joins("JOIN permissions ON permissions.permission_id = role_permissions.permission_id").
-		Where("user_roles.user_id = ?", userID).
-		Where("roles.deleted_at IS NULL AND roles.status = ?", shared.StatusActive).Scopes(database.TenantScopeOn("roles", tenantID)).
-		Where("permissions.deleted_at IS NULL AND permissions.status = ?", shared.StatusActive).
-		Distinct("permissions.permission_id AS id", "permissions.name AS name").
-		Scan(&held).Error
-	return held, err
+	held := func() *gorm.DB {
+		return r.Conn(ctx).
+			Table("user_roles").
+			Joins("JOIN roles ON roles.role_id = user_roles.role_id").
+			Where("user_roles.user_id = ?", userID).
+			Where("roles.deleted_at IS NULL AND roles.status = ?", shared.StatusActive).Scopes(database.TenantScopeOn("roles", tenantID)).
+			Where("permissions.deleted_at IS NULL AND permissions.status = ?", shared.StatusActive).
+			Select("permissions.permission_id AS id", "permissions.name AS name")
+	}
+	var refs []shared.PermissionRef
+	err := r.Conn(ctx).Raw("? UNION ?",
+		held().
+			Joins("JOIN role_permissions ON role_permissions.role_id = roles.role_id").
+			Joins("JOIN permissions ON permissions.permission_id = role_permissions.permission_id"),
+		// The seeded super-admin role holds every seeded permission; one created
+		// later for the tenant's own API is on no role, so without this nobody
+		// could grant it (IAM-045). Seeded permissions still need the role to
+		// carry them: a tenant's super-admin does not hold the root-only ones.
+		held().
+			Joins("JOIN permissions ON permissions.tenant_id = roles.tenant_id AND permissions.is_system = FALSE").
+			Where("roles.name = ? AND roles.is_system = TRUE", shared.RoleSuperAdmin),
+	).Scan(&refs).Error
+	return refs, err
 }
 
 func (r *userRepository) IsTenantOwner(ctx context.Context, userID, tenantID int64) (bool, error) {

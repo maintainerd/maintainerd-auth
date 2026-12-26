@@ -95,6 +95,35 @@ func TestGrantAuthority_ActorAndRolePermissions(t *testing.T) {
 		assert.Equal(t, []string{"b-only:admin"}, names(got), "control: it does count in its own tenant")
 	})
 
+	// IAM-045: a custom permission is on no role when it is created. Only the
+	// seeded super-admin role stands in for it, only for its own tenant's custom
+	// permissions, and never for a seeded one the role does not carry.
+	t.Run("a super-admin may grant the tenant's custom permissions, not a seeded one the role lacks", func(t *testing.T) {
+		c := seedTenant(t)
+		perm(c, c.api, "custom:read", shared.StatusActive, false)
+		perm(c, c.api, "custom-parked:read", "inactive", false)
+		seeded := perm(c, c.api, "root:everything", shared.StatusActive, false)
+		require.NoError(t, env.DB.Exec(`UPDATE permissions SET is_system = TRUE WHERE permission_id = ?`, seeded).Error)
+
+		impostor := role(c, "super-admin", shared.StatusActive, false) // named like it, not seeded
+		got, err := users.EffectivePermissions(context.Background(), c.user, c.tenant)
+		require.NoError(t, err)
+		assert.Empty(t, got, "the name alone gives nothing")
+
+		require.NoError(t, env.DB.Exec(`UPDATE roles SET is_system = TRUE WHERE role_id = ?`, impostor).Error)
+		got, err = users.EffectivePermissions(context.Background(), c.user, c.tenant)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"custom:read", "p:read"}, names(got), "p:read is seedTenant's own custom permission")
+		got, err = users.EffectivePermissions(context.Background(), c.user, a.tenant)
+		require.NoError(t, err)
+		assert.Empty(t, got, "nothing in another tenant")
+
+		require.NoError(t, env.DB.Exec(`UPDATE roles SET status = 'inactive' WHERE role_id = ?`, impostor).Error)
+		got, err = users.EffectivePermissions(context.Background(), c.user, c.tenant)
+		require.NoError(t, err)
+		assert.Empty(t, got)
+	})
+
 	t.Run("a role confers every live permission, across APIs and parked ones included (case 10)", func(t *testing.T) {
 		got, err := rolePermissions.FindPermissionRefsByRoleID(context.Background(), r1)
 		require.NoError(t, err)

@@ -190,7 +190,7 @@ func (s *workloadIdentityFederationService) ExchangeWorkloadToken(ctx context.Co
 	// credentials, no subdomain — so (issuer, aud, subject) is the only thing
 	// separating tenants, and an ambiguous match must never be settled by database
 	// row order.
-	fed, matchErr := s.matchFederation(feds, claims)
+	fed, matchErr := s.matchFederation(ctx, feds, claims)
 	if matchErr != nil {
 		span.SetStatus(codes.Error, "federation match rejected")
 		return nil, matchErr
@@ -395,6 +395,7 @@ func (s *workloadIdentityFederationService) workloadTokenTTL(ctx context.Context
 // Postgres row order, so it could flip after a routine UPDATE with no config
 // change. On an unauthenticated endpoint that has to fail closed.
 func (s *workloadIdentityFederationService) matchFederation(
+	ctx context.Context,
 	feds []WorkloadIdentityFederation,
 	claims map[string]interface{},
 ) (*WorkloadIdentityFederation, *apperror.OAuthError) {
@@ -417,7 +418,7 @@ func (s *workloadIdentityFederationService) matchFederation(
 		// Fail closed on a stored pattern that is too broad to be a boundary, even
 		// though the validator refuses to write one — see SubjectPatternTooBroad.
 		if SubjectPatternTooBroad(fed.SubjectPattern) {
-			slog.Error("refusing a workload identity federation whose subject_pattern is too broad to be a trust boundary; "+
+			slog.ErrorContext(ctx, "refusing a workload identity federation whose subject_pattern is too broad to be a trust boundary; "+
 				"edit it to anchor on your organisation or namespace",
 				"federation_uuid", fed.WorkloadIdentityFederationUUID.String(),
 				"tenant_id", fed.TenantID,

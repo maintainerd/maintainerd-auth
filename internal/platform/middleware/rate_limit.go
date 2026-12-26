@@ -93,7 +93,7 @@ func ipRateLimit(rdb *redis.Client, limit int, window time.Duration, perRoute bo
 			}
 
 			ip := extractClientIP(r)
-			count, ok := recordRateLimitHit(context.Background(), rdb, ipRateLimitKey(r, ip, perRoute), window)
+			count, ok := recordRateLimitHit(context.WithoutCancel(r.Context()), rdb, ipRateLimitKey(r, ip, perRoute), window)
 			if !ok {
 				next.ServeHTTP(w, r)
 				return
@@ -101,7 +101,7 @@ func ipRateLimit(rdb *redis.Client, limit int, window time.Duration, perRoute bo
 
 			if count > limit {
 				retryAfter := int(window.Seconds())
-				security.LogSecurityEvent(security.SecurityEvent{
+				security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 					EventType: "ip_rate_limited",
 					ClientIP:  ip,
 					Endpoint:  r.URL.Path,
@@ -208,7 +208,7 @@ func TenantRequestRateLimitMiddleware(rdb *redis.Client, reader TenantRateLimitR
 			}
 
 			keys := tenantRateLimitKeys(auth, ip, pattern, cfg)
-			counts, ok := recordRateLimitHits(context.Background(), rdb, keys, window)
+			counts, ok := recordRateLimitHits(context.WithoutCancel(r.Context()), rdb, keys, window)
 			if !ok {
 				next.ServeHTTP(w, r)
 				return
@@ -244,7 +244,7 @@ func ManagementTenantRateLimitMiddleware(rdb *redis.Client, perMinute int) Middl
 				return
 			}
 			key := fmt.Sprintf("rl:platform:tenant:%d:route:%s", auth.Tenant.TenantID, routePattern(r))
-			if count, ok := recordRateLimitHit(r.Context(), rdb, key, time.Minute); ok && count > perMinute {
+			if count, ok := recordRateLimitHit(context.WithoutCancel(r.Context()), rdb, key, time.Minute); ok && count > perMinute {
 				writeTenantRateLimited(w, r, extractClientIP(r), "platform_tenant_rate_limited", fmt.Sprintf(
 					"tenant %d exceeded the platform ceiling of %d req/min on %s", auth.Tenant.TenantID, perMinute, routePattern(r)), time.Minute)
 				return
@@ -255,7 +255,7 @@ func ManagementTenantRateLimitMiddleware(rdb *redis.Client, perMinute int) Middl
 }
 
 func writeTenantRateLimited(w http.ResponseWriter, r *http.Request, ip, eventType, details string, window time.Duration) {
-	security.LogSecurityEvent(security.SecurityEvent{
+	security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 		EventType: eventType,
 		ClientIP:  ip,
 		Endpoint:  r.URL.Path,

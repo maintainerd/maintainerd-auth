@@ -1,6 +1,7 @@
 package security
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -19,11 +20,11 @@ func TestRateLimitFailsClosedOnStoreOutage(t *testing.T) {
 		// Take the store away underneath a configured client.
 		mr.Close()
 
-		err := CheckRateLimit("tenant:user@example.com")
+		err := CheckRateLimit(context.Background(), "tenant:user@example.com")
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrRateLimiterUnavailable)
 
-		err = CheckRateLimitWithConfig("tenant:user@example.com", &RateLimitConfig{
+		err = CheckRateLimitWithConfig(context.Background(), "tenant:user@example.com", &RateLimitConfig{
 			Enabled:           true,
 			MaxFailedAttempts: 5,
 		})
@@ -38,8 +39,8 @@ func TestRateLimitFailsClosedOnStoreOutage(t *testing.T) {
 
 		// redis.Nil is the normal "no failures recorded yet" answer and must
 		// still allow the attempt through.
-		assert.NoError(t, CheckRateLimit("tenant:never-seen@example.com"))
-		assert.NoError(t, CheckRateLimitWithConfig("tenant:never-seen@example.com", &RateLimitConfig{
+		assert.NoError(t, CheckRateLimit(context.Background(), "tenant:never-seen@example.com"))
+		assert.NoError(t, CheckRateLimitWithConfig(context.Background(), "tenant:never-seen@example.com", &RateLimitConfig{
 			Enabled:           true,
 			MaxFailedAttempts: 5,
 		}))
@@ -47,8 +48,8 @@ func TestRateLimitFailsClosedOnStoreOutage(t *testing.T) {
 
 	t.Run("an unconfigured limiter still allows, so local dev and tests work", func(t *testing.T) {
 		InitRateLimiter(nil)
-		assert.NoError(t, CheckRateLimit("tenant:user@example.com"))
-		assert.NoError(t, CheckRateLimitWithConfig("tenant:user@example.com", nil))
+		assert.NoError(t, CheckRateLimit(context.Background(), "tenant:user@example.com"))
+		assert.NoError(t, CheckRateLimitWithConfig(context.Background(), "tenant:user@example.com", nil))
 	})
 
 	t.Run("a disabled policy short-circuits before touching the store", func(t *testing.T) {
@@ -57,6 +58,6 @@ func TestRateLimitFailsClosedOnStoreOutage(t *testing.T) {
 		t.Cleanup(func() { InitRateLimiter(nil) })
 		mr.Close()
 
-		assert.NoError(t, CheckRateLimitWithConfig("tenant:user@example.com", &RateLimitConfig{Enabled: false}))
+		assert.NoError(t, CheckRateLimitWithConfig(context.Background(), "tenant:user@example.com", &RateLimitConfig{Enabled: false}))
 	})
 }

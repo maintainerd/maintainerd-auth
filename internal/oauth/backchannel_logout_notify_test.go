@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
@@ -174,4 +175,64 @@ func TestBackchannelLogout_UserSessionsEndedNotifiesEverySession(t *testing.T) {
 			t.Fatalf("session %d's relying party was never notified", i)
 		}
 	}
+}
+
+// PLT-056: the lookups run in the caller's transaction. Nobody is told when it
+// rolls back, and a client the user has no identity for does not stop the rest.
+func TestBackchannelLogout_ToldAfterCommitOnly(t *testing.T) {
+	initTestJWTKeysService(t)
+	got := make(chan string, 4)
+	rp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got <- r.URL.Path }))
+	defer rp.Close()
+	n := NewBackchannelLogoutNotifier(
+		fakeParticipants{byUser: []SessionParticipant{
+			{ClientID: 10, UserID: 1, SessionUUID: uuid.New()},
+			{ClientID: 20, UserID: 1, SessionUUID: uuid.New()},
+			{ClientID: 30, UserID: 1, SessionUUID: uuid.New()},
+		}},
+		fakeLogoutClients{
+			10: {ClientID: 10, Identifier: "rp-client", LogoutURI: rp.URL + "/told"},
+			20: {ClientID: 20, Identifier: "no-identity", LogoutURI: rp.URL + "/no-identity"},
+			30: {ClientID: 30, Identifier: "bad-uri", LogoutURI: "ftp://rp.example.com/logout"},
+		},
+		&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, clientID int64) (*UserIdentity, error) {
+			if clientID == 20 {
+				return nil, errors.New("no identity")
+			}
+			return &UserIdentity{Sub: "sub-1"}, nil
+		}})
+	db, mock := newMockDB(t)
+	run := func(result error) {
+		mock.ExpectBegin()
+		if result != nil {
+			mock.ExpectRollback()
+		} else {
+			mock.ExpectCommit()
+		}
+		require.ErrorIs(t, database.RunInTx(context.Background(), db, func(ctx context.Context) error {
+			n.UserSessionsEnded(ctx, 1)
+			select {
+			case path := <-got:
+				t.Errorf("%s was told before the commit", path)
+			case <-time.After(50 * time.Millisecond):
+			}
+			return result
+		}), result)
+	}
+
+	run(errors.New("rolled back"))
+	select {
+	case path := <-got:
+		t.Fatalf("%s was told about a change that was rolled back", path)
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	run(nil)
+	select {
+	case path := <-got:
+		assert.Equal(t, "/told", path)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the relying party was never told")
+	}
+	assert.Empty(t, got)
 }

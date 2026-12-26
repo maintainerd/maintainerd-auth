@@ -280,11 +280,11 @@ func TestRefreshToken(t *testing.T) {
 		require.NoError(t, err)
 
 		for name, tok := range map[string]string{"access": resp.AccessToken, "id": resp.IDToken, "refresh": resp.RefreshToken} {
-			claims, err := jwt.ValidateToken(tok)
+			claims, err := jwt.ValidateTokenWithContext(context.Background(), tok)
 			require.NoError(t, err, name)
 			assert.Equal(t, float64(authTime.Unix()), claims["auth_time"], name)
 		}
-		access, err := jwt.ValidateToken(resp.AccessToken)
+		access, err := jwt.ValidateTokenWithContext(context.Background(), resp.AccessToken)
 		require.NoError(t, err)
 		assert.Equal(t, jwt.ACRLevel2, access["acr"], "the session's assurance level still survives refresh")
 	})
@@ -304,7 +304,7 @@ func TestRefreshToken(t *testing.T) {
 
 		resp, err := svc.RefreshToken(context.Background(), token, "")
 		require.NoError(t, err)
-		access, err := jwt.ValidateToken(resp.AccessToken)
+		access, err := jwt.ValidateTokenWithContext(context.Background(), resp.AccessToken)
 		require.NoError(t, err)
 		assert.NotContains(t, access, "auth_time", "step-up gates must re-challenge, not see a fresh factor")
 	})

@@ -75,9 +75,9 @@ func SeedRolePermissions(db *gorm.DB, roles map[string]model.Role) error {
 				return err
 			}
 		}
-		slog.Info("Account permissions assigned to registered role")
+		slog.InfoContext(db.Statement.Context, "Account permissions assigned to registered role")
 	} else {
-		slog.Warn("Registered role not found, skipping account permission assignment")
+		slog.WarnContext(db.Statement.Context, "Registered role not found, skipping account permission assignment")
 	}
 
 	// Assign administrative permissions to the super-admin role — i.e. every
@@ -86,7 +86,7 @@ func SeedRolePermissions(db *gorm.DB, roles map[string]model.Role) error {
 	// a redundant, repeated set of rows.
 	superAdminRole, exists := roles["super-admin"]
 	if !exists {
-		slog.Warn("Super-admin role not found, skipping permission assignment")
+		slog.WarnContext(db.Statement.Context, "Super-admin role not found, skipping permission assignment")
 		return nil
 	}
 
@@ -99,7 +99,7 @@ func SeedRolePermissions(db *gorm.DB, roles map[string]model.Role) error {
 		}
 	}
 
-	slog.Info("Administrative permissions assigned to super-admin role (account/self permissions excluded)")
+	slog.InfoContext(db.Statement.Context, "Administrative permissions assigned to super-admin role (account/self permissions excluded)")
 	return nil
 }
 

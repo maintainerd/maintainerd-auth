@@ -1,6 +1,7 @@
 package security
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -18,7 +19,7 @@ func TestLogSecurityEvent_StripsLineBreaks(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
 	t.Cleanup(func() { slog.SetDefault(slog.New(slog.NewJSONHandler(io.Discard, nil))) })
 
-	LogSecurityEvent(SecurityEvent{
+	LogSecurityEvent(context.Background(), SecurityEvent{
 		EventType: "login_failure",
 		ClientIP:  "10.0.0.1\r\nfake",
 		UserID:    "u\nfake",

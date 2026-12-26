@@ -43,8 +43,8 @@ func accountPasswordThrottleKey(userUUID uuid.UUID) string {
 
 // checkAccountPasswordThrottle reports whether the caller may attempt another
 // password verification, writing the 429 itself when they may not.
-func checkAccountPasswordThrottle(w http.ResponseWriter, userUUID uuid.UUID) bool {
-	if err := security.CheckRateLimit(accountPasswordThrottleKey(userUUID)); err != nil {
+func checkAccountPasswordThrottle(w http.ResponseWriter, r *http.Request, userUUID uuid.UUID) bool {
+	if err := security.CheckRateLimit(r.Context(), accountPasswordThrottleKey(userUUID)); err != nil {
 		resp.Error(w, http.StatusTooManyRequests, "Too many attempts. Please try again later.")
 		return false
 	}
@@ -171,16 +171,16 @@ func (h *AccountHandler) InitiateEmailChange(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if !checkAccountPasswordThrottle(w, user.UserUUID) {
+	if !checkAccountPasswordThrottle(w, r, user.UserUUID) {
 		return
 	}
 
 	if err := h.accountService.InitiateEmailChange(r.Context(), user.UserID, req.NewEmail, req.CurrentPassword); err != nil {
-		security.RecordFailedAttempt(accountPasswordThrottleKey(user.UserUUID))
+		security.RecordFailedAttempt(r.Context(), accountPasswordThrottleKey(user.UserUUID))
 		resp.HandleServiceError(w, r, "Failed to initiate email change", err)
 		return
 	}
-	security.ResetFailedAttempts(accountPasswordThrottleKey(user.UserUUID))
+	security.ResetFailedAttempts(r.Context(), accountPasswordThrottleKey(user.UserUUID))
 
 	resp.Success(w, nil, "Verification code sent to new email address")
 }
@@ -233,16 +233,16 @@ func (h *AccountHandler) ChangeUsername(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if !checkAccountPasswordThrottle(w, user.UserUUID) {
+	if !checkAccountPasswordThrottle(w, r, user.UserUUID) {
 		return
 	}
 
 	if err := h.accountService.ChangeUsername(r.Context(), user.UserID, req.NewUsername, req.CurrentPassword); err != nil {
-		security.RecordFailedAttempt(accountPasswordThrottleKey(user.UserUUID))
+		security.RecordFailedAttempt(r.Context(), accountPasswordThrottleKey(user.UserUUID))
 		resp.HandleServiceError(w, r, "Failed to change username", err)
 		return
 	}
-	security.ResetFailedAttempts(accountPasswordThrottleKey(user.UserUUID))
+	security.ResetFailedAttempts(r.Context(), accountPasswordThrottleKey(user.UserUUID))
 
 	resp.Success(w, nil, "Username updated successfully")
 }
@@ -271,7 +271,7 @@ func (h *AccountHandler) ChangePassword(w http.ResponseWriter, r *http.Request) 
 	// accountPasswordThrottleKey for why, and why the budget is shared with the
 	// other three /account endpoints that verify a password.
 	throttleKey := accountPasswordThrottleKey(user.UserUUID)
-	if err := security.CheckRateLimit(throttleKey); err != nil {
+	if err := security.CheckRateLimit(r.Context(), throttleKey); err != nil {
 		resp.Error(w, http.StatusTooManyRequests, "Too many password change attempts. Please try again later.")
 		return
 	}
@@ -287,11 +287,11 @@ func (h *AccountHandler) ChangePassword(w http.ResponseWriter, r *http.Request) 
 
 	result, err := h.accountService.ChangePassword(r.Context(), user.UserID, req.CurrentPassword, req.NewPassword, callerSession)
 	if err != nil {
-		security.RecordFailedAttempt(throttleKey)
+		security.RecordFailedAttempt(r.Context(), throttleKey)
 		resp.HandleServiceError(w, r, "Failed to change password", err)
 		return
 	}
-	security.ResetFailedAttempts(throttleKey)
+	security.ResetFailedAttempts(r.Context(), throttleKey)
 
 	message := "Password changed successfully"
 	if result.ReauthenticationRequired {
@@ -321,17 +321,17 @@ func (h *AccountHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !checkAccountPasswordThrottle(w, user.UserUUID) {
+	if !checkAccountPasswordThrottle(w, r, user.UserUUID) {
 		return
 	}
 
 	result, err := h.accountService.DeleteAccount(r.Context(), user.UserID, req.CurrentPassword)
 	if err != nil {
-		security.RecordFailedAttempt(accountPasswordThrottleKey(user.UserUUID))
+		security.RecordFailedAttempt(r.Context(), accountPasswordThrottleKey(user.UserUUID))
 		resp.HandleServiceError(w, r, "Failed to delete account", err)
 		return
 	}
-	security.ResetFailedAttempts(accountPasswordThrottleKey(user.UserUUID))
+	security.ResetFailedAttempts(r.Context(), accountPasswordThrottleKey(user.UserUUID))
 
 	message := "Account deletion scheduled"
 	if result.Erased {

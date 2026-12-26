@@ -24,7 +24,7 @@ func SeedRegistrationFlows(db *gorm.DB, tenantID int64) error {
 	err := db.Where("name = ? AND tenant_id = ? AND is_system = ?",
 		shared.SystemClientNameAuthConsole, tenantID, true).First(&consoleClient).Error
 	if err != nil {
-		slog.Error("Console system client not found for registration flow seeding", "tenant_id", tenantID, "error", err)
+		slog.ErrorContext(db.Statement.Context, "Console system client not found for registration flow seeding", "tenant_id", tenantID, "error", err)
 		return err
 	}
 
@@ -34,7 +34,7 @@ func SeedRegistrationFlows(db *gorm.DB, tenantID int64) error {
 		return err
 	}
 
-	slog.Info("System registration flows seeded", "tenant_id", tenantID)
+	slog.InfoContext(db.Statement.Context, "System registration flows seeded", "tenant_id", tenantID)
 	return nil
 }
 
@@ -44,7 +44,7 @@ func seedRegistrationFlowWithRoleNames(db *gorm.DB, tenantID int64, name, descri
 	var existing model.RegistrationFlow
 	err := db.Where("name = ? AND tenant_id = ?", name, tenantID).First(&existing).Error
 	if err == nil {
-		slog.Info("Registration flow already exists, skipping", "name", name, "id", existing.RegistrationFlowID)
+		slog.InfoContext(db.Statement.Context, "Registration flow already exists, skipping", "name", name, "id", existing.RegistrationFlowID)
 		return nil
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -70,7 +70,7 @@ func seedRegistrationFlowWithRoleNames(db *gorm.DB, tenantID int64, name, descri
 			Select("role_id").
 			Where("name = ? AND tenant_id = ?", roleName, tenantID).
 			Scan(&roleID).Error; err != nil || roleID == 0 {
-			slog.Error("Role not found for registration flow", "role", roleName, "registration_flow", name, "error", err)
+			slog.ErrorContext(db.Statement.Context, "Role not found for registration flow", "role", roleName, "registration_flow", name, "error", err)
 			return err
 		}
 		afr := &model.RegistrationFlowRole{
@@ -83,6 +83,6 @@ func seedRegistrationFlowWithRoleNames(db *gorm.DB, tenantID int64, name, descri
 		}
 	}
 
-	slog.Info("Registration flow seeded", "name", name, "id", flow.RegistrationFlowID)
+	slog.InfoContext(db.Statement.Context, "Registration flow seeded", "name", name, "id", flow.RegistrationFlowID)
 	return nil
 }

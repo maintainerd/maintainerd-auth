@@ -48,7 +48,7 @@ func TestGenerateAccessTokenWithOptionsContext_AllClaimsWithNilContext(t *testin
 	tok, err := GenerateAccessTokenWithOptionsContext(nilTestContext, "billing-api", "read", "https://auth.example.com", "api", "client-1", "provider-1", opts)
 	require.NoError(t, err)
 
-	claims, err := ValidateToken(tok)
+	claims, err := ValidateTokenWithContext(context.Background(), tok)
 	require.NoError(t, err)
 	assert.Equal(t, "DPoP", claims["token_type"])
 	assert.Equal(t, []any{"pwd", "otp"}, claims["amr"])
@@ -75,7 +75,7 @@ func TestGenerateIDTokenWithContext_NilContextAndNameClaim(t *testing.T) {
 	tok, err := GenerateIDTokenWithContext(nilTestContext, "user-uuid", "https://auth.example.com", "client-1", "provider-1", profile, "", nil)
 	require.NoError(t, err)
 
-	claims, err := ValidateToken(tok)
+	claims, err := ValidateTokenWithContext(context.Background(), tok)
 	require.NoError(t, err)
 	assert.Equal(t, "Jane Doe", claims["name"])
 }
@@ -114,7 +114,7 @@ func TestGenerateStepUpChallengeTokenWithContext_NilContextAllowedMethodsAndSign
 	tok, err := GenerateStepUpChallengeTokenWithContext(nilTestContext, "user-uuid", time.Minute, []string{"totp"})
 	require.NoError(t, err)
 
-	claims, err := ValidateStepUpChallengeToken(tok)
+	claims, err := ValidateStepUpChallengeToken(context.Background(), tok)
 	require.NoError(t, err)
 	assert.Equal(t, testIssuer, claims["iss"])
 	assert.Equal(t, []any{"totp"}, claims["allowed_methods"])

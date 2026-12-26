@@ -545,7 +545,7 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 
 	case mfaMethodBackupCode:
 		backupRateLimitKey := security.RateLimitKey(fmt.Sprintf("backup_code:%d", userID), "verify")
-		if err := checkMFARateLimit(backupRateLimitKey); err != nil {
+		if err := checkMFARateLimit(ctx, backupRateLimitKey); err != nil {
 			return nil, apperror.NewUnauthorized("too many attempts; try again later")
 		}
 		bCodes, lerr := s.mfaBackupCodeRepo.FindUnusedByUserID(ctx, userID)
@@ -560,12 +560,12 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 				return []string{"pwd", "mfa"}, nil
 			}
 		}
-		security.RecordFailedAttempt(backupRateLimitKey)
+		security.RecordFailedAttempt(ctx, backupRateLimitKey)
 		return nil, apperror.NewUnauthorized("invalid backup code")
 
 	case "sms":
 		smsRateLimitKey := security.RateLimitKey(fmt.Sprintf("sms_step_up:%d", userID), "verify")
-		if err := checkMFARateLimit(smsRateLimitKey); err != nil {
+		if err := checkMFARateLimit(ctx, smsRateLimitKey); err != nil {
 			return nil, apperror.NewUnauthorized("too many attempts; try again later")
 		}
 		// SMS MFA uses the dedicated user_mfa_phones record, NOT users.phone
@@ -578,13 +578,13 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 		record, lerr := s.smsOtpRepo.FindValid(ctx, userID, "sms", phone.Phone)
 		if lerr != nil || record == nil {
 			if lerr == nil {
-				security.RecordFailedAttempt(smsRateLimitKey)
+				security.RecordFailedAttempt(ctx, smsRateLimitKey)
 			}
 			return nil, apperror.OnMiss(lerr, apperror.NewUnauthorized("no valid SMS code found — request a new one"))
 		}
 		if subtle.ConstantTimeCompare([]byte(record.OTPHash), []byte(crypto.HashAuthorizationCode(code))) != 1 {
 			_ = s.smsOtpRepo.RecordFailure(ctx, record.UserOTPID, smsStepUpMaxFailed)
-			security.RecordFailedAttempt(smsRateLimitKey)
+			security.RecordFailedAttempt(ctx, smsRateLimitKey)
 			return nil, apperror.NewUnauthorized("invalid SMS code")
 		}
 		if err := s.smsOtpRepo.MarkUsed(ctx, record.UserOTPID); err != nil {
@@ -597,7 +597,7 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 
 	case "email_otp":
 		emailRateLimitKey := security.RateLimitKey(fmt.Sprintf("email_otp_step_up:%d", userID), "verify")
-		if err := checkMFARateLimit(emailRateLimitKey); err != nil {
+		if err := checkMFARateLimit(ctx, emailRateLimitKey); err != nil {
 			return nil, apperror.NewUnauthorized("too many attempts; try again later")
 		}
 		emailRecord, perr := s.emailOTPRepo.FindByUserID(ctx, userID)
@@ -607,13 +607,13 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 		record, lerr := s.smsOtpRepo.FindValid(ctx, userID, "email", emailRecord.Email)
 		if lerr != nil || record == nil {
 			if lerr == nil {
-				security.RecordFailedAttempt(emailRateLimitKey)
+				security.RecordFailedAttempt(ctx, emailRateLimitKey)
 			}
 			return nil, apperror.OnMiss(lerr, apperror.NewUnauthorized("no valid email code found — request a new one"))
 		}
 		if subtle.ConstantTimeCompare([]byte(record.OTPHash), []byte(crypto.HashAuthorizationCode(code))) != 1 {
 			_ = s.smsOtpRepo.RecordFailure(ctx, record.UserOTPID, smsStepUpMaxFailed)
-			security.RecordFailedAttempt(emailRateLimitKey)
+			security.RecordFailedAttempt(ctx, emailRateLimitKey)
 			return nil, apperror.NewUnauthorized("invalid email code")
 		}
 		if err := s.smsOtpRepo.MarkUsed(ctx, record.UserOTPID); err != nil {

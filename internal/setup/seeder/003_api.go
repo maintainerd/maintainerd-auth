@@ -15,7 +15,7 @@ func SeedAPI(db *gorm.DB, tenantID, serviceID int64) (*model.API, error) {
 	err := db.Where("name = ? AND tenant_id = ?", "auth", tenantID).First(&existing).Error
 
 	if err == nil {
-		slog.Info("API 'auth' already exists, skipping")
+		slog.InfoContext(db.Statement.Context, "API 'auth' already exists, skipping")
 		return &existing, nil
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -42,6 +42,6 @@ func SeedAPI(db *gorm.DB, tenantID, serviceID int64) (*model.API, error) {
 		return nil, fmt.Errorf("failed to seed API: %w", err)
 	}
 
-	slog.Info("Auth API seeded successfully")
+	slog.InfoContext(db.Statement.Context, "Auth API seeded successfully")
 	return api, nil
 }

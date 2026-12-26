@@ -205,7 +205,7 @@ func TestMatchFederation_SkipsUnanchoredOrgPattern(t *testing.T) {
 		},
 	}
 
-	fed, oerr := svc.matchFederation(feds, claims)
+	fed, oerr := svc.matchFederation(context.Background(), feds, claims)
 	assert.Nil(t, oerr)
 	assert.Nil(t, fed, "an unanchored org segment must not match another org's repo")
 }
@@ -229,7 +229,7 @@ func TestMatchFederation_SkipsOverBroadStoredPatterns(t *testing.T) {
 		},
 	}
 
-	fed, oerr := svc.matchFederation(feds, claims)
+	fed, oerr := svc.matchFederation(context.Background(), feds, claims)
 	assert.Nil(t, oerr)
 	assert.Nil(t, fed, "an over-broad stored pattern must not match, even though it was persisted")
 }
@@ -249,7 +249,7 @@ func TestMatchFederation_RejectsCrossTenantAmbiguity(t *testing.T) {
 			SubjectClaim: "sub", SubjectPattern: "repo:my-org/*"},
 	}
 
-	fed, oerr := svc.matchFederation(feds, claims)
+	fed, oerr := svc.matchFederation(context.Background(), feds, claims)
 	assert.Nil(t, fed)
 	require.NotNil(t, oerr)
 	assert.Contains(t, oerr.Error(), "more than one tenant")
@@ -271,7 +271,7 @@ func TestMatchFederation_AllowsMultipleMatchesWithinOneTenant(t *testing.T) {
 			SubjectClaim: "sub", SubjectPattern: "repo:my-org/*"},
 	}
 
-	fed, oerr := svc.matchFederation(feds, claims)
+	fed, oerr := svc.matchFederation(context.Background(), feds, claims)
 	assert.Nil(t, oerr)
 	require.NotNil(t, fed)
 	assert.Equal(t, int64(11), fed.ClientID, "the first row by id must win, deterministically")

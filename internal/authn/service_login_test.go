@@ -1029,7 +1029,7 @@ func TestLoginPublic_TenantMFAPolicyRequiresChallengeBeforeTokens(t *testing.T) 
 	require.NotNil(t, resp.MFAChallengeToken)
 	assert.ElementsMatch(t, []string{"totp", "backup_code"}, resp.MFAAllowedMethods)
 
-	claims, err := jwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
+	claims, err := jwt.ValidateLoginMFAChallengeToken(context.Background(), *resp.MFAChallengeToken)
 	require.NoError(t, err)
 	assert.Equal(t, user.UserUUID.String(), claims["sub"])
 	assert.ElementsMatch(t, []any{"totp", "backup_code"}, claims["allowed_methods"])
@@ -1601,7 +1601,7 @@ func TestIssueMagicLinkSessionUsesPasswordlessAMR(t *testing.T) {
 	resp, err := svc.IssueMagicLinkSession(context.Background(), "magic-sub", user, buildActiveClient())
 
 	require.NoError(t, err)
-	claims, err := jwt.ValidateToken(resp.AccessToken)
+	claims, err := jwt.ValidateTokenWithContext(context.Background(), resp.AccessToken)
 	require.NoError(t, err)
 	assert.Equal(t, []any{jwt.AMRMagicLink}, claims["amr"])
 	assert.Equal(t, jwt.ACRLevel1, claims["acr"])

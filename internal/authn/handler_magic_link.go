@@ -30,7 +30,7 @@ func (h *MagicLinkHandler) SendMagicLinkPublic(w http.ResponseWriter, r *http.Re
 
 	clientID, tenantID, ok := authenticationContextQuery(r)
 	if !ok {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "magic_link_missing_params",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
@@ -60,7 +60,7 @@ func (h *MagicLinkHandler) handleSendMagicLink(
 
 	var req SendMagicLinkRequestDTO
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "magic_link_invalid_json",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
@@ -76,7 +76,7 @@ func (h *MagicLinkHandler) handleSendMagicLink(
 	}
 
 	if err := req.Validate(); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "magic_link_validation_failure",
 			UserID:    req.Email,
 			ClientIP:  clientIPStr,
@@ -93,8 +93,8 @@ func (h *MagicLinkHandler) handleSendMagicLink(
 	}
 
 	throttleKey := emailThrottleKey(publicClientTenant(r.Context(), clientID), "magic-link", req.Email)
-	if err := security.CheckRateLimit(throttleKey); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+	if err := security.CheckRateLimit(r.Context(), throttleKey); err != nil {
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "magic_link_rate_limited",
 			UserID:    req.Email,
 			ClientIP:  clientIPStr,
@@ -110,7 +110,7 @@ func (h *MagicLinkHandler) handleSendMagicLink(
 		return
 	}
 	// The send is the metered side effect, so every request counts.
-	security.RecordFailedAttempt(throttleKey)
+	security.RecordFailedAttempt(r.Context(), throttleKey)
 
 	response, err := h.magicLinkService.SendMagicLink(r.Context(), req.Email, clientID, tenantID, false) // nosemgrep
 	if err != nil {
@@ -118,7 +118,7 @@ func (h *MagicLinkHandler) handleSendMagicLink(
 		return
 	}
 
-	security.LogSecurityEvent(security.SecurityEvent{
+	security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 		EventType: "magic_link_request",
 		UserID:    req.Email,
 		ClientIP:  clientIPStr,
@@ -144,7 +144,7 @@ func (h *MagicLinkHandler) VerifyMagicLink(w http.ResponseWriter, r *http.Reques
 
 	signedParams, err := signedurl.ValidateSignedURL(signedurl.PurposeMagicLink, r.URL.Query())
 	if err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "magic_link_invalid_signature",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
@@ -177,8 +177,8 @@ func (h *MagicLinkHandler) VerifyMagicLink(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	if err := security.CheckRateLimit(clientIPStr); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+	if err := security.CheckRateLimit(r.Context(), clientIPStr); err != nil {
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "magic_link_rate_limited",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
@@ -195,7 +195,7 @@ func (h *MagicLinkHandler) VerifyMagicLink(w http.ResponseWriter, r *http.Reques
 
 	response, err := h.magicLinkService.LoginWithMagicLink(r.Context(), token, clientID, tenantID) // nosemgrep
 	if err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "magic_link_login_failure",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
@@ -206,7 +206,7 @@ func (h *MagicLinkHandler) VerifyMagicLink(w http.ResponseWriter, r *http.Reques
 			Details:   "Magic link verification failed",
 			Severity:  "MEDIUM",
 		})
-		security.RecordFailedAttempt(clientIPStr)
+		security.RecordFailedAttempt(r.Context(), clientIPStr)
 		resp.HandleServiceError(w, r, "Failed to sign in", err)
 		return
 	}

@@ -31,7 +31,7 @@ func TestClientCredentials_DPoPProofBindsTheToken(t *testing.T) {
 		res, oerr := svc.Exchange(context.Background(), OAuthTokenRequestDTO{GrantType: "client_credentials", DPoPThumbprint: thumbprint},
 			OAuthClientCredentials{ClientID: "m2m-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
-		claims, err := jwt.ValidateToken(res.AccessToken)
+		claims, err := jwt.ValidateTokenWithContext(context.Background(), res.AccessToken)
 		require.NoError(t, err)
 		return res, claims
 	}

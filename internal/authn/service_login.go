@@ -263,8 +263,8 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	rateLimitIdentifier := fmt.Sprintf("%d:%s", tenantIDForRL, usernameOrEmail)
 
 	// Rate limiting check (SOC2 CC6.1 - Logical Access Controls)
-	if err := security.CheckRateLimitWithConfig(rateLimitIdentifier, lockoutPolicy); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+	if err := security.CheckRateLimitWithConfig(ctx, rateLimitIdentifier, lockoutPolicy); err != nil {
+		security.LogSecurityEvent(ctx, security.SecurityEvent{
 			EventType: "login_rate_limited",
 			UserID:    usernameOrEmail,
 			ClientID:  clientIDStr,
@@ -311,7 +311,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 		var txErr error
 		client, txErr = resolvePublicClient(txCtx, s.tenants, s.clientRepo, clientID, tenantID)
 		if txErr != nil {
-			security.LogSecurityEvent(security.SecurityEvent{
+			security.LogSecurityEvent(txCtx, security.SecurityEvent{
 				EventType: "login_client_lookup_failure",
 				UserID:    usernameOrEmail,
 				ClientID:  clientIDStr,
@@ -324,7 +324,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 		if client == nil ||
 			client.Status != shared.StatusActive ||
 			clientTenantID(client) == 0 {
-			security.LogSecurityEvent(security.SecurityEvent{
+			security.LogSecurityEvent(txCtx, security.SecurityEvent{
 				EventType: "login_invalid_client",
 				UserID:    usernameOrEmail,
 				ClientID:  clientIDStr,
@@ -389,7 +389,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 			return nil, apperror.NewUnauthorizedWithCode("email_not_verified", "email is not verified")
 		}
 
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(ctx, security.SecurityEvent{
 			EventType: "login_inactive_user",
 			UserID:    user.UserUUID.String(),
 			ClientID:  clientIDStr,
@@ -424,7 +424,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	userIdentitySub = identity.Sub
 
 	// Reset failed attempts on successful authentication.
-	security.ResetFailedAttemptsWithConfig(rateLimitIdentifier, lockoutPolicy)
+	security.ResetFailedAttemptsWithConfig(ctx, rateLimitIdentifier, lockoutPolicy)
 	s.clearLockout(ctx, tenantIDForRL, usernameOrEmail, lockoutPolicy)
 	s.clearLockout(ctx, tenantIDForRL, lockoutUserKey(user.UserID), lockoutPolicy)
 
@@ -432,7 +432,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	s.checkCompromisedPassword(ctx, user, password, clientTenantID(client))
 
 	// authevent.Log successful login
-	security.LogSecurityEvent(security.SecurityEvent{
+	security.LogSecurityEvent(ctx, security.SecurityEvent{
 		EventType: "login_success",
 		UserID:    user.UserUUID.String(),
 		ClientID:  clientIDStr,
@@ -572,7 +572,7 @@ func verifyLoginPassword(ctx context.Context, user *User, password string, looku
 }
 
 func (s *loginService) recordFailedLogin(ctx context.Context, rateLimitIdentifier, clientID string, client *Client, at time.Time, lockoutPolicy *security.RateLimitConfig) {
-	security.LogSecurityEvent(security.SecurityEvent{
+	security.LogSecurityEvent(ctx, security.SecurityEvent{
 		EventType: "login_failure",
 		UserID:    rateLimitIdentifier,
 		ClientID:  clientID,
@@ -581,7 +581,7 @@ func (s *loginService) recordFailedLogin(ctx context.Context, rateLimitIdentifie
 	})
 	// CheckRateLimitWithConfig only reads this counter; without this write the
 	// Redis tier never locks.
-	security.RecordFailedAttempt(rateLimitIdentifier)
+	security.RecordFailedAttempt(ctx, rateLimitIdentifier)
 
 	if client != nil {
 		threatPolicy := secpolicy.LoadThreatPolicy(ctx, s.securitySettingRepo, clientTenantID(client))

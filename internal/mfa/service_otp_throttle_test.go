@@ -1,6 +1,7 @@
 package mfa
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -15,7 +16,7 @@ import (
 // that made them dead — a send must BOOK itself against the same key it checks —
 // rather than the specific key strings.
 func TestCheckAndRecordOTPSend(t *testing.T) {
-	swapSeams := func(t *testing.T, check func(string) error, record func(string)) {
+	swapSeams := func(t *testing.T, check func(context.Context, string) error, record func(context.Context, string)) {
 		t.Helper()
 		origCheck, origRecord := checkMFARateLimit, recordMFARateLimitAttempt
 		t.Cleanup(func() { checkMFARateLimit, recordMFARateLimitAttempt = origCheck, origRecord })
@@ -25,11 +26,11 @@ func TestCheckAndRecordOTPSend(t *testing.T) {
 	t.Run("an allowed send is recorded against the key it checked", func(t *testing.T) {
 		var checked, recorded []string
 		swapSeams(t,
-			func(key string) error { checked = append(checked, key); return nil },
-			func(key string) { recorded = append(recorded, key) },
+			func(_ context.Context, key string) error { checked = append(checked, key); return nil },
+			func(_ context.Context, key string) { recorded = append(recorded, key) },
 		)
 
-		require.NoError(t, checkAndRecordOTPSend("mfa_sms_step_up", mfaTestUserID, "+15550001111"))
+		require.NoError(t, checkAndRecordOTPSend(context.Background(), "mfa_sms_step_up", mfaTestUserID, "+15550001111"))
 
 		require.Len(t, checked, 1)
 		assert.Equal(t, checked, recorded, "a send that is checked but never counted can never trip the limit")
@@ -38,11 +39,11 @@ func TestCheckAndRecordOTPSend(t *testing.T) {
 	t.Run("a throttled send is refused and not counted again", func(t *testing.T) {
 		var recorded []string
 		swapSeams(t,
-			func(string) error { return errors.New("locked") },
-			func(key string) { recorded = append(recorded, key) },
+			func(context.Context, string) error { return errors.New("locked") },
+			func(_ context.Context, key string) { recorded = append(recorded, key) },
 		)
 
-		err := checkAndRecordOTPSend("mfa_sms_step_up", mfaTestUserID, "+15550001111")
+		err := checkAndRecordOTPSend(context.Background(), "mfa_sms_step_up", mfaTestUserID, "+15550001111")
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "too many verification codes")
@@ -71,7 +72,7 @@ func TestCheckAndRecordOTPSend(t *testing.T) {
 func TestMFAService_EnrollSMS_ThrottledBeforeSending(t *testing.T) {
 	origCheck := checkMFARateLimit
 	t.Cleanup(func() { checkMFARateLimit = origCheck })
-	checkMFARateLimit = func(string) error { return errors.New("locked") }
+	checkMFARateLimit = func(context.Context, string) error { return errors.New("locked") }
 
 	db, mock := newMockGormDB(t)
 	svc := &mfaService{

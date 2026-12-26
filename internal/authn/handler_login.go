@@ -68,7 +68,7 @@ func (h *LoginHandler) LoginPublic(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := q.Validate(); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "login_validation_failure",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
@@ -85,7 +85,7 @@ func (h *LoginHandler) LoginPublic(w http.ResponseWriter, r *http.Request) {
 
 	// Validate User-Agent for suspicious patterns
 	if !security.ValidateUserAgent(userAgentStr) {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "suspicious_user_agent",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
@@ -103,7 +103,7 @@ func (h *LoginHandler) LoginPublic(w http.ResponseWriter, r *http.Request) {
 	// Validate body payload
 	var req LoginRequestDTO
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "login_malformed_request",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
@@ -120,7 +120,7 @@ func (h *LoginHandler) LoginPublic(w http.ResponseWriter, r *http.Request) {
 
 	// Validate using DTO convention (includes sanitization)
 	if err := req.Validate(); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "login_validation_failure",
 			UserID:    req.Username,
 			ClientIP:  clientIPStr,
@@ -148,7 +148,7 @@ func (h *LoginHandler) LoginPublic(w http.ResponseWriter, r *http.Request) {
 		ctx, req.Username, req.Password, clIDPtr, tnIDPtr,
 	)
 	if err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "login_failure",
 			UserID:    req.Username,
 			ClientID:  q.ClientID,
@@ -171,7 +171,7 @@ func (h *LoginHandler) LoginPublic(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// authevent.Log successful login
-	security.LogSecurityEvent(security.SecurityEvent{
+	security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 		EventType: "login_success",
 		UserID:    req.Username,
 		ClientID:  q.ClientID,
@@ -357,7 +357,7 @@ func (h *LoginHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	sc := extractSecurityContext(r)
 	clientIPStr, userAgentStr, requestIDStr := sc.clientIP, sc.userAgent, sc.requestID
 
-	security.LogSecurityEvent(security.SecurityEvent{
+	security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 		EventType: "logout",
 		ClientIP:  clientIPStr,
 		UserAgent: userAgentStr,
@@ -439,7 +439,7 @@ func (h *LoginHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 
 	tokenResponse, err := h.loginService.RefreshToken(r.Context(), refreshToken, sessionID)
 	if err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "token_refresh_failure",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
@@ -463,7 +463,7 @@ func (h *LoginHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	security.LogSecurityEvent(security.SecurityEvent{
+	security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 		EventType: "token_refresh_success",
 		ClientIP:  clientIPStr,
 		UserAgent: userAgentStr,

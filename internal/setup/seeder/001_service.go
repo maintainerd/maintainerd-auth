@@ -13,7 +13,7 @@ func SeedService(db *gorm.DB, tenantID int64, appVersion string) (*model.Service
 	var service model.Service
 
 	if appVersion == "" {
-		slog.Warn("Skipping Service seeding: version is empty")
+		slog.WarnContext(db.Statement.Context, "Skipping Service seeding: version is empty")
 		return &service, nil
 	}
 
@@ -33,18 +33,18 @@ func SeedService(db *gorm.DB, tenantID int64, appVersion string) (*model.Service
 		}
 
 		if err := db.Create(&service).Error; err != nil {
-			slog.Error("Failed to seed Default Service", "version", appVersion, "error", err)
+			slog.ErrorContext(db.Statement.Context, "Failed to seed Default Service", "version", appVersion, "error", err)
 			return nil, err
 		}
 
-		slog.Info("Default Service seeded", "tenant_id", tenantID, "version", appVersion)
+		slog.InfoContext(db.Statement.Context, "Default Service seeded", "tenant_id", tenantID, "version", appVersion)
 		return &service, nil
 	}
 	if err != nil {
-		slog.Error("Error checking existing Default Service", "error", err)
+		slog.ErrorContext(db.Statement.Context, "Error checking existing Default Service", "error", err)
 		return nil, err
 	}
 
-	slog.Info("Default Service already exists, skipping")
+	slog.InfoContext(db.Statement.Context, "Default Service already exists, skipping")
 	return &service, nil
 }

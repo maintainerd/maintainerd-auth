@@ -35,7 +35,7 @@ func TestTokenExchange_KeepsTheDPoPBinding(t *testing.T) {
 
 	res, code := exchange(t, "jkt-1")
 	require.Empty(t, code)
-	claims, err := jwt.ValidateToken(res.AccessToken)
+	claims, err := jwt.ValidateTokenWithContext(context.Background(), res.AccessToken)
 	require.NoError(t, err)
 	cnf, _ := claims["cnf"].(map[string]any)
 	assert.Equal(t, "jkt-1", cnf["jkt"])

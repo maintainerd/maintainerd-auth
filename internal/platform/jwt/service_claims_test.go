@@ -1,6 +1,7 @@
 package jwt
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -19,7 +20,7 @@ func TestGenerateAccessTokenWithOptions_ServiceClaims(t *testing.T) {
 	)
 	require.NoError(t, err)
 
-	claims, err := ValidateToken(token)
+	claims, err := ValidateTokenWithContext(context.Background(), token)
 	require.NoError(t, err)
 	require.Equal(t, "serviceA", claims["sub"])
 	require.Equal(t, "serviceA", claims["svc"])

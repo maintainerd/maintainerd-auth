@@ -61,7 +61,7 @@ func SeedClientURIs(db *gorm.DB, tenantID int64, _ int64) error {
 				if err := db.Save(&existing).Error; err != nil {
 					return fmt.Errorf("failed to update URI %q (%s) for client %q: %w", uriData.URI, uriData.Type, clientName, err)
 				}
-				slog.Info("Client URI updated", "uri", uriData.URI, "type", uriData.Type, "client", clientName)
+				slog.InfoContext(db.Statement.Context, "Client URI updated", "uri", uriData.URI, "type", uriData.Type, "client", clientName)
 				continue
 			}
 
@@ -79,7 +79,7 @@ func SeedClientURIs(db *gorm.DB, tenantID int64, _ int64) error {
 				if err := db.Create(&uri).Error; err != nil {
 					return fmt.Errorf("failed to create URI %q (%s) for client %q: %w", uriData.URI, uriData.Type, clientName, err)
 				}
-				slog.Info("Client URI created", "uri", uriData.URI, "type", uriData.Type, "client", clientName)
+				slog.InfoContext(db.Statement.Context, "Client URI created", "uri", uriData.URI, "type", uriData.Type, "client", clientName)
 				continue
 			}
 

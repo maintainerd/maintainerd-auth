@@ -12,20 +12,20 @@ func SeedTenantSettings(db *gorm.DB, tenantID int64) error {
 	var existing model.TenantSetting
 	err := db.Where("tenant_id = ?", tenantID).First(&existing).Error
 	if err == nil {
-		slog.Info("TenantSettings already exist, skipping", "tenant_id", tenantID)
+		slog.InfoContext(db.Statement.Context, "TenantSettings already exist, skipping", "tenant_id", tenantID)
 		return nil
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		slog.Error("Error checking TenantSettings", "error", err)
+		slog.ErrorContext(db.Statement.Context, "Error checking TenantSettings", "error", err)
 		return err
 	}
 
 	setting := model.NewDefaultTenantSetting(tenantID)
 	if err := db.Create(&setting).Error; err != nil {
-		slog.Error("Failed to seed TenantSettings", "error", err)
+		slog.ErrorContext(db.Statement.Context, "Failed to seed TenantSettings", "error", err)
 		return err
 	}
 
-	slog.Info("TenantSettings seeded", "tenant_id", tenantID)
+	slog.InfoContext(db.Statement.Context, "TenantSettings seeded", "tenant_id", tenantID)
 	return nil
 }

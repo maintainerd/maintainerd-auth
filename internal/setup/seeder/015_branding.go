@@ -77,7 +77,7 @@ func RefreshSystemBranding(db *gorm.DB) error {
 			refreshed++
 		}
 	}
-	slog.Info("System branding refresh", "refreshed", refreshed, "kept", len(rows)-refreshed)
+	slog.InfoContext(db.Statement.Context, "System branding refresh", "refreshed", refreshed, "kept", len(rows)-refreshed)
 	return nil
 }
 
@@ -89,7 +89,7 @@ func refreshSystemBrandingRow(db *gorm.DB, row *Branding) (bool, error) {
 	if err := db.Model(row).Update("metadata", datatypes.JSON([]byte(current))).Error; err != nil {
 		return false, err
 	}
-	slog.Info("Refreshed unedited system branding to the current default", "tenant_id", row.TenantID, "name", row.Name)
+	slog.InfoContext(db.Statement.Context, "Refreshed unedited system branding to the current default", "tenant_id", row.TenantID, "name", row.Name)
 	return true, nil
 }
 
@@ -119,7 +119,7 @@ func SeedBranding(db *gorm.DB, tenantID int64) error {
 				}
 				hasActive = true
 			}
-			slog.Info("System branding already seeded", "tenant_id", tenantID, "name", t.name)
+			slog.InfoContext(db.Statement.Context, "System branding already seeded", "tenant_id", tenantID, "name", t.name)
 			continue
 		}
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -142,7 +142,7 @@ func SeedBranding(db *gorm.DB, tenantID int64) error {
 		if isActive {
 			hasActive = true
 		}
-		slog.Info("Seeded system branding", "tenant_id", tenantID, "name", t.name)
+		slog.InfoContext(db.Statement.Context, "Seeded system branding", "tenant_id", tenantID, "name", t.name)
 	}
 
 	return nil
@@ -188,7 +188,7 @@ func normalizeLegacySystemBranding(db *gorm.DB, tenantID int64) error {
 		}).Error; err != nil {
 			return err
 		}
-		slog.Info(
+		slog.InfoContext(db.Statement.Context,
 			"Normalized legacy system branding",
 			"tenant_id",
 			tenantID,

@@ -114,7 +114,7 @@ func TestDeviceAndCIBAExchange_StoredAudienceIsTheTokenAud(t *testing.T) {
 	}}
 	aud := func(t *testing.T, tok string) any {
 		t.Helper()
-		claims, err := jwt.ValidateToken(tok)
+		claims, err := jwt.ValidateTokenWithContext(context.Background(), tok)
 		require.NoError(t, err)
 		return claims["aud"]
 	}

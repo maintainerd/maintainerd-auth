@@ -62,7 +62,7 @@ func CSRFMiddleware(next http.Handler) http.Handler {
 		// Non-safe method: validate the token.
 		cookie, err := r.Cookie(csrfCookieName)
 		if err != nil || cookie.Value == "" {
-			security.LogSecurityEvent(security.SecurityEvent{
+			security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 				EventType: "csrf_missing_cookie",
 				ClientIP:  extractClientIP(r),
 				Endpoint:  r.URL.Path,
@@ -77,7 +77,7 @@ func CSRFMiddleware(next http.Handler) http.Handler {
 
 		headerToken := r.Header.Get(csrfHeaderName)
 		if headerToken == "" || headerToken != cookie.Value {
-			security.LogSecurityEvent(security.SecurityEvent{
+			security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 				EventType: "csrf_token_mismatch",
 				ClientIP:  extractClientIP(r),
 				Endpoint:  r.URL.Path,

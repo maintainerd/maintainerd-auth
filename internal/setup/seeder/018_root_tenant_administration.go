@@ -45,7 +45,7 @@ func SeedRootTenantAdministration(db *gorm.DB, tenantID int64, superAdmin model.
 		if err := db.Create(&policy).Error; err != nil {
 			return fmt.Errorf("create root tenant administration policy: %w", err)
 		}
-		slog.Info("Root tenant administration policy seeded", "tenant_id", tenantID)
+		slog.InfoContext(db.Statement.Context, "Root tenant administration policy seeded", "tenant_id", tenantID)
 	} else if err != nil {
 		return err
 	}

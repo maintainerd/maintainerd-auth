@@ -1,6 +1,7 @@
 package jwt
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -58,7 +59,7 @@ func TestValidateToken_ClaimAndHeaderEdgeCases(t *testing.T) {
 		"exp 1e20": "1e20",
 	} {
 		t.Run(name+" is rejected (case 4)", func(t *testing.T) {
-			_, err := ValidateToken(rawToken(t, rs256, base(exp), true))
+			_, err := ValidateTokenWithContext(context.Background(), rawToken(t, rs256, base(exp), true))
 			assert.Error(t, err)
 		})
 	}
@@ -70,7 +71,7 @@ func TestValidateToken_ClaimAndHeaderEdgeCases(t *testing.T) {
 	// door. Fix: require GetExpirationTime() to be non-nil in
 	// validateTokenClaims (or jwtlib.WithExpirationRequired()).
 	t.Run("exp zero is rejected (case 4)", func(t *testing.T) {
-		_, err := ValidateToken(rawToken(t, rs256, base("0"), true))
+		_, err := ValidateTokenWithContext(context.Background(), rawToken(t, rs256, base("0"), true))
 		assert.Error(t, err)
 	})
 
@@ -81,16 +82,16 @@ func TestValidateToken_ClaimAndHeaderEdgeCases(t *testing.T) {
 		"alg HS256":   `{"alg":"HS256"}`,
 	} {
 		t.Run(name+" is rejected (case 6)", func(t *testing.T) {
-			_, err := ValidateToken(rawToken(t, header, base(itoa(now+600)), false))
+			_, err := ValidateTokenWithContext(context.Background(), rawToken(t, header, base(itoa(now+600)), false))
 			assert.Error(t, err)
-			_, err = ValidateToken(rawToken(t, header, base(itoa(now+600)), true))
+			_, err = ValidateTokenWithContext(context.Background(), rawToken(t, header, base(itoa(now+600)), true))
 			assert.Error(t, err, "not even with a real RS256 signature under a different alg")
 		})
 	}
 
 	t.Run("a foreign issuer is rejected even when correctly signed (case 8)", func(t *testing.T) {
 		c := `{"sub":"u1","aud":"app","iss":"https://evil.example","iat":` + itoa(now) + `,"exp":` + itoa(now+600) + `,"jti":"j-evil"}`
-		_, err := ValidateToken(rawToken(t, rs256, c, true))
+		_, err := ValidateTokenWithContext(context.Background(), rawToken(t, rs256, c, true))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not a recognized issuer")
 	})
@@ -100,7 +101,7 @@ func TestValidateToken_ClaimAndHeaderEdgeCases(t *testing.T) {
 	// string, so an array is refused rather than half-understood.
 	t.Run("an array audience is rejected (case 10, pinned)", func(t *testing.T) {
 		c := `{"sub":"u1","aud":["app","other"],"iss":"` + testIssuer + `","iat":` + itoa(now) + `,"exp":` + itoa(now+600) + `,"jti":"j-arr"}`
-		_, err := ValidateToken(rawToken(t, rs256, c, true))
+		_, err := ValidateTokenWithContext(context.Background(), rawToken(t, rs256, c, true))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "audience")
 	})
@@ -125,7 +126,7 @@ func TestValidateToken_HeaderKeyInjection(t *testing.T) {
 		tok.Header["x5u"] = "https://evil.example/cert.pem"
 		s, err := tok.SignedString(attacker)
 		require.NoError(t, err)
-		_, err = ValidateToken(s)
+		_, err = ValidateTokenWithContext(context.Background(), s)
 		assert.Error(t, err)
 	})
 
@@ -134,7 +135,7 @@ func TestValidateToken_HeaderKeyInjection(t *testing.T) {
 		require.NoError(t, err)
 		s, err := jwtlib.NewWithClaims(jwtlib.SigningMethodES256, claims).SignedString(ec)
 		require.NoError(t, err)
-		_, err = ValidateToken(s)
+		_, err = ValidateTokenWithContext(context.Background(), s)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "unexpected signing method")
 	})
@@ -145,7 +146,7 @@ func TestValidateToken_HeaderKeyInjection(t *testing.T) {
 		tok.Header["jku"] = "https://evil.example/jwks.json"
 		s, err := tok.SignedString(priv)
 		require.NoError(t, err)
-		_, err = ValidateToken(s)
+		_, err = ValidateTokenWithContext(context.Background(), s)
 		assert.NoError(t, err, "verification uses the key store, the header is ignored")
 	})
 }

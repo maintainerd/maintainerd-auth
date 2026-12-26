@@ -58,6 +58,7 @@ func CheckRegistrationRateLimit(ctx context.Context, tenantID int64, ip string, 
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	ctx = context.WithoutCancel(ctx) // hanging up must not escape the count
 	ip = strings.TrimSpace(ip)
 	if ip == "" {
 		ip = "unknown"
@@ -125,7 +126,7 @@ func AssessLoginThreat(ctx context.Context, tenantID int64, ip, userAgent string
 		// clean bill of health quietly. It stays non-blocking because this is a
 		// SCORING function; the hard control that fails closed on an outage is the
 		// lockout check in CheckRateLimitWithConfig.
-		limiterNotConfigured("AssessLoginThreat")
+		limiterNotConfigured(ctx, "AssessLoginThreat")
 		return ThreatDecision{}
 	}
 	if ctx == nil {
@@ -228,12 +229,13 @@ func RecordLoginThreatFailure(ctx context.Context, tenantID int64, ip, identifie
 	}
 	if rateLimiterClient == nil {
 		// Nothing recorded means nothing for AssessLoginThreat to score later.
-		limiterNotConfigured("RecordLoginThreatFailure")
+		limiterNotConfigured(ctx, "RecordLoginThreatFailure")
 		return
 	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	ctx = context.WithoutCancel(ctx) // hanging up must not escape the count
 	pipe := rateLimiterClient.Pipeline()
 	volumeKey := threatFailureKey(tenantID, ip)
 	pipe.Incr(ctx, volumeKey)
@@ -275,7 +277,7 @@ func RecordLoginThreatSuccess(ctx context.Context, tenantID, userID int64, ip, u
 			err = nil
 		}
 		if err == nil && isNew {
-			LogSecurityEvent(SecurityEvent{
+			LogSecurityEvent(ctx, SecurityEvent{
 				EventType: "new_device_login",
 				UserID:    fmt.Sprintf("%d", userID),
 				ClientIP:  ip,
@@ -293,7 +295,7 @@ func RecordLoginThreatSuccess(ctx context.Context, tenantID, userID int64, ip, u
 			parts := strings.SplitN(last, "|", 2)
 			if len(parts) == 2 && parts[1] != ip {
 				if lastAt, parseErr := time.Parse(time.RFC3339, parts[0]); parseErr == nil && time.Since(lastAt) < 15*time.Minute {
-					LogSecurityEvent(SecurityEvent{
+					LogSecurityEvent(ctx, SecurityEvent{
 						EventType: "impossible_travel_signal",
 						UserID:    fmt.Sprintf("%d", userID),
 						ClientIP:  ip,

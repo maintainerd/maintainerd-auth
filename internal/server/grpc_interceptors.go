@@ -229,7 +229,7 @@ func grpcRecoveryStreamInterceptor() grpc.StreamServerInterceptor {
 	return func(srv any, stream grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) (err error) {
 		defer func() {
 			if recovered := recover(); recovered != nil {
-				slog.Error("gRPC panic recovered", "method", info.FullMethod, "panic", recovered, "stack", string(debug.Stack()))
+				slog.ErrorContext(stream.Context(), "gRPC panic recovered", "method", info.FullMethod, "panic", recovered, "stack", string(debug.Stack()))
 				err = status.Error(codes.Internal, "internal server error")
 			}
 		}()

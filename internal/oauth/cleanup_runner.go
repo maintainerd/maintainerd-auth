@@ -90,7 +90,7 @@ func StartCleanupRunner(ctx context.Context, lock CleanupLock, interval time.Dur
 				now := time.Now()
 				for _, p := range purges {
 					n, err := p.Purge(ctx, now)
-					logCleanup(p.Table, n, err)
+					logCleanup(ctx, p.Table, n, err)
 				}
 			})
 			if err != nil {
@@ -102,10 +102,10 @@ func StartCleanupRunner(ctx context.Context, lock CleanupLock, interval time.Dur
 	}
 }
 
-func logCleanup(table string, deleted int64, err error) {
+func logCleanup(ctx context.Context, table string, deleted int64, err error) {
 	if err != nil {
-		slog.Warn("cleanup runner: delete failed", "table", table, "error", err)
+		slog.WarnContext(ctx, "cleanup runner: delete failed", "table", table, "error", err)
 	} else if deleted > 0 {
-		slog.Info("cleanup runner: cleaned expired rows", "table", table, "count", deleted)
+		slog.InfoContext(ctx, "cleanup runner: cleaned expired rows", "table", table, "count", deleted)
 	}
 }

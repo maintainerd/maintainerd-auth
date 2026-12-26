@@ -1,6 +1,7 @@
 package mfa
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -20,12 +21,12 @@ func otpSendThrottleKey(channel string, userID int64, recipient string) string {
 // it. Recording BEFORE delivery means a provider failure still costs a slot: a
 // send that reached the carrier but errored back is billable, and retry storms
 // are exactly what this bounds.
-func checkAndRecordOTPSend(channel string, userID int64, recipient string) error {
+func checkAndRecordOTPSend(ctx context.Context, channel string, userID int64, recipient string) error {
 	key := otpSendThrottleKey(channel, userID, recipient)
-	if err := checkMFARateLimit(key); err != nil {
+	if err := checkMFARateLimit(ctx, key); err != nil {
 		// 429, not 401: a 401 would make the SPA tear down a valid session.
 		return apperror.NewTooManyRequests("too many verification codes requested; try again later")
 	}
-	recordMFARateLimitAttempt(key)
+	recordMFARateLimitAttempt(ctx, key)
 	return nil
 }

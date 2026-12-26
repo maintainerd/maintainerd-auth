@@ -35,14 +35,14 @@ func TestTokenExchange_SubjectTokenMustBeTheRequesters(t *testing.T) {
 		db, mock := newMockDB(t)
 		expectTokenExchangeClientLookup(mock)
 		subject := exchangeSubjectToken(t, &jwt.AccessTokenOptions{AccessTokenTTL: time.Minute})
-		subjectClaims, err := jwt.ValidateToken(subject)
+		subjectClaims, err := jwt.ValidateTokenWithContext(context.Background(), subject)
 		require.NoError(t, err)
 
 		res, oerr := newOAuthTokenExchangeSvc(db, &mockUserRepo{}, &mockAuthEventService{}).Exchange(ctx, OAuthTokenExchangeRequestDTO{
 			SubjectToken: subject, SubjectTokenType: tokenTypeAccessToken,
 		}, OAuthClientCredentials{ClientID: "my-client"})
 		require.Nil(t, oerr)
-		claims, err := jwt.ValidateToken(res.AccessToken)
+		claims, err := jwt.ValidateTokenWithContext(context.Background(), res.AccessToken)
 		require.NoError(t, err)
 		assert.LessOrEqual(t, claims["exp"].(float64), subjectClaims["exp"].(float64))
 		assert.LessOrEqual(t, res.ExpiresIn, int64(60))
@@ -73,7 +73,7 @@ func TestTokenExchange_AuditRecordsSubject(t *testing.T) {
 	token, err := jwt.GenerateAccessTokenWithOptionsContext(context.Background(), "user-sub", "openid",
 		"https://auth.example.com", "web-app", "web-app", testExchangeRealm, nil)
 	require.NoError(t, err)
-	claims, err := jwt.ValidateToken(token)
+	claims, err := jwt.ValidateTokenWithContext(context.Background(), token)
 	require.NoError(t, err)
 	assert.Equal(t, claims["jti"], tokenJTI(token))
 }

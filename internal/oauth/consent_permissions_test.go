@@ -22,7 +22,7 @@ func TestGenerateTokens_ConsentClientGetsOnlyConsentedPermissions(t *testing.T) 
 	res, oerr := svc.generateTokens(context.Background(), "sub", &User{UserID: 42, UserUUID: uuid.New()}, client,
 		"openid core:project:read", nil, "", false, nil, "https://core.example.com", nil)
 	require.Nil(t, oerr)
-	claims, err := jwt.ValidateToken(res.AccessToken)
+	claims, err := jwt.ValidateTokenWithContext(context.Background(), res.AccessToken)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []any{"core:project:read"}, claims["permissions"])
 }

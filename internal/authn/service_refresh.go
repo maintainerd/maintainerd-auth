@@ -368,7 +368,7 @@ func (s *loginService) rejectRefreshReuse(ctx context.Context, refreshToken stri
 			ttl = platformjwt.RefreshTokenTTL
 		}
 		_ = s.jtiDenylist.DenyJTI(ctx, refreshFamilyKey(familyID), ttl)
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(ctx, security.SecurityEvent{
 			EventType: "refresh_token_reuse",
 			UserID:    middleware.StringClaim(claims, "sub"),
 			ClientID:  middleware.StringClaim(claims, "client_id"),

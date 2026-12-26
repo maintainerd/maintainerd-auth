@@ -1,6 +1,7 @@
 package security
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -17,7 +18,7 @@ func TestCheckRateLimit_SpanCarriesNoIdentifier(t *testing.T) {
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec)))
 	t.Cleanup(func() { otel.SetTracerProvider(orig) })
 
-	_ = CheckRateLimit("alice@example.com")
+	_ = CheckRateLimit(context.Background(), "alice@example.com")
 
 	spans := rec.Ended()
 	if assert.NotEmpty(t, spans) {

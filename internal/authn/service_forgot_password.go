@@ -194,7 +194,7 @@ func (s *forgotPasswordService) SendPasswordResetEmail(ctx context.Context, emai
 		forgotPasswordDispatch(func() {
 			if err := s.sendPasswordResetEmail(sendCtx, toEmail, resetToken, Client, isInternal, linkTenantID); err != nil {
 				// authevent.Log error but don't reveal it to user for security
-				security.LogSecurityEvent(security.SecurityEvent{
+				security.LogSecurityEvent(ctx, security.SecurityEvent{
 					EventType: "password_reset_email_failure",
 					UserID:    userUUID,
 					Details:   fmt.Sprintf("Failed to send password reset email: %v", err),

@@ -78,12 +78,12 @@ func TestInstallKeySet(t *testing.T) {
 	})
 	t.Run("verify-only key still verifies its tokens", func(t *testing.T) {
 		InstallKeySet(newKey, "new", []PublicKeyEntry{{KID: "old", PubKey: &oldKey.PublicKey}})
-		_, err := ValidateToken(signedByOld)
+		_, err := ValidateTokenWithContext(context.Background(), signedByOld)
 		require.NoError(t, err)
 	})
 	t.Run("key dropped from the set stops verifying", func(t *testing.T) {
 		InstallKeySet(newKey, "new", nil)
-		_, err := ValidateToken(signedByOld)
+		_, err := ValidateTokenWithContext(context.Background(), signedByOld)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "unknown key ID")
 	})
@@ -94,7 +94,7 @@ func TestInstallKeySet(t *testing.T) {
 		assert.Empty(t, kid)
 		_, err := GenerateAccessToken("user-uuid", "read", testIssuer, "myapp", "client-1", "provider-1")
 		require.Error(t, err)
-		_, err = ValidateToken(signedByOld)
+		_, err = ValidateTokenWithContext(context.Background(), signedByOld)
 		require.NoError(t, err)
 	})
 }
@@ -135,7 +135,7 @@ func TestVerificationKeyWithRefresh(t *testing.T) {
 			InstallKeySet(current, "current", []PublicKeyEntry{{KID: "rotated", PubKey: &rotated.PublicKey}})
 			return true
 		})
-		_, err := ValidateToken(signedByOtherReplica)
+		_, err := ValidateTokenWithContext(context.Background(), signedByOtherReplica)
 		require.NoError(t, err)
 		assert.Equal(t, int32(1), calls.Load())
 	})
@@ -143,7 +143,7 @@ func TestVerificationKeyWithRefresh(t *testing.T) {
 		InstallKeySet(current, "current", nil)
 		var calls atomic.Int32
 		SetKeyRefresher(func(context.Context) bool { calls.Add(1); return false })
-		_, err := ValidateToken(signedByOtherReplica)
+		_, err := ValidateTokenWithContext(context.Background(), signedByOtherReplica)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "unknown key ID")
 		assert.Equal(t, int32(1), calls.Load())
@@ -151,19 +151,19 @@ func TestVerificationKeyWithRefresh(t *testing.T) {
 	t.Run("reload that still lacks the kid rejects", func(t *testing.T) {
 		InstallKeySet(current, "current", nil)
 		SetKeyRefresher(func(context.Context) bool { return true })
-		_, err := ValidateToken(signedByOtherReplica)
+		_, err := ValidateTokenWithContext(context.Background(), signedByOtherReplica)
 		require.Error(t, err)
 	})
 	t.Run("known kid never calls the refresher", func(t *testing.T) {
 		InstallKeySet(rotated, "rotated", nil)
 		SetKeyRefresher(func(context.Context) bool { t.Fatal("refresher must not run for a known kid"); return false })
-		_, err := ValidateToken(signedByOtherReplica)
+		_, err := ValidateTokenWithContext(context.Background(), signedByOtherReplica)
 		require.NoError(t, err)
 	})
 	t.Run("no refresher registered rejects", func(t *testing.T) {
 		InstallKeySet(current, "current", nil)
 		SetKeyRefresher(nil)
-		_, err := ValidateToken(signedByOtherReplica)
+		_, err := ValidateTokenWithContext(context.Background(), signedByOtherReplica)
 		require.Error(t, err)
 	})
 }
@@ -207,7 +207,7 @@ func TestGenerateLoginMFAChallengeTokenWithClaims(t *testing.T) {
 		tok, err := GenerateLoginMFAChallengeTokenWithClaims(context.Background(), "user-uuid", "client-uuid", time.Minute, "", []string{"totp"},
 			map[string]any{"upstream_sid": "idp-session-1"})
 		require.NoError(t, err)
-		claims, err := ValidateLoginMFAChallengeToken(tok)
+		claims, err := ValidateLoginMFAChallengeToken(context.Background(), tok)
 		require.NoError(t, err)
 		assert.Equal(t, "idp-session-1", claims["upstream_sid"])
 		assert.Equal(t, "client-uuid", claims["client_id"])
@@ -217,7 +217,7 @@ func TestGenerateLoginMFAChallengeTokenWithClaims(t *testing.T) {
 		tok, err := GenerateLoginMFAChallengeTokenWithClaims(context.Background(), "user-uuid", "client-uuid", time.Minute, AMRMagicLink, nil,
 			map[string]any{"sub": "attacker", "purpose": ChallengePurposeStepUp, "client_id": "other"})
 		require.NoError(t, err)
-		claims, err := ValidateLoginMFAChallengeToken(tok)
+		claims, err := ValidateLoginMFAChallengeToken(context.Background(), tok)
 		require.NoError(t, err)
 		assert.Equal(t, "user-uuid", claims["sub"])
 		assert.Equal(t, ChallengePurposeLoginMFA, claims["purpose"])

@@ -25,7 +25,7 @@ func TestGenerateTokens_AlwaysStampsTenant(t *testing.T) {
 	res, oerr := issueSessionlessUserTokens(ctx, nil, nil, nil, jwt.Minter{}, "sub-1", user, client, "profile",
 		&sessionlessGrant{SubjectType: subjectTypeDevice}, "")
 	require.Nil(t, oerr)
-	claims, err := jwt.ValidateToken(res.AccessToken)
+	claims, err := jwt.ValidateTokenWithContext(context.Background(), res.AccessToken)
 	require.NoError(t, err)
 	assert.Equal(t, tenantUUID.String(), claims["tenant_id"])
 }

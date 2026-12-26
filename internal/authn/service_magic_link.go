@@ -180,7 +180,7 @@ func (s *magicLinkService) sendMagicLink(ctx context.Context, emailAddr string, 
 		toEmail, userUUID := user.Email, user.UserUUID.String()
 		forgotPasswordDispatch(func() {
 			if err := s.sendMagicLinkEmail(sendCtx, toEmail, token, Client, isInternal, linkTenantID); err != nil {
-				security.LogSecurityEvent(security.SecurityEvent{
+				security.LogSecurityEvent(ctx, security.SecurityEvent{
 					EventType: "magic_link_send_failure",
 					UserID:    userUUID,
 					Details:   fmt.Sprintf("Failed to send magic link email: %v", err),
@@ -293,7 +293,7 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "magic link login failed")
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(ctx, security.SecurityEvent{
 			EventType: "magic_link_login_failure",
 			ClientID: func() string {
 				if clientID != nil {
@@ -308,7 +308,7 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 		return nil, err
 	}
 
-	security.LogSecurityEvent(security.SecurityEvent{
+	security.LogSecurityEvent(ctx, security.SecurityEvent{
 		EventType: "magic_link_login_success",
 		UserID:    user.UserUUID.String(),
 		ClientID: func() string {

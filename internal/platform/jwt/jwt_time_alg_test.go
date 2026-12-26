@@ -35,18 +35,18 @@ func TestValidateToken_ExpiryAndNotBefore(t *testing.T) {
 	now := time.Now()
 
 	t.Run("expired beyond the leeway is rejected", func(t *testing.T) {
-		_, err := ValidateToken(signForTest(t, jwtlib.SigningMethodRS256, timedClaims(now.Add(-time.Hour), now.Add(-tokenValidationLeeway-5*time.Second))))
+		_, err := ValidateTokenWithContext(context.Background(), signForTest(t, jwtlib.SigningMethodRS256, timedClaims(now.Add(-time.Hour), now.Add(-tokenValidationLeeway-5*time.Second))))
 		require.Error(t, err)
 		assert.ErrorIs(t, err, jwtlib.ErrTokenExpired)
 	})
 	t.Run("expired within the leeway is accepted", func(t *testing.T) {
-		_, err := ValidateToken(signForTest(t, jwtlib.SigningMethodRS256, timedClaims(now.Add(-time.Hour), now.Add(-tokenValidationLeeway+5*time.Second))))
+		_, err := ValidateTokenWithContext(context.Background(), signForTest(t, jwtlib.SigningMethodRS256, timedClaims(now.Add(-time.Hour), now.Add(-tokenValidationLeeway+5*time.Second))))
 		require.NoError(t, err)
 	})
 	t.Run("nbf beyond the leeway is rejected", func(t *testing.T) {
 		c := timedClaims(now, now.Add(time.Hour))
 		c["nbf"] = jwtlib.NewNumericDate(now.Add(tokenValidationLeeway + 5*time.Second))
-		_, err := ValidateToken(signForTest(t, jwtlib.SigningMethodRS256, c))
+		_, err := ValidateTokenWithContext(context.Background(), signForTest(t, jwtlib.SigningMethodRS256, c))
 		require.Error(t, err)
 		assert.ErrorIs(t, err, jwtlib.ErrTokenNotValidYet)
 	})
@@ -81,20 +81,20 @@ func TestValidateToken_RejectsOtherAlgorithms(t *testing.T) {
 
 	for _, m := range []jwtlib.SigningMethod{jwtlib.SigningMethodPS384, jwtlib.SigningMethodPS512} {
 		t.Run(m.Alg(), func(t *testing.T) {
-			_, err := ValidateToken(signForTest(t, m, timedClaims(now, now.Add(time.Hour))))
+			_, err := ValidateTokenWithContext(context.Background(), signForTest(t, m, timedClaims(now, now.Add(time.Hour))))
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), "unexpected RSA-PSS signing method")
 		})
 	}
 	t.Run("PS256 control is accepted", func(t *testing.T) {
-		_, err := ValidateToken(signForTest(t, jwtlib.SigningMethodPS256, timedClaims(now, now.Add(time.Hour))))
+		_, err := ValidateTokenWithContext(context.Background(), signForTest(t, jwtlib.SigningMethodPS256, timedClaims(now, now.Add(time.Hour))))
 		require.NoError(t, err)
 	})
 	t.Run("none", func(t *testing.T) {
 		tok, err := jwtlib.NewWithClaims(jwtlib.SigningMethodNone, timedClaims(now, now.Add(time.Hour))).
 			SignedString(jwtlib.UnsafeAllowNoneSignatureType)
 		require.NoError(t, err)
-		_, err = ValidateToken(tok)
+		_, err = ValidateTokenWithContext(context.Background(), tok)
 		require.Error(t, err)
 	})
 }

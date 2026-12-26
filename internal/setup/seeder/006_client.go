@@ -148,7 +148,7 @@ func SeedClients(db *gorm.DB, tenantID int64, identityProviderID int64) error {
 			if err := seedClientIdentityProvider(db, existing.ClientID, tenantID, identityProviderID, client.IsDefault); err != nil {
 				return err
 			}
-			slog.Info("Auth client updated", "name", client.Name)
+			slog.InfoContext(db.Statement.Context, "Auth client updated", "name", client.Name)
 			continue
 		}
 
@@ -160,7 +160,7 @@ func SeedClients(db *gorm.DB, tenantID int64, identityProviderID int64) error {
 			if err := seedClientIdentityProvider(db, client.ClientID, tenantID, identityProviderID, client.IsDefault); err != nil {
 				return err
 			}
-			slog.Info("Auth client created", "name", client.Name)
+			slog.InfoContext(db.Statement.Context, "Auth client created", "name", client.Name)
 			continue
 		}
 

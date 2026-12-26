@@ -13,7 +13,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
-	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"go.opentelemetry.io/otel/codes"
 )
 
@@ -25,8 +24,8 @@ func (s *mfaService) EnrollEmailOTP(ctx context.Context, userID int64, emailAddr
 		return apperror.NewValidation("email is required")
 	}
 
-	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID)), "email_otp") {
-		return apperror.NewForbidden("Email OTP MFA is not permitted by tenant policy")
+	if err := s.requireMethod(ctx, userID, "email_otp", "Email OTP MFA is not permitted by tenant policy"); err != nil {
+		return err
 	}
 
 	existing, err := s.emailOTPRepo.FindByUserID(ctx, userID)

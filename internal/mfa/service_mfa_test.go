@@ -231,9 +231,8 @@ func TestMFAService_GetMFAPolicy(t *testing.T) {
 			want: &MFAPolicyDTO{Required: false, AllowedMethods: []string{}},
 		},
 		{
-			name: "repo error uses default policy",
+			name: "repo error is an error",
 			err:  errors.New("db down"),
-			want: &MFAPolicyDTO{Required: false, AllowedMethods: []string{"totp", "webauthn", "backup_code"}},
 		},
 	}
 
@@ -243,7 +242,7 @@ func TestMFAService_GetMFAPolicy(t *testing.T) {
 
 			got, err := svc.GetMFAPolicy(t.Context(), 7)
 
-			require.NoError(t, err)
+			require.ErrorIs(t, err, tt.err)
 			assert.Equal(t, tt.want, got)
 		})
 	}

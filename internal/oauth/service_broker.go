@@ -65,7 +65,8 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 	if oerr := s.validateRedirectURI(client, req.RedirectURI); oerr != nil {
 		return nil, oerr
 	}
-	if oerr := validateOAuthPKCE(req.CodeChallenge, req.CodeChallengeMethod, oauthEffectiveTokenPolicy(ctx, s.securitySettingRepo, client).RequirePKCE); oerr != nil {
+	ctx, oerr := checkPKCEPolicy(ctx, s.securitySettingRepo, client, req.CodeChallenge, req.CodeChallengeMethod)
+	if oerr != nil {
 		return nil, oerr
 	}
 	// The same client checks as Authorize, so the broker leg cannot issue a
@@ -382,6 +383,11 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 	// gets the login MFA step next, as in Auth0 and Keycloak (OAU-006).
 	// So is an app that asked for acr 2 with acr_values: a federated sign-in
 	// alone is acr 1 (OAU-006).
+	ctx, oerr := withReadableSettings(ctx, s.securitySettingRepo, appClient)
+	if oerr != nil {
+		span.SetStatus(codes.Error, "security settings unreadable")
+		return "", "", oerr
+	}
 	mfaPending := oauthEffectiveSessionPolicy(ctx, s.securitySettingRepo, appClient).RequiredACR == "2" ||
 		!acrValuesAccept(ptr.Deref(session.AppACRValues), "1")
 

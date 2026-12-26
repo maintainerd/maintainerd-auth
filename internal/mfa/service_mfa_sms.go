@@ -16,7 +16,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
-	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"go.opentelemetry.io/otel/codes"
 )
 
@@ -28,8 +27,8 @@ func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) 
 		return apperror.NewValidation("phone is required")
 	}
 
-	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID)), "sms") {
-		return apperror.NewForbidden("SMS MFA is not permitted by tenant policy")
+	if err := s.requireMethod(ctx, userID, "sms", "SMS MFA is not permitted by tenant policy"); err != nil {
+		return err
 	}
 
 	record, err := s.mfaPhoneRepo.FindByUserID(ctx, userID)

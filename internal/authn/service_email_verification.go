@@ -161,7 +161,10 @@ func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, em
 		otpHash := emailVerificationHash(user.Email, otp)
 
 		ttl := EmailVerificationOTPTTL
-		regPolicy := secpolicy.LoadRegistrationPolicy(txCtx, s.securitySettingRepo, clientTenantID(authClient))
+		regPolicy, txErr := secpolicy.LoadRegistrationPolicy(txCtx, s.securitySettingRepo, clientTenantID(authClient))
+		if txErr != nil {
+			return txErr
+		}
 		if regPolicy.VerificationTokenTTLHours > 0 {
 			ttl = time.Duration(regPolicy.VerificationTokenTTLHours) * time.Hour
 		}

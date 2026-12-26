@@ -30,20 +30,21 @@ func (m *mockPasswordHistoryRecorder) PruneExcess(_ context.Context, userID int6
 
 func TestLoadPasswordPolicy(t *testing.T) {
 	t.Run("nil repo returns default", func(t *testing.T) {
-		policy := LoadPasswordPolicy(context.Background(), nil, 1)
+		policy, err := LoadPasswordPolicy(context.Background(), nil, 1)
+		require.NoError(t, err)
 		assert.Equal(t, 12, policy.MinLength)
 		assert.False(t, policy.RequireUpper)
 		assert.Equal(t, 5, policy.HistoryCount)
 	})
 
-	t.Run("repo error returns default", func(t *testing.T) {
+	t.Run("repo error is an error", func(t *testing.T) {
 		repo := &mockSecuritySettingRepo{
 			findByTenantIDFn: func(tenantID int64) (*SecuritySetting, error) {
 				return nil, errors.New("db error")
 			},
 		}
-		policy := LoadPasswordPolicy(context.Background(), repo, 1)
-		assert.Equal(t, 12, policy.MinLength)
+		_, err := LoadPasswordPolicy(context.Background(), repo, 1)
+		require.Error(t, err)
 	})
 
 	t.Run("nil setting returns default", func(t *testing.T) {
@@ -52,7 +53,8 @@ func TestLoadPasswordPolicy(t *testing.T) {
 				return nil, nil
 			},
 		}
-		policy := LoadPasswordPolicy(context.Background(), repo, 1)
+		policy, err := LoadPasswordPolicy(context.Background(), repo, 1)
+		require.NoError(t, err)
 		assert.Equal(t, 12, policy.MinLength)
 	})
 
@@ -64,7 +66,8 @@ func TestLoadPasswordPolicy(t *testing.T) {
 				}, nil
 			},
 		}
-		policy := LoadPasswordPolicy(context.Background(), repo, 1)
+		policy, err := LoadPasswordPolicy(context.Background(), repo, 1)
+		require.NoError(t, err)
 		assert.Equal(t, 16, policy.MinLength)
 	})
 
@@ -76,7 +79,8 @@ func TestLoadPasswordPolicy(t *testing.T) {
 				}, nil
 			},
 		}
-		policy := LoadPasswordPolicy(context.Background(), repo, 1)
+		policy, err := LoadPasswordPolicy(context.Background(), repo, 1)
+		require.NoError(t, err)
 		assert.Equal(t, 12, policy.MinLength)
 	})
 }

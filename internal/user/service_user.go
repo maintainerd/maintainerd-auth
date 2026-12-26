@@ -507,7 +507,10 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 		}
 
 		// Validate password against tenant policy
-		policy := secpolicy.LoadPasswordPolicy(txCtx, s.securitySettingRepo, targetTenant.TenantID)
+		policy, err := secpolicy.LoadPasswordPolicy(txCtx, s.securitySettingRepo, targetTenant.TenantID)
+		if err != nil {
+			return err
+		}
 		if err = security.ValidatePasswordPolicyWithContext(txCtx, password, policy); err != nil {
 			return apperror.NewValidation(err.Error())
 		}

@@ -107,7 +107,10 @@ func (s *federationService) provisionUser(
 		// self-signup — otherwise these controls are trivially bypassed by
 		// logging in through any enabled social IdP. Existing-user federated
 		// LOGIN (handled above) is unaffected; only the CREATE is gated.
-		regPolicy := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, idp.TenantID)
+		regPolicy, err := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, idp.TenantID)
+		if err != nil {
+			return nil, false, err
+		}
 		if regPolicy != nil {
 			// blocked_email_domains is a hard org policy ("this org will never
 			// hold an identity at these domains") and must hold regardless of the

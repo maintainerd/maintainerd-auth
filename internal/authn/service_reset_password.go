@@ -115,7 +115,10 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 
 		// Validate password against tenant policy
 		tenantID := clientTenantID(Client)
-		policy := secpolicy.LoadPasswordPolicy(txCtx, s.securitySettingRepo, tenantID)
+		policy, txErr := secpolicy.LoadPasswordPolicy(txCtx, s.securitySettingRepo, tenantID)
+		if txErr != nil {
+			return txErr
+		}
 		if err := security.ValidatePasswordPolicyWithContext(txCtx, newPassword, policy); err != nil {
 			return apperror.NewValidation(err.Error())
 		}

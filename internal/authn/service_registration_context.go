@@ -95,7 +95,12 @@ func (s *registrationContextService) Get(ctx context.Context, clientID, tenantID
 		return nil, registrationContextNotFound()
 	}
 
-	basePolicy := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, tenantIDValue)
+	basePolicy, err := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, tenantIDValue)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "registration policy lookup failed")
+		return nil, err
+	}
 
 	// Resolve the flow through the same guards the register path uses, so this
 	// endpoint can never describe a flow that /register would refuse. Any failure

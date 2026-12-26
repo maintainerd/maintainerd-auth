@@ -6,11 +6,38 @@ import (
 	"time"
 
 	clientpkg "github.com/maintainerd/maintainerd-auth/internal/client"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 )
+
+// withReadableSettings reads the tenant's security settings before an operation
+// that decides whether MFA and PKCE are required, and fails when it cannot: the
+// policies below fall back to defaults that require neither (PLT-055). Later
+// reads through the returned ctx reuse the row.
+func withReadableSettings(ctx context.Context, repo secpolicy.SecuritySettingRepository, client *Client) (context.Context, *apperror.OAuthError) {
+	ctx = secpolicy.WithSettingsReadMemo(ctx)
+	if repo == nil || client == nil {
+		return ctx, nil
+	}
+	if _, err := repo.FindByTenantID(ctx, client.TenantID); err != nil {
+		slog.ErrorContext(ctx, "the tenant's security settings could not be read; the request is refused", "tenant_id", client.TenantID, "error", err)
+		return ctx, apperror.NewOAuthServerError("an unexpected error occurred")
+	}
+	return ctx, nil
+}
+
+// checkPKCEPolicy validates the request's PKCE against the tenant's policy. The
+// returned ctx carries the settings it read (withReadableSettings).
+func checkPKCEPolicy(ctx context.Context, repo secpolicy.SecuritySettingRepository, client *Client, challenge, method string) (context.Context, *apperror.OAuthError) {
+	ctx, oerr := withReadableSettings(ctx, repo, client)
+	if oerr != nil {
+		return ctx, oerr
+	}
+	return ctx, validateOAuthPKCE(challenge, method, oauthEffectiveTokenPolicy(ctx, repo, client).RequirePKCE)
+}
 
 func oauthEffectiveSessionPolicy(ctx context.Context, repo secpolicy.SecuritySettingRepository, client *Client) secpolicy.EffectiveSessionPolicy {
 	var sessionConfig map[string]any

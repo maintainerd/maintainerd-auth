@@ -12,7 +12,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
-	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/hotp"
 	"github.com/pquerna/otp/totp"
@@ -32,7 +31,10 @@ func (s *mfaService) BeginTOTPEnrollment(ctx context.Context, userID int64) (*TO
 		return nil, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
-	mfaPolicy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID))
+	mfaPolicy, err := s.userPolicy(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
 	if !methodAllowed(mfaPolicy, "totp") {
 		return nil, apperror.NewForbidden("TOTP MFA is not permitted by tenant policy")
 	}
@@ -120,7 +122,10 @@ func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, cod
 		return nil, apperror.NewValidation("no pending TOTP enrollment found")
 	}
 
-	mfaPolicy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID))
+	mfaPolicy, err := s.userPolicy(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
 	if !methodAllowed(mfaPolicy, "totp") {
 		return nil, apperror.NewForbidden("TOTP MFA is not permitted by tenant policy")
 	}

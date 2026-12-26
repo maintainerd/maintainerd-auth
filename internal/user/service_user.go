@@ -449,9 +449,9 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 	defer span.End()
 	span.SetAttributes(attribute.String("user.username", username))
 	// The admin and gRPC create paths apply the same username rule as
-	// registration and rename, so no path can mint an email-shaped username
-	// that captures someone's email login (IDP-013).
-	if err := valid.UsernameCharset(username); err != nil {
+	// registration and rename, so no path can mint a username that is someone
+	// else's email (IDP-013).
+	if err := valid.Username(username, ptr.Deref(email)); err != nil {
 		return nil, apperror.NewValidation(err.Error())
 	}
 
@@ -701,6 +701,18 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 		}
 		capturedActorID = updaterUser.UserID
 		beforeSnapshot := userModelAuditSnapshot(user)
+
+		// A username that is the account's email follows it to the new address.
+		newEmail := user.Email
+		if email != nil {
+			newEmail = *email
+		}
+		if username == user.Username && newEmail != "" && user.Email != "" && strings.EqualFold(username, user.Email) {
+			username = newEmail
+		}
+		if err := valid.UsernameOwnsEmail(username, newEmail); err != nil {
+			return apperror.NewValidation(err.Error())
+		}
 
 		// Check if username is taken by another user in the same tenant
 		if username != user.Username {

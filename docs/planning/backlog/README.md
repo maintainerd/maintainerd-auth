@@ -167,7 +167,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 15 | 5 | 29 | 29/29 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 21 | 11 | 46 | 45/46 | 0 |
-| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 20 | 15 | 42 | 42/42 | 8 |
+| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 21 | 15 | 43 | 43/43 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 10 | 27 | 21 | 58 | 57/58 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 11 | 87 | 66 | 164 | 163/164 | 0 |
-| **Total** | **17** | **102** | **275** | **179** | **573** | **536/573** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 11 | 87 | 67 | 165 | 164/165 | 0 |
+| **Total** | **17** | **102** | **276** | **180** | **575** | **538/575** | **27** |
 
 ### All tickets (most severe first)
 
@@ -418,6 +418,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IDP-042](06-idp-users-privacy/IDP-042-create-identity-provider-ignores-allow-registration-false.md) | 06-idp-users-privacy | 🟡 Medium | Bug | POST /identity_providers ignores allow_registration=false: the provider is created with registration allowed | Confirmed |
 | ✅ Done | [IDP-048](06-idp-users-privacy/IDP-048-post-account-consent-answers-500-when-the-same-consent-type-and-versio.md) | 06-idp-users-privacy | 🟡 Medium | Bug | POST /account/consent answers 500 when the same consent type and version is recorded twice | Confirmed |
 | ✅ Done | [IDP-049](06-idp-users-privacy/IDP-049-admin-profile-device-and-consent-changes-skip-the-privilege-rule.md) | 06-idp-users-privacy | 🟡 Medium | Security | Admin changes to a user's profiles, trusted devices and consents skip the privilege rule, and gRPC SetDefaultUserProfile changes nothing | Confirmed |
+| ✅ Done | [IDP-051](06-idp-users-privacy/IDP-051-your-own-email-is-refused-as-a-username.md) | 06-idp-users-privacy | 🟡 Medium | Bug | Your own email address is refused as a username | Confirmed |
 | ✅ Done | [MTN-004](13-multi-tenancy/MTN-004-one-cross-tenant-root-it-authorizer-for-rest-and-grpc.md) | 13-multi-tenancy | 🟡 Medium | Design change | Root-IT cross-tenant access is decided by three different rules, and REST and gRPC disagree on what root IT may do and how narrowly it can be granted | Confirmed |
 | ✅ Done | [MTN-005](13-multi-tenancy/MTN-005-one-tenant-resolution-and-scoping-mechanism-with-arch-test.md) | 13-multi-tenancy | 🟡 Medium | Design change | The request tenant is resolved five different ways and every repository scopes by hand, with no architecture test or real-Postgres test that fails on unscoped tenant access | Confirmed |
 | ✅ Done | [MTN-006](13-multi-tenancy/MTN-006-tenant-owners-and-members-are-copies-of-root-accounts.md) | 13-multi-tenancy | 🟡 Medium | Design change | Tenant owners and members can only be copies of root-tenant accounts (password hash included), the `admin` member role means nothing, and any member holding `tenant:update` can remove other members | Confirmed |
@@ -782,4 +783,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-320](14-frontend/UIX-320-console-form-length-limits-count-utf-16-units.md) | 14-frontend | ⚪ Low | Bug | The console forms count length limits in UTF-16 units, so an emoji counts twice and a limit the server allows is refused | Confirmed |
 | ✅ Done | [UIX-321](14-frontend/UIX-321-service-api-policy-and-permission-pages-offer-actions-the-role-cannot-perform.md) | 14-frontend | ⚪ Low | Bug | Service, API, policy and permission menus, headers and tabs offer actions the caller's role cannot perform | Confirmed |
 | ✅ Done | [UIX-322](14-frontend/UIX-322-assign-policies-dialog-accepts-a-second-click.md) | 14-frontend | ⚪ Low | Bug | The Assign Policies dialog accepts a second click while the request is in flight | Confirmed |
+| ✅ Done | [UIX-327](14-frontend/UIX-327-borders-of-inputs-and-outlined-buttons-look-too-heavy.md) | 14-frontend | ⚪ Low | Design | Borders of inputs and outlined buttons look too heavy | Confirmed |
 <!-- index:end -->

@@ -1,0 +1,18 @@
+/* Borders of inputs and outlined buttons (UIX-327). The package's default is
+   darker, for WCAG 1.4.11; the owner chose the lighter one. Whoever asks the
+   system for more contrast still gets the darker, over the tenant's theme too. */
+:root {
+  --input: #d1d8e2;
+}
+.dark {
+  --input: #3b4048;
+}
+@media (prefers-contrast: more) {
+  :root {
+    --input: #838b98 !important;
+    --md-input-border: #838b98 !important;
+    --md-textarea-border: #838b98 !important;
+    --md-date-picker-border: #838b98 !important;
+    --md-outline-button-border: #838b98 !important;
+  }
+}

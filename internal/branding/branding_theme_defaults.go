@@ -54,7 +54,8 @@ var (
 		TextPrimary:         "#1f252e",
 		TextMuted:           "#5a6576",
 		Border:              "#dce1e8",
-		InputBorder:         "#838b98",
+		InputBorder:         "#d1d8e2",
+		SwitchOff:           "#838b98",
 		TopControlBg:        "rgba(255,255,255,0.05)",
 		TopControlHover:     "rgba(255,255,255,0.10)",
 		TopControlBorder:    "transparent",
@@ -119,7 +120,8 @@ var (
 		TextPrimary:         "#1f252e",
 		TextMuted:           "#5a6576",
 		Border:              "#dce1e8",
-		InputBorder:         "#838b98",
+		InputBorder:         "#d1d8e2",
+		SwitchOff:           "#838b98",
 		TopControlBg:        "rgba(15,23,42,0.04)",
 		TopControlHover:     "rgba(15,23,42,0.08)",
 		TopControlBorder:    "transparent",
@@ -184,7 +186,8 @@ var (
 		TextPrimary:         "#edf0f4",
 		TextMuted:           "#9ca5b3",
 		Border:              "#2e333b",
-		InputBorder:         "#656c78",
+		InputBorder:         "#3b4048",
+		SwitchOff:           "#656c78",
 		TopControlBg:        "rgba(255,255,255,0.05)",
 		TopControlHover:     "rgba(255,255,255,0.10)",
 		TopControlBorder:    "transparent",
@@ -252,36 +255,38 @@ type themePalette struct {
 	TextMuted           string
 	Border              string
 	InputBorder         string
-	TopControlBg        string
-	TopControlHover     string
-	TopControlBorder    string
-	TopControlText      string
-	TopDropdownBg       string
-	TopDropdownHover    string
-	TopDropdownBorder   string
-	TopDropdownText     string
-	TopSearchBg         string
-	TopSearchHover      string
-	TopSearchBorder     string
-	TopSearchText       string
-	TopProfileBg        string
-	TopProfileHover     string
-	TopProfileText      string
-	SwitchThumbColor    string
-	SideItemText        string
-	SideItemHover       string
-	SideItemActiveBg    string
-	SideItemActiveText  string
-	SideSubItemText     string
-	DestructiveBg       string
-	DestructiveHover    string
-	DestructiveText     string
-	DotPositive         string
-	DotProgress         string
-	DotNegative         string
-	DotNeutral          string
-	Mode                string // "light" or "dark": the appliers toggle .dark and color-scheme (UIX-205)
-	PrimaryText         string
+	// SwitchOff is darker than InputBorder: the white thumb has to stand out on it.
+	SwitchOff          string
+	TopControlBg       string
+	TopControlHover    string
+	TopControlBorder   string
+	TopControlText     string
+	TopDropdownBg      string
+	TopDropdownHover   string
+	TopDropdownBorder  string
+	TopDropdownText    string
+	TopSearchBg        string
+	TopSearchHover     string
+	TopSearchBorder    string
+	TopSearchText      string
+	TopProfileBg       string
+	TopProfileHover    string
+	TopProfileText     string
+	SwitchThumbColor   string
+	SideItemText       string
+	SideItemHover      string
+	SideItemActiveBg   string
+	SideItemActiveText string
+	SideSubItemText    string
+	DestructiveBg      string
+	DestructiveHover   string
+	DestructiveText    string
+	DotPositive        string
+	DotProgress        string
+	DotNegative        string
+	DotNeutral         string
+	Mode               string // "light" or "dark": the appliers toggle .dark and color-scheme (UIX-205)
+	PrimaryText        string
 }
 
 func mustBrandingMetadata(p themePalette) string {
@@ -367,7 +372,7 @@ func mustBrandingMetadata(p themePalette) string {
 			"input":                   componentTheme(p.CardBackground, p.AppBackground, p.InputBorder, "1px", "3px", p.TextPrimary, "md"),
 			"textarea":                componentTheme(p.CardBackground, p.AppBackground, p.InputBorder, "1px", "3px", p.TextPrimary, "md"),
 			"datePicker":              componentTheme(p.CardBackground, p.AppBackground, p.InputBorder, "1px", "3px", p.TextPrimary, "md"),
-			"switch":                  switchTheme(p.Primary, p.PrimaryHover, p.InputBorder, p.SwitchThumbColor, "transparent", "0px", "999px", "#ffffff", "md"),
+			"switch":                  switchTheme(p.Primary, p.PrimaryHover, p.SwitchOff, p.SwitchThumbColor, "transparent", "0px", "999px", "#ffffff", "md"),
 			"switchSubContainer":      componentTheme(p.CardBackground, p.AppBackground, p.Border, "1px", "3px", p.TextPrimary, "md"),
 			"checkboxSubContainer":    componentTheme(p.CardBackground, p.AppBackground, p.Border, "1px", "3px", p.TextPrimary, "md"),
 			"badges":                  badgeThemes(p),

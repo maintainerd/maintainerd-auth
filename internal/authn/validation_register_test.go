@@ -50,13 +50,18 @@ func TestRegisterRequestDto_Validate(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			// findLoginUser resolves the username column FIRST, so an
-			// email-shaped username hijacks the real owner's email login —
-			// and nothing collides, because the two columns carry separate
-			// uniqueness indexes.
-			name:    "email-shaped username rejected",
+			name:    "somebody else's email as the username is rejected",
+			dto:     RegisterRequestDTO{Username: "alice@corp.com", Fullname: "Mallory", Password: "SecurePass1!", Email: strPtr("mallory@corp.com")},
+			wantErr: true,
+		},
+		{
+			name:    "an email as the username of an account with no email is rejected",
 			dto:     RegisterRequestDTO{Username: "alice@corp.com", Fullname: "Mallory", Password: "SecurePass1!"},
 			wantErr: true,
+		},
+		{
+			name: "the account's own email as the username is allowed (IDP-051)",
+			dto:  RegisterRequestDTO{Username: "Alice@corp.com", Fullname: "Alice", Password: "SecurePass1!", Email: strPtr("alice@corp.com")},
 		},
 		{
 			name:    "username containing a bare @ rejected",
@@ -255,7 +260,7 @@ func TestRegisterInviteQueryDto_Validate_MaxLengths(t *testing.T) {
 }
 
 // AUN-023: the username is optional when an email identifies the person, and
-// is never accepted with an "@".
+// may be that same email (IDP-051).
 func TestRegisterRequestDto_Validate_UsernameOptionalWithEmail(t *testing.T) {
 	d := RegisterRequestDTO{Password: "SecurePass1!", Email: strPtr("x@e2e.test")}
 	assert.NoError(t, d.Validate())
@@ -264,7 +269,7 @@ func TestRegisterRequestDto_Validate_UsernameOptionalWithEmail(t *testing.T) {
 	assert.Error(t, d.Validate(), "neither a username nor an email")
 
 	d = RegisterRequestDTO{Username: "x@e2e.test", Password: "SecurePass1!", Email: strPtr("x@e2e.test")}
-	assert.Error(t, d.Validate(), "an email is not a username")
+	assert.NoError(t, d.Validate())
 }
 
 func TestRegisterInviteRequestDto_Validate(t *testing.T) {
@@ -274,7 +279,7 @@ func TestRegisterInviteRequestDto_Validate(t *testing.T) {
 	}{
 		"no username":     {RegisterInviteRequestDTO{Password: "SecurePass1!"}, false},
 		"valid username":  {RegisterInviteRequestDTO{Username: "jane.doe", Password: "SecurePass1!"}, false},
-		"email username":  {RegisterInviteRequestDTO{Username: "jane@e2e.test", Password: "SecurePass1!"}, true},
+		"email username":  {RegisterInviteRequestDTO{Username: "jane@e2e.test", Password: "SecurePass1!"}, false},
 		"long username":   {RegisterInviteRequestDTO{Username: strings.Repeat("a", 256), Password: "SecurePass1!"}, true},
 		"missing passwd":  {RegisterInviteRequestDTO{Username: "jane"}, true},
 		"too long passwd": {RegisterInviteRequestDTO{Password: strings.Repeat("a", 129)}, true},

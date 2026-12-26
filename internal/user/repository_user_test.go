@@ -722,8 +722,8 @@ func TestUserRepository_UpdateEmail(t *testing.T) {
 		userUUID := uuid.New()
 
 		mock.ExpectBegin()
-		mock.ExpectExec(`UPDATE "users" SET "email"=\$1,"email_verified_at"=\$2,"is_email_verified"=\$3,"updated_at"=\$4 WHERE user_uuid = \$5 AND "users"\."deleted_at" IS NULL`).
-			WithArgs("new@test.com", sqlmock.AnyArg(), true, sqlmock.AnyArg(), userUUID).
+		mock.ExpectExec(`UPDATE "users" SET "email"=\$1,"email_verified_at"=\$2,"is_email_verified"=\$3,"username"=CASE WHEN lower\(username\) = lower\(email\) THEN \$4 ELSE username END,"updated_at"=\$5 WHERE user_uuid = \$6 AND "users"\."deleted_at" IS NULL`).
+			WithArgs("new@test.com", sqlmock.AnyArg(), true, "new@test.com", sqlmock.AnyArg(), userUUID).
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 

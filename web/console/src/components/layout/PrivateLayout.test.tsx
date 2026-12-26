@@ -22,11 +22,11 @@ function renderAt(route: string, session: TestSession = {}) {
 }
 
 describe("PrivateLayout (UIX-099, UIX-009)", () => {
-  it("shows the current tenant as plain context, with no tenant switcher", () => {
+  it("shows neither a tenant switcher nor a tenant label in the top nav (UIX-099, UIX-327)", () => {
     renderAt("/dashboard")
-    const label = document.querySelector("[data-console-tenant-label]") as HTMLElement
-    expect(within(label).getByText("System")).toBeInTheDocument()
-    expect(within(label).getByText("Root")).toBeInTheDocument()
+    const topNav = screen.getByRole("banner")
+    expect(within(topNav).queryByText("System")).not.toBeInTheDocument()
+    expect(within(topNav).queryByText("Root")).not.toBeInTheDocument()
     expect(screen.queryByRole("combobox", { name: /switch tenant/i })).not.toBeInTheDocument()
   })
 

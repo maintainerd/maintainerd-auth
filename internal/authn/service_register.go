@@ -539,7 +539,8 @@ func (s *registerService) RegisterPublic(
 			if username, txErr = s.availableUsername(txCtx, valid.UsernameFromEmail(*email), tenantId); txErr != nil {
 				return txErr
 			}
-		} else {
+		} else if !strings.Contains(username, "@") {
+			// The email check below covers one with an @; "taken" would tell who has an account (AUN-027).
 			existingUser, txErr := s.userRepo.FindByUsernameAndTenantID(txCtx, username, tenantId)
 			if txErr != nil {
 				return txErr
@@ -776,8 +777,8 @@ func (s *registerService) RegisterInvitePublic(
 			}
 		} else {
 			// A bad username is the caller's to fix: never reach the database
-			// check (chk_users_username_no_at) and answer 500.
-			if err := valid.UsernameCharset(username); err != nil {
+			// check (chk_users_username_own_email) and answer 500.
+			if err := valid.Username(username, invite.InvitedEmail); err != nil {
 				return apperror.NewValidation(err.Error())
 			}
 			// Check if username already exists (scoped to the invite's tenant)

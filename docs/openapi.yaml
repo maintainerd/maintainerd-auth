@@ -6540,8 +6540,8 @@ paths:
       description: >-
         Accept a signed invitation. The invited email is the account's; the body
         needs only a `password`, and the username is derived from the email unless
-        one is given (AUN-023). A username with characters outside letters, digits
-        and `. _ -` is a 400, never a 500.
+        one is given (AUN-023). A username may hold letters, digits and
+        `. _ - + ! # $ ^ ~`, or be the invited email; anything else is a 400.
       requestBody:
         required: true
         content:

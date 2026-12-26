@@ -179,4 +179,5 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-320](UIX-320-console-form-length-limits-count-utf-16-units.md) | ⚪ Low | Bug | The console forms count length limits in UTF-16 units, so an emoji counts twice and a limit the server allows is refused | Confirmed |
 | ✅ Done | [UIX-321](UIX-321-service-api-policy-and-permission-pages-offer-actions-the-role-cannot-perform.md) | ⚪ Low | Bug | Service, API, policy and permission menus, headers and tabs offer actions the caller's role cannot perform | Confirmed |
 | ✅ Done | [UIX-322](UIX-322-assign-policies-dialog-accepts-a-second-click.md) | ⚪ Low | Bug | The Assign Policies dialog accepts a second click while the request is in flight | Confirmed |
+| ✅ Done | [UIX-327](UIX-327-borders-of-inputs-and-outlined-buttons-look-too-heavy.md) | ⚪ Low | Design | Borders of inputs and outlined buttons look too heavy | Confirmed |
 <!-- index:end -->

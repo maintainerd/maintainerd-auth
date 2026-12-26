@@ -299,14 +299,14 @@ func TestRegisterHandler_RegisterPublic_EmailWithoutUsername(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, w.Code)
 	assert.Empty(t, gotUsername)
 
-	// An email sent as the username is a 400 naming the username, as before.
-	r = regRequest(t, "/public/register?client_id=c1", map[string]string{"username": "x@e2e.test", "email": "x@e2e.test", "password": "SecurePass1!"})
+	// Somebody else's email as the username is a 400.
+	r = regRequest(t, "/public/register?client_id=c1", map[string]string{"username": "y@e2e.test", "email": "x@e2e.test", "password": "SecurePass1!"})
 	w = httptest.NewRecorder()
 	h.RegisterPublic(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
-// AUN-023: the invitation form sends only the password; an "@" username is a
+// AUN-023: the invitation form sends only the password; a broken username is a
 // 400 at the edge, never a 500 from the database check.
 func TestRegisterHandler_RegisterInvitePublic_UsernameRules(t *testing.T) {
 	var gotUsername string
@@ -325,6 +325,6 @@ func TestRegisterHandler_RegisterInvitePublic_UsernameRules(t *testing.T) {
 	assert.Empty(t, gotUsername)
 
 	w = httptest.NewRecorder()
-	h.RegisterInvitePublic(w, regRequest(t, u, map[string]string{"username": "jane@e2e.test", "password": "SecurePass1!"}))
+	h.RegisterInvitePublic(w, regRequest(t, u, map[string]string{"username": "jane doe", "password": "SecurePass1!"}))
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }

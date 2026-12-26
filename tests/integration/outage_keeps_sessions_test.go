@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -55,19 +56,13 @@ func TestOutage_KeepsUsersSignedIn(t *testing.T) {
 	require.NotEmpty(t, refresh)
 	require.Equal(t, http.StatusOK, userinfoStatus(t, access))
 
-	without := func(table string, fn func()) {
-		require.NoError(t, env.DB.Exec(`ALTER TABLE `+table+` RENAME TO `+table+`_outage`).Error)
-		defer func() { require.NoError(t, env.DB.Exec(`ALTER TABLE `+table+`_outage RENAME TO `+table).Error) }()
-		fn()
-	}
-
-	without("user_sessions", func() {
+	withoutTable(t, "user_sessions", func() {
 		res, _ := post("/api/v1/refresh-token", map[string]any{}, &http.Cookie{Name: "__Secure-refresh_token", Value: refresh})
 		assert.GreaterOrEqual(t, res.StatusCode, 500, "the session could not be read")
 		assert.Empty(t, res.Cookies(), "the sign-in cookies stay")
 		assert.GreaterOrEqual(t, userinfoStatus(t, access), 500)
 	})
-	without("client_uris", func() {
+	withoutTable(t, "client_uris", func() {
 		// An admin lookup that fails is not a missing record.
 		status, body, err := harness.Do(http.MethodGet, env.Internal.URL+"/api/v1/clients/"+scalar(t, `SELECT client_uuid::text FROM clients WHERE identifier = ?`, identityClient), op, nil)
 		require.NoError(t, err)
@@ -78,4 +73,45 @@ func TestOutage_KeepsUsersSignedIn(t *testing.T) {
 	res, tokens = post("/api/v1/refresh-token", map[string]any{"refresh_token": refresh})
 	require.Equal(t, http.StatusOK, res.StatusCode, "the same refresh token still works")
 	assert.NotEmpty(t, tokens["access_token"])
+}
+
+// withoutTable runs fn while a table can be neither read nor written.
+func withoutTable(t *testing.T, table string, fn func()) {
+	t.Helper()
+	require.NoError(t, env.DB.Exec(`ALTER TABLE `+table+` RENAME TO `+table+`_outage`).Error)
+	defer func() { require.NoError(t, env.DB.Exec(`ALTER TABLE `+table+`_outage RENAME TO `+table).Error) }()
+	fn()
+}
+
+// OAU-046: revoke and logout do not answer "done" for something that failed.
+func TestOutage_RevokeAndLogoutSayTheyFailed(t *testing.T) {
+	admin, op := operator(t)
+	const callback = "https://outage.external.test/cb"
+	reg := registerSPA(t, op, admin, callback)
+	tokens := codeFlow(t, reg.ClientID, callback, admin)
+
+	revoke := func() int {
+		status, _, err := harness.Do(http.MethodPost, env.Public.URL+"/api/v1/oauth/revoke", "", url.Values{"token": {tokens.RefreshToken}, "client_id": {reg.ClientID}})
+		require.NoError(t, err)
+		return status
+	}
+	noRedirect := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	logout := func() *http.Response {
+		res, err := noRedirect.Get(env.Public.URL + "/api/v1/oauth/end_session?" + url.Values{"id_token_hint": {tokens.IDToken}, "client_id": {reg.ClientID}}.Encode())
+		require.NoError(t, err)
+		_ = res.Body.Close()
+		return res
+	}
+
+	withoutTable(t, "oauth_refresh_tokens", func() {
+		assert.GreaterOrEqual(t, revoke(), 500, "the refresh token is still usable")
+	})
+	withoutTable(t, "user_sessions", func() {
+		res := logout()
+		assert.Contains(t, res.Header.Get("Location"), "error=server_error")
+		assert.Empty(t, res.Cookies(), "the browser is still signed in")
+	})
+
+	assert.NotContains(t, logout().Header.Get("Location"), "error=")
+	assert.Equal(t, http.StatusOK, revoke())
 }

@@ -3,9 +3,10 @@ package user
 import (
 	"context"
 	"fmt"
-	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
+	"log/slog"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -150,9 +151,7 @@ func (s *userService) AssignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 	span.SetStatus(codes.Ok, "")
 	s.invalidateUserCache(ctx, userWithRoles.UserIdentities)
 	// Revoke all active sessions so the permission change takes effect immediately.
-	if s.userTokenRepo != nil {
-		_ = s.userTokenRepo.RevokeAllSessionsByUserID(ctx, userWithRoles.UserID)
-	}
+	s.endSessionsAfterRoleChange(ctx, userWithRoles.UserID)
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:     tenantID,
 		TargetUserID: &userWithRoles.UserID,
@@ -260,9 +259,7 @@ func (s *userService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, ro
 	span.SetStatus(codes.Ok, "")
 	s.invalidateUserCache(ctx, userWithRoles.UserIdentities)
 	// Revoke all active sessions so the permission change takes effect immediately.
-	if s.userTokenRepo != nil {
-		_ = s.userTokenRepo.RevokeAllSessionsByUserID(ctx, userWithRoles.UserID)
-	}
+	s.endSessionsAfterRoleChange(ctx, userWithRoles.UserID)
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:     tenantID,
 		TargetUserID: &userWithRoles.UserID,
@@ -401,9 +398,7 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 		if withIdentities, ferr := s.userRepo.FindByUUID(ctx, targetUser.UserUUID, "UserIdentities"); ferr == nil && withIdentities != nil {
 			s.invalidateUserCache(ctx, withIdentities.UserIdentities)
 		}
-		if s.userTokenRepo != nil {
-			_ = s.userTokenRepo.RevokeAllSessionsByUserID(ctx, targetUser.UserID)
-		}
+		s.endSessionsAfterRoleChange(ctx, targetUser.UserID)
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -420,4 +415,16 @@ func (s *userService) HoldsRole(ctx context.Context, userID, roleID int64) (bool
 func (s *userService) EmailTaken(ctx context.Context, tenantID int64, email string) (bool, error) {
 	u, err := s.userRepo.FindByEmailAndTenantID(ctx, email, tenantID)
 	return u != nil, err
+}
+
+// endSessionsAfterRoleChange signs the user out so tokens that carry the old
+// roles stop. The role change is already committed, so a failure is only logged.
+func (s *userService) endSessionsAfterRoleChange(ctx context.Context, userID int64) {
+	if s.userTokenRepo == nil {
+		return
+	}
+	if err := s.userTokenRepo.RevokeAllSessionsByUserID(ctx, userID); err != nil {
+		slog.ErrorContext(ctx, "a role change could not end the user's sessions; tokens with the old roles stay valid until they expire",
+			"user_id", userID, "error", err)
+	}
 }

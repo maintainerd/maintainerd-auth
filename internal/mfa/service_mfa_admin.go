@@ -114,7 +114,7 @@ func (s *mfaService) adminResetMFA(ctx context.Context, targetUserUUID string, t
 
 	target, err := s.users.FindByUUID(ctx, targetUserUUID)
 	if err != nil || target == nil {
-		return 0, apperror.NewNotFound("target user")
+		return 0, apperror.OnMiss(err, apperror.NewNotFound("target user"))
 	}
 	targetUserID := target.UserID
 
@@ -161,7 +161,7 @@ func (s *mfaService) adminResetMFAMethod(ctx context.Context, targetUserUUID, me
 
 	target, err := s.users.FindByUUID(ctx, targetUserUUID)
 	if err != nil || target == nil {
-		return 0, apperror.NewNotFound("target user")
+		return 0, apperror.OnMiss(err, apperror.NewNotFound("target user"))
 	}
 	targetUserID := target.UserID
 

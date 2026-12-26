@@ -412,7 +412,7 @@ func TestIdentityProviderService_Create(t *testing.T) {
 		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, Actors: &mockActorReader{}})
 		_, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", cfg, "active", tenantUUID.String(), tenantID, actorUUID))
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "tenant not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 	})
 
 	t.Run("tenant ownership mismatch", func(t *testing.T) {

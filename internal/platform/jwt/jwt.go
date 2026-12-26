@@ -207,6 +207,11 @@ var jtiChecker struct {
 	checker JTIDenylistChecker
 }
 
+// ErrRevocationUnknown means a token is otherwise valid but whether it was
+// revoked could not be read. The token stays refused, but the fault is the
+// server's: a caller told "invalid token" would sign its user out (PLT-054).
+var ErrRevocationUnknown = errors.New("token revocation check failed")
+
 // SetJTIChecker configures the optional denylist lookup used by ValidateToken.
 func SetJTIChecker(checker JTIDenylistChecker) {
 	jtiChecker.mu.Lock()
@@ -1367,7 +1372,7 @@ func validateToken(ctx context.Context, tokenString string, parserOpts ...jwtlib
 			if checkErr != nil {
 				span.RecordError(checkErr)
 				span.SetStatus(codes.Error, "jti denylist check failed")
-				return nil, fmt.Errorf("token revocation check failed: %w", checkErr)
+				return nil, fmt.Errorf("%w: %w", ErrRevocationUnknown, checkErr)
 			}
 			if denied {
 				span.SetStatus(codes.Error, "token revoked")

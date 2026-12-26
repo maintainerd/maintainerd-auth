@@ -66,11 +66,11 @@ func (s *loginService) passwordChangeRequiredLoginResponse(ctx context.Context, 
 func (s *loginService) IssuePasswordChangeSession(ctx context.Context, userUUID uuid.UUID, clientID string, amr []string) (*LoginResponseDTO, error) {
 	client, err := resolvePublicClient(ctx, s.tenants, s.clientRepo, &clientID, nil)
 	if err != nil || client == nil || client.Status != shared.StatusActive {
-		return nil, apperror.NewUnauthorized("authentication failed")
+		return nil, apperror.OnMiss(err, apperror.NewUnauthorized("authentication failed"))
 	}
 	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil || user.Status != shared.StatusActive || user.ForcePasswordChange {
-		return nil, apperror.NewUnauthorized("authentication failed")
+		return nil, apperror.OnMiss(err, apperror.NewUnauthorized("authentication failed"))
 	}
 	if len(amr) == 0 {
 		return nil, apperror.NewUnauthorized("authentication failed")

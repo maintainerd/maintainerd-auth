@@ -68,7 +68,7 @@ func (s *accountService) DeleteAccount(ctx context.Context, userID int64, curren
 
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return nil, apperror.NewNotFound("user")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 	if user.Password != nil && !security.ComparePassword([]byte(*user.Password), []byte(currentPassword)) {
 		return nil, apperror.NewUnauthorized("invalid current password")
@@ -234,11 +234,11 @@ func (s *accountService) CancelAccountDeletionByAdmin(ctx context.Context, userU
 
 	target, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || target == nil || target.TenantID != tenantID {
-		return apperror.NewNotFound("user")
+		return apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 	actor, err := s.userRepo.FindByID(ctx, actorUserID)
 	if err != nil || actor == nil {
-		return apperror.NewUnauthorized("unauthorized")
+		return apperror.OnMiss(err, apperror.NewUnauthorized("unauthorized"))
 	}
 	if err := assertCanManageUser(ctx, s.userRepo, actor, target, tenantID); err != nil {
 		return err

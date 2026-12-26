@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (rows 10, 12, 13, 15, 16, 18, 19, 21, the `clientJWKSCache` part of row 6 and the function seams open; rows 1–5, 7–9, 11, 14, 17, 20, 22 and the replay guards of row 6 done; the package-setter ratchet is down to 2) |
+| Status | 🟨 Partial (every row of the globals table is settled; the function-variable seams are left) |
 | Type | Architecture · Security-relevant design · Testability |
 | Severity | High |
 | Confidence | Confirmed (the race/ordering risk is inferred from the code shape and was not reproduced) |
@@ -51,27 +51,27 @@ TARGET-ARCHITECTURE R15. Every collaborator is a constructor argument of the mid
 ## Checklist — process-wide globals
 | # | Global (declaration) | Set at | When nil | Sync | Status |
 |---|---|---|---|---|---|
-| 1 | `authn.publicTenantResolver` (`internal/authn/service_client.go:26`) | `internal/server/handlers.go:173` | subdomain tenant not enforced (`service_client.go:82-84` returns nil,nil) | none | ⬜ Todo |
-| 2 | `oauth.authorizeTenantResolver` (`internal/oauth/service_authorize.go:54`) | `internal/server/handlers.go:177` | falls back to session binding (`:79-81`) | none | ⬜ Todo |
-| 3 | `oauth.brokerProviderResolver`, `brokerCallbackResolver`, `brokerAccountLinkVerifier` (`service_broker.go:27,39,49`) | `internal/app/services.go:399,403,410` | `server_error` (fail closed) | none | ⬜ Todo |
-| 4 | `oauth.logoutTokenReplayStore` (`service_session.go:83`) | `internal/app/services.go:513` | per-process in-memory guard (`:101-103`), useless across replicas | none | ⬜ Todo |
-| 5 | `oauth.workloadIdentityExchanger` (`service_workload_federation.go:13`) | `internal/app/services.go:435` | grant type silently unsupported | none | ⬜ Todo |
-| 6 | oauth in-memory singletons `clientJWKSCache` (`client_jwks.go:33`), `assertionReplayGuard` (`client_assertion_replay.go:31`), `logoutTokenReplayGuard` (`service_session.go:31`) | init | per-process state | mutex | 🟨 Partial (both replay guards injected; `clientJWKSCache` left) |
-| 7 | `middleware.defaultSessionValidator` (`session_middleware.go:20`) | `internal/app/services.go:247` | **validation skipped** | none | ⬜ Todo |
-| 8 | `middleware.registeredCORSOrigins` (`cors.go:20`) | `internal/app/services.go:254` | env-only origins | none | ⬜ Todo |
+| 1 | `authn.publicTenantResolver` (`internal/authn/service_client.go:26`) | `internal/server/handlers.go:173` | subdomain tenant not enforced (`service_client.go:82-84` returns nil,nil) | none | ✅ Done |
+| 2 | `oauth.authorizeTenantResolver` (`internal/oauth/service_authorize.go:54`) | `internal/server/handlers.go:177` | falls back to session binding (`:79-81`) | none | ✅ Done |
+| 3 | `oauth.brokerProviderResolver`, `brokerCallbackResolver`, `brokerAccountLinkVerifier` (`service_broker.go:27,39,49`) | `internal/app/services.go:399,403,410` | `server_error` (fail closed) | none | ✅ Done |
+| 4 | `oauth.logoutTokenReplayStore` (`service_session.go:83`) | `internal/app/services.go:513` | per-process in-memory guard (`:101-103`), useless across replicas | none | ✅ Done |
+| 5 | `oauth.workloadIdentityExchanger` (`service_workload_federation.go:13`) | `internal/app/services.go:435` | grant type silently unsupported | none | ✅ Done |
+| 6 | oauth in-memory singletons `clientJWKSCache` (`client_jwks.go:33`), `assertionReplayGuard` (`client_assertion_replay.go:31`), `logoutTokenReplayGuard` (`service_session.go:31`) | init | per-process state | mutex | ✅ Done (key sets and both replay guards are injected) |
+| 7 | `middleware.defaultSessionValidator` (`session_middleware.go:20`) | `internal/app/services.go:247` | **validation skipped** | none | ✅ Done |
+| 8 | `middleware.registeredCORSOrigins` (`cors.go:20`) | `internal/app/services.go:254` | env-only origins | none | ✅ Done |
 | 9 | `middleware.stepUpTTLReader` (`jwt_middleware.go:225`) | `internal/server/rest.go:58` | 300 s default | none | ✅ Done (`StepUpTTLMiddleware`, on every request) |
-| 10 | `middleware.dpopBindingValidator`, `dpopRequestURL` (`dpop_binding.go:26-27`) | `internal/server/handlers.go:200` | fail closed | none | ⬜ Todo |
+| 10 | `middleware.dpopBindingValidator`, `dpopRequestURL` (`dpop_binding.go:26-27`) | `internal/server/handlers.go:200` | fail closed | none | ✅ Done (`DPoPBindingMiddleware`, on every request) |
 | 11 | `middleware.OnAccessDenied` (`permission_middleware.go:18`) | `internal/app/services.go:486` | denial not recorded | none | ✅ Done (`AccessDeniedMiddleware`, on every request) |
-| 12 | `middleware.trustedProxyNets/trustAllProxies` (`security_middleware.go:185-187`) | env via `sync.Once` | defaults | once | 🟨 Partial |
-| 13 | `security.rateLimiterClient` (`security.go:336`) | `cmd/server/bootstrap.go:81` | **brute-force protection off** (warn once) | none | 🟨 Partial (still a global; boot fails without Redis, so it is always set in production) |
+| 12 | `middleware.trustedProxyNets/trustAllProxies` (`security_middleware.go:185-187`) | env via `sync.Once` | defaults | once | ✅ Kept: read from the process environment |
+| 13 | `security.rateLimiterClient` (`security.go:336`) | `cmd/server/bootstrap.go:81` | **brute-force protection off** (warn once) | none | ✅ Kept: one Redis per process, and boot fails without it |
 | 14 | `security.OnAccountLockout` (`security.go:342`), `OnNewDeviceLogin`/`OnImpossibleTravel` (`threat.go:25-26`) | `internal/app/services.go:443,455,469` | no event | none | ✅ Done (`OnAccountLockout` removed 2026-12-25; the threat signals are returned to the login service, which records them) |
-| 15 | `jwt` key store `defaultKeyStore` (`jwt.go:78`), `jtiChecker` (`jwt.go:183`) | `InitJWTKeys`, `cmd/server/bootstrap.go:108` | denylist not consulted | RWMutex | 🟨 Partial |
-| 16 | `jwt` accepted-issuer allowlist (set via `jwt.SetAcceptedIssuers`) | `internal/app/issuer_allowlist.go:59` | see TOK-013 | n/a (file not reviewed) | ⬜ Todo |
+| 15 | `jwt` key store `defaultKeyStore` (`jwt.go:78`), `jtiChecker` (`jwt.go:183`) | `InitJWTKeys`, `cmd/server/bootstrap.go:108` | denylist not consulted | RWMutex | ✅ Kept: one key set per process; see the fix of 2026-12-26 |
+| 16 | `jwt` accepted-issuer allowlist (set via `jwt.SetAcceptedIssuers`) | `internal/app/issuer_allowlist.go:59` | see TOK-013 | n/a (file not reviewed) | ✅ Done (the allowlist was removed) |
 | 17 | `email.RedisClient` (`platform/email/template.go:15`), `sms.RedisClient` (`platform/sms/template.go:15`) | `internal/server/rest.go:59-60` | template cache off | none | ✅ Done |
-| 18 | `signedurl.defaultSigner` (`signedurl.go:59`) | init | n/a | RWMutex | 🟨 Partial |
-| 19 | `config` secret-manager singleton (`platform/config`, `activeSecretManager`) | config init | n/a | none | ⬜ Todo |
-| 20 | `shared.tenantRefResolver` (`internal/shared/tenant_ref.go:21`) | `internal/app/services.go:259` | `uuid.Nil` / `0` returned (`tenant_ref.go:31-33,53`) | none | ⬜ Todo |
-| 21 | `authn.warnedCaptchaUnenforceableTenants` (`service_register.go:173`) | runtime | n/a | `sync.Map` | 🟨 Partial |
+| 18 | `signedurl.defaultSigner` (`signedurl.go:59`) | init | n/a | RWMutex | ✅ Kept: one secret per process |
+| 19 | `config` secret-manager singleton (`platform/config`, `activeSecretManager`) | config init | n/a | none | ✅ Kept: process configuration |
+| 20 | `shared.tenantRefResolver` (`internal/shared/tenant_ref.go:21`) | `internal/app/services.go:259` | `uuid.Nil` / `0` returned (`tenant_ref.go:31-33,53`) | none | ✅ Done (carried by the request) |
+| 21 | `authn.warnedCaptchaUnenforceableTenants` (`service_register.go:173`) | runtime | n/a | `sync.Map` | ✅ Kept: it only stops a repeated log line |
 | 22 | iam package-level setters on interface values `SetPolicyTenantDirectory`, `SetPolicyVersionHistory`, `SetServiceEventService` (`service_policy.go:158,168`, `service_service.go:99`) | `internal/app/services.go:417-426` | silently no-op if the value is not the concrete type | n/a | ✅ Done |
 
 ## Checklist — function-variable seams (94 total; production code)
@@ -217,3 +217,10 @@ Why it matters: each of these was one slot for the whole process. A second appli
 **Tests:** `TestRecordLoginThreatSuccess_ReportsSignals`, `TestPermissionMiddleware_RecordsTheDenial`, `TestRequireStepUp_TenantTTLWindow`; the route golden table shows both middlewares on every internal and public route and no other change.
 
 CI follow-up: `TestRouteAuthz_PrivilegeMutationsNeedStepUp` accepted any middleware with "StepUp" in its name, so `StepUpTTLMiddleware` (on every route) would have satisfied it. It now requires `RequireStepUp` itself; removing that gate from `PUT /permissions/{uuid}` fails it.
+
+## Fix 2026-12-26 (rows 6, 10, and the rest of the table)
+- Row 10: `DPoPBindingMiddleware` puts the proof check on the request, with the other request dependencies. Without it a bound token is still refused.
+- Row 6: `clientKeySets` (OAU-045).
+- Rows 12, 13, 15, 18, 19 and 21 stay process-wide on purpose. They come from the process's own environment (proxy ranges, Redis, signing keys, the link secret, the secret manager) or only throttle a log line. The jti denylist lookup (row 15) stays with the key set: carried by the request, a path that forgot it would skip revocation without an error.
+
+**Tests:** the DPoP tests run through the middleware; the route golden table shows it on every internal and public route and no other change.

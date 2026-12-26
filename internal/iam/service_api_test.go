@@ -725,7 +725,7 @@ func TestAPIService_Update(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("service repo authevent.FindByUUID error → service not found", func(t *testing.T) {
+	t.Run("service repo authevent.FindByUUID error is not a missing service", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
@@ -742,7 +742,7 @@ func TestAPIService_Update(t *testing.T) {
 		svc := mustNewAPIService(APIServiceDeps{DB: db, APIRepo: apiRepo, ServiceRepo: svcRepo})
 		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", serviceUUID, nil)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "service not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 	})
 
 	t.Run("new service tenant-service repo error → access denied", func(t *testing.T) {

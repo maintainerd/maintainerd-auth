@@ -25,21 +25,36 @@ const (
 	// exhaustion primitive against the token endpoint.
 	clientJWKSMaxBytes = 512 * 1024
 	clientJWKSTimeout  = 5 * time.Second
+	// clientJWKSMinRefetch spaces the fetches a key missing from the cached set
+	// may cause: anyone can send an assertion with an unknown kid.
+	clientJWKSMinRefetch = 30 * time.Second
+	// clientJWKSMaxEntries bounds the cache; the entry nearest its expiry goes.
+	clientJWKSMaxEntries = 1000
 )
 
 // clientJWKSLookupIPAddr is the DNS lookup of every jwks_uri dial; a var so
 // tests can play a rebinding or multi-answer resolver (TST-006).
 var clientJWKSLookupIPAddr = net.DefaultResolver.LookupIPAddr
 
+// clientKeySets fetches and caches the JWKS documents behind clients' jwks_uri.
+type clientKeySets struct {
+	http *http.Client
+	now  func() time.Time
+
+	mu      sync.Mutex
+	entries map[string]cachedClientJWKS
+}
+
 type cachedClientJWKS struct {
 	raw       []byte
 	expiresAt time.Time
+	// checkedAt is the last fetch, or the last attempt at one for a missing key.
+	checkedAt time.Time
 }
 
-var clientJWKSCache = struct {
-	mu      sync.RWMutex
-	entries map[string]cachedClientJWKS
-}{entries: map[string]cachedClientJWKS{}}
+func newClientKeySets() *clientKeySets {
+	return &clientKeySets{http: newClientJWKSHTTPClient(), now: time.Now, entries: map[string]cachedClientJWKS{}}
+}
 
 // clientJWKSResolveAndValidate resolves the target host, rejects any restricted
 // resolution, and then dials the exact validated IP — never the hostname — so a
@@ -102,30 +117,48 @@ func newClientJWKSHTTPClient() *http.Client {
 	}
 }
 
-// clientJWKSHTTPClient is a var so tests can point it at an httptest server.
-var clientJWKSHTTPClient = newClientJWKSHTTPClient()
-
-// fetchClientJWKS dereferences a client's registered jwks_uri.
-//
-// A client may register either an inline `jwks` document or a `jwks_uri`, and
-// the registry accepts both. findClientJWK only ever read the inline document,
-// so private_key_jwt authentication failed unconditionally for every client that
-// chose the URI form even though it had passed registration — the client had no
-// way to authenticate at all.
-func fetchClientJWKS(rawURI string) ([]byte, error) {
+// load returns the JWKS behind a client's registered jwks_uri, from the cache
+// while it is fresh.
+func (s *clientKeySets) load(ctx context.Context, rawURI string) ([]byte, error) {
 	uri := strings.TrimSpace(rawURI)
 	if err := validateClientJWKSURI(uri); err != nil {
 		return nil, err
 	}
-
-	clientJWKSCache.mu.RLock()
-	entry, ok := clientJWKSCache.entries[uri]
-	clientJWKSCache.mu.RUnlock()
-	if ok && entry.expiresAt.After(time.Now()) {
+	s.mu.Lock()
+	entry, ok := s.entries[uri]
+	s.mu.Unlock()
+	if ok && entry.expiresAt.After(s.now()) {
 		return entry.raw, nil
 	}
+	return s.fetch(ctx, uri)
+}
 
-	resp, err := clientJWKSHTTPClient.Get(uri) //nolint:noctx,gosec // shortcut: no request context reaches client authentication (see authentication.go); the client carries its own timeout. G704: the URI is validated and every hop checks its IP at dial time
+// refresh fetches the document again because a key was not in the cached one: a
+// client that rotates its key signs with the new one at once. It reports false
+// when the document was read less than clientJWKSMinRefetch ago.
+func (s *clientKeySets) refresh(ctx context.Context, rawURI string) ([]byte, bool) {
+	uri := strings.TrimSpace(rawURI)
+	s.mu.Lock()
+	entry := s.entries[uri]
+	due := s.now().Sub(entry.checkedAt) >= clientJWKSMinRefetch
+	if due {
+		entry.checkedAt = s.now()
+		s.entries[uri] = entry
+	}
+	s.mu.Unlock()
+	if !due {
+		return nil, false
+	}
+	raw, err := s.fetch(ctx, uri)
+	return raw, err == nil
+}
+
+func (s *clientKeySets) fetch(ctx context.Context, uri string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, uri, nil) //nolint:gosec // G704: the URI is validated and every hop checks its IP at dial time
+	if err != nil {
+		return nil, fmt.Errorf("jwks_uri is not a valid absolute URL")
+	}
+	resp, err := s.http.Do(req) //nolint:gosec // G704: as above
 	if err != nil {
 		return nil, fmt.Errorf("jwks_uri fetch failed")
 	}
@@ -145,12 +178,37 @@ func fetchClientJWKS(rawURI string) ([]byte, error) {
 	if !json.Valid(body) {
 		return nil, fmt.Errorf("jwks_uri did not return valid JSON")
 	}
-
-	clientJWKSCache.mu.Lock()
-	clientJWKSCache.entries[uri] = cachedClientJWKS{raw: body, expiresAt: time.Now().Add(clientJWKSCacheTTL)}
-	clientJWKSCache.mu.Unlock()
-
+	s.store(uri, body)
 	return body, nil
+}
+
+func (s *clientKeySets) store(uri string, raw []byte) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	if _, known := s.entries[uri]; !known && len(s.entries) >= clientJWKSMaxEntries {
+		s.evict(now)
+	}
+	s.entries[uri] = cachedClientJWKS{raw: raw, expiresAt: now.Add(clientJWKSCacheTTL), checkedAt: now}
+}
+
+// evict drops the expired entries, or the one nearest its expiry when none is.
+// The caller holds mu.
+func (s *clientKeySets) evict(now time.Time) {
+	oldest, dropped := "", false
+	for uri, entry := range s.entries {
+		if !entry.expiresAt.After(now) {
+			delete(s.entries, uri)
+			dropped = true
+			continue
+		}
+		if oldest == "" || entry.expiresAt.Before(s.entries[oldest].expiresAt) {
+			oldest = uri
+		}
+	}
+	if !dropped {
+		delete(s.entries, oldest)
+	}
 }
 
 // validateClientJWKSURI keeps the token endpoint from being used as an SSRF

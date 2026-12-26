@@ -2,6 +2,9 @@ package authn
 
 import (
 	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -203,12 +206,52 @@ func TestRefreshToken(t *testing.T) {
 		assert.Equal(t, existing, *resp.SessionID)
 	})
 
+	// PLT-054, through the handler: an outage while the session or the token's
+	// revocation is read is a 5xx that leaves the cookies, so the user is still
+	// signed in when it ends. An ended session clears them.
+	t.Run("an outage does not sign the user out", func(t *testing.T) {
+		sessionErr := error(nil)
+		h := NewLoginHandler(&loginService{
+			userRepo:   userFound(t),
+			clientRepo: clientFound,
+			sessionService: &mockSessionService{
+				validateAndTouchFn: func(context.Context, uuid.UUID, int64) error { return sessionErr },
+			},
+		})
+		refresh := func() *httptest.ResponseRecorder {
+			r := withSecurityCtx(newLoginRequest(t, http.MethodPost, "/refresh-token", nil))
+			r.AddCookie(&http.Cookie{Name: "__Secure-refresh_token", Value: newRefreshToken(t)}) // #nosec G124 -- a request cookie in a test
+			r.Header.Set("X-Session-ID", uuid.NewString())
+			w := httptest.NewRecorder()
+			h.RefreshToken(w, r)
+			return w
+		}
+
+		sessionErr = errors.New("connection refused")
+		w := refresh()
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+		assert.Empty(t, w.Result().Cookies(), "the cookies are left alone")
+
+		sessionErr = apperror.NewUnauthorized("session has expired")
+		w = refresh()
+		assert.Equal(t, http.StatusUnauthorized, w.Code)
+		assert.NotEmpty(t, w.Result().Cookies(), "a dead session's cookies are cleared")
+
+		jwt.SetJTIChecker(func(context.Context, string) (bool, error) { return false, errors.New("connection refused") })
+		t.Cleanup(jwt.ResetJTIChecker)
+		w = refresh()
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+		assert.Empty(t, w.Result().Cookies())
+	})
+
 	t.Run("invalid supplied session forces re-login", func(t *testing.T) {
 		svc := &loginService{
 			userRepo:   userFound(t),
 			clientRepo: clientFound,
 			sessionService: &mockSessionService{
-				validateAndTouchFn: func(_ context.Context, _ uuid.UUID, _ int64) error { return assert.AnError },
+				validateAndTouchFn: func(_ context.Context, _ uuid.UUID, _ int64) error {
+					return apperror.NewUnauthorized("session has expired")
+				},
 			},
 		}
 		_, err := svc.RefreshToken(context.Background(), newRefreshToken(t), uuid.New().String())

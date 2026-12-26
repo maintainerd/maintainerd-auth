@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
@@ -166,7 +167,7 @@ func (h *ProfileHandler) Get(w http.ResponseWriter, r *http.Request) {
 	user := middleware.AuthFromRequest(r).User
 	profile, err := h.profileService.GetByUserUUID(r.Context(), user.UserUUID)
 	if err != nil || profile == nil {
-		resp.Error(w, http.StatusNotFound, "Profile not found")
+		resp.HandleServiceError(w, r, "Failed to fetch profile", apperror.OnMiss(err, apperror.NewNotFoundWithReason("Profile not found")))
 		return
 	}
 
@@ -239,7 +240,7 @@ func (h *ProfileHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	// First get the profile to get its UUID
 	profile, err := h.profileService.GetByUserUUID(r.Context(), user.UserUUID)
 	if err != nil || profile == nil {
-		resp.Error(w, http.StatusNotFound, "Profile not found")
+		resp.HandleServiceError(w, r, "Failed to fetch profile", apperror.OnMiss(err, apperror.NewNotFoundWithReason("Profile not found")))
 		return
 	}
 

@@ -31,7 +31,7 @@ func (s *userService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUI
 	if err != nil || user == nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "user not found")
-		return apperror.NewNotFound("user")
+		return apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
 	if !userHasTenantAccess(user, tenantID) {
@@ -41,7 +41,7 @@ func (s *userService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUI
 	}
 	actor, err := s.userRepo.FindByUUID(ctx, actorUUID, "UserIdentities.Tenant")
 	if err != nil || actor == nil {
-		return apperror.NewNotFoundWithReason("actor user not found")
+		return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 	}
 	if err := assertCanManageUser(ctx, s.userRepo, actor, user, tenantID); err != nil {
 		return err
@@ -87,7 +87,7 @@ func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenan
 	user, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.Tenant")
 	if err != nil || user == nil {
 		span.SetStatus(codes.Error, "user not found")
-		return apperror.NewNotFound("user")
+		return apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 	if !userHasTenantAccess(user, tenantID) {
 		span.SetStatus(codes.Error, "tenant access denied")
@@ -96,7 +96,7 @@ func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenan
 
 	actor, err := s.userRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 	if err != nil || actor == nil {
-		return apperror.NewNotFoundWithReason("actor user not found")
+		return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 	}
 	if err := validateActorTenant(ctx, actor, user.UserIdentities[0].Tenant); err != nil {
 		return err
@@ -226,7 +226,7 @@ func (s *userService) GetUserMFA(ctx context.Context, userUUID uuid.UUID, tenant
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "user not found")
-		return nil, apperror.NewNotFound("user")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
 	if !userHasTenantAccess(user, tenantID) {

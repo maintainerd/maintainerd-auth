@@ -216,7 +216,7 @@ func (s *accountLinkRequestService) Confirm(ctx context.Context, token, browserB
 	// Reject if the existing user has been deleted.
 	existing, err := s.userRepo.FindByID(ctx, req.ExistingUserID)
 	if err != nil || existing == nil {
-		return nil, apperror.NewNotFoundWithReason("the account to link no longer exists")
+		return nil, apperror.OnMiss(err, apperror.NewNotFoundWithReason("the account to link no longer exists"))
 	}
 
 	// Reject if the provider identity is already linked to a different user.

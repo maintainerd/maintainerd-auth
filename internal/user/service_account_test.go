@@ -112,7 +112,7 @@ func TestAccountService_InitiateEmailChange(t *testing.T) {
 		})
 		err := svc.InitiateEmailChange(context.Background(), userID, "new@example.com", "pass")
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 	})
 
 	t.Run("account has no password set", func(t *testing.T) {

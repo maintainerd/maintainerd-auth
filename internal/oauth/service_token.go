@@ -111,6 +111,16 @@ func (s *oauthTokenService) liveSession(ctx context.Context, sessionUUID *uuid.U
 	return session, err
 }
 
+// sessionError is the grant error for a session that did not validate. Only an
+// ended session is invalid_grant: a client answers that by dropping its refresh
+// token, so a failed lookup must not look like one (PLT-054).
+func sessionError(err error, ended string) *apperror.OAuthError {
+	if apperror.Classify(err).Kind == apperror.KindUnauthorized {
+		return apperror.NewOAuthInvalidGrant(ended)
+	}
+	return apperror.NewOAuthServerError("an unexpected error occurred")
+}
+
 type oauthTokenService struct {
 	assertionReplay *ClientAssertionReplay // nil → every client assertion is refused
 	clock           clock.Clock
@@ -373,7 +383,7 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 	session, err := s.liveSession(ctx, authCode.UserSessionUUID, authCode.UserID)
 	if err != nil {
 		span.SetStatus(codes.Error, "session no longer valid")
-		return nil, apperror.NewOAuthInvalidGrant("the session for this authorization code has ended")
+		return nil, sessionError(err, "the session for this authorization code has ended")
 	}
 
 	// RFC 8707 §2.2: the client may name the resource server this token is for.
@@ -549,7 +559,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 	session, err := s.liveSession(ctx, storedToken.UserSessionUUID, storedToken.UserID)
 	if err != nil {
 		span.SetStatus(codes.Error, "session no longer valid")
-		return nil, apperror.NewOAuthInvalidGrant("the session for this refresh token has ended")
+		return nil, sessionError(err, "the session for this refresh token has ended")
 	}
 
 	// Rotate: revoke the old token and issue a new one in the same family.
@@ -971,7 +981,10 @@ func (s *oauthTokenService) Introspect(ctx context.Context, req OAuthIntrospectR
 // IntrospectAsClient implements OAuthTokenService.
 func (s *oauthTokenService) IntrospectAsClient(ctx context.Context, req OAuthIntrospectRequestDTO, clientIdentifier string) (*OAuthIntrospectResponseDTO, *apperror.OAuthError) {
 	client, err := findActiveClientByIdentifier(s.db, clientIdentifier)
-	if err != nil || client == nil {
+	if err != nil {
+		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	}
+	if client == nil {
 		return nil, apperror.NewOAuthInvalidClient("client authentication failed")
 	}
 	return s.introspectFor(ctx, req, client)
@@ -985,6 +998,9 @@ func (s *oauthTokenService) introspectFor(ctx context.Context, req OAuthIntrospe
 	// never an active credential, and a JWT refresh token is answered from its
 	// stored row below.
 	claims, err := oauthTokenValidateTokenWithContext(ctx, req.Token)
+	if errors.Is(err, jwt.ErrRevocationUnknown) {
+		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	}
 	tokenType, _ := claims["token_type"].(string)
 	if err == nil && claims != nil && jwt.IsAccessTokenType(tokenType) {
 		// The authenticated caller used to be discarded, so this endpoint reported

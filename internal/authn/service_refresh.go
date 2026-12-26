@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/gob"
+	"errors"
 	"log/slog"
 	"strings"
 	"time"
@@ -66,6 +67,11 @@ func (s *loginService) RefreshToken(ctx context.Context, refreshToken string, se
 
 	// Validate signature, expiry, and denylist via the shared validator.
 	claims, err := platformjwt.ValidateTokenWithContext(ctx, refreshToken)
+	if errors.Is(err, platformjwt.ErrRevocationUnknown) {
+		// Not the token's fault: the handler keeps the cookies on a 5xx.
+		span.SetStatus(codes.Error, "revocation check failed")
+		return nil, apperror.NewInternal("refresh token could not be checked", err)
+	}
 	if err != nil {
 		span.SetStatus(codes.Error, "invalid refresh token")
 		return nil, apperror.NewUnauthorized("invalid or expired refresh token")
@@ -271,8 +277,9 @@ func (s *loginService) resolveRefreshSession(ctx context.Context, user *User, te
 		return "", apperror.NewUnauthorized("invalid session id")
 	}
 	if err := s.sessionService.ValidateAndTouch(ctx, sessionUUID, user.UserID); err != nil {
-		// Session revoked or past its idle/absolute limit — require re-login.
-		return "", apperror.NewUnauthorized("session is no longer valid")
+		// Session revoked or past its idle/absolute limit — require re-login. A
+		// failed lookup is neither: the handler keeps the cookies on a 5xx.
+		return "", apperror.OnMiss(err, apperror.NewUnauthorized("session is no longer valid"))
 	}
 	return sessionID, nil
 }

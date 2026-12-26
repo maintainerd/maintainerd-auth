@@ -96,7 +96,7 @@ func (s *userSettingService) CreateOrUpdateUserSetting(
 		// Step 2: Find user by UUID to get userID
 		user, err := s.userRepo.FindByUUID(txCtx, userUUID)
 		if err != nil || user == nil {
-			return apperror.NewNotFound("user")
+			return apperror.OnMiss(err, apperror.NewNotFound("user"))
 		}
 
 		// Step 3: Try to find existing user setting using repository
@@ -168,7 +168,7 @@ func (s *userSettingService) GetByUUID(ctx context.Context, userSettingUUID uuid
 	userSetting, err := s.userSettingRepo.FindByUUID(ctx, userSettingUUID)
 	if err != nil || userSetting == nil {
 		span.SetStatus(codes.Error, "user setting not found")
-		return nil, apperror.NewNotFoundWithReason("user setting not found")
+		return nil, apperror.OnMiss(err, apperror.NewNotFoundWithReason("user setting not found"))
 	}
 	// Ownership guard: the user setting must belong to the requesting user,
 	// preventing IDOR if this method is ever routed with a request-supplied UUID.
@@ -189,13 +189,13 @@ func (s *userSettingService) GetByUserUUID(ctx context.Context, userUUID uuid.UU
 	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
 		span.SetStatus(codes.Error, "user not found")
-		return nil, apperror.NewNotFound("user")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
 	userSetting, err := s.userSettingRepo.FindByUserID(ctx, user.UserID)
 	if err != nil || userSetting == nil {
 		span.SetStatus(codes.Error, "user setting not found")
-		return nil, apperror.NewNotFoundWithReason("user setting not found")
+		return nil, apperror.OnMiss(err, apperror.NewNotFoundWithReason("user setting not found"))
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -211,7 +211,7 @@ func (s *userSettingService) DeleteByUUID(ctx context.Context, userSettingUUID u
 	userSetting, err := s.userSettingRepo.FindByUUID(ctx, userSettingUUID)
 	if err != nil || userSetting == nil {
 		span.SetStatus(codes.Error, "user setting not found")
-		return nil, apperror.NewNotFoundWithReason("user setting not found")
+		return nil, apperror.OnMiss(err, apperror.NewNotFoundWithReason("user setting not found"))
 	}
 	// Ownership guard: the setting must belong to the requesting user, preventing
 	// IDOR if this method is ever routed with a request-supplied UUID.

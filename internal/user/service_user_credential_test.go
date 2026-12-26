@@ -95,7 +95,7 @@ func TestUserService_GetUserMFA(t *testing.T) {
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
 		_, err := svc.GetUserMFA(context.Background(), uid, 1)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "user not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 	})
 
 	t.Run("tenant access denied", func(t *testing.T) {

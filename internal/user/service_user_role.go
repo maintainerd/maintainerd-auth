@@ -39,7 +39,7 @@ func (s *userService) assertCanGrantRoles(ctx context.Context, repo UserReposito
 
 	actor, err := repo.FindByUUID(ctx, actorUserUUID)
 	if err != nil || actor == nil {
-		return apperror.NewForbidden("the acting user could not be resolved")
+		return apperror.OnMiss(err, apperror.NewForbidden("the acting user could not be resolved"))
 	}
 	held, err := repo.EffectivePermissions(ctx, actor.UserID, tenantID)
 	if err != nil {
@@ -64,7 +64,7 @@ func (s *userService) AssignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 		// Check if user exists and preload identities for tenant validation
 		user, err := s.userRepo.FindByUUID(txCtx, userUUID, "UserIdentities")
 		if err != nil || user == nil {
-			return apperror.NewNotFound("user")
+			return apperror.OnMiss(err, apperror.NewNotFound("user"))
 		}
 
 		// Validate tenant ownership.
@@ -181,7 +181,7 @@ func (s *userService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, ro
 		// Check if user exists and preload identities for tenant validation
 		user, err := s.userRepo.FindByUUID(txCtx, userUUID, "UserIdentities")
 		if err != nil || user == nil {
-			return apperror.NewNotFound("user")
+			return apperror.OnMiss(err, apperror.NewNotFound("user"))
 		}
 
 		// Validate tenant ownership.
@@ -192,7 +192,7 @@ func (s *userService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, ro
 		// (IDP-005): same actor rule as Update/SetStatus.
 		actor, err := s.userRepo.FindByUUID(txCtx, actorUUID, "UserIdentities.Tenant")
 		if err != nil || actor == nil {
-			return apperror.NewNotFoundWithReason("actor user not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 		}
 		if err := assertCanManageUser(txCtx, s.userRepo, actor, user, tenantID); err != nil {
 			return err
@@ -289,7 +289,7 @@ func (s *userService) GetUserRoles(ctx context.Context, userUUID uuid.UUID, tena
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "user not found")
-		return nil, 0, apperror.NewNotFound("user")
+		return nil, 0, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
 	if !userHasTenantAccess(user, tenantID) {
@@ -341,7 +341,7 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "user not found")
-		return apperror.NewNotFound("user")
+		return apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
 	// Find the user's record in the target tenant (may differ from source userID).
@@ -351,7 +351,7 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "user not found in target tenant")
-		return apperror.NewNotFoundWithReason("user not found in target tenant")
+		return apperror.OnMiss(err, apperror.NewNotFoundWithReason("user not found in target tenant"))
 	}
 
 	granted := false
@@ -361,7 +361,7 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 			if txErr != nil {
 				return txErr
 			}
-			return apperror.NewNotFoundWithReason("role '" + roleName + "' not found in tenant")
+			return apperror.OnMiss(txErr, apperror.NewNotFoundWithReason("role '"+roleName+"' not found in tenant"))
 		}
 
 		existing, txErr := s.userRoleRepo.FindByUserIDAndRoleID(txCtx, targetUser.UserID, role.RoleID)

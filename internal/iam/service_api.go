@@ -215,7 +215,7 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 		// Check if service exist
 		service, err := s.serviceRepo.FindByUUID(txCtx, serviceUUID)
 		if err != nil || service == nil {
-			return apperror.NewNotFound("service")
+			return apperror.OnMiss(err, apperror.NewNotFound("service"))
 		}
 		// Tenant isolation: the referenced service must belong to the caller's
 		// tenant, otherwise an API could be created against another tenant's service.
@@ -324,7 +324,7 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 
 		service, err := s.serviceRepo.FindByUUID(txCtx, serviceUUIDParsed)
 		if err != nil || service == nil {
-			return apperror.NewNotFound("service")
+			return apperror.OnMiss(err, apperror.NewNotFound("service"))
 		}
 
 		if service.TenantID != tenantID {

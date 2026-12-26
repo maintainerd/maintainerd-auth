@@ -8,6 +8,7 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -195,7 +196,7 @@ func TestUserService_GetByUUID(t *testing.T) {
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
 		_, err := svc.GetByUUID(context.Background(), uid, 1)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "user not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 	})
 
 	t.Run("no tenant access", func(t *testing.T) {
@@ -240,9 +241,16 @@ func TestFindTenantUser(t *testing.T) {
 		{"store error", func(any, ...string) (*User, error) { return nil, errors.New("db") }, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			u, ok := findTenantUser(context.Background(), &mockUserRepo{findByUUIDFn: tc.find}, uuid.NewString(), 1)
-			assert.Equal(t, tc.want, ok)
+			u, err := findTenantUser(context.Background(), &mockUserRepo{findByUUIDFn: tc.find}, uuid.NewString(), 1)
+			assert.Equal(t, tc.want, err == nil)
 			assert.Equal(t, tc.want, u != nil)
+			if err != nil {
+				want := apperror.KindNotFound
+				if tc.name == "store error" {
+					want = apperror.KindInternal
+				}
+				assert.Equal(t, want, apperror.Classify(err).Kind)
+			}
 		})
 	}
 }
@@ -385,7 +393,7 @@ func TestUserService_Create(t *testing.T) {
 		mock.ExpectRollback()
 		_, err := svc.Create(context.Background(), "user", nil, nil, "P@ssW0rd1Long", "active", nil, tenantUUID, creatorUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "default auth client not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 	})
 
 	t.Run("Create identity error", func(t *testing.T) {

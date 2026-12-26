@@ -24,7 +24,7 @@ import (
 func (s *userService) AssertCanManage(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) error {
 	target, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.Tenant")
 	if err != nil || target == nil || !userHasTenantAccess(target, tenantID) {
-		return apperror.NewNotFound("user")
+		return apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 	return s.assertActorCanManageUser(ctx, actorUserUUID, target, tenantID)
 }
@@ -34,7 +34,7 @@ func (s *userService) AssertCanManage(ctx context.Context, userUUID uuid.UUID, t
 func (s *userService) assertActorCanManageUser(ctx context.Context, actorUserUUID uuid.UUID, target *User, tenantID int64) error {
 	actor, err := s.userRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 	if err != nil || actor == nil {
-		return apperror.NewNotFoundWithReason("actor user not found")
+		return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 	}
 	if err := validateActorTenant(ctx, actor, target.UserIdentities[0].Tenant); err != nil {
 		return err
@@ -89,9 +89,9 @@ type AdminTargets interface {
 }
 
 func (s *userService) FindInTenant(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*TenantUser, error) {
-	u, ok := findTenantUser(ctx, s.userRepo, userUUID.String(), tenantID)
-	if !ok {
-		return nil, apperror.NewNotFoundWithReason("User not found")
+	u, err := findTenantUser(ctx, s.userRepo, userUUID.String(), tenantID)
+	if err != nil {
+		return nil, err
 	}
 	return &TenantUser{UserID: u.UserID, UserUUID: u.UserUUID}, nil
 }
@@ -110,12 +110,12 @@ func (s *userService) FindManageable(ctx context.Context, userUUID uuid.UUID, te
 // findTenantUser is the one admin-route tenant-isolation lookup (ARC-001): it
 // returns the user only when it has an identity in tenantID, so a guessed UUID
 // from another tenant reads as "not found".
-func findTenantUser(ctx context.Context, repo UserRepository, userUUID string, tenantID int64) (*User, bool) {
+func findTenantUser(ctx context.Context, repo UserRepository, userUUID string, tenantID int64) (*User, error) {
 	u, err := repo.FindByUUID(ctx, userUUID, "UserIdentities")
 	if err != nil || u == nil || !userHasTenantAccess(u, tenantID) {
-		return nil, false
+		return nil, apperror.OnMiss(err, apperror.NewNotFoundWithReason("User not found"))
 	}
-	return u, true
+	return u, nil
 }
 
 func userHasTenantAccess(user *User, tenantID int64) bool {

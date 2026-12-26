@@ -205,7 +205,7 @@ func (s *serviceService) GetByUUID(ctx context.Context, serviceUUID uuid.UUID, t
 	service, err := s.serviceRepo.FindByUUID(ctx, serviceUUID)
 	if err != nil || service == nil {
 		span.SetStatus(codes.Error, "service not found")
-		return nil, apperror.NewNotFound("service")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("service"))
 	}
 
 	if service.TenantID != tenantID {
@@ -291,7 +291,7 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		service, err := s.serviceRepo.FindByUUID(txCtx, serviceUUID)
 		if err != nil || service == nil {
-			return apperror.NewNotFound("service")
+			return apperror.OnMiss(err, apperror.NewNotFound("service"))
 		}
 
 		if service.TenantID != tenantID {
@@ -368,7 +368,7 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		service, err := s.serviceRepo.FindByUUID(txCtx, serviceUUID)
 		if err != nil || service == nil {
-			return apperror.NewNotFound("service")
+			return apperror.OnMiss(err, apperror.NewNotFound("service"))
 		}
 
 		if service.TenantID != tenantID {
@@ -423,7 +423,7 @@ func (s *serviceService) DeleteByUUID(ctx context.Context, serviceUUID uuid.UUID
 	service, err := s.serviceRepo.FindByUUID(ctx, serviceUUID)
 	if err != nil || service == nil {
 		span.SetStatus(codes.Error, "service not found")
-		return nil, apperror.NewNotFound("service")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("service"))
 	}
 
 	if service.TenantID != tenantID {

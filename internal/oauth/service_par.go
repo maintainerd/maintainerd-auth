@@ -112,7 +112,8 @@ func (s *oauthPARService) Push(ctx context.Context, req OAuthPARRequestDTO, cred
 		return nil, oerr
 	}
 
-	if oerr := validateOAuthPKCE(req.CodeChallenge, req.CodeChallengeMethod, oauthEffectiveTokenPolicy(ctx, s.securitySettingRepo, client).RequirePKCE); oerr != nil {
+	ctx, oerr = checkPKCEPolicy(ctx, s.securitySettingRepo, client, req.CodeChallenge, req.CodeChallengeMethod)
+	if oerr != nil {
 		span.SetStatus(codes.Error, "pkce invalid")
 		return nil, oerr
 	}

@@ -99,7 +99,12 @@ func (s *oauthConnectionsService) ListConnections(ctx context.Context, clientID 
 			result.PasswordEnabled = true
 			tenantAllows := true
 			if cid := clientTenantID(client); cid > 0 && s.securitySettingRepo != nil {
-				regPolicy := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, cid)
+				regPolicy, err := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, cid)
+				if err != nil {
+					span.RecordError(err)
+					span.SetStatus(codes.Error, "registration policy lookup failed")
+					return nil, err
+				}
 				tenantAllows = regPolicy.SelfRegistrationEnabled
 			}
 			result.RegistrationEnabled = tenantAllows && client.AllowRegistration && idp.AllowRegistration

@@ -7,7 +7,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
-	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"golang.org/x/crypto/bcrypt"
@@ -60,7 +59,10 @@ func (s *mfaService) RegenerateBackupCodes(ctx context.Context, userID int64) ([
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	mfaPolicy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID))
+	mfaPolicy, err := s.userPolicy(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
 	if !methodAllowed(mfaPolicy, mfaMethodBackupCode) {
 		return nil, apperror.NewForbidden("Backup-code MFA is not permitted by tenant policy")
 	}

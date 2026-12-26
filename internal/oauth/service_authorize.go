@@ -322,7 +322,8 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 	}
 	redirectValid = true
 
-	if oerr := validateOAuthPKCE(req.CodeChallenge, req.CodeChallengeMethod, oauthEffectiveTokenPolicy(ctx, s.securitySettingRepo, client).RequirePKCE); oerr != nil {
+	ctx, oerr = checkPKCEPolicy(ctx, s.securitySettingRepo, client, req.CodeChallenge, req.CodeChallengeMethod)
+	if oerr != nil {
 		span.SetStatus(codes.Error, "pkce invalid")
 		return nil, oerr
 	}
@@ -341,7 +342,12 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 				StatusCode:  http.StatusForbidden,
 			}
 		}
-		mfaPolicy := secpolicy.LoadMFAPolicy(ctx, s.securitySettingRepo, client.TenantID)
+		mfaPolicy, err := secpolicy.LoadMFAPolicy(ctx, s.securitySettingRepo, client.TenantID)
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "security settings unreadable")
+			return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+		}
 		// Freshness is when the factor was proven (auth_time), never iat: a
 		// refreshed token has a new iat and would make an old MFA look fresh
 		// (AUN-021). No auth_time fails closed. The hosted login answers this

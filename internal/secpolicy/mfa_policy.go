@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 )
 
@@ -28,33 +29,27 @@ type MFAPolicy struct {
 	StepUpTTLMinutes              int
 }
 
-// LoadMFAPolicy returns the effective MFA policy for a tenant, falling
-// back to the seeded defaults when settings are missing or unreadable.
-// Returns nil when repo is nil (no security-settings available — all
-// methods are allowed; callers must treat nil as permissive).
-//
-// The default mode is "optional", so any fallback here is a DOWNGRADE: a tenant
-// configured mode "enforced" degrades to optional and users with no enrolled
-// factor walk straight in. That is the correct availability trade (a settings
-// outage must not lock every user out of their account) but it was previously
-// silent — the lookup error was discarded by `err == nil && ss != nil` and
-// nothing was logged, so the only symptom of a database blip was MFA quietly
-// not being required. Every degradation now says so, matching LoadPasswordPolicy
-// and LoadLockoutPolicy.
-func LoadMFAPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID int64) *MFAPolicy {
+// errSettingsUnreadable is the answer of every loader that decides who may sign
+// in or sign up. The shipped defaults are weaker than what a strict tenant set
+// (mode "optional", sign-up open), so they never stand in for a policy that
+// could not be read: the request fails and can be retried (PLT-055).
+func errSettingsUnreadable(err error) error {
+	return apperror.NewInternal("the tenant's security settings could not be read", err)
+}
+
+// LoadMFAPolicy returns the effective MFA policy for a tenant. A tenant with no
+// row yet gets the seeded defaults; a failed read is an error. It returns nil
+// when repo is nil (no security settings in this service, every method allowed).
+func LoadMFAPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID int64) (*MFAPolicy, error) {
 	if repo == nil {
-		// Not an anomaly: several call sites are constructed without a settings
-		// repository and are documented to treat nil as permissive.
-		return nil
+		return nil, nil
 	}
 	cfg, _ := DefaultSecuritySettingConfig(settingKeyMFA)
 	ss, err := repo.FindByTenantID(ctx, tenantID)
-	switch {
-	case err != nil:
-		mfaPolicyDegraded(tenantID, "security settings lookup failed", err)
-	case ss == nil:
-		// A tenant with no row yet is expected during provisioning.
-	default:
+	if err != nil {
+		return nil, errSettingsUnreadable(err)
+	}
+	if ss != nil {
 		raw := jsonutil.JSONToMap(ss.MFAConfig)
 		if merged, nerr := NormalizeSecuritySettingConfig(settingKeyMFA, raw, nil); nerr == nil {
 			cfg = merged
@@ -66,7 +61,7 @@ func LoadMFAPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID
 					cfg[k] = v
 				}
 			}
-			mfaPolicyDegraded(tenantID, "stored MFA config does not satisfy current validation; enforcing stored values over defaults where present", nerr)
+			mfaPolicyDegraded(ctx, tenantID, nerr)
 		}
 	}
 	return &MFAPolicy{
@@ -84,17 +79,14 @@ func LoadMFAPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID
 		RequireMFAForSensitiveActions: jsonutil.Bool(cfg["require_mfa_for_sensitive_actions"]),
 		AdminGracePeriodDays:          jsonutil.Int(cfg["admin_grace_period_days"]),
 		StepUpTTLMinutes:              stepUpTTLWithDefault(jsonutil.Int(cfg["step_up_ttl_minutes"])),
-	}
+	}, nil
 }
 
-// mfaPolicyDegraded records that the tenant's configured MFA policy could not be
-// read or trusted, so enforcement may be weaker than the admin UI shows.
-func mfaPolicyDegraded(tenantID int64, reason string, err error) {
-	slog.Warn("MFA policy degraded; the tenant's configured MFA mode may NOT be enforced (defaults are mode=optional)",
-		"tenant_id", tenantID,
-		"reason", reason,
-		"error", err,
-	)
+// mfaPolicyDegraded records that a stored policy is not valid any more, so
+// enforcement may differ from what the console shows.
+func mfaPolicyDegraded(ctx context.Context, tenantID int64, err error) {
+	slog.WarnContext(ctx, "stored MFA config does not satisfy current validation; enforcing the stored values over the defaults",
+		"tenant_id", tenantID, "error", err)
 }
 
 func stepUpTTLWithDefault(v int) int {

@@ -29,18 +29,23 @@ type RegistrationPolicy struct {
 // erasure "without undue delay", and 30 days is the outer bound.
 const MaxAccountDeletionGraceDays = 30
 
-// LoadRegistrationPolicy returns the effective registration policy for a tenant,
-// falling back to the seeded defaults when settings are missing or unreadable.
-func LoadRegistrationPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID int64) *RegistrationPolicy {
+// LoadRegistrationPolicy returns the effective registration policy for a tenant.
+// A tenant with no row yet gets the seeded defaults; a failed read is an error,
+// because the defaults leave sign-up open.
+func LoadRegistrationPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID int64) (*RegistrationPolicy, error) {
 	cfg, _ := DefaultSecuritySettingConfig(settingKeyRegistration)
 	if repo != nil {
-		if ss, err := repo.FindByTenantID(ctx, tenantID); err == nil && ss != nil {
+		ss, err := repo.FindByTenantID(ctx, tenantID)
+		if err != nil {
+			return nil, errSettingsUnreadable(err)
+		}
+		if ss != nil {
 			if merged, err := NormalizeSecuritySettingConfig(settingKeyRegistration, jsonutil.JSONToMap(ss.RegistrationConfig), nil); err == nil {
 				cfg = merged
 			}
 		}
 	}
-	return mapToRegistrationPolicy(cfg)
+	return mapToRegistrationPolicy(cfg), nil
 }
 
 func mapToRegistrationPolicy(cfg map[string]any) *RegistrationPolicy {

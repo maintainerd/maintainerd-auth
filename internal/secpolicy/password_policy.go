@@ -17,37 +17,32 @@ type PasswordHistoryRecorder interface {
 	PruneExcess(ctx context.Context, userID int64, keep int) error
 }
 
-// LoadPasswordPolicy returns the effective password policy for a tenant.
-//
-// Every failure here falls back to the shipped defaults, which is the right
-// availability call — a settings-table hiccup must not lock every user out of
-// changing their password. But falling back SILENTLY was not: a tenant that had
-// raised min_length to 16 and enabled the breach check would quietly drop to the
-// defaults, and the only symptom would be passwords being accepted that the
-// tenant's own policy forbids. Each fallback now says so.
-func LoadPasswordPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID int64) security.PasswordPolicy {
+// LoadPasswordPolicy returns the effective password policy for a tenant. A
+// failed read is an error: a new password must not be judged by weaker rules
+// than the tenant set. A stored policy that is not valid falls back, and says so.
+func LoadPasswordPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID int64) (security.PasswordPolicy, error) {
 	if repo == nil {
 		// Not an anomaly: several call sites are constructed without a settings
 		// repository and are documented to use defaults.
-		return defaultPasswordPolicy()
+		return defaultPasswordPolicy(), nil
 	}
 	ss, err := repo.FindByTenantID(ctx, tenantID)
 	if err != nil {
-		return passwordPolicyFallback(tenantID, "security settings lookup failed", err)
+		return security.PasswordPolicy{}, errSettingsUnreadable(err)
 	}
 	if ss == nil {
 		// A tenant with no row yet is expected during provisioning.
-		return defaultPasswordPolicy()
+		return defaultPasswordPolicy(), nil
 	}
 	cfg, err := NormalizeSecuritySettingConfig(settingKeyPassword, jsonutil.JSONToMap(ss.PasswordConfig), nil)
 	if err != nil {
-		return passwordPolicyFallback(tenantID, "stored password config is not valid", err)
+		return passwordPolicyFallback(tenantID, "stored password config is not valid", err), nil
 	}
 	b, err := json.Marshal(cfg)
 	if err != nil {
-		return passwordPolicyFallback(tenantID, "normalized password config could not be encoded", err)
+		return passwordPolicyFallback(tenantID, "normalized password config could not be encoded", err), nil
 	}
-	return security.MergePasswordPolicy(b)
+	return security.MergePasswordPolicy(b), nil
 }
 
 // passwordPolicyFallback logs the degradation and returns the shipped defaults.

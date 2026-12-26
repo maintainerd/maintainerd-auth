@@ -91,18 +91,19 @@ func (m *mockSecuritySettingRepo) Paginate(map[string]any, int, int, ...string) 
 
 func TestLoadPolicy(t *testing.T) {
 	t.Run("nil repo returns default", func(t *testing.T) {
-		policy := secpolicy.LoadPasswordPolicy(context.Background(), nil, 1)
+		policy, err := secpolicy.LoadPasswordPolicy(context.Background(), nil, 1)
+		require.NoError(t, err)
 		assert.Equal(t, expectedBusinessPasswordPolicy(), policy)
 	})
 
-	t.Run("repo error returns default", func(t *testing.T) {
+	t.Run("repo error is an error", func(t *testing.T) {
 		repo := &mockSecuritySettingRepo{
 			findDefaultByTenantIDFn: func(int64) (*secpolicy.SecuritySetting, error) {
 				return nil, errors.New("db error")
 			},
 		}
-		policy := secpolicy.LoadPasswordPolicy(context.Background(), repo, 1)
-		assert.Equal(t, expectedBusinessPasswordPolicy(), policy)
+		_, err := secpolicy.LoadPasswordPolicy(context.Background(), repo, 1)
+		require.Error(t, err)
 	})
 
 	t.Run("repo returns nil returns default", func(t *testing.T) {
@@ -111,7 +112,8 @@ func TestLoadPolicy(t *testing.T) {
 				return nil, nil
 			},
 		}
-		policy := secpolicy.LoadPasswordPolicy(context.Background(), repo, 1)
+		policy, err := secpolicy.LoadPasswordPolicy(context.Background(), repo, 1)
+		require.NoError(t, err)
 		assert.Equal(t, expectedBusinessPasswordPolicy(), policy)
 	})
 }
@@ -193,7 +195,7 @@ func TestCheckPasswordExpiry(t *testing.T) {
 	t.Run("nil securitySettingRepo is no-op", func(t *testing.T) {
 		user := &User{UserID: 1}
 		svc := &loginService{userRepo: &mockUserRepo{}}
-		svc.checkPasswordExpiry(context.Background(), user, 1)
+		require.NoError(t, svc.checkPasswordExpiry(context.Background(), user, 1))
 		assert.False(t, user.ForcePasswordChange)
 	})
 
@@ -205,7 +207,7 @@ func TestCheckPasswordExpiry(t *testing.T) {
 		}
 		user := &User{UserID: 1}
 		svc := &loginService{securitySettingRepo: repo, userRepo: &mockUserRepo{}}
-		svc.checkPasswordExpiry(context.Background(), user, 1)
+		require.NoError(t, svc.checkPasswordExpiry(context.Background(), user, 1))
 		assert.False(t, user.ForcePasswordChange)
 	})
 
@@ -218,7 +220,7 @@ func TestCheckPasswordExpiry(t *testing.T) {
 		pwdChanged := time.Now()
 		user := &User{UserID: 1, PasswordChangedAt: &pwdChanged}
 		svc := &loginService{securitySettingRepo: repo, userRepo: &mockUserRepo{}}
-		svc.checkPasswordExpiry(context.Background(), user, 1)
+		require.NoError(t, svc.checkPasswordExpiry(context.Background(), user, 1))
 		assert.False(t, user.ForcePasswordChange)
 	})
 
@@ -234,7 +236,7 @@ func TestCheckPasswordExpiry(t *testing.T) {
 			updateByIDFn: func(_ any, data any) (*User, error) { return nil, nil },
 		}
 		svc := &loginService{securitySettingRepo: repo, userRepo: ur}
-		svc.checkPasswordExpiry(context.Background(), user, 1)
+		require.NoError(t, svc.checkPasswordExpiry(context.Background(), user, 1))
 		assert.True(t, user.ForcePasswordChange)
 	})
 
@@ -247,7 +249,7 @@ func TestCheckPasswordExpiry(t *testing.T) {
 		pwdChanged := time.Now()
 		user := &User{UserID: 1, PasswordChangedAt: &pwdChanged}
 		svc := &loginService{securitySettingRepo: repo, userRepo: &mockUserRepo{}}
-		svc.checkPasswordExpiry(context.Background(), user, 1)
+		require.NoError(t, svc.checkPasswordExpiry(context.Background(), user, 1))
 		assert.False(t, user.ForcePasswordChange)
 	})
 }

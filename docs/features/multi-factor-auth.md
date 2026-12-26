@@ -131,7 +131,7 @@ Tables created under `internal/platform/database/migration/`:
 
 ### Per-tenant policy — `security_settings.mfa_config` (JSONB)
 
-Read by `secpolicy.LoadMFAPolicy` and validated on write in `internal/secpolicy/validation_setting.go`. Defaults come from the seeded `mfa` config (`DefaultSecuritySettingConfig("mfa")`); a lookup failure logs and **downgrades to `mode=optional`** so a settings outage never locks users out.
+Read by `secpolicy.LoadMFAPolicy` and validated on write in `internal/secpolicy/validation_setting.go`. Defaults come from the seeded `mfa` config (`DefaultSecuritySettingConfig("mfa")`); a failed read is an error: sign-in, enrollment and `/oauth/authorize` answer a 5xx until the settings can be read, because `mode=optional` would let a user of an enforced tenant in on a password (PLT-055).
 
 | Key | Type | Effect | Enforced by mfa pkg |
 |---|---|---|:---:|

@@ -79,7 +79,11 @@ func (h *AccountHandler) GetAccount(w http.ResponseWriter, r *http.Request) {
 	tenant := AccountTenantDTO{}
 	graceDays := 0
 	if auth.Tenant != nil {
-		graceDays = h.accountService.DeletionGraceDays(r.Context(), auth.Tenant.TenantID)
+		var err error
+		if graceDays, err = h.accountService.DeletionGraceDays(r.Context(), auth.Tenant.TenantID); err != nil {
+			resp.HandleServiceError(w, r, "Failed to read the account", err)
+			return
+		}
 		tenant = AccountTenantDTO{
 			UUID:        auth.Tenant.TenantUUID.String(),
 			Name:        auth.Tenant.Name,

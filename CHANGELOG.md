@@ -42,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   header. An `htu` that spells out the default port is accepted.
 
 ### Fixed
+- **Security: required MFA holds when a tenant's settings cannot be read (PLT-055).** Sign-in fell back to
+  "MFA optional", so a password alone was enough. Sign-in, sign-up and password changes answer a 5xx now.
 - **Revoke and logout no longer answer success when they failed (OAU-046).** `/oauth/revoke`,
   `/oauth/end_session`, back-channel logout and "sign out everywhere" answer an error, and can be tried again.
 - **A short database outage no longer signs users out (PLT-054).** Refresh answers a 5xx (`server_error` for

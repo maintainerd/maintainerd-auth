@@ -495,7 +495,10 @@ func (s *registerService) RegisterPublic(
 		}
 
 		// Enforce tenant registration policy (self-service path).
-		regPolicy := secpolicy.LoadRegistrationPolicy(txCtx, s.securitySettingRepo, tenantId)
+		regPolicy, txErr := secpolicy.LoadRegistrationPolicy(txCtx, s.securitySettingRepo, tenantId)
+		if txErr != nil {
+			return txErr
+		}
 		if !regPolicy.SelfRegistrationEnabled {
 			return apperror.NewForbidden("self-registration is disabled for this tenant")
 		}
@@ -568,7 +571,10 @@ func (s *registerService) RegisterPublic(
 			}
 		}
 
-		policy := secpolicy.LoadPasswordPolicy(txCtx, s.securitySettingRepo, tenantId)
+		policy, txErr := secpolicy.LoadPasswordPolicy(txCtx, s.securitySettingRepo, tenantId)
+		if txErr != nil {
+			return txErr
+		}
 		if txErr = secValidatePasswordPolicy(txCtx, password, policy); txErr != nil {
 			return apperror.NewValidation(txErr.Error())
 		}
@@ -788,7 +794,11 @@ func (s *registerService) RegisterInvitePublic(
 		// invites — an invite is an explicit grant that legitimately overrides the
 		// self-signup allowlist and self_registration_enabled, but it must not be
 		// able to provision an identity at a domain the tenant has hard-blocked.
-		if secpolicy.LoadRegistrationPolicy(txCtx, s.securitySettingRepo, tenantId).EmailDomainBlocked(invite.InvitedEmail) {
+		regPolicy, txErr := secpolicy.LoadRegistrationPolicy(txCtx, s.securitySettingRepo, tenantId)
+		if txErr != nil {
+			return txErr
+		}
+		if regPolicy.EmailDomainBlocked(invite.InvitedEmail) {
 			return apperror.NewValidation("email domain is not permitted")
 		}
 
@@ -802,7 +812,10 @@ func (s *registerService) RegisterInvitePublic(
 		}
 
 		// Validate password against tenant policy
-		policy := secpolicy.LoadPasswordPolicy(txCtx, s.securitySettingRepo, tenantId)
+		policy, txErr := secpolicy.LoadPasswordPolicy(txCtx, s.securitySettingRepo, tenantId)
+		if txErr != nil {
+			return txErr
+		}
 		if txErr = secValidatePasswordPolicy(txCtx, password, policy); txErr != nil {
 			return apperror.NewValidation(txErr.Error())
 		}

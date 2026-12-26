@@ -126,7 +126,6 @@ var setterInjectionAllowList = []string{
 	"internal/tenant.TenantHandler.SetClientBrandingReader",
 	"internal/tenant.TenantHandler.SetSurfaceClientReader",
 	"internal/tenant.TenantHandler.SetSurfaceConnectionsReader",
-	"internal/user.ProfileHandler.SetUserRepo",
 	"internal/user.accountService.SetCacheInvalidator",
 	"internal/user.accountService.SetRecoveryLoginIssuer",
 	"internal/user.userService.SetLogoutNotifier",

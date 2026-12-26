@@ -58,6 +58,7 @@ var repositoryUnscopedAllowList = []unscoped{
 	{"internal/branding/repository_branding.go: brandingRepository.FindPublicByID", byOwnerKey},
 	{"internal/branding/repository_branding.go: brandingRepository.FindSystemDefault", rootOnly},
 	{"internal/branding/repository_email_template.go: emailTemplateRepository.FindByName", rootOnly},
+	{"internal/client/repository_cors_origin.go: corsOriginRepository.RegisteredCORSOrigins", "the shared token host has no tenant to scope by; the answer carries no credentials (ADR 0002)"},
 	{"internal/client/repository_client.go: clientRepository.ExistsByIdentifier", byPublicID},
 	{"internal/client/repository_client.go: clientRepository.FindByClientIDAndIdentityProvider", byOwnerKey},
 	{"internal/client/repository_client.go: clientRepository.FindByIdentifier", byPublicID},

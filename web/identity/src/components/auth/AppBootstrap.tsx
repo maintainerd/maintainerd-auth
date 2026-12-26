@@ -11,7 +11,15 @@ import { routeHandleOf } from '@/utils/postAuthRoute'
 import { useTenant } from '@/hooks/useTenant'
 import { useLocaleSync } from '@/i18n/useLocaleSync'
 
-const clientIdIn = (search: string) => new URLSearchParams(search).get('client_id')?.trim() || undefined
+// The app whose theme a page shows: the one the URL names, or the one this
+// sign-in started from. The profile, consent and verification steps carry only a
+// request_id, and dropped the app's theme halfway (PLT-058). Account pages belong
+// to the tenant.
+const themeClientId = ({ pathname, search }: { pathname: string; search: string }) => {
+  const { clientId } = rememberPublicAuthContext(search)
+  if (/^\/account(\/|$)/.test(pathname)) return new URLSearchParams(search).get('client_id')?.trim() || undefined
+  return clientId
+}
 
 /**
  * The boot gate: runs the one boot sequence (app/boot.ts) on first load, the
@@ -26,7 +34,7 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   // An explicit OAuth client_id is passed only so the backend can pick a
   // client-attached theme; the tenant always comes from the full host.
-  const [bootClientId] = useState(() => clientIdIn(location.search))
+  const [bootClientId] = useState(() => themeClientId(location))
   const tenant = useQuery(tenantQuery(bootClientId))
   // Last, so a settled session verdict means the whole sequence has finished.
   const session = useQuery({ ...sessionQuery, enabled: !tenant.isPending })
@@ -56,16 +64,15 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
     return routeLimitRedirects(navigate)
   }, [navigate, settled])
 
-  // Persist the URL client_id for later same-session calls. A later client_id
-  // in the URL re-resolves the tenant's branding for it, in place: the current
+  // Also persists the URL client_id for later same-session calls. Another app's
+  // client_id re-resolves the tenant's branding for it, in place: the current
   // tenant keeps rendering meanwhile.
   useEffect(() => {
-    rememberPublicAuthContext(location.search)
-    const clientId = clientIdIn(location.search)
+    const clientId = themeClientId({ pathname: location.pathname, search: location.search })
     if (clientKeyRef.current === (clientId ?? '')) return
     clientKeyRef.current = clientId ?? ''
     void queryClient.fetchQuery({ ...tenantQuery(clientId), staleTime: 0 }).catch(() => undefined)
-  }, [queryClient, location.search])
+  }, [queryClient, location.pathname, location.search])
 
   if (boot.phase === 'loading') return <AppLoadingScreen />
   if (boot.phase === 'service-unavailable') return <ServiceUnavailablePage />

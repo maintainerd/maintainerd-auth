@@ -81,6 +81,7 @@ function renderAt(route: string, { status = 'authenticated', tenantError = null 
 afterEach(() => {
   vi.clearAllMocks()
   document.documentElement.removeAttribute('style')
+  sessionStorage.clear()
 })
 
 describe('AppBootstrap branding', () => {
@@ -168,5 +169,17 @@ describe('AppBootstrap gate (UIX-110)', () => {
     await waitFor(() => expect(services.fetchTenantBootstrap).toHaveBeenLastCalledWith(window.location.host, 'shop'))
     expect(screen.getByTestId('route-tree')).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('a step without a client_id keeps the theme of the app being signed in to; account pages do not (PLT-058)', async () => {
+    const { router } = renderAt('/login?client_id=shop', { status: 'anonymous' })
+    expect(await screen.findByTestId('route-tree')).toBeInTheDocument()
+
+    await act(() => router.navigate('/oauth/consent/abc'))
+    expect(services.fetchTenantBootstrap).toHaveBeenCalledTimes(1)
+    expect(services.fetchTenantBootstrap).toHaveBeenLastCalledWith(window.location.host, 'shop')
+
+    await act(() => router.navigate('/account/profile'))
+    await waitFor(() => expect(services.fetchTenantBootstrap).toHaveBeenLastCalledWith(window.location.host, undefined))
   })
 })

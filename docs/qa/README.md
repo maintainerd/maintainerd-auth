@@ -1593,7 +1593,7 @@ Scope: The webhook create and edit form with its one-time signing secret, the st
 | C-WHK-112 | H | an admin with no webhook permission gets "You don't have access" on the list and 403 from the API | As the steps state; see the spec. | [access.spec.ts](../../web/e2e/tests/console/webhooks/access.spec.ts) | ✅ |
 | C-WHK-113 | H | a webhook-endpoint:create-only admin cannot read back what they created (create does not imply read) | As the steps state; see the spec. | [access.spec.ts](../../web/e2e/tests/console/webhooks/access.spec.ts) | ✅ |
 | C-WHK-190 | I | Another tenant's webhook id | A foreign tenant's endpoint id cannot be obtained through any API a test may call (no cross-tenant mirror, no other tenant admin), so isolation is checked with an id no tenant owns (C-WHK-66). The tenant scoping is covered by `handler_endpoint_tenant_test.go`. | — | ➖ |
-| C-WHK-191 | A | A delivery that really reaches an endpoint, then Replay | Not run end to end: deliveries are made asynchronously to a public HTTPS URL, which the suite cannot reach. The list is answered with a delivery row of the documented shape and the replay request is observed (C-WHK-75…77). | — | ➖ |
+| C-WHK-191 | A | A delivery that really reaches an endpoint, then Replay | Not run end to end: deliveries are made asynchronously to a public HTTPS URL, which the suite cannot reach. Run by hand on 2026-12-26 for K4 (delivery, signature, replay, retries: pass). The list is answered with a delivery row of the documented shape and the replay request is observed (C-WHK-75…77). | — | ➖ |
 
 ### Console › Events and event routes (`C-EVT`)
 

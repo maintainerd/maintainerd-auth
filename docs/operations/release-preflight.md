@@ -38,7 +38,9 @@ Exercise each path via the local hosts (`console.auth.maintainerd.local`, `ident
 - [ ] Identity: password login, registration (normal + `screen_hint=signup` + invite), MFA enroll then login, OAuth `authorize → token` (with PKCE), logout, lockout/429 screens.
 - [ ] Console: login (cookie-based), and one create/read/update/delete on each admin domain (tenants, clients, APIs, roles, permissions, users, identity providers, registration flows, invites, webhooks, audit events).
 - [ ] Admin operability: IdP test-connection, webhook delivery list + replay, audit export, client↔IdP connection edit.
-- [ ] Branding renders per-client; `/openapi.json` served.
+- [ ] Branding renders per-client; `/openapi.json` served on the control-plane port (`:8080`).
+
+The browser suite (`web/e2e`) covers most of this without nginx. Run by hand: sign-up from a link (`screen_hint=signup`, sign-up open and closed), a webhook that reaches a real HTTPS endpoint and its replay and retries (`OUTBOUND_ALLOWED_HOSTS` opens an internal one), a client with its own theme through sign-in and consent, and sign-in to both apps through nginx.
 
 ## K7 — Security & scale sign-off
 

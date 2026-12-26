@@ -116,10 +116,10 @@ func TestBrandingRepository_ConnFinders(t *testing.T) {
 	repo := NewBrandingRepository(gdb)
 
 	mock.ExpectBegin()
-	mock.ExpectQuery(`SELECT "branding_id",.* FROM "branding" WHERE branding_id = \$1 AND "branding"\."deleted_at" IS NULL`).
+	mock.ExpectQuery(`SELECT "branding"."branding_id",.* FROM "branding" WHERE branding_id = \$1 AND "branding"\."deleted_at" IS NULL`).
 		WithArgs(int64(5), 1).
 		WillReturnRows(sqlmock.NewRows([]string{"branding_id", "company_name"}).AddRow(5, "Acme"))
-	mock.ExpectQuery(`SELECT "branding_id",.* FROM "branding" WHERE branding_id = \$1`).
+	mock.ExpectQuery(`SELECT "branding"."branding_id",.* FROM "branding" WHERE branding_id = \$1`).
 		WithArgs(int64(6), 1).
 		WillReturnRows(sqlmock.NewRows([]string{"branding_id"}))
 	mock.ExpectQuery(`SELECT \* FROM "branding" WHERE deleted_at IS NULL AND tenant_id = \$1 AND "branding"\."deleted_at" IS NULL ORDER BY is_system DESC, created_at ASC`).

@@ -189,7 +189,7 @@ func attemptOnce(
 	}
 
 	// Attempts exhausted: dead-letter and account the failure against the endpoint.
-	_ = historyRepo.MoveToDeadLetter(ctx, history.DeliveryHistoryID, deliveryErr.Error())
+	_ = historyRepo.UpdateAttempt(ctx, history.DeliveryHistoryID, attempt, nil, summary, deliveryErr.Error(), nil, "dead_letter")
 	failures, err := endpointRepo.IncrementConsecutiveFailures(ctx, ep.WebhookEndpointID)
 	if err != nil {
 		slog.WarnContext(ctx, "webhook: increment failure counter failed", "endpoint_id", ep.WebhookEndpointID, "error", err)

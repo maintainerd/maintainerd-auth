@@ -15,6 +15,9 @@ import (
 	"go.opentelemetry.io/otel/codes"
 )
 
+// defaultDailySendLimit applies until the tenant sets its own; 0 is no limit.
+const defaultDailySendLimit = 1000
+
 // SMSConfigServiceDataResult is the service-layer representation of an
 // sms_config record.
 type SMSConfigServiceDataResult struct {
@@ -99,7 +102,7 @@ func (s *smsConfigService) Get(ctx context.Context, tenantID int64) (*SMSConfigS
 	if config == nil {
 		span.SetStatus(codes.Ok, "")
 		return &SMSConfigServiceDataResult{
-			DailySendLimit: 1000,
+			DailySendLimit: defaultDailySendLimit,
 			Status:         shared.StatusActive,
 		}, nil
 	}
@@ -172,7 +175,7 @@ func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider,
 
 	before := smsConfigSnapshot(config)
 	if config == nil {
-		config = &SMSConfig{TenantID: tenantID, Status: shared.StatusActive}
+		config = &SMSConfig{TenantID: tenantID, Status: shared.StatusActive, DailySendLimit: defaultDailySendLimit}
 	}
 
 	// A stored token belongs to the provider it was saved for. A switch to another

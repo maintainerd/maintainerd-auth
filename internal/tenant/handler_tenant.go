@@ -3,6 +3,7 @@ package tenant
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -310,7 +311,11 @@ type bootstrapLoginMethods struct {
 func (h *TenantHandler) publicBranding(ctx context.Context, tenantID int64, clientID string) *BrandingPublic {
 	clientID = strings.TrimSpace(clientID)
 	if clientID != "" && h.clientBrandingReader != nil {
-		if b, err := h.clientBrandingReader.GetPublicClientBranding(ctx, tenantID, clientID); err == nil && b != nil {
+		b, err := h.clientBrandingReader.GetPublicClientBranding(ctx, tenantID, clientID)
+		if err != nil {
+			// The page still renders, with the tenant's theme; say why.
+			slog.WarnContext(ctx, "client branding lookup failed; using the tenant's", "tenant_id", tenantID, "error", err)
+		} else if b != nil {
 			return toBrandingPublic(b)
 		}
 	}

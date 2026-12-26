@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
@@ -54,6 +55,10 @@ func (s *eventService) Emit(ctx context.Context, event *IntegrationEvent) (*Inte
 
 	if sc := trace.SpanContextFromContext(ctx); sc.HasTraceID() {
 		event.TraceID = sc.TraceID().String()
+	}
+
+	if rid, _ := ctx.Value(middleware.RequestIDKey).(string); rid != "" {
+		event.RequestID = rid
 	}
 
 	outbox := event.ToOutbox()

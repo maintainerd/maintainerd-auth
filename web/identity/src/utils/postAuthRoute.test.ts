@@ -159,6 +159,15 @@ describe('resolveGuardRedirect OAuth broker routing', () => {
     })).toBe('/login')
   })
 
+  it('keeps the app request when closed sign-up sends the user to sign in, without the hint that would loop (UIX-326)', () => {
+    expect(resolveGuardRedirect({
+      ...unauthenticated,
+      pathname: '/register',
+      search: '?client_id=app&request_id=abc&screen_hint=signup',
+      registrationEnabled: false,
+    })).toBe('/login?client_id=app&request_id=abc')
+  })
+
   it('routes unverified accounts through verification when the client flow requires it', () => {
     expect(resolveGuardRedirect({
       ...authenticated,

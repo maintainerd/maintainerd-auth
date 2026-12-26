@@ -1,22 +1,25 @@
 package branding
 
 import (
+	"context"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/require"
 )
 
 // The theming read must not carry the logo bytes: the response only needs
 // logo_url, and the browser fetches the image from the cached logo endpoint. A
 // SELECT * here costs up to 256 KB on every login page render, read and thrown
-// away.
-func TestBrandingPublicColumnsExcludeLogoData(t *testing.T) {
-	assert.NotContains(t, brandingPublicColumns, "logo_data",
-		"logo_data on the theming read is 256 KB fetched and discarded per page load")
+// away. The columns the page renders are proved against Postgres in
+// tests/integration (PLT-058).
+func TestFindPublicByID_LeavesOutTheLogoBytes(t *testing.T) {
+	gdb, mock := newMockGormDBRegex(t)
+	mock.ExpectQuery(`^SELECT .*"logo_url","branding"."logo_content_type".*"metadata".* FROM "branding" WHERE branding_id = \$1`).
+		WillReturnRows(sqlmock.NewRows([]string{"branding_id"}).AddRow(5))
 
-	// The columns the payload actually renders must all be present, or the
-	// exclusion has quietly broken theming.
-	for _, required := range []string{"branding_id", "tenant_id", "logo_url", "favicon_url", "settings"} {
-		assert.Contains(t, brandingPublicColumns, required)
-	}
+	_, err := NewBrandingRepository(gdb).FindPublicByID(context.Background(), 5)
+
+	require.NoError(t, err)
+	require.NoError(t, mock.ExpectationsWereMet())
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -19,6 +20,7 @@ import (
 type auditWIFRepo struct {
 	WorkloadIdentityFederationRepository
 	fed       WorkloadIdentityFederation
+	updateErr error
 	deleteErr error
 }
 
@@ -31,6 +33,9 @@ func (r *auditWIFRepo) FindByUUIDAndTenantID(_ context.Context, id uuid.UUID, te
 }
 
 func (r *auditWIFRepo) UpdateByUUID(_ context.Context, _ any, data any) (*WorkloadIdentityFederation, error) {
+	if r.updateErr != nil {
+		return nil, r.updateErr
+	}
 	f := r.fed
 	f.Name = data.(map[string]any)["name"].(string)
 	return &f, nil
@@ -92,14 +97,31 @@ func TestWorkloadFederation_ServiceRecordsAudit(t *testing.T) {
 
 	t.Run("a failed delete is recorded without a payload", func(t *testing.T) {
 		rec, audit := testRecorder(t)
-		svc := newTestWIFService(t, WorkloadIdentityFederationDeps{Repo: &auditWIFRepo{fed: fed, deleteErr: errors.New("db down")}, Audiences: allowAudience{}, Audit: rec})
+		svc := newTestWIFService(t, WorkloadIdentityFederationDeps{Clients: clientsFor(clientUUID), Repo: &auditWIFRepo{fed: fed, deleteErr: errors.New("db down")}, Audiences: allowAudience{}, Audit: rec})
 		_, err := svc.Delete(ctx, 4, fedUUID)
-		require.Error(t, err)
+		require.ErrorContains(t, err, "db down")
 
 		require.Len(t, audit.entries, 1)
 		assert.Equal(t, "failure", audit.entries[0].Outcome)
 		assert.Equal(t, fedUUID.String(), audit.entries[0].ResourceID)
 		assert.Empty(t, audit.entries[0].Changes)
+	})
+
+	t.Run("a failed update is answered and recorded as a failure", func(t *testing.T) {
+		for name, tc := range map[string]struct {
+			save error
+			want string
+		}{
+			"database error": {errors.New("db down"), "db down"},
+			"name taken":     {gorm.ErrDuplicatedKey, "a workload identity federation with this name already exists"},
+		} {
+			rec, audit := testRecorder(t)
+			svc := newTestWIFService(t, WorkloadIdentityFederationDeps{Clients: clientsFor(clientUUID), Repo: &auditWIFRepo{fed: fed, updateErr: tc.save}, Audiences: allowAudience{}, Audit: rec})
+			_, err := svc.Update(ctx, 4, fedUUID, WorkloadIdentityFederationUpdateInput{Name: "x", IssuerURL: fed.IssuerURL, Audience: fed.Audience})
+			require.ErrorContains(t, err, tc.want, name)
+			require.Len(t, audit.entries, 1, name)
+			assert.Equal(t, "failure", audit.entries[0].Outcome, name)
+		}
 	})
 
 	t.Run("the constructor refuses a missing recorder", func(t *testing.T) {

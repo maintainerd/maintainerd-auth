@@ -1273,10 +1273,6 @@ const ACRLevel1 = "1"
 // ACRLevel2 is the ACR value for multi-factor authentication.
 const ACRLevel2 = "2"
 
-func ValidateToken(tokenString string) (jwtlib.MapClaims, error) {
-	return ValidateTokenWithContext(context.Background(), tokenString)
-}
-
 func ValidateTokenWithContext(ctx context.Context, tokenString string) (jwtlib.MapClaims, error) {
 	return Validator{}.ValidateToken(ctx, tokenString)
 }

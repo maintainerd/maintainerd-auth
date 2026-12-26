@@ -33,7 +33,7 @@ func TestClientCredentials_Scope(t *testing.T) {
 		if oerr != nil {
 			return nil, "", oerr.Code
 		}
-		claims, err := jwt.ValidateToken(res.AccessToken)
+		claims, err := jwt.ValidateTokenWithContext(context.Background(), res.AccessToken)
 		require.NoError(t, err)
 		tokenScope, _ := claims["scope"].(string)
 		return res, tokenScope, ""

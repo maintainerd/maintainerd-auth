@@ -71,7 +71,7 @@ func TestRotateIfDue_OverlapWindows(t *testing.T) {
 
 	// The old key keeps verifying and stays published, and the operator cannot
 	// retire it while its tokens may be valid: the overlap the runbook promises.
-	_, err = jwt.ValidateToken(beforeRotation)
+	_, err = jwt.ValidateTokenWithContext(context.Background(), beforeRotation)
 	require.NoError(t, err, "a token signed by the superseded key still validates")
 	kids := jwksKIDs(t, repo)
 	assert.True(t, kids[env.KID] && kids[next])

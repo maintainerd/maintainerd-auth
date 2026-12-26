@@ -125,7 +125,7 @@ func TestValidateToken_RoundTrip(t *testing.T) {
 	tok, err := GenerateAccessToken("user-uuid", "read", "https://auth.example.com", "myapp", "client-1", "provider-1")
 	require.NoError(t, err)
 
-	claims, err := ValidateToken(tok)
+	claims, err := ValidateTokenWithContext(context.Background(), tok)
 	require.NoError(t, err)
 	assert.Equal(t, "user-uuid", claims["sub"])
 	assert.Equal(t, "access_token", claims["token_type"])
@@ -133,7 +133,7 @@ func TestValidateToken_RoundTrip(t *testing.T) {
 
 func TestValidateToken_EmptyString(t *testing.T) {
 	initTestJWTKeys(t)
-	_, err := ValidateToken("")
+	_, err := ValidateTokenWithContext(context.Background(), "")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "empty")
 }
@@ -145,7 +145,7 @@ func TestValidateToken_TamperedToken(t *testing.T) {
 
 	// Flip a byte in the signature
 	tampered := tok[:len(tok)-5] + "XXXXX"
-	_, err = ValidateToken(tampered)
+	_, err = ValidateTokenWithContext(context.Background(), tampered)
 	require.Error(t, err)
 }
 
@@ -154,7 +154,7 @@ func TestValidateToken_NilPublicKey(t *testing.T) {
 	ResetJWTKeys()
 	t.Cleanup(func() { initTestJWTKeys(t) })
 
-	_, err := ValidateToken("any.token.string")
+	_, err := ValidateTokenWithContext(context.Background(), "any.token.string")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "public key not initialized")
 }
@@ -361,7 +361,7 @@ func TestGenerateIDToken_ScopeClaimSets(t *testing.T) {
 			tok, err := GenerateIDToken("user-uuid", "https://auth.example.com", "client-1", "provider-1",
 				fullProfile(), "", &IDTokenParams{RequestedScopes: []string{"openid", scope}})
 			require.NoError(t, err)
-			claims, err := ValidateToken(tok)
+			claims, err := ValidateTokenWithContext(context.Background(), tok)
 			require.NoError(t, err)
 			var got []string
 			for k := range claims {
@@ -378,7 +378,7 @@ func TestGenerateIDToken_StandardClaimTypes(t *testing.T) {
 	initTestJWTKeys(t)
 	tok, err := GenerateIDToken("user-uuid", "https://auth.example.com", "client-1", "provider-1", fullProfile(), "", nil)
 	require.NoError(t, err)
-	claims, err := ValidateToken(tok)
+	claims, err := ValidateTokenWithContext(context.Background(), tok)
 	require.NoError(t, err)
 
 	// updated_at is a JSON number (seconds since the epoch), not a string.
@@ -404,7 +404,7 @@ func TestClaimsSupported_MatchesEmittedClaims(t *testing.T) {
 			ExtraClaims: map[string]any{"tenant_id": "t-1", "roles": []string{"admin"}},
 		})
 	require.NoError(t, err)
-	claims, err := ValidateToken(tok)
+	claims, err := ValidateTokenWithContext(context.Background(), tok)
 	require.NoError(t, err)
 	emitted := make([]string, 0, len(claims))
 	for k := range claims {
@@ -537,7 +537,7 @@ func TestValidateToken_KIDMismatch(t *testing.T) {
 	tokenString, err := tok.SignedString(priv)
 	require.NoError(t, err)
 
-	_, err = ValidateToken(tokenString)
+	_, err = ValidateTokenWithContext(context.Background(), tokenString)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "unknown key ID")
 }
@@ -560,7 +560,7 @@ func TestValidateToken_AlgorithmConfusion(t *testing.T) {
 	}).SignedString([]byte("hmac-secret"))
 	require.NoError(t, err)
 
-	_, err = ValidateToken(hmacTok)
+	_, err = ValidateTokenWithContext(context.Background(), hmacTok)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "unexpected signing method")
 }
@@ -584,7 +584,7 @@ func TestValidateToken_WrongRSAVariant(t *testing.T) {
 	}).SignedString(testPrivKey)
 	require.NoError(t, err)
 
-	_, err = ValidateToken(rs384Tok)
+	_, err = ValidateTokenWithContext(context.Background(), rs384Tok)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "unexpected RSA signing method")
 }
@@ -708,7 +708,7 @@ func TestValidateToken_MissingJTIInSignedToken(t *testing.T) {
 	tokenString, err := token.SignedString(sigPrivKey)
 	require.NoError(t, err)
 
-	_, err = ValidateToken(tokenString)
+	_, err = ValidateTokenWithContext(context.Background(), tokenString)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "jti")
 }
@@ -793,19 +793,19 @@ func TestAuthTimeClaim_AccessAndRefresh(t *testing.T) {
 
 	access, err := GenerateAccessTokenWithOptions("user-uuid", "openid", "https://auth.example.com", "client-1", "client-1", "provider-1", &AccessTokenOptions{AuthTime: at})
 	require.NoError(t, err)
-	claims, err := ValidateToken(access)
+	claims, err := ValidateTokenWithContext(context.Background(), access)
 	require.NoError(t, err)
 	assert.Equal(t, float64(at.Unix()), claims["auth_time"])
 
 	refresh, err := GenerateRefreshTokenWithOptionsContext(context.Background(), "user-uuid", "https://auth.example.com", "client-1", "provider-1", &RefreshTokenOptions{AuthTime: at})
 	require.NoError(t, err)
-	claims, err = ValidateToken(refresh)
+	claims, err = ValidateTokenWithContext(context.Background(), refresh)
 	require.NoError(t, err)
 	assert.Equal(t, float64(at.Unix()), claims["auth_time"])
 
 	access, err = GenerateAccessTokenWithOptions("user-uuid", "openid", "https://auth.example.com", "client-1", "client-1", "provider-1", &AccessTokenOptions{})
 	require.NoError(t, err)
-	claims, err = ValidateToken(access)
+	claims, err = ValidateTokenWithContext(context.Background(), access)
 	require.NoError(t, err)
 	assert.NotContains(t, claims, "auth_time")
 }
@@ -875,7 +875,7 @@ func TestGenerateAccessTokenWithOptions(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEmpty(t, tok)
 
-	claims, err := ValidateToken(tok)
+	claims, err := ValidateTokenWithContext(context.Background(), tok)
 	require.NoError(t, err)
 	assert.Equal(t, "DPoP", claims["token_type"])
 	cnf, ok := claims["cnf"].(map[string]any)
@@ -913,7 +913,7 @@ func TestGenerateIDToken_ScopeFiltering(t *testing.T) {
 	tok, err := GenerateIDToken("user-uuid", "https://auth.example.com", "client-1", "provider-1", profile, "", params)
 	require.NoError(t, err)
 
-	claims, err := ValidateToken(tok)
+	claims, err := ValidateTokenWithContext(context.Background(), tok)
 	require.NoError(t, err)
 	assert.Equal(t, "user@example.com", claims["email"])
 	assert.True(t, claims["email_verified"].(bool))
@@ -931,7 +931,7 @@ func TestGenerateIDToken_CustomScopeClaimMappings(t *testing.T) {
 	tok, err := GenerateIDToken("user-uuid", "https://auth.example.com", "client-1", "provider-1", profile, "", params)
 	require.NoError(t, err)
 
-	claims, err := ValidateToken(tok)
+	claims, err := ValidateTokenWithContext(context.Background(), tok)
 	require.NoError(t, err)
 	assert.Equal(t, "Jane", claims["given_name"])
 	assert.Nil(t, claims["email"])
@@ -948,7 +948,7 @@ func TestGenerateIDToken_ExtraClaims(t *testing.T) {
 	tok, err := GenerateIDToken("user-uuid", "https://auth.example.com", "client-1", "provider-1", nil, "", params)
 	require.NoError(t, err)
 
-	claims, err := ValidateToken(tok)
+	claims, err := ValidateTokenWithContext(context.Background(), tok)
 	require.NoError(t, err)
 	assert.Equal(t, "custom_value", claims["custom_key"])
 	assert.Equal(t, []any{"pwd"}, claims["amr"])
@@ -962,7 +962,7 @@ func TestGenerateIDToken_AMRAndACR(t *testing.T) {
 	tok, err := GenerateIDToken("user-uuid", "https://auth.example.com", "client-1", "provider-1", nil, "", params)
 	require.NoError(t, err)
 
-	claims, err := ValidateToken(tok)
+	claims, err := ValidateTokenWithContext(context.Background(), tok)
 	require.NoError(t, err)
 	assert.Equal(t, []any{"pwd", "otp"}, claims["amr"])
 	assert.Equal(t, "2", claims["acr"])
@@ -1019,7 +1019,7 @@ func TestValidateToken_JTIDenylistDenied(t *testing.T) {
 	tok, err := GenerateAccessToken("user-uuid", "read", "https://auth.example.com", "myapp", "client-1", "provider-1")
 	require.NoError(t, err)
 
-	_, err = ValidateToken(tok)
+	_, err = ValidateTokenWithContext(context.Background(), tok)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "revoked")
 }
@@ -1035,7 +1035,7 @@ func TestValidateToken_JTIDenylistError(t *testing.T) {
 	tok, err := GenerateAccessToken("user-uuid", "read", "https://auth.example.com", "myapp", "client-1", "provider-1")
 	require.NoError(t, err)
 
-	_, err = ValidateToken(tok)
+	_, err = ValidateTokenWithContext(context.Background(), tok)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "revocation check failed")
 }
@@ -1047,7 +1047,7 @@ func TestValidateToken_NoJTIChecker(t *testing.T) {
 	tok, err := GenerateAccessToken("user-uuid", "read", "https://auth.example.com", "myapp", "client-1", "provider-1")
 	require.NoError(t, err)
 
-	claims, err := ValidateToken(tok)
+	claims, err := ValidateTokenWithContext(context.Background(), tok)
 	require.NoError(t, err)
 	assert.NotNil(t, claims)
 }
@@ -1222,7 +1222,7 @@ func TestValidateToken_EmptySubInSignedToken(t *testing.T) {
 	token.Header["kid"] = sigKID
 	tokenString, err := token.SignedString(sigPrivKey)
 	require.NoError(t, err)
-	_, err = ValidateToken(tokenString)
+	_, err = ValidateTokenWithContext(context.Background(), tokenString)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "subject")
 }
@@ -1240,7 +1240,7 @@ func TestValidateToken_EmptyAudInSignedToken(t *testing.T) {
 	token.Header["kid"] = sigKID
 	tokenString, err := token.SignedString(sigPrivKey)
 	require.NoError(t, err)
-	_, err = ValidateToken(tokenString)
+	_, err = ValidateTokenWithContext(context.Background(), tokenString)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "audience")
 }
@@ -1258,7 +1258,7 @@ func TestValidateToken_EmptyIssInSignedToken(t *testing.T) {
 	token.Header["kid"] = sigKID
 	tokenString, err := token.SignedString(sigPrivKey)
 	require.NoError(t, err)
-	_, err = ValidateToken(tokenString)
+	_, err = ValidateTokenWithContext(context.Background(), tokenString)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "issuer")
 }
@@ -1276,7 +1276,7 @@ func TestValidateToken_EmptyJTIInSignedToken(t *testing.T) {
 	token.Header["kid"] = sigKID
 	tokenString, err := token.SignedString(sigPrivKey)
 	require.NoError(t, err)
-	_, err = ValidateToken(tokenString)
+	_, err = ValidateTokenWithContext(context.Background(), tokenString)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "JTI")
 }
@@ -1348,7 +1348,7 @@ func TestGenerateIDToken_Nonce(t *testing.T) {
 	tok, err := GenerateIDToken("user-uuid", "https://auth.example.com", "client-1", "provider-1", nil, "mynonce", nil)
 	require.NoError(t, err)
 
-	claims, err := ValidateToken(tok)
+	claims, err := ValidateTokenWithContext(context.Background(), tok)
 	require.NoError(t, err)
 	assert.Equal(t, "mynonce", claims["nonce"])
 }

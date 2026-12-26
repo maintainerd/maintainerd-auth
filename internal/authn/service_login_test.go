@@ -1601,7 +1601,7 @@ func TestIssueMagicLinkSessionUsesPasswordlessAMR(t *testing.T) {
 	resp, err := svc.IssueMagicLinkSession(context.Background(), "magic-sub", user, buildActiveClient())
 
 	require.NoError(t, err)
-	claims, err := jwt.ValidateToken(resp.AccessToken)
+	claims, err := jwt.ValidateTokenWithContext(context.Background(), resp.AccessToken)
 	require.NoError(t, err)
 	assert.Equal(t, []any{jwt.AMRMagicLink}, claims["amr"])
 	assert.Equal(t, jwt.ACRLevel1, claims["acr"])

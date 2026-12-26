@@ -119,7 +119,7 @@ func TestCompleteMFALogin_PreservesMagicLinkAsPrimaryAMR(t *testing.T) {
 	resp, err := svc.CompleteMFALogin(context.Background(), challenge, "totp", "123456", nil, &clientID, nil)
 
 	require.NoError(t, err)
-	claims, err := platformjwt.ValidateToken(resp.AccessToken)
+	claims, err := platformjwt.ValidateTokenWithContext(context.Background(), resp.AccessToken)
 	require.NoError(t, err)
 	assert.Equal(t, []any{platformjwt.AMRMagicLink, platformjwt.AMROTP}, claims["amr"])
 	assert.Equal(t, platformjwt.ACRLevel2, claims["acr"])
@@ -174,7 +174,7 @@ func TestCompleteMFALogin_CreatesMaintainerdIdentityWhenMissing(t *testing.T) {
 	assert.Equal(t, int64(7), created.IdentityProviderID)
 	assert.Equal(t, shared.ProviderMaintainerd, created.Provider)
 	assert.NotEmpty(t, created.Sub)
-	claims, err := platformjwt.ValidateToken(resp.AccessToken)
+	claims, err := platformjwt.ValidateTokenWithContext(context.Background(), resp.AccessToken)
 	require.NoError(t, err)
 	assert.Equal(t, created.Sub, claims["sub"])
 	assert.Equal(t, platformjwt.ACRLevel2, claims["acr"])
@@ -267,7 +267,7 @@ func TestCompleteMFALogin_ChallengeBinding(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.True(t, verified)
-		claims, err := platformjwt.ValidateToken(resp.AccessToken)
+		claims, err := platformjwt.ValidateTokenWithContext(context.Background(), resp.AccessToken)
 		require.NoError(t, err)
 		assert.Equal(t, platformjwt.ACRLevel2, claims["acr"])
 		assert.InDelta(t, float64(time.Now().Unix()), claims["auth_time"], 5)

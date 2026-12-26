@@ -199,9 +199,9 @@ func TestRotateGlobalSigningKey(t *testing.T) {
 
 		require.NoError(t, rotateGlobalSigningKey(context.Background(), repo))
 
-		_, err := jwt.ValidateToken(before)
+		_, err := jwt.ValidateTokenWithContext(context.Background(), before)
 		require.NoError(t, err, "the superseded key must keep verifying until its tokens expire")
-		_, err = jwt.ValidateToken(mintTestAccessToken(t))
+		_, err = jwt.ValidateTokenWithContext(context.Background(), mintTestAccessToken(t))
 		require.NoError(t, err)
 
 		// The env key is a row now, so a manual rotate cannot drop it from JWKS.
@@ -271,7 +271,7 @@ func TestSigningKeySet_SharedAcrossReplicasAndRestarts(t *testing.T) {
 
 		assert.Empty(t, repo.created, "an already registered env key is not registered twice")
 		assert.Equal(t, "rotated", tokenKID(t, mintTestAccessToken(t)), "the env key must not win back the signer on restart")
-		_, err := jwt.ValidateToken(envToken)
+		_, err := jwt.ValidateTokenWithContext(context.Background(), envToken)
 		require.NoError(t, err)
 
 		// IDP-018: the SAML SP rolls over through the ring of held private keys.
@@ -300,7 +300,7 @@ func TestSigningKeySet_SharedAcrossReplicasAndRestarts(t *testing.T) {
 		signed, err := tok.SignedString(priv)
 		require.NoError(t, err)
 
-		_, err = jwt.ValidateToken(signed)
+		_, err = jwt.ValidateTokenWithContext(context.Background(), signed)
 		require.NoError(t, err)
 		assert.Equal(t, "replica-b", tokenKID(t, mintTestAccessToken(t)), "the reload also moves signing to the newest key")
 	})
@@ -319,7 +319,7 @@ func TestSigningKeySet_SharedAcrossReplicasAndRestarts(t *testing.T) {
 		assert.Equal(t, jwt.EnvKeyID(), repo.created[0].KID)
 		assert.Empty(t, repo.created[0].PrivateKeyEncrypted)
 		require.NoError(t, syncSigningKeys(ctx, repo))
-		_, err := jwt.ValidateToken(mintTestAccessToken(t))
+		_, err := jwt.ValidateTokenWithContext(context.Background(), mintTestAccessToken(t))
 		require.NoError(t, err)
 	})
 }
@@ -337,7 +337,7 @@ func TestKeyRotationService_DisownedKeyStopsEverywhere(t *testing.T) {
 		require.NoError(t, newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo}).MarkCompromised(ctx, leakedKID))
 
 		assert.NotEqual(t, leakedKID, tokenKID(t, mintTestAccessToken(t)), "a fresh key must replace the compromised signer")
-		_, err := jwt.ValidateToken(leaked)
+		_, err := jwt.ValidateTokenWithContext(context.Background(), leaked)
 		require.Error(t, err, "a token signed with the compromised key must be rejected")
 		assert.False(t, jwksKIDs(t, repo)[leakedKID], "JWKS must not publish the compromised key")
 	})
@@ -351,7 +351,7 @@ func TestKeyRotationService_DisownedKeyStopsEverywhere(t *testing.T) {
 
 		require.NoError(t, newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo}).Retire(ctx, env.KID))
 
-		_, err := jwt.ValidateToken(old)
+		_, err := jwt.ValidateTokenWithContext(context.Background(), old)
 		require.Error(t, err)
 		assert.False(t, jwksKIDs(t, repo)[env.KID])
 	})

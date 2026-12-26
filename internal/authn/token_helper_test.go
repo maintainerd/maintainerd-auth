@@ -89,7 +89,7 @@ func TestTokenHelper_GenerateTokenSetWithAuthContext_StampsTenantClaim(t *testin
 			})
 			require.NoError(t, err)
 
-			claims, err := jwt.ValidateToken(accessToken)
+			claims, err := jwt.ValidateTokenWithContext(context.Background(), accessToken)
 			require.NoError(t, err)
 			assert.Equal(t, tenantUUID.String(), claims["tenant_id"], "tenant_id claim must carry the opaque UUID, not the PK")
 		})

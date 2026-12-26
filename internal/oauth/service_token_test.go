@@ -1689,7 +1689,7 @@ func TestOAuthTokenService_Exchange_ClientCredentials(t *testing.T) {
 			GrantType: "client_credentials",
 		}, OAuthClientCredentials{ClientID: "m2m-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
-		claims, err := jwt.ValidateToken(result.AccessToken)
+		claims, err := jwt.ValidateTokenWithContext(context.Background(), result.AccessToken)
 		require.NoError(t, err)
 		assert.Equal(t, "serviceA", claims["sub"])
 		assert.Equal(t, "serviceA", claims["svc"])
@@ -1909,7 +1909,7 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 
 		token, err := jwt.GenerateAccessToken("user-sub", "openid profile", "https://auth.example.com", "my-client", "my-client", "default-provider")
 		require.NoError(t, err)
-		claims, err := jwt.ValidateToken(token)
+		claims, err := jwt.ValidateTokenWithContext(context.Background(), token)
 		require.NoError(t, err)
 		jti, _ := claims["jti"].(string)
 		require.NotEmpty(t, jti)
@@ -2494,7 +2494,7 @@ func TestOAuthTokenService_GenerateTokens(t *testing.T) {
 		require.Nil(t, oerr)
 		require.NotNil(t, result)
 
-		claims, err := jwt.ValidateToken(result.AccessToken)
+		claims, err := jwt.ValidateTokenWithContext(context.Background(), result.AccessToken)
 		require.NoError(t, err)
 		assert.Equal(t, jwt.ACRLevel1, claims["acr"])
 		assert.ElementsMatch(t, []any{jwt.AMRPassword}, claims["amr"])
@@ -2510,7 +2510,7 @@ func TestOAuthTokenService_GenerateTokens(t *testing.T) {
 		require.Nil(t, oerr)
 		require.NotNil(t, result)
 
-		claims, err := jwt.ValidateToken(result.AccessToken)
+		claims, err := jwt.ValidateTokenWithContext(context.Background(), result.AccessToken)
 		require.NoError(t, err)
 		assert.NotContains(t, claims, "permissions")
 	})
@@ -2529,7 +2529,7 @@ func TestOAuthTokenService_GenerateTokens(t *testing.T) {
 		require.Nil(t, oerr)
 		require.NotNil(t, result)
 
-		claims, err := jwt.ValidateToken(result.AccessToken)
+		claims, err := jwt.ValidateTokenWithContext(context.Background(), result.AccessToken)
 		require.NoError(t, err)
 		assert.ElementsMatch(t,
 			[]any{"core:project:read", "core:tenant:read"},
@@ -2551,7 +2551,7 @@ func TestOAuthTokenService_GenerateTokens(t *testing.T) {
 		require.Nil(t, oerr)
 		require.NotNil(t, result)
 		assert.Equal(t, "DPoP", result.TokenType)
-		claims, err := jwt.ValidateToken(result.AccessToken)
+		claims, err := jwt.ValidateTokenWithContext(context.Background(), result.AccessToken)
 		require.NoError(t, err)
 		assert.Contains(t, claims, "cnf")
 	})

@@ -1,6 +1,7 @@
 package jwt
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"strings"
@@ -56,7 +57,7 @@ func FuzzValidateJWT(f *testing.F) {
 		}
 		token := signingInput + "." + b64(raw)
 
-		got, err := ValidateToken(token)
+		got, err := ValidateTokenWithContext(context.Background(), token)
 		if err != nil {
 			if _, aerr := ValidateAccessToken(token); aerr == nil {
 				t.Fatalf("access validator accepted what the base validator refused")

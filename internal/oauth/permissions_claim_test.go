@@ -95,7 +95,7 @@ func TestGenerateTokens_UserPermissionsFollowScopeAndClientGrants(t *testing.T) 
 		res, oerr := svc.generateTokens(context.Background(), "sub", &User{UserID: 42, UserUUID: uuid.New()}, client,
 			scope, nil, "", false, nil, "https://orders.example.com", nil)
 		require.Nil(t, oerr)
-		claims, err := jwt.ValidateToken(res.AccessToken)
+		claims, err := jwt.ValidateTokenWithContext(context.Background(), res.AccessToken)
 		require.NoError(t, err)
 		assert.Equal(t, []any{int64(42), int64(1), int64(10), "https://orders.example.com"}, perms.got)
 		return claims

@@ -129,7 +129,7 @@ func TestOAuthTokenExchangeService_SessionBinding(t *testing.T) {
 		}, OAuthClientCredentials{ClientID: "my-client"})
 		require.Nil(t, oerr)
 
-		claims, err := jwt.ValidateToken(result.AccessToken)
+		claims, err := jwt.ValidateTokenWithContext(context.Background(), result.AccessToken)
 		require.NoError(t, err)
 		assert.Equal(t, sid, claims["sid"])
 		assert.NotEqual(t, subjectTypeExchange, claims["sub_type"],
@@ -148,7 +148,7 @@ func TestOAuthTokenExchangeService_SessionBinding(t *testing.T) {
 		}, OAuthClientCredentials{ClientID: "my-client"})
 		require.Nil(t, oerr)
 
-		claims, err := jwt.ValidateToken(result.AccessToken)
+		claims, err := jwt.ValidateTokenWithContext(context.Background(), result.AccessToken)
 		require.NoError(t, err)
 		assert.Equal(t, subjectTypeExchange, claims["sub_type"])
 	})
@@ -232,7 +232,7 @@ func TestOAuthTokenExchangeService_ActorToken(t *testing.T) {
 		}, OAuthClientCredentials{ClientID: "my-client"})
 		require.Nil(t, oerr)
 
-		claims, err := jwt.ValidateToken(result.AccessToken)
+		claims, err := jwt.ValidateTokenWithContext(context.Background(), result.AccessToken)
 		require.NoError(t, err)
 		act, ok := claims["act"].(map[string]any)
 		require.True(t, ok, "the issued token must carry an act claim")
@@ -316,7 +316,7 @@ func TestOAuthTokenExchangeService_Audience(t *testing.T) {
 		}, OAuthClientCredentials{ClientID: "my-client"})
 		require.Nil(t, oerr)
 
-		claims, err := jwt.ValidateToken(result.AccessToken)
+		claims, err := jwt.ValidateTokenWithContext(context.Background(), result.AccessToken)
 		require.NoError(t, err)
 		assert.Equal(t, "https://orders.example.com", claims["aud"])
 		// TST-028: the exchanged token is a resource-server-acceptable access token.

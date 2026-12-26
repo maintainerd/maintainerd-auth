@@ -97,7 +97,7 @@ func TestExternalClientRoundTrip(t *testing.T) {
 
 	// D8 (ECO-028): the ID token and userinfo release the same OIDC Core §5.1
 	// profile claims for the same scopes, and none of the legacy names.
-	idClaims, err := jwt.ValidateToken(tokens.IDToken)
+	idClaims, err := jwt.ValidateTokenWithContext(context.Background(), tokens.IDToken)
 	require.NoError(t, err)
 	status, body, err = harness.Do(http.MethodGet, env.Public.URL+"/api/v1/oauth/userinfo", tokens.AccessToken, nil)
 	require.NoError(t, err)

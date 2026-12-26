@@ -42,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   header. An `htu` that spells out the default port is accepted.
 
 ### Fixed
+- **Revoke and logout no longer answer success when they failed (OAU-046).** `/oauth/revoke`,
+  `/oauth/end_session`, back-channel logout and "sign out everywhere" answer an error, and can be tried again.
 - **A short database outage no longer signs users out (PLT-054).** Refresh answers a 5xx (`server_error` for
   OAuth clients) and keeps the cookies, where it answered 401 or `invalid_grant`. A lookup that fails is a
   500, not a 404. A token whose revocation cannot be read is refused with 503.

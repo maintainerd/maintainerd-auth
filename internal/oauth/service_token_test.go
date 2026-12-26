@@ -1880,7 +1880,7 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 		require.Nil(t, oerr)
 	})
 
-	t.Run("token lookup error — 200 OK per RFC 7009", func(t *testing.T) {
+	t.Run("a lookup error is not a 200 (RFC 7009 §2.2.1)", func(t *testing.T) {
 		db, mock := newMockDB(t)
 		expectClientLookup(mock, mockClientRows())
 
@@ -1895,7 +1895,8 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 			&mockAuthEventService{})
 
 		oerr := svc.Revoke(ctx, OAuthRevokeRequestDTO{Token: "t"}, OAuthClientCredentials{ClientID: "my-client"})
-		require.Nil(t, oerr) // always 200 OK
+		require.NotNil(t, oerr)
+		assert.Equal(t, "server_error", oerr.Code)
 	})
 
 	t.Run("revokes access token by denylisting jti", func(t *testing.T) {

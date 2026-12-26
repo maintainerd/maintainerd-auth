@@ -90,6 +90,13 @@ func TestSessionService_RevokeScopesRefreshTokens(t *testing.T) {
 		assert.NoError(t, svc.RevokeSession(ctx, userID, uuid.New()))
 	})
 
+	t.Run("sign out everywhere reports a refresh token it could not revoke", func(t *testing.T) {
+		// A device sign-in has no session row: its refresh token still works.
+		repo := &mockUserSessionRepo{revokeAllByUserIDFn: func(int64, string) error { return nil }}
+		svc := NewSessionService(nil, repo, &recordingRefreshRevoker{err: assert.AnError})
+		assert.ErrorIs(t, svc.RevokeAllSessions(ctx, userID, "user_revoke"), assert.AnError)
+	})
+
 	t.Run("no revoker configured is not a crash", func(t *testing.T) {
 		repo := &mockUserSessionRepo{
 			revokeAllByUserIDFn: func(int64, string) error { return nil },

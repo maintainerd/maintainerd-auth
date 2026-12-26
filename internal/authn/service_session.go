@@ -145,10 +145,11 @@ func (s *sessionService) RevokeAllSessions(ctx context.Context, userID int64, re
 	// is per-session and must never reach here.
 	if s.refreshRevoker != nil {
 		if _, err := s.refreshRevoker.RevokeByUserID(ctx, userID); err != nil {
-			// Best-effort: the session rows are already gone, which is the
-			// primary control. Surfacing this would fail a logout that mostly
-			// succeeded.
+			// Not best-effort: a device or CIBA sign-in has no session row, so
+			// its refresh token is the only thing left to end (OAU-046).
 			span.RecordError(err)
+			span.SetStatus(codes.Error, "refresh token revocation failed")
+			return apperror.NewInternal("failed to revoke refresh tokens", err)
 		}
 	}
 

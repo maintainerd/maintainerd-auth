@@ -496,8 +496,8 @@ func TestOAuthSessionService_TerminateSessions(t *testing.T) {
 
 	t.Run("a sid ends only that session", func(t *testing.T) {
 		ended := &recordingSessionEnder{}
-		svc := &oauthSessionService{sessions: ended}
-		svc.terminateSessions(context.Background(), 7, sid.String())
+		svc := &oauthSessionService{sessions: ended, refreshTokenRepo: &mockOAuthRefreshTokenRepo{}}
+		require.NoError(t, svc.terminateSessions(context.Background(), 7, sid.String()))
 		require.Equal(t, 1, ended.calls)
 		require.NotNil(t, ended.only)
 		assert.Equal(t, sid, *ended.only)
@@ -505,19 +505,19 @@ func TestOAuthSessionService_TerminateSessions(t *testing.T) {
 	})
 	t.Run("no usable sid ends every session", func(t *testing.T) {
 		ended := &recordingSessionEnder{}
-		svc := &oauthSessionService{sessions: ended}
-		svc.terminateSessions(context.Background(), 7, "not-a-uuid")
+		svc := &oauthSessionService{sessions: ended, refreshTokenRepo: &mockOAuthRefreshTokenRepo{}}
+		require.NoError(t, svc.terminateSessions(context.Background(), 7, "not-a-uuid"))
 		require.Equal(t, 1, ended.calls)
 		assert.Nil(t, ended.only)
 	})
-	t.Run("a failure is logged, not returned", func(t *testing.T) {
+	t.Run("a failure is returned: the browser is still signed in", func(t *testing.T) {
 		ended := &recordingSessionEnder{err: errors.New("db down")}
-		svc := &oauthSessionService{sessions: ended}
-		svc.terminateSessions(context.Background(), 7, "")
+		svc := &oauthSessionService{sessions: ended, refreshTokenRepo: &mockOAuthRefreshTokenRepo{}}
+		require.Error(t, svc.terminateSessions(context.Background(), 7, ""))
 		assert.Equal(t, 1, ended.calls)
 	})
 	t.Run("no session store ends nothing", func(t *testing.T) {
-		svc := &oauthSessionService{}
-		svc.terminateSessions(context.Background(), 7, sid.String())
+		svc := &oauthSessionService{refreshTokenRepo: &mockOAuthRefreshTokenRepo{}}
+		require.NoError(t, svc.terminateSessions(context.Background(), 7, sid.String()))
 	})
 }

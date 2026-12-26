@@ -224,7 +224,7 @@ func (f *acsFixture) postWithRelay(t *testing.T, xml []byte, relayState string) 
 	req := httptest.NewRequest(http.MethodPost, f.acsURL, strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	require.NoError(t, req.ParseForm()) // as SAMLCallback does before calling the service
-	_, err := f.svc.HandleSAMLResponse(context.Background(), req, relayState)
+	_, err := f.svc.HandleSAMLResponse(context.Background(), postedSAMLResponse(t, req), relayState)
 	return err
 }
 
@@ -573,4 +573,11 @@ func TestEnforceRelayStateSingleUse_ConcurrentReplay(t *testing.T) {
 		}
 	}
 	assert.Equal(t, 1, passed, "exactly one concurrent use of a RelayState may pass")
+}
+
+// postedSAMLResponse is the SAMLResponse field of an ACS request.
+func postedSAMLResponse(t *testing.T, r *http.Request) string {
+	t.Helper()
+	require.NoError(t, r.ParseForm())
+	return r.PostForm.Get("SAMLResponse")
 }

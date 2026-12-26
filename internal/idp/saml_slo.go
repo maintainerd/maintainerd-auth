@@ -13,7 +13,6 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
-	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -107,7 +106,7 @@ type samlInboundMessage struct {
 // that the IdP — and not a passer-by with the URL — asked for these sessions to
 // end. An unsigned message is rejected outright rather than trusted because it
 // happened to arrive at the right endpoint.
-func readSAMLLogoutMessage(r *http.Request, certs []*x509.Certificate) (*samlInboundMessage, error) {
+func readSAMLLogoutMessage(in SAMLSingleLogoutInput, certs []*x509.Certificate) (*samlInboundMessage, error) {
 	if len(certs) == 0 {
 		return nil, fmt.Errorf("provider has no signing certificate configured")
 	}
@@ -115,26 +114,24 @@ func readSAMLLogoutMessage(r *http.Request, certs []*x509.Certificate) (*samlInb
 	// HTTP-Redirect binding: the message rides in the query string and, when
 	// signed, carries a DETACHED signature over the raw query parameters
 	// (SAML 2.0 Bindings §3.4.4.1) rather than an enveloped XML signature.
-	if raw := r.URL.Query().Get("SAMLRequest"); raw != "" {
-		return readSAMLRedirectMessage(r, certs, "SAMLRequest", raw, true)
+	query, _ := url.ParseQuery(in.RawQuery) // keeps what it could parse, as Request.URL.Query does
+	if raw := query.Get("SAMLRequest"); raw != "" {
+		return readSAMLRedirectMessage(in.RawQuery, query.Get("RelayState"), certs, "SAMLRequest", raw, true)
 	}
-	if raw := r.URL.Query().Get("SAMLResponse"); raw != "" {
-		return readSAMLRedirectMessage(r, certs, "SAMLResponse", raw, false)
+	if raw := query.Get("SAMLResponse"); raw != "" {
+		return readSAMLRedirectMessage(in.RawQuery, query.Get("RelayState"), certs, "SAMLResponse", raw, false)
 	}
 
-	if err := r.ParseForm(); err != nil {
-		return nil, fmt.Errorf("failed to parse form")
+	if raw := in.Form.Get("SAMLRequest"); raw != "" {
+		return readSAMLPostMessage(certs, raw, in.Form.Get("RelayState"), true)
 	}
-	if raw := r.PostForm.Get("SAMLRequest"); raw != "" {
-		return readSAMLPostMessage(certs, raw, r.PostForm.Get("RelayState"), true)
-	}
-	if raw := r.PostForm.Get("SAMLResponse"); raw != "" {
-		return readSAMLPostMessage(certs, raw, r.PostForm.Get("RelayState"), false)
+	if raw := in.Form.Get("SAMLResponse"); raw != "" {
+		return readSAMLPostMessage(certs, raw, in.Form.Get("RelayState"), false)
 	}
 	return nil, fmt.Errorf("no SAMLRequest or SAMLResponse present")
 }
 
-func readSAMLRedirectMessage(r *http.Request, certs []*x509.Certificate, param, raw string, isRequest bool) (*samlInboundMessage, error) {
+func readSAMLRedirectMessage(rawQuery, relayState string, certs []*x509.Certificate, param, raw string, isRequest bool) (*samlInboundMessage, error) {
 	decoded, err := base64.StdEncoding.DecodeString(raw)
 	if err != nil {
 		return nil, fmt.Errorf("message is not valid base64")
@@ -147,8 +144,8 @@ func readSAMLRedirectMessage(r *http.Request, certs []*x509.Certificate, param, 
 	// IdPs sign the XML itself and deflate that. Either proof is accepted; the
 	// absence of both is not — verifySAMLEnvelopedSignature rejects an unsigned
 	// document, so this fallback can only ever admit a verified message.
-	if _, signed := rawQueryValue(r.URL.RawQuery, "Signature"); signed {
-		if err := verifySAMLRedirectSignature(r.URL.RawQuery, param, certs); err != nil {
+	if _, signed := rawQueryValue(rawQuery, "Signature"); signed {
+		if err := verifySAMLRedirectSignature(rawQuery, param, certs); err != nil {
 			return nil, err
 		}
 	} else if err := verifySAMLEnvelopedSignature(inflated, certs); err != nil {
@@ -156,7 +153,7 @@ func readSAMLRedirectMessage(r *http.Request, certs []*x509.Certificate, param, 
 	}
 	return &samlInboundMessage{
 		XML:        inflated,
-		RelayState: r.URL.Query().Get("RelayState"),
+		RelayState: relayState,
 		IsRequest:  isRequest,
 	}, nil
 }

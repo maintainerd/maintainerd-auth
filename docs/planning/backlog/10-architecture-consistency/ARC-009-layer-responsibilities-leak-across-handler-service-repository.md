@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (left: rows 12 SAML `*http.Request`, 14 relation names, 15 `DB`/`UserRepo` on the transport bundle, 18 throttles in the authn handlers) |
+| Status | 🟨 Partial (left: rows 14 relation names, 15 `DB`/`UserRepo` on the transport bundle, 18 throttles in the authn handlers) |
 | Type | Architecture · Consistency · Testability |
 | Severity | Medium |
 | Confidence | Confirmed |
@@ -61,7 +61,7 @@ TARGET-ARCHITECTURE R6, R7, R1.
 | 9 | `internal/webhook/handler_subscription.go:16-25` | three repositories (one is `event.EventTypeRepository`) in handler | ✅ Done |
 | 10 | `internal/event/service_management.go:228-427` | HTTP handler + DTOs in a service file; imports chi + response (depguard) | ✅ Done |
 | 11 | `internal/dashboard/service.go:14-83`, `handler.go` | service = raw SQL over `*gorm.DB`, constructed by transport | ✅ Done (the service holds no `*gorm.DB`: it counts through the owning services' `CountByStatus` / `CountByEventTypeSince`, and `internal/app` builds it; ARC-004 unit C part 14) |
-| 12 | `internal/idp/service_saml.go:113`, `service_saml_slo.go:212`, `service_federation.go:214,234` | service API takes `*http.Request` | ⬜ Todo |
+| 12 | `internal/idp/service_saml.go:113`, `service_saml_slo.go:212`, `service_federation.go:214,234` | service API takes `*http.Request` | ✅ Done |
 | 13 | `internal/client/cors_origins.go:82-94` | `*gorm.DB` queried outside a repository (built in `app/services.go:254`) | ✅ Done |
 | 14 | 89 call sites passing relation names (e.g. `h.userRepo.FindByUUID(userUUID, "UserIdentities")`) | persistence detail chosen by callers, including handlers | ⬜ Todo |
 | 15 | `internal/server/application.go:31-33,51,55,90-108` | transport bundle exposes `DB`, `RedisClient`, 10 repositories | 🟨 Partial |
@@ -120,3 +120,10 @@ Branch `arc-c-dashboard-counts` (with ARC-004 row 17). Row 11 is done.
 - Row 15: `ProfileRepo` and `WebhookEndpointRepo` left the bundle.
 
 **Tests:** `TestHandlersHoldNoRepositories` has no exceptions left. `TestWebhookEndpointService_CreateCap`. The route table loses one middleware, on `POST /webhook-endpoints/`.
+
+## Fix 2026-12-26 (row 12)
+- The SAML services take the posted `SAMLResponse`, and `SAMLSingleLogoutInput` with the raw query and the form; the handler reads the request.
+- The Response goes to the SAML library as XML. Its request-based entry point also resolved a `SAMLart` parameter with an outbound call, a binding our metadata does not offer.
+- An SLO request with an unreadable form answers 400; it was 401.
+
+**Tests:** `TestServicesTakeNoHTTPRequest` (architecture test, no exceptions).

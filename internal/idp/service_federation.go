@@ -199,7 +199,7 @@ type FederationService interface {
 	// HandleSAMLResponse validates the IdP-POST SAML Response, provisions or
 	// authenticates the user, and returns a short-lived exchange code that the
 	// frontend can use to obtain tokens without putting them in the URL.
-	HandleSAMLResponse(ctx context.Context, r *http.Request, relayState string) (*SAMLCallbackResult, error)
+	HandleSAMLResponse(ctx context.Context, samlResponse, relayState string) (*SAMLCallbackResult, error)
 
 	// ExchangeSAMLCode redeems a one-time SAML exchange code (issued by HandleSAMLResponse)
 	// and returns the full login response (access token, refresh token, id token).
@@ -219,7 +219,7 @@ type FederationService interface {
 	// logout) and honours an IdP-initiated LogoutRequest, answering it with a
 	// LogoutResponse. Both directions require a valid signature from the
 	// provider's configured certificate.
-	HandleSAMLSingleLogout(ctx context.Context, r *http.Request, providerIdentifier string) (*SAMLSingleLogoutResult, error)
+	HandleSAMLSingleLogout(ctx context.Context, in SAMLSingleLogoutInput) (*SAMLSingleLogoutResult, error)
 
 	// SetAccountLinkService injects the account-link service so the broker
 	// provisioning path can create a confirmation request instead of silently

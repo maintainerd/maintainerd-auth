@@ -2,7 +2,6 @@ package idp
 
 import (
 	"context"
-	"net/http"
 	"slices"
 	"strings"
 
@@ -245,12 +244,12 @@ func (s *federationService) revokeSAMLLogoutSessions(ctx context.Context, tenant
 // Every inbound message must be signed by the provider's configured certificate
 // (see readSAMLLogoutMessage) — the endpoint is unauthenticated by protocol
 // design, so the signature is the whole trust decision.
-func (s *federationService) HandleSAMLSingleLogout(ctx context.Context, r *http.Request, providerIdentifier string) (*SAMLSingleLogoutResult, error) {
+func (s *federationService) HandleSAMLSingleLogout(ctx context.Context, in SAMLSingleLogoutInput) (*SAMLSingleLogoutResult, error) {
 	ctx, span := tracer.Start(ctx, "federation.saml_single_logout")
 	defer span.End()
-	span.SetAttributes(attribute.String("provider_identifier", providerIdentifier))
+	span.SetAttributes(attribute.String("provider_identifier", in.ProviderIdentifier))
 
-	idp, err := s.idpRepo.FindByIdentifier(ctx, providerIdentifier)
+	idp, err := s.idpRepo.FindByIdentifier(ctx, in.ProviderIdentifier)
 	if err != nil || idp == nil {
 		return nil, apperror.OnMiss(err, apperror.NewNotFound("identity provider"))
 	}
@@ -271,14 +270,14 @@ func (s *federationService) HandleSAMLSingleLogout(ctx context.Context, r *http.
 		return nil, apperror.NewValidation("identity provider certificate is not usable")
 	}
 
-	message, err := readSAMLLogoutMessage(r, certs)
+	message, err := readSAMLLogoutMessage(in, certs)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "saml logout message rejected")
 		return nil, apperror.NewUnauthorized("SAML logout message rejected: " + err.Error())
 	}
 
-	_, _, _, sloURL := samlSPURLs(providerIdentifier)
+	_, _, _, sloURL := samlSPURLs(in.ProviderIdentifier)
 	if message.IsRequest {
 		return s.handleIDPInitiatedSAMLLogout(ctx, idp, cfg, message, sloURL)
 	}

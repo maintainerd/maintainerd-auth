@@ -60,7 +60,7 @@ func (h *FederationHandler) SAMLCallback(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	result, err := h.federationSvc.HandleSAMLResponse(r.Context(), r, relayState)
+	result, err := h.federationSvc.HandleSAMLResponse(r.Context(), r.PostForm.Get("SAMLResponse"), relayState)
 	if err != nil {
 		resp.HandleServiceError(w, r, "SAML callback failed", err)
 		return
@@ -167,7 +167,15 @@ func (h *FederationHandler) SAMLSingleLogout(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	result, err := h.federationSvc.HandleSAMLSingleLogout(r.Context(), r, identifier)
+	if r.Method == http.MethodPost {
+		if err := r.ParseForm(); err != nil {
+			resp.Error(w, http.StatusBadRequest, "failed to parse form")
+			return
+		}
+	}
+	result, err := h.federationSvc.HandleSAMLSingleLogout(r.Context(), SAMLSingleLogoutInput{
+		ProviderIdentifier: identifier, RawQuery: r.URL.RawQuery, Form: r.PostForm,
+	})
 	if err != nil {
 		resp.HandleServiceError(w, r, "SAML single logout failed", err)
 		return

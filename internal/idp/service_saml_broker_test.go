@@ -29,7 +29,7 @@ func TestSAMLBroker_ACSHandsTheIdentityToTheBrokerCallback(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, f.acsURL, strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	require.NoError(t, req.ParseForm())
-	res, err := f.svc.HandleSAMLResponse(context.Background(), req, relay)
+	res, err := f.svc.HandleSAMLResponse(context.Background(), postedSAMLResponse(t, req), relay)
 	require.NoError(t, err)
 
 	assert.True(t, strings.HasPrefix(res.RedirectURI, acsTestHostname+"/api/v1/oauth/callback/"+acsTestProviderID+"?code="), res.RedirectURI)

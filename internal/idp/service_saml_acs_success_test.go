@@ -52,7 +52,7 @@ func TestHandleSAMLResponse_SuccessIssuesABoundOneTimeCode(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	require.NoError(t, req.ParseForm())
 
-	res, err := f.svc.HandleSAMLResponse(context.Background(), req, rs)
+	res, err := f.svc.HandleSAMLResponse(context.Background(), postedSAMLResponse(t, req), rs)
 	require.NoError(t, err)
 	require.NotEmpty(t, res.Code)
 	assert.Equal(t, acsTestRedirect+"?code="+res.Code, res.RedirectURI)
@@ -79,7 +79,7 @@ func TestHandleSAMLResponse_SuccessIssuesABoundOneTimeCode(t *testing.T) {
 	assert.Equal(t, int64(42), usersRead[len(usersRead)-1], "the code redeems the identity's own user")
 	assert.Error(t, exchange("app", rfc7636Verifier), "the code is single-use")
 
-	res2, err := f.svc.HandleSAMLResponse(context.Background(), req, rs)
+	res2, err := f.svc.HandleSAMLResponse(context.Background(), postedSAMLResponse(t, req), rs)
 	require.Error(t, err, "the RelayState is single-use too")
 	assert.Nil(t, res2)
 
@@ -94,7 +94,7 @@ func TestHandleSAMLResponse_SuccessIssuesABoundOneTimeCode(t *testing.T) {
 	req3 := httptest.NewRequest(http.MethodPost, f.acsURL, strings.NewReader(form.Encode()))
 	req3.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	require.NoError(t, req3.ParseForm())
-	res3, err := f.svc.HandleSAMLResponse(context.Background(), req3, rs3)
+	res3, err := f.svc.HandleSAMLResponse(context.Background(), postedSAMLResponse(t, req3), rs3)
 	require.NoError(t, err)
 	res.Code = res3.Code
 	assert.Error(t, exchange("other-app", rfc7636Verifier), "issued to another client")

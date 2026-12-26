@@ -12,6 +12,7 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/stretchr/testify/assert"
@@ -197,7 +198,7 @@ func TestExchangeRefreshToken_Session(t *testing.T) {
 	}
 
 	t.Run("an ended session is invalid_grant and mints nothing", func(t *testing.T) {
-		v := &fakeSessionValidator{err: errors.New("session has expired due to inactivity")}
+		v := &fakeSessionValidator{err: apperror.NewUnauthorized("session has expired due to inactivity")}
 		svc, _ := newSvc(t, &sid, v)
 
 		_, oerr := svc.Exchange(ctx, OAuthTokenRequestDTO{
@@ -206,6 +207,18 @@ func TestExchangeRefreshToken_Session(t *testing.T) {
 
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_grant", oerr.Code)
+	})
+
+	// PLT-054: a client answers invalid_grant by dropping its refresh token.
+	t.Run("a session that cannot be read is server_error", func(t *testing.T) {
+		svc, _ := newSvc(t, &sid, &fakeSessionValidator{err: errors.New("connection refused")})
+
+		_, oerr := svc.Exchange(ctx, OAuthTokenRequestDTO{
+			GrantType: "refresh_token", RefreshToken: "raw",
+		}, OAuthClientCredentials{ClientID: "my-client"})
+
+		require.NotNil(t, oerr)
+		assert.Equal(t, "server_error", oerr.Code)
 	})
 
 	t.Run("a live session is touched and the refresh succeeds", func(t *testing.T) {

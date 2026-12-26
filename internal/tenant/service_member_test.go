@@ -65,7 +65,7 @@ func TestTenantMemberService_GetByUUID(t *testing.T) {
 		assert.Contains(t, err.Error(), "not found")
 	})
 
-	t.Run("repo error is mapped to not found", func(t *testing.T) {
+	t.Run("a repo error is not a missing member", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
 		svc := newTenantMemberServiceForTest(db, &mockTenantMemberRepo{
 			findByTenantMemberUUIDFn: func(_ uuid.UUID) (*TenantMember, error) {
@@ -74,7 +74,7 @@ func TestTenantMemberService_GetByUUID(t *testing.T) {
 		}, &mockUserRepo{}, &mockTenantRepo{})
 		_, err := svc.GetByUUID(context.Background(), id)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 	})
 
 	t.Run("success", func(t *testing.T) {
@@ -101,7 +101,7 @@ func TestTenantMemberService_GetByTenantAndUser(t *testing.T) {
 		require.Error(t, err)
 	})
 
-	t.Run("repo error is mapped to not found", func(t *testing.T) {
+	t.Run("a repo error is not a missing member", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
 		svc := newTenantMemberServiceForTest(db, &mockTenantMemberRepo{
 			findByTenantAndUserFn: func(_ int64, _ int64) (*TenantMember, error) {
@@ -110,7 +110,7 @@ func TestTenantMemberService_GetByTenantAndUser(t *testing.T) {
 		}, &mockUserRepo{}, &mockTenantRepo{})
 		_, err := svc.GetByTenantAndUser(context.Background(), 1, 2)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 	})
 
 	t.Run("success", func(t *testing.T) {
@@ -464,7 +464,7 @@ func TestTenantMemberService_CreateByUserUUID_Extra(t *testing.T) {
 		}, &mockTenantRepo{})
 		_, err := svc.CreateByUserUUID(rootITOn(1), 1, userUUID, "member", 99)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "user not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 	})
 }
 

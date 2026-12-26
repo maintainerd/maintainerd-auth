@@ -115,7 +115,7 @@ func (h *UserConsentHandler) RecordConsent(w http.ResponseWriter, r *http.Reques
 	userAgent := r.UserAgent()
 
 	if err := h.consentService.Grant(r.Context(), auth.User.UserID, tenant.TenantID, req.ConsentType, req.PolicyVersion, clientIP, userAgent); err != nil {
-		resp.Error(w, http.StatusInternalServerError, "Failed to record consent")
+		resp.HandleServiceError(w, r, "Failed to record consent", err)
 		return
 	}
 
@@ -139,7 +139,7 @@ func (h *UserConsentHandler) GetUserConsents(w http.ResponseWriter, r *http.Requ
 
 	consents, err := h.consentService.FindByUserID(r.Context(), u.UserID)
 	if err != nil {
-		resp.Error(w, http.StatusInternalServerError, "Failed to retrieve consents")
+		resp.HandleServiceError(w, r, "Failed to retrieve consents", err)
 		return
 	}
 
@@ -195,7 +195,7 @@ func (h *UserConsentHandler) WithdrawUserConsent(w http.ResponseWriter, r *http.
 		UserID: u.UserID, UserUUID: u.UserUUID, TenantID: tenant.TenantID, ActorUserID: actorUserID,
 		ConsentType: req.ConsentType, IPAddress: clientIP, UserAgent: userAgent,
 	}); err != nil {
-		resp.Error(w, http.StatusInternalServerError, "Failed to withdraw consent")
+		resp.HandleServiceError(w, r, "Failed to withdraw consent", err)
 		return
 	}
 
@@ -213,7 +213,7 @@ func (h *UserConsentHandler) GetMyConsents(w http.ResponseWriter, r *http.Reques
 	}
 	consents, err := h.consentService.FindByUserID(r.Context(), auth.User.UserID)
 	if err != nil {
-		resp.Error(w, http.StatusInternalServerError, "Failed to retrieve consents")
+		resp.HandleServiceError(w, r, "Failed to retrieve consents", err)
 		return
 	}
 	resp.Success(w, consentDTOs(consents), "Consents fetched successfully")
@@ -245,7 +245,7 @@ func (h *UserConsentHandler) WithdrawMyConsent(w http.ResponseWriter, r *http.Re
 		UserID: auth.User.UserID, TenantID: tenant.TenantID,
 		ConsentType: req.ConsentType, IPAddress: clientIP, UserAgent: r.UserAgent(),
 	}); err != nil {
-		resp.Error(w, http.StatusInternalServerError, "Failed to withdraw consent")
+		resp.HandleServiceError(w, r, "Failed to withdraw consent", err)
 		return
 	}
 	resp.Success(w, nil, "Consent withdrawn successfully")

@@ -36,7 +36,7 @@ func (s *federationService) exchangeExternalToken(ctx context.Context, req Feder
 	// 1. Look up the configured external IDP.
 	idp, err := s.idpRepo.FindByIdentifier(ctx, req.ProviderIdentifier)
 	if err != nil || idp == nil {
-		return nil, apperror.NewNotFound("identity provider")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("identity provider"))
 	}
 	if idp.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("identity provider is not active")

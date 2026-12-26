@@ -78,7 +78,7 @@ func (s *federationService) StartIdentityLink(
 
 	idp, err := s.idpRepo.FindByIdentifier(ctx, providerIdentifier)
 	if err != nil || idp == nil {
-		return nil, apperror.NewNotFound("identity provider")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("identity provider"))
 	}
 	// Only providers belonging to the caller's tenant, and only active ones.
 	// Without the tenant check a user could enumerate and link a provider from
@@ -189,7 +189,7 @@ func (s *federationService) CompleteIdentityLink(
 
 	idp, err := s.idpRepo.FindByID(ctx, req.IdentityProviderID)
 	if err != nil || idp == nil {
-		return nil, apperror.NewNotFound("identity provider")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("identity provider"))
 	}
 	cfg, err := buildOIDCConfig(idp)
 	if err != nil {

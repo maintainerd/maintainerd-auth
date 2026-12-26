@@ -290,7 +290,7 @@ func (s *brandingService) Activate(ctx context.Context, brandingUUID uuid.UUID, 
 
 	b, err := s.brandingRepo.FindByUUID(ctx, brandingUUID)
 	if err != nil || b == nil || b.TenantID != tenantID {
-		return nil, apperror.NewNotFoundWithReason("branding not found")
+		return nil, apperror.OnMiss(err, apperror.NewNotFoundWithReason("branding not found"))
 	}
 
 	// Any branding can be activated — including system themes (e.g. light/dark);
@@ -325,7 +325,7 @@ func (s *brandingService) RestoreSystem(ctx context.Context, brandingUUID uuid.U
 
 	b, err := s.brandingRepo.FindByUUID(ctx, brandingUUID)
 	if err != nil || b == nil || b.TenantID != tenantID {
-		return nil, apperror.NewNotFoundWithReason("branding not found")
+		return nil, apperror.OnMiss(err, apperror.NewNotFoundWithReason("branding not found"))
 	}
 	if !b.IsSystem {
 		return nil, apperror.NewValidation("only system branding themes can be restored")
@@ -387,7 +387,7 @@ func (s *brandingService) Delete(ctx context.Context, brandingUUID uuid.UUID, te
 	// The tenant scope comes before the is_system check, or another tenant's
 	// system branding answers differently from a missing one (TST-013).
 	if err != nil || b == nil || b.TenantID != tenantID {
-		return apperror.NewNotFoundWithReason("branding not found")
+		return apperror.OnMiss(err, apperror.NewNotFoundWithReason("branding not found"))
 	}
 	if b.IsSystem {
 		return apperror.NewValidation("system branding cannot be deleted")
@@ -434,7 +434,7 @@ func (s *brandingService) GetPublicByID(ctx context.Context, tenantID, brandingI
 func (s *brandingService) GetLogoData(ctx context.Context, brandingUUID uuid.UUID) ([]byte, string, error) {
 	b, err := s.brandingRepo.FindByUUID(ctx, brandingUUID)
 	if err != nil || b == nil {
-		return nil, "", apperror.NewNotFound("branding")
+		return nil, "", apperror.OnMiss(err, apperror.NewNotFound("branding"))
 	}
 	return b.LogoData, b.LogoContentType, nil
 }
@@ -442,7 +442,7 @@ func (s *brandingService) GetLogoData(ctx context.Context, brandingUUID uuid.UUI
 func (s *brandingService) SetLogoData(ctx context.Context, brandingUUID uuid.UUID, data []byte, contentType string) error {
 	b, err := s.brandingRepo.FindByUUID(ctx, brandingUUID)
 	if err != nil || b == nil {
-		return apperror.NewNotFound("branding")
+		return apperror.OnMiss(err, apperror.NewNotFound("branding"))
 	}
 
 	allowedTypes := map[string]bool{"image/png": true, "image/jpeg": true, "image/webp": true}
@@ -552,7 +552,7 @@ func (s *brandingService) UpdateByUUID(ctx context.Context, brandingUUID uuid.UU
 
 	b, err := s.brandingRepo.FindByUUID(ctx, brandingUUID)
 	if err != nil || b == nil || b.TenantID != tenantID {
-		return nil, apperror.NewNotFoundWithReason("branding not found")
+		return nil, apperror.OnMiss(err, apperror.NewNotFoundWithReason("branding not found"))
 	}
 
 	if layout := metadataString(metadata, BrandingMetadataLayout); layout != "" {

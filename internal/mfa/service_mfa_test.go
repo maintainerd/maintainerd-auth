@@ -157,7 +157,7 @@ func TestMFAService_GetMFAStatus(t *testing.T) {
 			},
 		},
 		{name: "missing user", user: nil, wantErr: "user not found"},
-		{name: "user repo error", userErr: errors.New("db down"), wantErr: "user not found"},
+		{name: "user repo error", userErr: errors.New("db down"), wantErr: "lookup failed"},
 		{name: "credential repo error", user: &shared.UserAccount{UserID: 42}, credsErr: errors.New("db down"), wantErr: "credential lookup failed"},
 	}
 

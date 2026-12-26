@@ -178,7 +178,7 @@ func (s *tenantService) GetByUUID(ctx context.Context, tenantUUID uuid.UUID) (*T
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "tenant not found")
-		return nil, apperror.NewNotFound("tenant")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("tenant"))
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -197,7 +197,7 @@ func (s *tenantService) GetSystem(ctx context.Context) (*TenantServiceDataResult
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "system tenant not found")
-		return nil, apperror.NewNotFoundWithReason("system tenant not found")
+		return nil, apperror.OnMiss(err, apperror.NewNotFoundWithReason("system tenant not found"))
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -241,7 +241,7 @@ func (s *tenantService) GetByName(ctx context.Context, name string) (*TenantServ
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "tenant not found")
-		return nil, apperror.NewNotFound("tenant")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("tenant"))
 	}
 
 	span.SetStatus(codes.Ok, "")

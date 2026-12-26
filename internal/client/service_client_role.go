@@ -21,12 +21,12 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 	// A miss and another tenant's row answer the same "<entity> not found".
 	client, err := s.clientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 	if err != nil || client == nil {
-		return nil, apperror.NewNotFound("client")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("client"))
 	}
 
 	roleID, err := s.roles.RoleIDInTenant(ctx, roleUUID, tenantID)
 	if err != nil || roleID == 0 {
-		return nil, apperror.NewNotFound("role")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("role"))
 	}
 
 	// A deactivated role can no longer be assigned (IAM-035). Fail closed when
@@ -69,14 +69,14 @@ func (s *clientService) RemoveClientRole(ctx context.Context, ClientUUID uuid.UU
 
 	client, err := s.clientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 	if err != nil || client == nil {
-		return apperror.NewNotFound("client")
+		return apperror.OnMiss(err, apperror.NewNotFound("client"))
 	}
 
 	// The tenant check was missing entirely here: a role UUID from another tenant
 	// reached RemoveRole, and the differing response revealed that it exists.
 	roleID, err := s.roles.RoleIDInTenant(ctx, roleUUID, tenantID)
 	if err != nil || roleID == 0 {
-		return apperror.NewNotFound("role")
+		return apperror.OnMiss(err, apperror.NewNotFound("role"))
 	}
 
 	return s.audit.InTx(ctx, func(ctx context.Context) error {
@@ -92,7 +92,7 @@ func (s *clientService) ListClientRoles(ctx context.Context, ClientUUID uuid.UUI
 	client, err := s.clientRepo.FindByUUID(ctx, ClientUUID)
 	// Another tenant's client answers like a missing one (TST-013).
 	if err != nil || client == nil || client.TenantID != tenantID {
-		return nil, apperror.NewNotFound("client")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("client"))
 	}
 
 	return s.clientRoleRepo.ListRoles(ctx, client.ClientID)

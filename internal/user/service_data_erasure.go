@@ -148,11 +148,11 @@ func (s *dataErasureService) RequestErasureByAdmin(ctx context.Context, in Admin
 func adminErasureRequest(ctx context.Context, users UserRepository, in AdminErasureInput) (RequestErasureInput, error) {
 	target, err := users.FindByUUIDIncludingDeleted(ctx, in.UserUUID)
 	if err != nil || target == nil || target.TenantID != in.TenantID {
-		return RequestErasureInput{}, apperror.NewNotFoundWithReason("User not found")
+		return RequestErasureInput{}, apperror.OnMiss(err, apperror.NewNotFoundWithReason("User not found"))
 	}
 	actor, err := users.FindByID(ctx, in.ActorUserID)
 	if err != nil || actor == nil {
-		return RequestErasureInput{}, apperror.NewUnauthorized("Unauthorized")
+		return RequestErasureInput{}, apperror.OnMiss(err, apperror.NewUnauthorized("Unauthorized"))
 	}
 	if err := assertCanManageUser(ctx, users, actor, target, in.TenantID); err != nil {
 		return RequestErasureInput{}, err

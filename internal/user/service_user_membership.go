@@ -49,7 +49,7 @@ func (s *userService) ListMembershipCandidates(ctx context.Context, search *stri
 	// system-tenant caller may add members (tenant.CreateByUserUUID), so only it
 	// may list the pool.
 	if root, err := middleware.IsRootActor(ctx); err != nil || !root {
-		return nil, 0, apperror.NewForbidden("only system tenant administrators can list membership candidates")
+		return nil, 0, apperror.OnMiss(err, apperror.NewForbidden("only system tenant administrators can list membership candidates"))
 	}
 
 	result, err := s.userRepo.FindPaginated(ctx, UserRepositoryGetFilter{
@@ -109,7 +109,7 @@ func (s *userService) EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "source user not found")
-		return 0, apperror.NewNotFound("user")
+		return 0, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
 	existing, err := s.userRepo.FindByEmailAndTenantID(ctx, source.Email, targetTenantID)

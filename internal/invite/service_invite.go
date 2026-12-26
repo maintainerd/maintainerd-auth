@@ -219,7 +219,7 @@ func (s *inviteService) send(
 			}
 			registrationFlow, err := s.registrationFlows.InviteFlow(txCtx, registrationFlowUUIDParsed, tenantID)
 			if err != nil || registrationFlow == nil {
-				return apperror.NewNotFoundWithReason("registration flow not found")
+				return apperror.OnMiss(err, apperror.NewNotFoundWithReason("registration flow not found"))
 			}
 			if registrationFlow.Status != shared.StatusActive {
 				return apperror.NewValidation("registration flow is inactive")
@@ -230,7 +230,7 @@ func (s *inviteService) send(
 			// client is a miss (DAT-004).
 			flowClient, err := s.clients.ClientRef(txCtx, registrationFlow.ClientID)
 			if err != nil || flowClient == nil || flowClient.TenantID != invite.TenantID {
-				return apperror.NewNotFound("registration flow client")
+				return apperror.OnMiss(err, apperror.NewNotFound("registration flow client"))
 			}
 			invite.ClientID = flowClient.ClientID
 			if flowClient.Identifier != "" {
@@ -353,7 +353,7 @@ func (s *inviteService) ResendInvite(
 
 	existing, err := s.inviteRepo.FindByUUIDAndTenantID(ctx, inviteUUID, tenantID)
 	if err != nil || existing == nil {
-		return nil, apperror.NewNotFoundWithReason("invite not found")
+		return nil, apperror.OnMiss(err, apperror.NewNotFoundWithReason("invite not found"))
 	}
 
 	// Only an unsettled invite may be resent. Resending an accepted invite wiped

@@ -21,7 +21,7 @@ func (s *userService) GetUserSessions(ctx context.Context, userUUID uuid.UUID, t
 		if err != nil {
 			span.RecordError(err)
 		}
-		return nil, apperror.NewNotFound("user")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 	if !userHasTenantAccess(user, tenantID) {
 		return nil, apperror.NewNotFound("user")
@@ -63,7 +63,7 @@ func (s *userService) revokeUserSession(ctx context.Context, userUUID uuid.UUID,
 		if err != nil {
 			span.RecordError(err)
 		}
-		return apperror.NewNotFound("user")
+		return apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 	if !userHasTenantAccess(user, tenantID) {
 		return apperror.NewNotFound("user")
@@ -91,7 +91,7 @@ func (s *userService) revokeAllUserSessions(ctx context.Context, userUUID uuid.U
 		if err != nil {
 			span.RecordError(err)
 		}
-		return apperror.NewNotFound("user")
+		return apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 	if !userHasTenantAccess(user, tenantID) {
 		return apperror.NewNotFound("user")

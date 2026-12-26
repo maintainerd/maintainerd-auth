@@ -130,7 +130,7 @@ func (s *permissionService) Get(ctx context.Context, filter PermissionServiceGet
 		}
 		api, err := s.apiRepo.FindByUUIDAndTenantID(ctx, apiUUID, filter.TenantID)
 		if err != nil || api == nil {
-			return nil, apperror.NewNotFound("api")
+			return nil, apperror.OnMiss(err, apperror.NewNotFound("api"))
 		}
 		apiID = &api.APIID
 	}
@@ -143,7 +143,7 @@ func (s *permissionService) Get(ctx context.Context, filter PermissionServiceGet
 		}
 		role, err := s.roleRepo.FindByUUIDAndTenantID(ctx, roleUUID, filter.TenantID)
 		if err != nil || role == nil {
-			return nil, apperror.NewNotFound("role")
+			return nil, apperror.OnMiss(err, apperror.NewNotFound("role"))
 		}
 		roleID = &role.RoleID
 	}

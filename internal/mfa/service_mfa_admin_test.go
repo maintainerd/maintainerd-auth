@@ -55,7 +55,7 @@ func TestMFAService_AdminResetMFA(t *testing.T) {
 		wantErr string
 	}{
 		{name: "missing user", wantErr: "target user not found"},
-		{name: "user error", userErr: errors.New("db down"), wantErr: "target user not found"},
+		{name: "user error", userErr: errors.New("db down"), wantErr: "lookup failed"},
 		{name: "totp error", user: &shared.UserAccount{UserID: mfaTestUserID}, totpErr: errors.New("db down"), wantErr: "failed to disable TOTP"},
 		{name: "backup code error", user: &shared.UserAccount{UserID: mfaTestUserID}, codeErr: errors.New("db down"), wantErr: "failed to delete backup codes"},
 		{name: "webauthn error", user: &shared.UserAccount{UserID: mfaTestUserID}, webErr: errors.New("db down"), wantErr: "failed to delete WebAuthn credentials"},

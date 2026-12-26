@@ -33,7 +33,7 @@ func TestUserService_GetUserIdentities(t *testing.T) {
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
 		_, _, err := svc.GetUserIdentities(context.Background(), uid, tenantID, filter)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "user not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 	})
 
 	t.Run("no tenant access", func(t *testing.T) {

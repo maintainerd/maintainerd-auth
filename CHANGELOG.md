@@ -42,6 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   header. An `htu` that spells out the default port is accepted.
 
 ### Fixed
+- **A short database outage no longer signs users out (PLT-054).** Refresh answers a 5xx (`server_error` for
+  OAuth clients) and keeps the cookies, where it answered 401 or `invalid_grant`. A lookup that fails is a
+  500, not a 404. A token whose revocation cannot be read is refused with 503.
 - **Client key rotation (OAU-045).** With `private_key_jwt` and a `jwks_uri`, a client can sign with a
   new key right after publishing it. It was refused for up to five minutes.
 - **Admin changes to a user's profiles, trusted devices and consents (IDP-049)** follow the same rule as

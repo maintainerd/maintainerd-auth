@@ -31,7 +31,7 @@ func (s *mfaService) IssueStepUpChallenge(ctx context.Context, userUUID string, 
 
 	user, err := s.users.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
-		return nil, apperror.NewUnauthorized("step-up challenge subject not found")
+		return nil, apperror.OnMiss(err, apperror.NewUnauthorized("step-up challenge subject not found"))
 	}
 	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, user.UserID))
 	allowedMethods = filterMethodsByPolicy(allowedMethods, policy)
@@ -203,7 +203,7 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 
 	tokenUser, err := s.users.FindByUUID(ctx, userUUID)
 	if err != nil || tokenUser == nil {
-		return nil, apperror.NewUnauthorized("step-up challenge token references unknown user")
+		return nil, apperror.OnMiss(err, apperror.NewUnauthorized("step-up challenge token references unknown user"))
 	}
 	if tokenUser.UserID != userID {
 		return nil, apperror.NewUnauthorized("step-up challenge token subject does not match authenticated user")

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"crypto/subtle"
+	"errors"
 	"log/slog"
 	"net"
 	"runtime/debug"
@@ -681,6 +682,9 @@ func grpcVerifiedCaller(ctx context.Context) (*grpcCaller, error) {
 	// so an ID token — routinely handed to relying parties — would otherwise
 	// authenticate here as a service credential.
 	rawClaims, err := jwt.ValidateAccessTokenWithContext(ctx, parts[1])
+	if errors.Is(err, jwt.ErrRevocationUnknown) {
+		return nil, status.Error(codes.Unavailable, "the access token could not be verified, try again later")
+	}
 	if err != nil {
 		return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
 	}

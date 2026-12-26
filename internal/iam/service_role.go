@@ -346,7 +346,7 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 		// Validate tenant exists
 		targetTenantID, err := s.tenants.TenantIDByUUID(txCtx, tenantUUIDParsed)
 		if err != nil || targetTenantID == 0 {
-			return apperror.NewNotFound("tenant")
+			return apperror.OnMiss(err, apperror.NewNotFound("tenant"))
 		}
 		targetTenant := &Tenant{TenantID: targetTenantID}
 
@@ -359,7 +359,7 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 		case actor.UserUUID != nil:
 			actorUser, err := s.actors.FindActor(txCtx, *actor.UserUUID)
 			if err != nil || actorUser == nil {
-				return apperror.NewNotFoundWithReason("actor user not found")
+				return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 			}
 			if err := validateActorTenant(txCtx, actorUser, targetTenant); err != nil {
 				return err
@@ -478,7 +478,7 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 		case actor.UserUUID != nil:
 			actorUser, err := s.actors.FindActor(txCtx, *actor.UserUUID)
 			if err != nil || actorUser == nil {
-				return apperror.NewNotFoundWithReason("actor user not found")
+				return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 			}
 			if err := validateActorTenant(txCtx, actorUser, role.Tenant); err != nil {
 				return err
@@ -614,7 +614,7 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 		// Get actor user with user identities for tenant validation
 		actorUser, err := s.actors.FindActor(txCtx, actorUserUUID)
 		if err != nil || actorUser == nil {
-			return apperror.NewNotFoundWithReason("actor user not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 		}
 
 		// Validate tenant access permissions
@@ -704,7 +704,7 @@ func (s *roleService) DeleteByUUID(ctx context.Context, roleUUID uuid.UUID, tena
 	actorUser, err := s.actors.FindActor(ctx, actorUserUUID)
 	if err != nil || actorUser == nil {
 		span.SetStatus(codes.Error, "delete role failed")
-		return nil, apperror.NewNotFoundWithReason("actor user not found")
+		return nil, apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 	}
 
 	// Validate tenant access permissions
@@ -862,7 +862,7 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 		case actor.UserUUID != nil:
 			actorUser, err = s.actors.FindActor(txCtx, *actor.UserUUID)
 			if err != nil || actorUser == nil {
-				return apperror.NewNotFoundWithReason("actor user not found")
+				return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 			}
 			if err := validateActorTenant(txCtx, actorUser, role.Tenant); err != nil {
 				return err
@@ -1008,7 +1008,7 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 		case actor.UserUUID != nil:
 			actorUser, err := s.actors.FindActor(txCtx, *actor.UserUUID)
 			if err != nil || actorUser == nil {
-				return apperror.NewNotFoundWithReason("actor user not found")
+				return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 			}
 			if err := validateActorTenant(txCtx, actorUser, role.Tenant); err != nil {
 				return err

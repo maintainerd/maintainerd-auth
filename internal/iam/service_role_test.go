@@ -273,7 +273,7 @@ func TestRoleService_Create(t *testing.T) {
 		})
 		_, err := svc.Create(context.Background(), "admin", "desc", false, false, shared.StatusActive, tenantUUID.String(), shared.UserActor(actorUUID))
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "tenant not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 	})
 
 	t.Run("actor user not found → rollback", func(t *testing.T) {

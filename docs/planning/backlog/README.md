@@ -168,15 +168,15 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 20 | 11 | 45 | 43/45 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 20 | 14 | 41 | 41/41 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 25 | 20 | 50 | 49/50 | 2 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 6 | 25 | 20 | 51 | 50/51 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
-| [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 5/22 | 0 |
+| [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 6/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 24/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 11 | 86 | 66 | 163 | 162/163 | 0 |
-| **Total** | **17** | **97** | **270** | **177** | **561** | **519/561** | **27** |
+| **Total** | **17** | **98** | **270** | **177** | **562** | **521/562** | **27** |
 
 ### All tickets (most severe first)
 
@@ -277,6 +277,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-034](07-platform-infra/PLT-034-redis-outage-fails-every-token-validation.md) | 07-platform-infra | 🟠 High | Bug | A Redis outage makes auth reject every bearer token it validates, and a cold Redis brings logged-out access tokens back to life | Confirmed |
 | ✅ Done | [PLT-042](07-platform-infra/PLT-042-first-switch-off-of-an-event-type-is-stored-as-enabled.md) | 07-platform-infra | 🟠 High | Bug | The first switch-off of an event type is stored as enabled, so the tenant-wide master switch does nothing until it is switched off twice | Confirmed |
 | ✅ Done | [PLT-049](07-platform-infra/PLT-049-webhook-secret-rotation-returns-no-new-secret.md) | 07-platform-infra | 🟠 High | Bug | Rotating a webhook's signing secret returns no secret, so the new one can never be read | Confirmed |
+| ✅ Done | [PLT-054](07-platform-infra/PLT-054-a-failed-lookup-reads-as-not-found-or-signs-the-user-out.md) | 07-platform-infra | 🟠 High | Bug | A failed database lookup reads as "not found" or "sign in again", so a short outage signs users out | Confirmed |
 | ✅ Done | [TEN-001](04-tenancy-clients-setup/TEN-001-tenant-gates-keyed-on-request-host-are-bypassable.md) | 04-tenancy-clients-setup | 🟠 High | Security | Tenant IP allow-list, suspension and maintenance gates are keyed on the request host, so any caller not on the tenant's subdomain (and the whole token endpoint) bypasses them | Confirmed |
 | ✅ Done | [TEN-002](04-tenancy-clients-setup/TEN-002-any-tenant-admin-can-list-and-copy-system-tenant-users.md) | 04-tenancy-clients-setup | 🟠 High | Design change | Any tenant's admin can list every system-tenant user (email, username, name) and copy any of them, including their password hash and profile, into their own tenant | Confirmed |
 | ✅ Done | [TEN-003](04-tenancy-clients-setup/TEN-003-tenant-admins-can-lift-platform-suspension-and-rename-slug.md) | 04-tenancy-clients-setup | 🟠 High | Security | A tenant's own admins can lift a platform suspension and rename the tenant's DNS slug | Confirmed |
@@ -307,7 +308,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-292](14-frontend/UIX-292-replay-on-one-endpoint-replays-to-every-active-endpoint.md) | 14-frontend | 🟠 High | Bug | Replay on a webhook's Deliveries tab replays the event to every active endpoint of the tenant | Confirmed |
 | ✅ Done | [UIX-295](14-frontend/UIX-295-a-failed-write-is-sent-twice-mutations-retry-on-5xx.md) | 14-frontend | 🟠 High | Bug | A failed write is sent twice: the console retries every mutation once on a 5xx | Confirmed |
 | ✅ Done | [UIX-325](14-frontend/UIX-325-log-out-signs-the-user-back-in-when-a-request-is-running.md) | 14-frontend | 🟠 High | Bug | The console's "Log out" signs the user back in when a request is still running | Confirmed |
-| 🟨 Partial | [ARC-007](10-architecture-consistency/ARC-007-error-contract-differs-per-transport-and-leaks-internals.md) | 10-architecture-consistency | 🟡 Medium | Consistency | The error contract is applied unevenly — raw errors from services, handlers deciding HTTP status from `err.Error()`, internals echoed to clients | Confirmed |
+| ✅ Done | [ARC-007](10-architecture-consistency/ARC-007-error-contract-differs-per-transport-and-leaks-internals.md) | 10-architecture-consistency | 🟡 Medium | Consistency | The error contract is applied unevenly — raw errors from services, handlers deciding HTTP status from `err.Error()`, internals echoed to clients | Confirmed |
 | 🟨 Partial | [ARC-008](10-architecture-consistency/ARC-008-context-tracing-logging-and-transactions-drop-the-request-context.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Context, tracing, logging and transactions drop the request context by convention | Confirmed |
 | 🟨 Partial | [ARC-009](10-architecture-consistency/ARC-009-layer-responsibilities-leak-across-handler-service-repository.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Layer responsibilities leak — handlers call repositories and enforce isolation, services hold HTTP handlers, transport builds services | Confirmed |
 | 🟨 Partial | [ARC-010](10-architecture-consistency/ARC-010-undeclared-shared-kernel-and-direct-cross-domain-imports.md) | 10-architecture-consistency | 🟡 Medium | Architecture | 133 direct cross-domain imports and a platform→domain import contradict the documented dependency rule; the de-facto "shared kernel" is undeclared | Confirmed |

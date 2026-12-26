@@ -211,7 +211,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 		client, txErr = resolveClientForContext(txCtx, s.tenants, s.clientRepo, clientID, tenantID)
 		if txErr != nil || client == nil ||
 			client.Status != shared.StatusActive {
-			return apperror.NewUnauthorized("authentication failed")
+			return apperror.OnMiss(txErr, apperror.NewUnauthorized("authentication failed"))
 		}
 
 		// Read-only gate, keyed per tenant (MTN-015); wrong codes feed it below.
@@ -287,7 +287,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 		// Resolve user identity sub for token issuance.
 		userIdentity, txErr := s.userIdentityRepo.FindByUserIDAndClientReachable(txCtx, user.UserID, client.ClientID)
 		if txErr != nil || userIdentity == nil {
-			return apperror.NewUnauthorized("authentication failed")
+			return apperror.OnMiss(txErr, apperror.NewUnauthorized("authentication failed"))
 		}
 		userIdentitySub = userIdentity.Sub
 

@@ -27,7 +27,7 @@ func TestMFAService_BeginTOTPEnrollment(t *testing.T) {
 	}{
 		{name: "success", user: &shared.UserAccount{UserID: mfaTestUserID, Email: "user@example.com"}},
 		{name: "missing user", wantErr: "user not found"},
-		{name: "user repo error", userErr: errors.New("db down"), wantErr: "user not found"},
+		{name: "user repo error", userErr: errors.New("db down"), wantErr: "lookup failed"},
 		{name: "upsert error", user: &shared.UserAccount{UserID: mfaTestUserID, Email: "user@example.com"}, upsert: errors.New("db down"), wantErr: "failed to store TOTP secret"},
 	}
 

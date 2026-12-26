@@ -33,13 +33,13 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		// Find the auth client by UUID and tenant
 		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
-			return apperror.NewNotFound("auth client")
+			return apperror.OnMiss(err, apperror.NewNotFound("auth client"))
 		}
 
 		// Get actor user with tenant info
 		actorUser, err := s.actors.FindActor(txCtx, actorUserUUID)
 		if err != nil || actorUser == nil {
-			return apperror.NewNotFoundWithReason("actor user not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 		}
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
@@ -74,7 +74,7 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		// Find the auth client updated with the new URI
 		ClientCreated, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || ClientCreated == nil {
-			return apperror.NewNotFoundWithReason("auth client not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("auth client not found"))
 		}
 
 		createdClient = ClientCreated
@@ -157,13 +157,13 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		// Find the auth client by UUID and tenant
 		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
-			return apperror.NewNotFound("auth client")
+			return apperror.OnMiss(err, apperror.NewNotFound("auth client"))
 		}
 
 		// Get actor user with tenant info
 		actorUser, err := s.actors.FindActor(txCtx, actorUserUUID)
 		if err != nil || actorUser == nil {
-			return apperror.NewNotFoundWithReason("actor user not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 		}
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
@@ -181,7 +181,7 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		// Find the URI entry by UUID and tenant
 		existingURI, err := s.clientURIRepo.FindByUUIDAndTenantID(txCtx, ClientURIUUID.String(), tenantID)
 		if err != nil || existingURI == nil {
-			return apperror.NewNotFound("URI")
+			return apperror.OnMiss(err, apperror.NewNotFound("URI"))
 		}
 
 		// Check if the URI belongs to the auth client
@@ -206,7 +206,7 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		// Find the auth client updated with the new URI
 		ClientUpdated, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || ClientUpdated == nil {
-			return apperror.NewNotFoundWithReason("auth client not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("auth client not found"))
 		}
 
 		updatedClient = ClientUpdated
@@ -260,13 +260,13 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		// Find the auth client by UUID and tenant
 		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
-			return apperror.NewNotFound("auth client")
+			return apperror.OnMiss(err, apperror.NewNotFound("auth client"))
 		}
 
 		// Get actor user with tenant info
 		actorUser, err := s.actors.FindActor(txCtx, actorUserUUID)
 		if err != nil || actorUser == nil {
-			return apperror.NewNotFoundWithReason("actor user not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 		}
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
@@ -288,7 +288,7 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		// Find the URI entry by UUID and tenant
 		existingURI, err := s.clientURIRepo.FindByUUIDAndTenantID(txCtx, ClientURIUUID.String(), tenantID)
 		if err != nil || existingURI == nil {
-			return apperror.NewNotFound("URI")
+			return apperror.OnMiss(err, apperror.NewNotFound("URI"))
 		}
 
 		// Check if the URI belongs to the auth client
@@ -353,11 +353,11 @@ func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, t
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || client == nil || client.TenantID != tenantID {
-			return apperror.NewNotFound("auth client")
+			return apperror.OnMiss(err, apperror.NewNotFound("auth client"))
 		}
 		actorUser, err := s.actors.FindActor(txCtx, actorUserUUID)
 		if err != nil || actorUser == nil {
-			return apperror.NewNotFoundWithReason("actor user not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 		}
 		if err := ValidateTenantAccess(actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
@@ -419,7 +419,7 @@ func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, t
 
 		updatedClient, err = s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || updatedClient == nil {
-			return apperror.NewNotFoundWithReason("auth client not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("auth client not found"))
 		}
 		result = ToClientServiceDataResult(updatedClient)
 		s.record(txCtx, tenantID, "update", "client_uri", ClientUUID, auditlog.Change{After: clientURIDTOs(result.ClientURIs)})

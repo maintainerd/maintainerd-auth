@@ -78,7 +78,7 @@ Before opening a PR, review your own diff for correctness, security, simplicity,
     `# DAT-0nn` or `# TST-0nn`, plus the reason for a gosec entry). When you fix one, delete its entry and lower
     `lintAllowListSize` in `tests/arch/lint_allowlist_test.go`; CI fails on an
     entry that no longer matches. Never add an entry: fix the finding.
-- **Migrations.** They are create-only until the v0.2.0 tag. To change a table, edit its original `NNN_create_<table>_table.go` and the matching GORM model in place. Only a brand-new table gets a new migration, appended to `internal/platform/runner/migration.go`. After v0.2.0 every schema change is a new forward migration.
+- **Migrations.** Those up to v0.2.0 are frozen, and CI fails when one is edited. To change a table, append a new forward migration to `internal/platform/runner/migration.go` and update the matching GORM model; see [database-migrations.md](database-migrations.md).
 - **Route snapshot.** `internal/server/testdata/route_authz.golden` records every route's middleware chain. If it changes, the diff must contain only the routes you meant to change.
 - **Errors.** A resource the caller may not see answers 404 `apperror.NewNotFound("X")`, never "forbidden", so the response can't confirm that the resource exists.
 - **Secrets.** `gitleaks` runs on commit and in CI. Test fixtures that look like secrets need a `.gitleaksignore` entry with a reason.

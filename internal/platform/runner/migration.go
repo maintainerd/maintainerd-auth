@@ -29,13 +29,10 @@ type migrationEntry struct {
 
 // migrations is the ordered list of all migrations.
 //
-// Schema policy — see docs/contributing/database-migrations.md. Until the
-// v0.2.0 tag, migrations are CREATE-ONLY, one canonical create migration per
-// table: to change a table, edit its create migration in place; do NOT add
-// *_add_/*_alter_/*_drop_ migrations. Only brand-new TABLES get a new entry
-// appended at the bottom. From the v0.2.0 tag on, every entry here is frozen
-// and schema changes ship as new forward migrations: the checksum guard in
-// RunMigrations refuses to start on a database whose applied SQL differs.
+// Schema policy — see docs/contributing/database-migrations.md. Every entry up
+// to v0.2.0 is frozen (testdata/frozen_migrations.txt): to change a table,
+// append a new forward migration. The checksum guard in RunMigrations refuses to
+// start on a database whose applied SQL differs.
 var migrations = []migrationEntry{
 	// Block 1: Tenant core
 	{"001_create_tenants_table", migration.CreateTenantTable},

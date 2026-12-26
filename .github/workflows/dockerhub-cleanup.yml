@@ -3,12 +3,12 @@ name: Docker Hub tag cleanup
 # Deletes specific tags from the Docker Hub repo using the existing release
 # credentials (DOCKERHUB_USERNAME / DOCKERHUB_TOKEN). Manual only. Never deletes
 # anything unless you pass the exact tags. Handy for the pre-launch single-version
-# scheme (keep 0.1.0 + latest; prune the rest).
+# scheme (keep the releases + latest; prune the rest).
 on:
   workflow_dispatch:
     inputs:
       tags:
-        description: "Comma-separated tags to DELETE (e.g. 0.1.1,0.1.2). latest/0.1.0 are refused."
+        description: "Comma-separated tags to DELETE (e.g. 0.1.1,0.1.2). latest and the releases are refused."
         required: true
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
           for raw in "${LIST[@]}"; do
             tag=$(echo "${raw}" | xargs)
             [ -n "${tag}" ] || continue
-            if [ "${tag}" = "latest" ] || [ "${tag}" = "0.1.0" ]; then
+            if [ "${tag}" = "latest" ] || [ "${tag}" = "0.1.0" ] || [ "${tag}" = "0.2.0" ]; then
               echo "refusing to delete protected tag: ${tag}"; continue
             fi
             code=$(curl -s -o /dev/null -w "%{http_code}" -X DELETE \

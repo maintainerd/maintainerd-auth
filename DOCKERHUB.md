@@ -15,8 +15,9 @@ One image bundles the Go backend, the admin console, and the hosted login UI (co
 
 | Tag | Meaning |
 |-----|---------|
-| `latest` | Current build — used by the quick start |
-| `0.1.0` | The pre-release version (moving during testing; pin `latest` for the newest) |
+| `latest` | The newest release — used by the quick start |
+| `0.2.0` | Current release; pin this in production |
+| `0.1.0` | Earlier pre-release; its database cannot be upgraded to 0.2.0 |
 | `edge` | Current `main` after CI passes, for development only; not a release |
 | `sha-<short>` | One `main` commit, for pinning a development environment |
 

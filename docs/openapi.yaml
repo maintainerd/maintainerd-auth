@@ -14,7 +14,7 @@ info:
     profile and part of MFA have full request/response schemas; the entries in the
     "Generated from the router" block give the route, plane, authentication and
     step-up requirement only.
-  version: 0.1.0
+  version: 0.2.0
   contact:
     name: Reyco Seguma
     url: https://github.com/maintainerd/maintainerd-auth

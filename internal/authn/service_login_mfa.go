@@ -48,15 +48,21 @@ func (s *loginService) loginMFAChallengeResponse(ctx context.Context, user *User
 
 	var policy loginMFAPolicy
 	if s.securitySettingRepo != nil {
-		if setting, err := s.securitySettingRepo.FindByTenantID(ctx, tenantID); err == nil && setting != nil && len(setting.MFAConfig) > 0 {
+		setting, err := s.securitySettingRepo.FindByTenantID(ctx, tenantID)
+		if err != nil {
+			return nil, apperror.NewInternal("failed to load the MFA policy", err)
+		}
+		if setting != nil && len(setting.MFAConfig) > 0 {
 			if jerr := json.Unmarshal(setting.MFAConfig, &policy); jerr != nil {
 				policy = loginMFAPolicy{}
 			}
 		}
 	}
-	var mfaPolicy *secpolicy.MFAPolicy
-	if mp := secpolicy.LoadMFAPolicy(ctx, s.securitySettingRepo, tenantID); mp != nil {
-		mfaPolicy = mp
+	mfaPolicy, err := secpolicy.LoadMFAPolicy(ctx, s.securitySettingRepo, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if mp := mfaPolicy; mp != nil {
 		policy.Mode = mp.Mode
 		policy.AllowedMethods = mp.AllowedMethods
 		policy.GracePeriodDays = mp.GracePeriodDays
@@ -253,7 +259,10 @@ func (s *loginService) passwordlessMFAChallenge(ctx context.Context, user *User,
 	}
 	tenantID := clientTenantID(client)
 
-	policy := secpolicy.LoadMFAPolicy(ctx, s.securitySettingRepo, tenantID)
+	policy, err := secpolicy.LoadMFAPolicy(ctx, s.securitySettingRepo, tenantID)
+	if err != nil {
+		return nil, err
+	}
 	required = required || (policy != nil && policy.Mode == mfaModeEnforced)
 	if !required && (policy == nil || policy.Mode == mfaModeDisabled) {
 		return nil, nil

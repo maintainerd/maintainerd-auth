@@ -18,7 +18,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
-	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"go.opentelemetry.io/otel/codes"
 )
 
@@ -33,7 +32,10 @@ func (s *mfaService) IssueStepUpChallenge(ctx context.Context, userUUID string, 
 	if err != nil || user == nil {
 		return nil, apperror.OnMiss(err, apperror.NewUnauthorized("step-up challenge subject not found"))
 	}
-	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, user.UserID))
+	policy, err := s.userPolicy(ctx, user.UserID)
+	if err != nil {
+		return nil, err
+	}
 	allowedMethods = filterMethodsByPolicy(allowedMethods, policy)
 	if policy != nil {
 		allowedMethods = preferMethodFirst(allowedMethods, policy.PreferredMethod)
@@ -59,8 +61,8 @@ func (s *mfaService) SendStepUpSMS(ctx context.Context, userID int64) error {
 	ctx, span := tracer.Start(ctx, "mfa.send_step_up_sms")
 	defer span.End()
 
-	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID)), "sms") {
-		return apperror.NewForbidden("SMS MFA is not permitted by tenant policy")
+	if err := s.requireMethod(ctx, userID, "sms", "SMS MFA is not permitted by tenant policy"); err != nil {
+		return err
 	}
 
 	phoneRecord, err := s.mfaPhoneRepo.FindByUserID(ctx, userID)
@@ -118,8 +120,8 @@ func (s *mfaService) SendStepUpEmailOTP(ctx context.Context, userID int64) error
 	ctx, span := tracer.Start(ctx, "mfa.send_step_up_email_otp")
 	defer span.End()
 
-	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID)), "email_otp") {
-		return apperror.NewForbidden("Email OTP MFA is not permitted by tenant policy")
+	if err := s.requireMethod(ctx, userID, "email_otp", "Email OTP MFA is not permitted by tenant policy"); err != nil {
+		return err
 	}
 
 	emailRecord, err := s.emailOTPRepo.FindByUserID(ctx, userID)

@@ -91,7 +91,7 @@ type AccountService interface {
 	// CancelAccountDeletionByAdmin cancels a user's pending deletion for an admin.
 	CancelAccountDeletionByAdmin(ctx context.Context, userUUID uuid.UUID, tenantID, actorUserID int64) error
 	// DeletionGraceDays is the tenant's account_deletion_grace_days.
-	DeletionGraceDays(ctx context.Context, tenantID int64) int
+	DeletionGraceDays(ctx context.Context, tenantID int64) (int, error)
 	ExportAccountData(ctx context.Context, userID int64) (*AccountExportDTO, error)
 	VerifyBackupCode(ctx context.Context, req VerifyBackupCodeDTO) (*LoginResponseDTO, error)
 	SendPhoneVerification(ctx context.Context, userID int64, phone string) error
@@ -575,7 +575,10 @@ func (s *accountService) ChangePassword(
 	}
 
 	tenantID := user.TenantID
-	policy := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, tenantID)
+	policy, err := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, tenantID)
+	if err != nil {
+		return nil, err
+	}
 
 	// Identity-aware validation: this is the one password flow that always knows
 	// exactly whose password it is, so it can reject a password that merely
@@ -1015,7 +1018,11 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		// Check tenant MFA policy: backup-code recovery is an MFA factor;
 		// when MFA is disabled for the tenant, recovery via backup codes is
 		// also disabled.
-		if policy := secpolicy.LoadMFAPolicy(txCtx, s.securitySettingRepo, accountClientTenantID(client)); policy != nil && policy.Mode == "disabled" {
+		policy, txErr := secpolicy.LoadMFAPolicy(txCtx, s.securitySettingRepo, accountClientTenantID(client))
+		if txErr != nil {
+			return txErr
+		}
+		if policy != nil && policy.Mode == "disabled" {
 			return apperror.NewUnauthorized("backup code recovery is unavailable")
 		}
 

@@ -105,7 +105,10 @@ func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenan
 		return err
 	}
 
-	policy := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, user.TenantID)
+	policy, err := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, user.TenantID)
+	if err != nil {
+		return err
+	}
 
 	// Identity-aware: the one thing an admin set knows for certain is whose
 	// account it is, so a "password" that merely restates the username or email

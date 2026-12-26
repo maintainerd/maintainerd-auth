@@ -54,3 +54,9 @@ A super-admin could not manage a user who held a custom permission either; the s
 `docs/integration.md` and `docs/integration/api.md` now say that a client that asks for consent (the default) must request the permissions as scopes. Without it the token has no `permissions`, by design (OAU-027), and the guide did not mention it.
 
 Tests: `TestCustomAPI_PermissionsReachItsTokens` (the guide's journey to a user's and a machine's token, the lesser admin refused, the reserved names refused), `TestGrantAuthority_ActorAndRolePermissions` (the query's limits), `TestUserRepository_EffectivePermissions`. gRPC creates permissions through the same service, and its grants are authorized by the caller's policy, not by this rule. The browser case with a new permission is left to the roles lane.
+
+## Decision 2026-12-26 (owner: "go with the recommended one and the common practice")
+Approved as built. It is what the reference products do:
+- **Keycloak:** a realm administrator manages the whole realm, roles of its clients included, while an admin with only `manage-users` can assign just the admin roles they hold ([admin permissions](https://docs.redhat.com/es/documentation/red_hat_build_of_keycloak/26.4/html/server_administration_guide/admin_permissions)). That is this rule and its limit.
+- **ZITADEL:** `ORG_OWNER` manages everything within its organization ([administrators](https://zitadel.com/docs/guides/manage/console/administrators)).
+- **Auth0 and Logto:** an administrator adds any permission of a registered API to a role.

@@ -91,22 +91,24 @@ func TestLoadLockoutPolicy_NeverDisablesLockoutOnFailure(t *testing.T) {
 	})
 }
 
-func TestLoadMFAPolicy_DegradesToDefaultsOnLookupError(t *testing.T) {
-	// The default mode is "optional", so this is a downgrade from an "enforced"
-	// tenant — availability wins, but it is logged rather than silent, and the
-	// discarded-error path (`err == nil && ss != nil`) is now explicit.
-	repo := &mockSecuritySettingRepo{
-		findByTenantIDFn: func(int64) (*SecuritySetting, error) {
-			return nil, errors.New("connection refused")
-		},
-	}
-	policy := LoadMFAPolicy(context.Background(), repo, 1)
-	require.NotNil(t, policy)
-	assert.Equal(t, "optional", policy.Mode)
+// PLT-055: the defaults are weaker than a strict tenant's settings (MFA
+// "optional", sign-up open), so a failed read is an error and never the defaults.
+func TestLoadPolicies_FailedReadIsAnError(t *testing.T) {
+	down := errors.New("connection refused")
+	repo := &mockSecuritySettingRepo{findByTenantIDFn: func(int64) (*SecuritySetting, error) { return nil, down }}
+
+	_, err := LoadMFAPolicy(context.Background(), repo, 1)
+	require.ErrorIs(t, err, down)
+	_, err = LoadRegistrationPolicy(context.Background(), repo, 1)
+	require.ErrorIs(t, err, down)
+	_, err = LoadPasswordPolicy(context.Background(), repo, 1)
+	require.ErrorIs(t, err, down)
 
 	// repo == nil keeps its documented contract: nil means "no settings
-	// available, treat as permissive".
-	assert.Nil(t, LoadMFAPolicy(context.Background(), nil, 1))
+	// available, every method is allowed".
+	policy, err := LoadMFAPolicy(context.Background(), nil, 1)
+	require.NoError(t, err)
+	assert.Nil(t, policy)
 }
 
 func TestLoadMFAPolicy_HonoursStoredEnforcedMode(t *testing.T) {
@@ -115,7 +117,8 @@ func TestLoadMFAPolicy_HonoursStoredEnforcedMode(t *testing.T) {
 			return &SecuritySetting{MFAConfig: datatypes.JSON(`{"mode":"enforced"}`)}, nil
 		},
 	}
-	policy := LoadMFAPolicy(context.Background(), repo, 1)
+	policy, err := LoadMFAPolicy(context.Background(), repo, 1)
+	require.NoError(t, err)
 	require.NotNil(t, policy)
 	assert.Equal(t, "enforced", policy.Mode)
 }

@@ -255,7 +255,6 @@ linters:
       - {linters: [forbidigo], path: '^internal/oauth/service_signing_key\.go$', text: '^use of `(?:errors\.New|fmt\.Errorf)`'} # ARC-007
       - {linters: [forbidigo], path: '^internal/oauth/service_token\.go$', text: '^use of `(?:fmt\.Errorf)`'} # ARC-007
       - {linters: [forbidigo], path: '^internal/secpolicy/lockout_policy\.go$', text: '^use of `(?:slog\.Warn)`'} # ARC-008
-      - {linters: [forbidigo], path: '^internal/secpolicy/mfa_policy\.go$', text: '^use of `(?:slog\.Warn)`'} # ARC-008
       - {linters: [forbidigo], path: '^internal/secpolicy/password_policy\.go$', text: '^use of `(?:slog\.Warn)`'} # ARC-008
       - {linters: [forbidigo], path: '^internal/setup/seeder/001_service\.go$', text: '^use of `(?:slog\.Error|slog\.Info|slog\.Warn)`'} # ARC-008
       - {linters: [forbidigo], path: '^internal/setup/seeder/003_api\.go$', text: '^use of `(?:slog\.Info)`'} # ARC-008

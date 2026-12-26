@@ -168,7 +168,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 20 | 11 | 45 | 44/45 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 20 | 14 | 41 | 41/41 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 7 | 25 | 20 | 52 | 50/52 | 2 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 7 | 25 | 20 | 52 | 51/52 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 6/22 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 11 | 86 | 66 | 163 | 162/163 | 0 |
-| **Total** | **17** | **99** | **271** | **177** | **564** | **523/564** | **27** |
+| **Total** | **17** | **99** | **271** | **177** | **564** | **524/564** | **27** |
 
 ### All tickets (most severe first)
 
@@ -278,7 +278,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-042](07-platform-infra/PLT-042-first-switch-off-of-an-event-type-is-stored-as-enabled.md) | 07-platform-infra | 🟠 High | Bug | The first switch-off of an event type is stored as enabled, so the tenant-wide master switch does nothing until it is switched off twice | Confirmed |
 | ✅ Done | [PLT-049](07-platform-infra/PLT-049-webhook-secret-rotation-returns-no-new-secret.md) | 07-platform-infra | 🟠 High | Bug | Rotating a webhook's signing secret returns no secret, so the new one can never be read | Confirmed |
 | ✅ Done | [PLT-054](07-platform-infra/PLT-054-a-failed-lookup-reads-as-not-found-or-signs-the-user-out.md) | 07-platform-infra | 🟠 High | Bug | A failed database lookup reads as "not found" or "sign in again", so a short outage signs users out | Confirmed |
-| ⬜ Todo | [PLT-055](07-platform-infra/PLT-055-unreadable-security-settings-turn-off-required-mfa.md) | 07-platform-infra | 🟠 High | Security | When a tenant's security settings cannot be read, required MFA is not required | Confirmed |
+| ✅ Done | [PLT-055](07-platform-infra/PLT-055-unreadable-security-settings-turn-off-required-mfa.md) | 07-platform-infra | 🟠 High | Security | When a tenant's security settings cannot be read, required MFA is not required | Confirmed |
 | ✅ Done | [TEN-001](04-tenancy-clients-setup/TEN-001-tenant-gates-keyed-on-request-host-are-bypassable.md) | 04-tenancy-clients-setup | 🟠 High | Security | Tenant IP allow-list, suspension and maintenance gates are keyed on the request host, so any caller not on the tenant's subdomain (and the whole token endpoint) bypasses them | Confirmed |
 | ✅ Done | [TEN-002](04-tenancy-clients-setup/TEN-002-any-tenant-admin-can-list-and-copy-system-tenant-users.md) | 04-tenancy-clients-setup | 🟠 High | Design change | Any tenant's admin can list every system-tenant user (email, username, name) and copy any of them, including their password hash and profile, into their own tenant | Confirmed |
 | ✅ Done | [TEN-003](04-tenancy-clients-setup/TEN-003-tenant-admins-can-lift-platform-suspension-and-rename-slug.md) | 04-tenancy-clients-setup | 🟠 High | Security | A tenant's own admins can lift a platform suspension and rename the tenant's DNS slug | Confirmed |

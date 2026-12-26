@@ -186,7 +186,10 @@ func (s *loginService) enforceLoginEmailVerification(ctx context.Context, user *
 	if user == nil || user.IsEmailVerified || s.securitySettingRepo == nil {
 		return nil
 	}
-	regPolicy := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, tenantID)
+	regPolicy, err := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, tenantID)
+	if err != nil {
+		return err
+	}
 	if regPolicy.RequireEmailVerification {
 		return apperror.NewUnauthorizedWithCode("email_not_verified", "email is not verified")
 	}
@@ -209,7 +212,10 @@ func (s *loginService) enforceLoginPhoneVerification(ctx context.Context, user *
 	if user == nil || user.IsPhoneVerified || s.securitySettingRepo == nil {
 		return nil
 	}
-	regPolicy := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, tenantID)
+	regPolicy, err := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, tenantID)
+	if err != nil {
+		return err
+	}
 	if regPolicy.RequirePhoneVerification {
 		return apperror.NewUnauthorizedWithCode("phone_not_verified", "phone is not verified")
 	}
@@ -357,8 +363,11 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 		}
 	}
 
-	passwordValid, hashErr := verifyLoginPassword(ctx, user, password, userLookupErr == nil,
-		secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, tenantIDForRL).HashAlgorithm)
+	passwordPolicy, err := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, tenantIDForRL)
+	if err != nil {
+		return nil, err
+	}
+	passwordValid, hashErr := verifyLoginPassword(ctx, user, password, userLookupErr == nil, passwordPolicy.HashAlgorithm)
 	if hashErr != nil {
 		// Shed, not checked: the password was never compared, so it is neither
 		// a failure for the lockout nor a success.
@@ -444,7 +453,9 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	})
 
 	// Check password expiry and set ForcePasswordChange if needed
-	s.checkPasswordExpiry(ctx, user, clientTenantID(client))
+	if err := s.checkPasswordExpiry(ctx, user, clientTenantID(client)); err != nil {
+		return nil, err
+	}
 
 	if err := s.checkTemporaryPasswordExpiry(ctx, user, clientTenantID(client)); err != nil {
 		return nil, err
@@ -491,13 +502,16 @@ func (s *loginService) GetUserByEmail(ctx context.Context, email string, tenantI
 // checkPasswordExpiry marks ForcePasswordChange on the user if the policy has an
 // ExpiryDays > 0 and the password was last changed more than ExpiryDays ago.
 // A nil securitySettingRepo or a user with no PasswordChangedAt is a no-op.
-func (s *loginService) checkPasswordExpiry(ctx context.Context, user *User, tenantID int64) {
+func (s *loginService) checkPasswordExpiry(ctx context.Context, user *User, tenantID int64) error {
 	if s.securitySettingRepo == nil || user.PasswordChangedAt == nil {
-		return
+		return nil
 	}
-	policy := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, tenantID)
+	policy, err := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, tenantID)
+	if err != nil {
+		return err
+	}
 	if policy.ExpiryDays <= 0 {
-		return
+		return nil
 	}
 	deadline := user.PasswordChangedAt.AddDate(0, 0, policy.ExpiryDays)
 	if clock.Now(s.clock).After(deadline) {
@@ -506,6 +520,7 @@ func (s *loginService) checkPasswordExpiry(ctx context.Context, user *User, tena
 			slog.WarnContext(ctx, "failed to set force_password_change", "user_id", user.UserID, "error", err)
 		}
 	}
+	return nil
 }
 
 func (s *loginService) checkTemporaryPasswordExpiry(ctx context.Context, user *User, tenantID int64) error {

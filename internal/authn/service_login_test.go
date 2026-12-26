@@ -1657,7 +1657,7 @@ func TestLoginCheckPasswordExpiry(t *testing.T) {
 			userRepo:            userRepo,
 			securitySettingRepo: settingRepo,
 		}
-		svc.checkPasswordExpiry(context.Background(), user, 1)
+		require.NoError(t, svc.checkPasswordExpiry(context.Background(), user, 1))
 		assert.True(t, user.ForcePasswordChange)
 	})
 
@@ -1680,7 +1680,7 @@ func TestLoginCheckPasswordExpiry(t *testing.T) {
 			userRepo:            userRepo,
 			securitySettingRepo: settingRepo,
 		}
-		svc.checkPasswordExpiry(context.Background(), user, 1)
+		require.NoError(t, svc.checkPasswordExpiry(context.Background(), user, 1))
 		assert.True(t, user.ForcePasswordChange)
 	})
 }

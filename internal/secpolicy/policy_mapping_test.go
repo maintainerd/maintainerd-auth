@@ -11,6 +11,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"gorm.io/datatypes"
 
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
@@ -30,7 +31,8 @@ func (s stubSettingRepo) FindByTenantID(context.Context, int64) (*secpolicy.Secu
 func load(t *testing.T, passwordConfig string) (minLen, maxLen, strength, history, expiry int, upper, lower, digit, special, hibp, blocklist bool) {
 	t.Helper()
 	repo := stubSettingRepo{setting: &secpolicy.SecuritySetting{PasswordConfig: datatypes.JSON(passwordConfig)}}
-	p := secpolicy.LoadPasswordPolicy(context.Background(), repo, 1)
+	p, err := secpolicy.LoadPasswordPolicy(context.Background(), repo, 1)
+	require.NoError(t, err)
 	return p.MinLength, p.MaxLength, p.MinStrengthScore, p.HistoryCount, p.ExpiryDays,
 		p.RequireUpper, p.RequireLower, p.RequireDigit, p.RequireSpecial, p.CheckHIBP, p.BlocklistEnabled
 }

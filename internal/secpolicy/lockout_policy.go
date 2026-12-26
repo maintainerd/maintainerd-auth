@@ -19,9 +19,9 @@ import (
 // meant a single stale config row or one transient database blip silently
 // disabled account lockout for the whole tenant. Online password guessing then
 // became unlimited while the admin UI still displayed max_failed_attempts: 5.
-// Falling back to the shipped defaults keeps the control ON through a fault,
-// which is the same call every sibling loader makes (LoadPasswordPolicy,
-// LoadMFAPolicy), and each degradation is logged so it is not silent.
+// Falling back to the shipped defaults keeps the control ON through a fault, and
+// each degradation is logged. (LoadMFAPolicy and its siblings return the error
+// instead: their defaults would turn a control off.)
 func LoadLockoutPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID int64) *security.RateLimitConfig {
 	if repo == nil {
 		// Not an anomaly: several call sites are constructed without a settings

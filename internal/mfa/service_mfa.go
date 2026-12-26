@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -257,21 +258,20 @@ func (s *mfaService) GetMFAStatus(ctx context.Context, userID int64) (*MFAStatus
 	// The tenant's policy, so a client can offer only the factors this tenant
 	// permits rather than every factor the product implements.
 	//
-	// A policy read failure yields no allowed methods, not all of them: showing a
-	// factor the tenant disabled invites a user through an enrolment that is
-	// refused at the last step, which reads as a broken product rather than a
-	// policy decision.
-	var allowedMethods []string
-	mfaRequired := false
-	if policy, err := s.GetMFAPolicy(ctx, user.TenantID); err == nil && policy != nil {
-		allowedMethods = policy.AllowedMethods
-		mfaRequired = policy.Required
+	policy, err := s.GetMFAPolicy(ctx, user.TenantID)
+	if err != nil {
+		return nil, err
 	}
+	allowedMethods, mfaRequired := policy.AllowedMethods, policy.Required
 	// The code length an already-enrolled user's authenticator produces. The
 	// login second step has to size its input from this; it never sees the
 	// enrolment response.
 	totpDigits := totpDigitsDefault
-	if p := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, user.TenantID); p != nil && p.TOTPDigits > 0 {
+	p, err := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, user.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	if p != nil && p.TOTPDigits > 0 {
 		totpDigits = p.TOTPDigits
 	}
 	if allowedMethods == nil {
@@ -306,8 +306,11 @@ func (s *mfaService) GetMFAPolicy(ctx context.Context, tenantID int64) (*MFAPoli
 		return defaultMFAPolicy(), nil
 	}
 	setting, err := s.secSettingRepo.FindByTenantID(ctx, tenantID)
-	if err != nil || setting == nil {
-		return defaultMFAPolicy(), nil //nolint:nilerr // an unreadable policy row falls back to the default policy (flagged in TST-024)
+	if err != nil {
+		return nil, apperror.NewInternal("failed to load the MFA policy", err)
+	}
+	if setting == nil {
+		return defaultMFAPolicy(), nil
 	}
 	policy := defaultMFAPolicy()
 	var raw struct {
@@ -317,7 +320,7 @@ func (s *mfaService) GetMFAPolicy(ctx context.Context, tenantID int64) (*MFAPoli
 		AllowedMethods []string `json:"allowed_methods"`
 	}
 	if err := json.Unmarshal(setting.MFAConfig, &raw); err != nil {
-		return defaultMFAPolicy(), nil //nolint:nilerr // a malformed mfa_config falls back to the default policy (flagged in TST-024)
+		return defaultMFAPolicy(), nil //nolint:nilerr // a malformed mfa_config falls back to the default policy
 	}
 	if raw.Required != nil {
 		policy.Required = *raw.Required
@@ -331,7 +334,11 @@ func (s *mfaService) GetMFAPolicy(ctx context.Context, tenantID int64) (*MFAPoli
 	if raw.AllowedMethods != nil {
 		policy.AllowedMethods = normalizeMFAPolicyMethods(raw.AllowedMethods)
 	}
-	if effective := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, tenantID); effective != nil {
+	effective, err := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if effective != nil {
 		switch effective.Mode {
 		case "disabled":
 			policy.Required = false
@@ -348,12 +355,18 @@ func (s *mfaService) GetMFAPolicy(ctx context.Context, tenantID int64) (*MFAPoli
 
 // IsMFARequired returns true when the pool policy requires MFA.
 func (s *mfaService) IsMFARequired(ctx context.Context, tenantID int64) (bool, error) {
-	policy, _ := s.GetMFAPolicy(ctx, tenantID)
+	policy, err := s.GetMFAPolicy(ctx, tenantID)
+	if err != nil {
+		return false, err
+	}
 	return policy.Required, nil
 }
 
 func (s *mfaService) IsMethodAllowed(ctx context.Context, userID int64, method string) (bool, error) {
-	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID))
+	policy, err := s.userPolicy(ctx, userID)
+	if err != nil {
+		return false, err
+	}
 	return methodAllowed(policy, method), nil
 }
 
@@ -417,7 +430,10 @@ func (s *mfaService) UserHasMFA(ctx context.Context, userID int64) (bool, error)
 // enrolled MFA factor (TOTP, WebAuthn, or SMS). Password-only users are never
 // gated, keeping the change non-breaking for accounts without MFA.
 func (s *mfaService) SensitiveActionStepUpRequired(ctx context.Context, userID int64) (bool, error) {
-	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID))
+	policy, err := s.userPolicy(ctx, userID)
+	if err != nil {
+		return false, err
+	}
 	if policy == nil || !policy.RequireMFAForSensitiveActions {
 		return false, nil
 	}
@@ -437,7 +453,11 @@ func (s *mfaService) SensitiveActionStepUpRequired(ctx context.Context, userID i
 }
 
 func (s *mfaService) StepUpTTLSeconds(ctx context.Context, userID int64) int64 {
-	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID))
+	policy, err := s.userPolicy(ctx, userID)
+	if err != nil {
+		// The shipped window (5 minutes): the step-up itself is still required.
+		slog.WarnContext(ctx, "step-up window falls back to the default", "user_id", userID, "error", err)
+	}
 	return policy.StepUpTTLSeconds()
 }
 
@@ -511,8 +531,8 @@ func (s *mfaService) ensureMFAFlag(ctx context.Context, userID int64) {
 // login MFA second step. `code` carries the typed proof; `assertion` carries
 // the raw WebAuthn assertion JSON.
 func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, code string, assertion []byte) ([]string, error) {
-	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID)), method) {
-		return nil, apperror.NewForbidden(fmt.Sprintf("%s MFA is not permitted by tenant policy", method))
+	if err := s.requireMethod(ctx, userID, method, fmt.Sprintf("%s MFA is not permitted by tenant policy", method)); err != nil {
+		return nil, err
 	}
 
 	switch method {
@@ -648,15 +668,15 @@ func (s *mfaService) VerifyFactor(ctx context.Context, userID int64, method, cod
 // MFA step. It reuses the same OTP store/rate limiting as step-up SMS.
 // Returns forbidden when the tenant policy disallows SMS as an MFA method.
 func (s *mfaService) SendSMSChallenge(ctx context.Context, userID int64) error {
-	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID)), "sms") {
-		return apperror.NewForbidden("SMS MFA is not permitted by tenant policy")
+	if err := s.requireMethod(ctx, userID, "sms", "SMS MFA is not permitted by tenant policy"); err != nil {
+		return err
 	}
 	return s.SendStepUpSMS(ctx, userID)
 }
 
 func (s *mfaService) SendEmailOTPChallenge(ctx context.Context, userID int64) error {
-	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID)), "email_otp") {
-		return apperror.NewForbidden("Email OTP MFA is not permitted by tenant policy")
+	if err := s.requireMethod(ctx, userID, "email_otp", "Email OTP MFA is not permitted by tenant policy"); err != nil {
+		return err
 	}
 	return s.SendStepUpEmailOTP(ctx, userID)
 }
@@ -664,8 +684,8 @@ func (s *mfaService) SendEmailOTPChallenge(ctx context.Context, userID int64) er
 // BeginWebAuthnLogin starts a passkey assertion ceremony for userID and returns
 // the assertion options as JSON for the browser. Used by the login MFA step.
 func (s *mfaService) BeginWebAuthnLogin(ctx context.Context, userID int64) (json.RawMessage, error) {
-	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID)), "webauthn") {
-		return nil, apperror.NewForbidden("WebAuthn MFA is not permitted by tenant policy")
+	if err := s.requireMethod(ctx, userID, "webauthn", "WebAuthn MFA is not permitted by tenant policy"); err != nil {
+		return nil, err
 	}
 	if s.webAuthnSvc == nil {
 		return nil, apperror.NewValidation("WebAuthn is not available")
@@ -701,8 +721,14 @@ func (s *mfaService) EnrolledMFAMethods(ctx context.Context, userID int64) ([]st
 	if err != nil || user == nil {
 		return nil, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
-	tenantID := mfaUserTenantID(ctx, s.users, userID)
-	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, tenantID)
+	tenantID, err := s.users.FirstIdentityTenantID(ctx, userID)
+	if err != nil {
+		return nil, apperror.NewInternal("failed to load the user's tenant", err)
+	}
+	policy, err := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, tenantID)
+	if err != nil {
+		return nil, err
+	}
 	methods := make([]string, 0, 4)
 	if user.IsTOTPEnabled && methodAllowed(policy, "totp") {
 		methods = append(methods, "totp")
@@ -720,6 +746,31 @@ func (s *mfaService) EnrolledMFAMethods(ctx context.Context, userID int64) ([]st
 		methods = append(methods, mfaMethodBackupCode)
 	}
 	return methods, nil
+}
+
+// userPolicy is the MFA policy of the user's tenant. A tenant or a policy that
+// cannot be read is an error, never the default policy (PLT-055).
+func (s *mfaService) userPolicy(ctx context.Context, userID int64) (*secpolicy.MFAPolicy, error) {
+	var tenantID int64
+	if s.users != nil {
+		var err error
+		if tenantID, err = s.users.FirstIdentityTenantID(ctx, userID); err != nil {
+			return nil, apperror.NewInternal("failed to load the user's tenant", err)
+		}
+	}
+	return secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, tenantID)
+}
+
+// requireMethod answers 403 with refusal when the tenant does not allow method.
+func (s *mfaService) requireMethod(ctx context.Context, userID int64, method, refusal string) error {
+	policy, err := s.userPolicy(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if !methodAllowed(policy, method) {
+		return apperror.NewForbidden(refusal)
+	}
+	return nil
 }
 
 func methodAllowed(policy *secpolicy.MFAPolicy, method string) bool {

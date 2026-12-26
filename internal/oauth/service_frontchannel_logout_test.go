@@ -89,14 +89,14 @@ func TestBackchannelLogout_RetriesTransientFailures(t *testing.T) {
 	n := NewBackchannelLogoutNotifier(nil, nil, nil).(*backchannelLogoutNotifier)
 
 	srv, hits := serve(http.StatusServiceUnavailable, http.StatusOK)
-	n.deliverWithRetry(backchannelTarget{Identifier: "rp", BackchannelLogoutURI: srv.URL}, "tok")
+	n.deliverWithRetry(context.Background(), backchannelTarget{Identifier: "rp", BackchannelLogoutURI: srv.URL}, "tok")
 	assert.Equal(t, int32(2), atomic.LoadInt32(hits), "503 then 200: one retry")
 
 	srv, hits = serve(http.StatusBadRequest)
-	n.deliverWithRetry(backchannelTarget{Identifier: "rp", BackchannelLogoutURI: srv.URL}, "tok")
+	n.deliverWithRetry(context.Background(), backchannelTarget{Identifier: "rp", BackchannelLogoutURI: srv.URL}, "tok")
 	assert.Equal(t, int32(1), atomic.LoadInt32(hits), "a rejected token is not retried")
 
 	srv, hits = serve(http.StatusBadGateway)
-	n.deliverWithRetry(backchannelTarget{Identifier: "rp", BackchannelLogoutURI: srv.URL}, "tok")
+	n.deliverWithRetry(context.Background(), backchannelTarget{Identifier: "rp", BackchannelLogoutURI: srv.URL}, "tok")
 	assert.Equal(t, int32(3), atomic.LoadInt32(hits), "gives up after the retries")
 }

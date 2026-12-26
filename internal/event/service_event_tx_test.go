@@ -52,8 +52,8 @@ func (l probeListeners) HasAnyActiveListener(ctx context.Context, _ int64) (bool
 }
 
 // ADR-0005: Emit writes the outbox row inside the transaction ctx carries, so
-// it commits or rolls back with the caller's mutation; the write gate's cache
-// fill stays outside that transaction.
+// it commits or rolls back with the caller's mutation. The write gate reads on
+// the same connection: a second one can hang the server (PLT-056).
 func TestEmit_WritesOutboxInCtxTransaction(t *testing.T) {
 	sqlDB, mock, err := sqlmock.New()
 	require.NoError(t, err)
@@ -75,5 +75,6 @@ func TestEmit_WritesOutboxInCtxTransaction(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NoError(t, mock.ExpectationsWereMet())
-	assert.Equal(t, []bool{false, false, false}, probe.inTx, "the gate reads outside the caller's transaction")
+	assert.Equal(t, []bool{true, true, true}, probe.inTx, "the gate needs no second connection")
+	assert.Contains(t, gate.tenantHasListener, int64(7), "cached once the caller committed")
 }

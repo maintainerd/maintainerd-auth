@@ -597,7 +597,7 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 			if err := refuseSystemTenantChange(tenantRecord, "transfer ownership of"); err != nil {
 				return err
 			}
-			ownerUser, uErr := s.userRepo.FindByID(ctx, tu.UserID)
+			ownerUser, uErr := s.userRepo.FindByID(txCtx, tu.UserID)
 			if uErr != nil || ownerUser == nil {
 				return apperror.NewInternal("failed to resolve user for ownership transfer", uErr)
 			}

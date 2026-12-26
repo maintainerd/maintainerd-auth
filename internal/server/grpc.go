@@ -283,14 +283,10 @@ func updateGRPCOverallHealth(ctx context.Context, healthServer *health.Server, a
 }
 
 func grpcOverallHealthStatus(ctx context.Context, application *Application) healthpb.HealthCheckResponse_ServingStatus {
-	if application == nil || application.DB == nil {
+	if application == nil || application.Database == nil {
 		return healthpb.HealthCheckResponse_NOT_SERVING
 	}
-	sqlDB, err := application.DB.DB()
-	if err != nil {
-		return healthpb.HealthCheckResponse_NOT_SERVING
-	}
-	dbPing := probe(ctx, sqlDB.PingContext)
+	dbPing := probe(ctx, application.Database.PingContext)
 	if application.RedisClient != nil && <-probe(ctx, redisPing(application.RedisClient)) != nil {
 		return healthpb.HealthCheckResponse_NOT_SERVING
 	}

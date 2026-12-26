@@ -19,6 +19,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/dpop"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/setup"
@@ -27,14 +28,44 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"github.com/maintainerd/maintainerd-auth/internal/webhook"
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
+
+// The interfaces below are what the middleware and health checks need of the
+// stores behind them: reads only (ARC-009).
+
+// DatabasePinger reports whether the database answers.
+type DatabasePinger interface {
+	PingContext(ctx context.Context) error
+}
+
+// ActorReader loads the user a gRPC call acts for.
+type ActorReader interface {
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*user.User, error)
+}
+
+// FederatedProviderReader finds the provider behind an externally issued token.
+type FederatedProviderReader interface {
+	FindByID(ctx context.Context, id any, preloads ...string) (*idp.IdentityProvider, error)
+	FindFederatedByIssuerAndAudiences(ctx context.Context, issuer string, audiences []string) ([]idp.IdentityProvider, error)
+}
+
+// AllowedAudienceReader lists the audiences a provider's tokens may carry.
+type AllowedAudienceReader interface {
+	FindByProviderID(ctx context.Context, idpID int64) ([]idp.IdentityProviderAllowedAudience, error)
+}
+
+// IPRestrictionRuleReader lists a tenant's IP rules.
+type IPRestrictionRuleReader interface {
+	FindByTenantIDAndStatus(ctx context.Context, tenantID int64, status string) ([]secpolicy.IPRestrictionRule, error)
+}
 
 // Application is the server package's dependency bundle. It intentionally
 // mirrors the service surface the HTTP and gRPC transports need without
 // depending on the app package's broader wiring graph.
 type Application struct {
-	DB          *gorm.DB
+	// Database answers the health checks; nil reads as unavailable. The transport
+	// gets no handle to query with (ARC-009).
+	Database    DatabasePinger
 	RedisClient *redis.Client
 	Cache       *cache.Cache
 
@@ -56,7 +87,7 @@ type Application struct {
 	UserSettingService           user.UserSettingService
 	UserConsentService           user.UserConsentService
 	UserTrustedDeviceService     user.UserTrustedDeviceService
-	UserRepo                     user.UserRepository
+	UserRepo                     ActorReader
 	InviteService                invite.InviteService
 	ForgotPasswordService        authn.ForgotPasswordService
 	ResetPasswordService         authn.ResetPasswordService
@@ -92,8 +123,8 @@ type Application struct {
 	MFAService                   mfa.MFAService
 	WebAuthnService              mfa.WebAuthnService
 	FederationService            idp.FederationService
-	IDPRepo                      idp.IdentityProviderRepository
-	IDPAllowedAudienceRepo       idp.IdentityProviderAllowedAudienceRepository
+	IDPRepo                      FederatedProviderReader
+	IDPAllowedAudienceRepo       AllowedAudienceReader
 	EventTypeService             event.EventTypeService
 	TenantEventTypeConfigService event.TenantEventTypeConfigService
 	EventRouteService            event.EventRouteService
@@ -101,7 +132,7 @@ type Application struct {
 	// for the per-tenant creation cap).
 	WebhookSubscriptionService        webhook.SubscriptionService
 	WebhookReplayService              webhook.ReplayService
-	IPRestrictionRuleRepo             secpolicy.IPRestrictionRuleRepository
+	IPRestrictionRuleRepo             IPRestrictionRuleReader
 	AuditLogger                       auditlog.ManagementAuditLogger
 	AuditLogReader                    auditlog.ManagementAuditLogReader
 	DashboardService                  dashboard.Service
@@ -112,7 +143,7 @@ type Application struct {
 	OAuthWorkloadExchanger            oauth.WorkloadIdentityExchanger
 	DataErasureService                user.DataErasureService
 	AccountLinkService                authn.AccountLinkRequestService
-	OAuthDPoPNonceRepo                oauth.OAuthDPoPNonceRepository
+	OAuthDPoPNonceRepo                dpop.NonceStore
 	DPoPRequirementResolver           oauth.DPoPRequirementResolver
 	// TenantGateResolver keys the pre-auth IP, maintenance and status gates on
 	// the tenant a request authenticates against (TEN-001).

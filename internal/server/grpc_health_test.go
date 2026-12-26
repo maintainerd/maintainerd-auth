@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"testing"
 	"time"
@@ -13,8 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
 )
 
 func TestGRPCOverallHealthStatus(t *testing.T) {
@@ -31,7 +30,7 @@ func TestGRPCOverallHealthStatus(t *testing.T) {
 		db, mock := newGRPCHealthMockDB(t)
 		mock.ExpectPing().WillReturnError(errors.New("db down"))
 
-		assert.Equal(t, healthpb.HealthCheckResponse_NOT_SERVING, grpcOverallHealthStatus(context.Background(), &Application{DB: db}))
+		assert.Equal(t, healthpb.HealthCheckResponse_NOT_SERVING, grpcOverallHealthStatus(context.Background(), &Application{Database: db}))
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -39,7 +38,7 @@ func TestGRPCOverallHealthStatus(t *testing.T) {
 		db, mock := newGRPCHealthMockDB(t)
 		mock.ExpectPing()
 
-		assert.Equal(t, healthpb.HealthCheckResponse_NOT_SERVING, grpcOverallHealthStatus(context.Background(), &Application{DB: db}))
+		assert.Equal(t, healthpb.HealthCheckResponse_NOT_SERVING, grpcOverallHealthStatus(context.Background(), &Application{Database: db}))
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -50,7 +49,7 @@ func TestGRPCOverallHealthStatus(t *testing.T) {
 		redisClient := redis.NewClient(&redis.Options{Addr: "127.0.0.1:1"})
 		defer func() { _ = redisClient.Close() }()
 
-		assert.Equal(t, healthpb.HealthCheckResponse_NOT_SERVING, grpcOverallHealthStatus(context.Background(), &Application{DB: db, RedisClient: redisClient}))
+		assert.Equal(t, healthpb.HealthCheckResponse_NOT_SERVING, grpcOverallHealthStatus(context.Background(), &Application{Database: db, RedisClient: redisClient}))
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -62,7 +61,7 @@ func TestGRPCOverallHealthStatus(t *testing.T) {
 		redisClient := redis.NewClient(&redis.Options{Addr: redisServer.Addr()})
 		defer func() { _ = redisClient.Close() }()
 
-		assert.Equal(t, healthpb.HealthCheckResponse_SERVING, grpcOverallHealthStatus(context.Background(), &Application{DB: db, RedisClient: redisClient}))
+		assert.Equal(t, healthpb.HealthCheckResponse_SERVING, grpcOverallHealthStatus(context.Background(), &Application{Database: db, RedisClient: redisClient}))
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 }
@@ -132,13 +131,10 @@ func TestSetGRPCServiceHealth(t *testing.T) {
 	}
 }
 
-func newGRPCHealthMockDB(t *testing.T) (*gorm.DB, sqlmock.Sqlmock) {
+func newGRPCHealthMockDB(t *testing.T) (*sql.DB, sqlmock.Sqlmock) {
 	t.Helper()
 	sqlDB, mock, err := sqlmock.New(sqlmock.MonitorPingsOption(true), sqlmock.QueryMatcherOption(sqlmock.QueryMatcherRegexp))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB, PreferSimpleProtocol: true}), &gorm.Config{DisableAutomaticPing: true})
-	require.NoError(t, err)
-	return db, mock
+	return sqlDB, mock
 }

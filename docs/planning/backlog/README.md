@@ -168,15 +168,15 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 20 | 11 | 45 | 44/45 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 20 | 14 | 41 | 41/41 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 8 | 25 | 20 | 53 | 52/53 | 2 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 9 | 27 | 20 | 56 | 55/56 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 8/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 11 | 86 | 66 | 163 | 162/163 | 0 |
-| **Total** | **17** | **100** | **271** | **177** | **565** | **528/565** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 11 | 87 | 66 | 164 | 163/164 | 0 |
+| **Total** | **17** | **101** | **274** | **177** | **569** | **532/569** | **27** |
 
 ### All tickets (most severe first)
 
@@ -280,6 +280,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-054](07-platform-infra/PLT-054-a-failed-lookup-reads-as-not-found-or-signs-the-user-out.md) | 07-platform-infra | 🟠 High | Bug | A failed database lookup reads as "not found" or "sign in again", so a short outage signs users out | Confirmed |
 | ✅ Done | [PLT-055](07-platform-infra/PLT-055-unreadable-security-settings-turn-off-required-mfa.md) | 07-platform-infra | 🟠 High | Security | When a tenant's security settings cannot be read, required MFA is not required | Confirmed |
 | ✅ Done | [PLT-056](07-platform-infra/PLT-056-a-burst-of-admin-writes-freezes-the-server.md) | 07-platform-infra | 🟠 High | Bug | A burst of admin writes freezes the server: a transaction waits for a second database connection | Confirmed |
+| ✅ Done | [PLT-057](07-platform-infra/PLT-057-database-errors-are-logged-with-the-bound-values.md) | 07-platform-infra | 🟠 High | Bug | The database library logs statements with their values, outside the server's logger | Confirmed |
 | ✅ Done | [TEN-001](04-tenancy-clients-setup/TEN-001-tenant-gates-keyed-on-request-host-are-bypassable.md) | 04-tenancy-clients-setup | 🟠 High | Security | Tenant IP allow-list, suspension and maintenance gates are keyed on the request host, so any caller not on the tenant's subdomain (and the whole token endpoint) bypasses them | Confirmed |
 | ✅ Done | [TEN-002](04-tenancy-clients-setup/TEN-002-any-tenant-admin-can-list-and-copy-system-tenant-users.md) | 04-tenancy-clients-setup | 🟠 High | Design change | Any tenant's admin can list every system-tenant user (email, username, name) and copy any of them, including their password hash and profile, into their own tenant | Confirmed |
 | ✅ Done | [TEN-003](04-tenancy-clients-setup/TEN-003-tenant-admins-can-lift-platform-suspension-and-rename-slug.md) | 04-tenancy-clients-setup | 🟠 High | Security | A tenant's own admins can lift a platform suspension and rename the tenant's DNS slug | Confirmed |
@@ -474,6 +475,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-048](07-platform-infra/PLT-048-webhook-create-mishandles-values-at-its-limits.md) | 07-platform-infra | 🟡 Medium | Bug | Webhook create stores max_retries 0 as 3, accepts timeout_seconds 0 and answers 500 to a URL over the column width | Confirmed |
 | ✅ Done | [PLT-050](07-platform-infra/PLT-050-ip-rules-list-answers-500-when-filtered-by-address.md) | 07-platform-infra | 🟡 Medium | Bug | The IP rules list answers 500 when it is filtered by ip_address, so the tab's search box never returns rows | Confirmed |
 | ✅ Done | [PLT-053](07-platform-infra/PLT-053-branding-template-name-is-neither-required-nor-unique.md) | 07-platform-infra | 🟡 Medium | Bug | POST /branding accepts a template with no name, and any number of templates with the same name, in any letter case | Confirmed |
+| ✅ Done | [PLT-058](07-platform-infra/PLT-058-a-clients-own-branding-never-shows.md) | 07-platform-infra | 🟡 Medium | Bug | An application's own branding never shows on the hosted pages | Confirmed |
+| ✅ Done | [PLT-059](07-platform-infra/PLT-059-an-explicit-zero-is-stored-as-the-column-default.md) | 07-platform-infra | 🟡 Medium | Bug | An explicit 0 is stored as the column default: webhooks lose a retry, "no SMS limit" becomes 1,000 | Confirmed |
 | ✅ Done | [TEN-006](04-tenancy-clients-setup/TEN-006-system-client-redirect-uris-and-connections-are-editable.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | The seeded system clients (the management console and hosted login) can have redirect URIs, CORS origins and IdP connections added or removed by any admin holding `client:uri:*` | Confirmed |
 | ✅ Done | [TEN-007](04-tenancy-clients-setup/TEN-007-grpc-updatetenant-bypasses-suspend-step-up-gate.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | gRPC `UpdateTenant` accepts a `status` change without the step-up gate that `SetTenantStatus` requires, so an M2M credential can suspend any tenant, including the system tenant | Confirmed |
 | ✅ Done | [TEN-008](04-tenancy-clients-setup/TEN-008-audit-trail-and-ip-rules-writable-without-step-up.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | The auth-event audit trail can be switched off or truncated, and IP allow/deny rules changed, without step-up; the orchestrator's default policy can also switch off any tenant's trail, against the policy's own stated intent | Confirmed |
@@ -595,6 +598,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-318](14-frontend/UIX-318-a-withdrawn-consent-renders-an-icon-only-button-with-no-accessible-nam.md) | 14-frontend | 🟡 Medium | Bug | A withdrawn consent renders an icon-only button with no accessible name | Confirmed |
 | ✅ Done | [UIX-323](14-frontend/UIX-323-service-policy-and-provider-tab-rows-nest-a-button-inside-a-button.md) | 14-frontend | 🟡 Medium | Bug | Service, policy and identity-provider tab rows nest the "Open menu" button inside a role=button row | Confirmed |
 | ✅ Done | [UIX-324](14-frontend/UIX-324-select-all-takes-rows-the-search-has-filtered-out.md) | 14-frontend | 🟡 Medium | Bug | Select All picks the rows of the previous search while the new results are loading | Confirmed |
+| ✅ Done | [UIX-326](14-frontend/UIX-326-closed-sign-up-drops-the-applications-request.md) | 14-frontend | 🟡 Medium | Bug | A sign-up link to an app whose sign-up is closed loses the app's request | Confirmed |
 | ✅ Done | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |

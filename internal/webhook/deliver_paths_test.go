@@ -347,8 +347,12 @@ func TestAttemptOnce_Outcomes(t *testing.T) {
 
 			attemptOnce(context.Background(), ep, uuid.New(), "user.created", []byte(`{}`), history, hist, calls.repo(tc.failures, tc.incErr, tc.quarantineErr))
 
-			assert.Empty(t, hist.attempts, "no reschedule once attempts are exhausted")
-			assert.Equal(t, []deadLetterCall{{9, "unexpected status 502"}}, hist.deadLetters)
+			require.Len(t, hist.attempts, 1)
+			got := hist.attempts[0]
+			assert.Equal(t, "dead_letter", got.finalStatus)
+			assert.Equal(t, 1, got.attemptCount, "the last attempt is counted too")
+			assert.Equal(t, "unexpected status 502", got.errReason)
+			assert.Nil(t, got.next, "no reschedule once attempts are exhausted")
 			assert.Equal(t, []int64{42}, calls.increments)
 			assert.Empty(t, calls.resets)
 			if tc.wantQuarantine {

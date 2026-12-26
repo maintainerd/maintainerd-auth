@@ -191,7 +191,12 @@ export function resolveGuardRedirect(ctx: GuardContext): string | null {
     !isAuthenticated &&
     (registrationEnabled === false || tenant?.registration_config?.self_registration_enabled === false)
   ) {
-    return LOGIN_ROUTE
+    // Keep the app's authorize request, or signing in never returns to the app
+    // (UIX-326). Without screen_hint, which would send /login back here.
+    const params = new URLSearchParams(search)
+    params.delete('screen_hint')
+    const query = params.toString()
+    return query ? `${LOGIN_ROUTE}?${query}` : LOGIN_ROUTE
   }
 
   if (access === 'guest') {

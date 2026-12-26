@@ -11,7 +11,23 @@ import (
 	"github.com/uptrace/opentelemetry-go-extra/otelgorm"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	gormlogger "gorm.io/gorm/logger"
 )
+
+// slowQueryThreshold is the duration above which a statement is logged.
+const slowQueryThreshold = 200 * time.Millisecond
+
+// newGormLogger sends GORM's failed and slow statements to the server's own
+// logger. GORM's default writes plain text to stdout with the bound values in
+// it, so emails and token hashes bypassed the PII redaction (PLT-057).
+func newGormLogger(l *slog.Logger) gormlogger.Interface {
+	return gormlogger.NewSlogLogger(l, gormlogger.Config{
+		LogLevel:                  gormlogger.Warn,
+		SlowThreshold:             slowQueryThreshold,
+		IgnoreRecordNotFoundError: true, // a miss is an answer, not a fault
+		ParameterizedQueries:      true,
+	})
+}
 
 // InitDB opens a connection to the PostgreSQL database, waits for it to be
 // reachable (retrying with exponential backoff), enforces SSL in production,
@@ -27,7 +43,7 @@ func InitDB(ctx context.Context) (*gorm.DB, error) {
 	// (ErrDuplicatedKey, ErrForeignKeyViolated). Without it a unique-index
 	// violation reaches the transport layer untyped and becomes a 500 — every
 	// table with a unique index depends on this to return 409 instead.
-	db, err := gorm.Open(postgres.Open(GetDBConnectionString()), &gorm.Config{TranslateError: true}) // nosemgrep
+	db, err := gorm.Open(postgres.Open(GetDBConnectionString()), &gorm.Config{TranslateError: true, Logger: newGormLogger(slog.Default())}) // nosemgrep
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database driver: %w", err)
 	}

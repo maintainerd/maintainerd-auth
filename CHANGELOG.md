@@ -42,6 +42,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   header. An `htu` that spells out the default port is accepted.
 
 ### Fixed
+- **Personal data in logs (PLT-057).** Failed and slow database statements go to the
+  server's JSON log with placeholders; they were printed as plain text with their values.
+- **An application's own branding (PLT-058)** shows on the hosted pages, through every step.
+- **Webhook retries (PLT-059).** An endpoint gets every retry it is configured for, and
+  `X-Maintainerd-Attempt` starts at 1. Events carry `request_id`. A daily SMS limit of 0
+  is stored as 0.
+- **Sign-up links to an app with closed sign-up (UIX-326)** keep the app's request.
 - A super-admin can grant the permissions of the tenant's own APIs. Nobody could: a permission
   created after setup was held by no one, and an admin may grant only what they hold.
 - **Logs:** rate limits, lockouts, breach checks, security events and tenant setup carry the trace of their

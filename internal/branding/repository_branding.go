@@ -51,17 +51,12 @@ func NewBrandingRepository(db *gorm.DB) BrandingRepository {
 
 // FindByTenantID retrieves the FIRST branding record for a tenant. Returns
 // nil, nil when no record exists.
-// brandingPublicColumns is every column except logo_data — the theming read
-// needs all of them and none of the bytes.
-var brandingPublicColumns = []string{
-	"branding_id", "branding_uuid", "tenant_id", "name", "logo_url",
-	"logo_content_type", "favicon_url", "settings", "is_active", "is_system",
-	"created_at", "updated_at",
-}
-
+// FindPublicByID reads one theme without its logo bytes. It omits that column
+// rather than listing the others: a hand-kept list named a column the table does
+// not have, so every client theme failed to load (PLT-058).
 func (r *brandingRepository) FindPublicByID(ctx context.Context, id int64) (*Branding, error) {
 	var b Branding
-	err := r.Conn(ctx).Select(brandingPublicColumns).Where("branding_id = ?", id).First(&b).Error
+	err := r.Conn(ctx).Omit("logo_data").Where("branding_id = ?", id).First(&b).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}

@@ -413,7 +413,7 @@ func TestHandleSAMLSingleLogout_IDPInitiated(t *testing.T) {
 
 	t.Run("signed LogoutRequest ends the subject's sessions and is answered", func(t *testing.T) {
 		f := newSLOTestFixture(t)
-		result, err := f.svc.HandleSAMLSingleLogout(context.Background(), newSignedRequest(t, f, "req-1", sloTestNameID), sloTestProviderID)
+		result, err := f.svc.HandleSAMLSingleLogout(context.Background(), sloInput(t, newSignedRequest(t, f, "req-1", sloTestNameID)))
 		require.NoError(t, err)
 		assert.True(t, result.LoggedOut)
 		assert.Equal(t, []int64{77}, f.sessions.revokedAllUserIDs)
@@ -431,7 +431,7 @@ func TestHandleSAMLSingleLogout_IDPInitiated(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/federation/saml/slo/"+sloTestProviderID, strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-		_, err := f.svc.HandleSAMLSingleLogout(context.Background(), req, sloTestProviderID)
+		_, err := f.svc.HandleSAMLSingleLogout(context.Background(), sloInput(t, req))
 		require.Error(t, err, "the endpoint is unauthenticated — the signature is the whole trust decision")
 		assert.Empty(t, f.sessions.revokedAllUserIDs)
 	})
@@ -444,17 +444,17 @@ func TestHandleSAMLSingleLogout_IDPInitiated(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/federation/saml/slo/"+sloTestProviderID, strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-		_, err := f.svc.HandleSAMLSingleLogout(context.Background(), req, sloTestProviderID)
+		_, err := f.svc.HandleSAMLSingleLogout(context.Background(), sloInput(t, req))
 		require.Error(t, err)
 		assert.Empty(t, f.sessions.revokedAllUserIDs)
 	})
 
 	t.Run("replayed LogoutRequest is rejected", func(t *testing.T) {
 		f := newSLOTestFixture(t)
-		_, err := f.svc.HandleSAMLSingleLogout(context.Background(), newSignedRequest(t, f, "req-4", sloTestNameID), sloTestProviderID)
+		_, err := f.svc.HandleSAMLSingleLogout(context.Background(), sloInput(t, newSignedRequest(t, f, "req-4", sloTestNameID)))
 		require.NoError(t, err)
 
-		_, err = f.svc.HandleSAMLSingleLogout(context.Background(), newSignedRequest(t, f, "req-4", sloTestNameID), sloTestProviderID)
+		_, err = f.svc.HandleSAMLSingleLogout(context.Background(), sloInput(t, newSignedRequest(t, f, "req-4", sloTestNameID)))
 		require.Error(t, err, "a captured LogoutRequest must not be replayable to keep killing sessions")
 		assert.Len(t, f.sessions.revokedAllUserIDs, 1)
 	})
@@ -465,7 +465,7 @@ func TestHandleSAMLSingleLogout_IDPInitiated(t *testing.T) {
 		f := newSLOTestFixture(t, func(f *sloTestFixture) {
 			f.idp.IdentityProviderID = 10 // the victim's identity belongs to IdP 9
 		})
-		result, err := f.svc.HandleSAMLSingleLogout(context.Background(), newSignedRequest(t, f, "req-cross", sloTestNameID), sloTestProviderID)
+		result, err := f.svc.HandleSAMLSingleLogout(context.Background(), sloInput(t, newSignedRequest(t, f, "req-cross", sloTestNameID)))
 		require.NoError(t, err)
 		assert.False(t, result.LoggedOut)
 		assert.Empty(t, f.sessions.revokedAllUserIDs)
@@ -473,7 +473,7 @@ func TestHandleSAMLSingleLogout_IDPInitiated(t *testing.T) {
 
 	t.Run("unknown subject is answered without leaking that it is unknown", func(t *testing.T) {
 		f := newSLOTestFixture(t)
-		result, err := f.svc.HandleSAMLSingleLogout(context.Background(), newSignedRequest(t, f, "req-5", "who-is-this"), sloTestProviderID)
+		result, err := f.svc.HandleSAMLSingleLogout(context.Background(), sloInput(t, newSignedRequest(t, f, "req-5", "who-is-this")))
 		require.NoError(t, err)
 		assert.False(t, result.LoggedOut)
 		assert.NotEmpty(t, result.RedirectURL)
@@ -489,7 +489,7 @@ func TestHandleSAMLSingleLogout_IDPInitiated(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet,
 			"/federation/saml/slo/"+sloTestProviderID+"?SAMLRequest="+url.QueryEscape(deflateSAMLRedirect(t, signed)), nil)
 
-		result, err := f.svc.HandleSAMLSingleLogout(context.Background(), req, sloTestProviderID)
+		result, err := f.svc.HandleSAMLSingleLogout(context.Background(), sloInput(t, req))
 		require.NoError(t, err)
 		assert.True(t, result.LoggedOut)
 	})
@@ -500,7 +500,7 @@ func TestHandleSAMLSingleLogout_IDPInitiated(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet,
 			"/federation/saml/slo/"+sloTestProviderID+"?SAMLRequest="+url.QueryEscape(deflateSAMLRedirect(t, marshalSAMLElement(t, el))), nil)
 
-		_, err := f.svc.HandleSAMLSingleLogout(context.Background(), req, sloTestProviderID)
+		_, err := f.svc.HandleSAMLSingleLogout(context.Background(), sloInput(t, req))
 		require.Error(t, err)
 		assert.Empty(t, f.sessions.revokedAllUserIDs)
 	})
@@ -511,7 +511,7 @@ func TestHandleSAMLSingleLogout_IDPInitiated(t *testing.T) {
 		query := f.signer.signRedirectQuery(t, "SAMLRequest", string(marshalSAMLElement(t, el)), "")
 		req := httptest.NewRequest(http.MethodGet, "/federation/saml/slo/"+sloTestProviderID+"?"+query, nil)
 
-		result, err := f.svc.HandleSAMLSingleLogout(context.Background(), req, sloTestProviderID)
+		result, err := f.svc.HandleSAMLSingleLogout(context.Background(), sloInput(t, req))
 		require.NoError(t, err)
 		assert.True(t, result.LoggedOut)
 	})
@@ -559,18 +559,18 @@ func TestHandleSAMLSingleLogout_SPInitiatedRoundTrip(t *testing.T) {
 
 	t.Run("matching response lands on the validated post-logout page", func(t *testing.T) {
 		f, relayState, rs := startLogout(t)
-		result, err := f.svc.HandleSAMLSingleLogout(context.Background(), newResponse(t, f, rs.RequestID, relayState), sloTestProviderID)
+		result, err := f.svc.HandleSAMLSingleLogout(context.Background(), sloInput(t, newResponse(t, f, rs.RequestID, relayState)))
 		require.NoError(t, err)
 		assert.Equal(t, "https://app.test/bye", result.RedirectURL)
 		assert.True(t, result.LoggedOut)
 
-		_, err = f.svc.HandleSAMLSingleLogout(context.Background(), newResponse(t, f, rs.RequestID, relayState), sloTestProviderID)
+		_, err = f.svc.HandleSAMLSingleLogout(context.Background(), sloInput(t, newResponse(t, f, rs.RequestID, relayState)))
 		require.Error(t, err, "the RelayState nonce is single-use")
 	})
 
 	t.Run("response answering another request is rejected", func(t *testing.T) {
 		f, relayState, _ := startLogout(t)
-		_, err := f.svc.HandleSAMLSingleLogout(context.Background(), newResponse(t, f, "some-other-request", relayState), sloTestProviderID)
+		_, err := f.svc.HandleSAMLSingleLogout(context.Background(), sloInput(t, newResponse(t, f, "some-other-request", relayState)))
 		require.Error(t, err, "InResponseTo is what ties the answer to the logout we started")
 	})
 
@@ -578,7 +578,7 @@ func TestHandleSAMLSingleLogout_SPInitiatedRoundTrip(t *testing.T) {
 		f, _, rs := startLogout(t)
 		ssoRelay, err := newSAMLRelayState(sloTestProviderID, "app", "https://app.test/cb", rs.RequestID, "")
 		require.NoError(t, err)
-		_, err = f.svc.HandleSAMLSingleLogout(context.Background(), newResponse(t, f, rs.RequestID, ssoRelay), sloTestProviderID)
+		_, err = f.svc.HandleSAMLSingleLogout(context.Background(), sloInput(t, newResponse(t, f, rs.RequestID, ssoRelay)))
 		require.Error(t, err)
 	})
 }
@@ -654,4 +654,11 @@ func TestSAMLLogoutHandlers(t *testing.T) {
 		NewFederationHandler(svc).SAMLSingleLogout(w, req)
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
+}
+
+// sloInput is the service input the handler builds from an SLO request.
+func sloInput(t *testing.T, r *http.Request) SAMLSingleLogoutInput {
+	t.Helper()
+	require.NoError(t, r.ParseForm())
+	return SAMLSingleLogoutInput{ProviderIdentifier: sloTestProviderID, RawQuery: r.URL.RawQuery, Form: r.PostForm}
 }

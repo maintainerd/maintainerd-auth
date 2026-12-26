@@ -26,6 +26,35 @@ func TestServicesDoNotWriteHTTP(t *testing.T) {
 	ratchet(t, "R6 services do not write HTTP", got, nil)
 }
 
+// R6 / ARC-009: the handler reads the request and hands the service plain
+// values, so another transport can call it.
+func TestServicesTakeNoHTTPRequest(t *testing.T) {
+	got := map[string]bool{}
+	for _, f := range parseInternal(t) {
+		if domainOf(f.pkg) == "" || !strings.HasPrefix(filepath.Base(f.path), "service_") {
+			continue
+		}
+		for _, d := range f.ast.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok {
+				continue
+			}
+			for _, p := range fn.Type.Params.List {
+				star, ok := p.Type.(*ast.StarExpr)
+				if !ok {
+					continue
+				}
+				if sel, ok := star.X.(*ast.SelectorExpr); ok && sel.Sel.Name == "Request" {
+					if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == "http" {
+						got[f.path+": "+fn.Name.Name] = true
+					}
+				}
+			}
+		}
+	}
+	ratchet(t, "R6 services take no *http.Request", got, nil)
+}
+
 // R6 / ARC-009: a handler holds services, not repositories. A repository on a
 // handler means a query, and usually a tenant check, that no service and no
 // other transport shares.

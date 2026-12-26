@@ -5,7 +5,6 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -130,13 +129,13 @@ func (s *federationService) validateSAMLRedirectURI(ctx context.Context, clientI
 // HandleSAMLResponse processes the IdP's HTTP-POST ACS response, provisions
 // or authenticates the user, stores a short-lived exchange code, and returns
 // the redirect URI with the code appended as a query parameter.
-func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Request, relayState string) (*SAMLCallbackResult, error) {
+func (s *federationService) HandleSAMLResponse(ctx context.Context, samlResponse, relayState string) (*SAMLCallbackResult, error) {
 	rs, err := verifyRelayState(relayState)
 	if err != nil || (rs.Purpose != samlRelayPurposeSSO && rs.Purpose != samlRelayPurposeBroker) {
 		return nil, apperror.NewUnauthorized("invalid or expired relay state")
 	}
 
-	idp, cfg, assertion, err := s.validateSAMLResponse(ctx, r, rs)
+	idp, cfg, assertion, err := s.validateSAMLResponse(ctx, samlResponse, rs)
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +179,7 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 
 // validateSAMLResponse verifies the IdP's Response for the AuthnRequest the
 // RelayState names, burns the RelayState and returns the assertion.
-func (s *federationService) validateSAMLResponse(ctx context.Context, r *http.Request, rs *samlRelayState) (*IdentityProvider, *SAMLProviderConfig, *crewsaml.Assertion, error) {
+func (s *federationService) validateSAMLResponse(ctx context.Context, samlResponse string, rs *samlRelayState) (*IdentityProvider, *SAMLProviderConfig, *crewsaml.Assertion, error) {
 	idp, err := s.idpRepo.FindByIdentifier(ctx, rs.ProviderIdentifier)
 	if err != nil || idp == nil {
 		return nil, nil, nil, apperror.OnMiss(err, apperror.NewNotFound("identity provider"))
@@ -205,7 +204,7 @@ func (s *federationService) validateSAMLResponse(ctx context.Context, r *http.Re
 	// value. Combined with AllowIDPInitiated=false this rejects unsolicited or
 	// mismatched (injected/replayed cross-session) responses. The IdP assertion
 	// conditions (audience, NotBefore, NotOnOrAfter, recipient) still apply.
-	assertion, err := parseSAMLResponse(sp, r, []string{rs.RequestID})
+	assertion, err := parseSAMLResponse(sp, samlResponse, []string{rs.RequestID})
 	if err != nil {
 		return nil, nil, nil, apperror.NewUnauthorized("SAML response validation failed: " + err.Error())
 	}

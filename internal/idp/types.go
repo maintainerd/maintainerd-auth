@@ -1,6 +1,7 @@
 package idp
 
 import (
+	"net/url"
 	"time"
 
 	"github.com/google/uuid"
@@ -181,6 +182,14 @@ type SAMLLogoutInitiateInput struct {
 // SAMLLogoutInitiateResult carries the IdP SLO URL the browser should follow.
 type SAMLLogoutInitiateResult struct {
 	RedirectURL string
+}
+
+// SAMLSingleLogoutInput is what an SLO request carries: a message in the query
+// (HTTP-Redirect binding, signed over the raw query) or in the posted form.
+type SAMLSingleLogoutInput struct {
+	ProviderIdentifier string
+	RawQuery           string
+	Form               url.Values
 }
 
 // SAMLSingleLogoutResult is returned by the SLO endpoint for both directions of

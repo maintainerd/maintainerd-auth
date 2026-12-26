@@ -112,7 +112,7 @@ func (m *mockFederationService) InitiateSAMLSSO(_ context.Context, in SAMLInitia
 	}
 	return &SAMLInitiateResult{RedirectURL: "https://idp.example.com/saml/sso"}, nil
 }
-func (m *mockFederationService) HandleSAMLResponse(_ context.Context, _ *http.Request, relayState string) (*SAMLCallbackResult, error) {
+func (m *mockFederationService) HandleSAMLResponse(_ context.Context, _, relayState string) (*SAMLCallbackResult, error) {
 	if m.handleSAMLResponseFn != nil {
 		return m.handleSAMLResponseFn(relayState)
 	}
@@ -140,9 +140,9 @@ func (m *mockFederationService) InitiateSAMLLogout(_ context.Context, in SAMLLog
 	}
 	return &SAMLLogoutInitiateResult{RedirectURL: "https://idp.example.com/saml/slo?SAMLRequest=abc"}, nil
 }
-func (m *mockFederationService) HandleSAMLSingleLogout(_ context.Context, _ *http.Request, providerIdentifier string) (*SAMLSingleLogoutResult, error) {
+func (m *mockFederationService) HandleSAMLSingleLogout(_ context.Context, in SAMLSingleLogoutInput) (*SAMLSingleLogoutResult, error) {
 	if m.handleSAMLSingleLogoutFn != nil {
-		return m.handleSAMLSingleLogoutFn(providerIdentifier)
+		return m.handleSAMLSingleLogoutFn(in.ProviderIdentifier)
 	}
 	return &SAMLSingleLogoutResult{LoggedOut: true}, nil
 }

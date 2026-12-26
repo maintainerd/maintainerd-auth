@@ -12,7 +12,6 @@ import (
 	"encoding/pem"
 	"fmt"
 	"math/big"
-	"net/http"
 	"net/url"
 	"strings"
 	"sync"
@@ -326,12 +325,20 @@ func samlSPMetadata(sp *crewsaml.ServiceProvider) (*crewsaml.EntityDescriptor, e
 	return md, nil
 }
 
-// parseSAMLResponse is sp.ParseResponse, retried with each other SP key when
-// it fails: an IdP may encrypt the assertion to the "next" key it imported, or
-// to the previous key until it refreshes our metadata. crewjam decrypts with
-// sp.Key only. The first attempt's error is the one returned.
-func parseSAMLResponse(sp *crewsaml.ServiceProvider, r *http.Request, requestIDs []string) (*crewsaml.Assertion, error) {
-	assertion, err := sp.ParseResponse(r, requestIDs)
+// parseSAMLResponse validates a posted, base64-encoded Response. It hands the
+// library the XML, not the request: ParseResponse would also resolve a SAMLart
+// parameter with an outbound call, a binding our metadata does not offer.
+//
+// It is retried with each other SP key when it fails: an IdP may encrypt the
+// assertion to the "next" key it imported, or to the previous key until it
+// refreshes our metadata. crewjam decrypts with sp.Key only. The first attempt's
+// error is the one returned.
+func parseSAMLResponse(sp *crewsaml.ServiceProvider, samlResponse string, requestIDs []string) (*crewsaml.Assertion, error) {
+	raw, err := base64.StdEncoding.DecodeString(samlResponse)
+	if err != nil {
+		return nil, fmt.Errorf("message is not valid base64")
+	}
+	assertion, err := sp.ParseXMLResponse(raw, requestIDs, sp.AcsURL)
 	if err == nil || sp.Key == nil {
 		return assertion, err
 	}
@@ -346,7 +353,7 @@ func parseSAMLResponse(sp *crewsaml.ServiceProvider, r *http.Request, requestIDs
 			continue
 		}
 		sp.Key = k.key
-		if a, retryErr := sp.ParseResponse(r, requestIDs); retryErr == nil {
+		if a, retryErr := sp.ParseXMLResponse(raw, requestIDs, sp.AcsURL); retryErr == nil {
 			return a, nil
 		}
 	}

@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"errors"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"strings"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
@@ -200,6 +201,14 @@ func (r *BaseRepository[T]) FindByID(ctx context.Context, id any, preloads ...st
 	return &entity, nil
 }
 
+// goneOnMiss names a miss on a row the caller had already found.
+func goneOnMiss(err error) error {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return apperror.ErrGone
+	}
+	return err
+}
+
 // UpdateByUUID and return the updated entity (atomic: update + re-fetch in one transaction).
 func (r *BaseRepository[T]) UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*T, error) {
 	var result *T
@@ -209,7 +218,7 @@ func (r *BaseRepository[T]) UpdateByUUID(ctx context.Context, uuid any, updatedD
 		}
 		var entity T
 		if err := tx.Where(r.uuidFieldName+" = ?", uuid).First(&entity).Error; err != nil {
-			return err
+			return goneOnMiss(err)
 		}
 		result = &entity
 		return nil
@@ -226,7 +235,7 @@ func (r *BaseRepository[T]) UpdateByID(ctx context.Context, id any, updatedData 
 		}
 		var entity T
 		if err := tx.Where(r.idFieldName+" = ?", id).First(&entity).Error; err != nil {
-			return err
+			return goneOnMiss(err)
 		}
 		result = &entity
 		return nil
@@ -235,27 +244,27 @@ func (r *BaseRepository[T]) UpdateByID(ctx context.Context, id any, updatedData 
 }
 
 // DeleteByUUID deletes the record matching the given UUID.
-// Returns gorm.ErrRecordNotFound when no row matches.
+// Returns apperror.ErrGone when no row matches.
 func (r *BaseRepository[T]) DeleteByUUID(ctx context.Context, uuid any) error {
 	result := Conn(ctx, r.db).Where(r.uuidFieldName+" = ?", uuid).Delete(new(T))
 	if result.Error != nil {
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return gorm.ErrRecordNotFound
+		return apperror.ErrGone
 	}
 	return nil
 }
 
 // DeleteByID deletes the record matching the given ID.
-// Returns gorm.ErrRecordNotFound when no row matches.
+// Returns apperror.ErrGone when no row matches.
 func (r *BaseRepository[T]) DeleteByID(ctx context.Context, id any) error {
 	result := Conn(ctx, r.db).Where(r.idFieldName+" = ?", id).Delete(new(T))
 	if result.Error != nil {
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return gorm.ErrRecordNotFound
+		return apperror.ErrGone
 	}
 	return nil
 }

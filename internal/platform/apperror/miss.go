@@ -2,6 +2,7 @@ package apperror
 
 import (
 	"errors"
+	"fmt"
 
 	"gorm.io/gorm"
 )
@@ -36,3 +37,7 @@ func OnMiss(err, miss error) error {
 	}
 	return miss
 }
+
+// ErrGone is a write whose row is gone: someone else deleted it after the
+// caller read it. It answers "not found", not 500 (PLT-060).
+var ErrGone = fmt.Errorf("the record no longer exists: %w", gorm.ErrRecordNotFound)

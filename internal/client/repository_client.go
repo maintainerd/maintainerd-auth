@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"errors"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -402,7 +403,7 @@ func (r *clientRepository) DeleteByUUIDAndTenantID(ctx context.Context, clientUU
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return gorm.ErrRecordNotFound
+		return apperror.ErrGone
 	}
 	return nil
 }

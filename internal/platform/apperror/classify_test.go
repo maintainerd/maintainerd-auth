@@ -55,6 +55,8 @@ func TestClassify(t *testing.T) {
 			Classified{Kind: KindInternal}},
 		{"duplicate key wrapped in internal is conflict", NewInternal("create", gorm.ErrDuplicatedKey),
 			Classified{Kind: KindConflict, Message: "A record with these values already exists"}},
+		{"a row that is gone is not found", NewInternal("delete", ErrGone),
+			Classified{Kind: KindNotFound, Message: "The record no longer exists"}},
 		{"foreign key violation is validation", NewInternal("create", gorm.ErrForeignKeyViolated),
 			Classified{Kind: KindValidation, Message: "A referenced record does not exist"}},
 		{"plain error is internal with no message", errors.New("secret detail"), Classified{Kind: KindInternal}},

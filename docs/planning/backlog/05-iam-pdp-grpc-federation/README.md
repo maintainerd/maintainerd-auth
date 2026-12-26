@@ -48,6 +48,7 @@ Against the owner's expectation:
 | ✅ Done | [IAM-035](IAM-035-inactive-role-can-still-be-assigned-to-users.md) | 🟡 Medium | Bug | A deactivated role can still be assigned to users, although the console says it cannot | Confirmed |
 | ✅ Done | [IAM-037](IAM-037-policy-document-accepts-empty-action-and-resource-strings.md) | 🟡 Medium | Bug | The server stores a policy statement whose action or resource is an empty string | Confirmed |
 | ✅ Done | [IAM-039](IAM-039-policy-whitespace-version-returns-500.md) | 🟡 Medium | Bug | A whitespace-only policy version passes validation and the API answers 500 | Confirmed |
+| ✅ Done | [IAM-046](IAM-046-saving-a-user-undoes-another-admins-suspension.md) | 🟡 Medium | Bug | Saving a user undoes another admin's suspension | Confirmed |
 | ✅ Done | [IAM-022](IAM-022-federation-outbound-fetch-hardening-gaps.md) | ⚪ Low | Security | The outbound OIDC discovery/JWKS client misses some internal address ranges, reads unbounded bodies, and accepts plain-http jwks_uri | Confirmed |
 | ✅ Done | [IAM-023](IAM-023-authorization-path-errors-swallowed.md) | ⚪ Low | Bug | Errors on authorization paths are swallowed: permission-resolution failures mint permission-less m2m credentials, and PDP lookup failures look like policy denials | Confirmed |
 | ✅ Done | [IAM-024](IAM-024-grpc-rate-limiter-hygiene.md) | ⚪ Low | Best practice | The gRPC rate limiter is per-process, never evicts entries, and does not throttle failed authentication | Confirmed |

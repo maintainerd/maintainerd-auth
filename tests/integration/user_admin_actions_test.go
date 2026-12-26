@@ -144,3 +144,36 @@ func TestUserAdminActions_OnRelatedRows(t *testing.T) {
 		assert.Equal(t, int64(1), n, like)
 	}
 }
+
+// IAM-046: an edit that does not name the status keeps the stored one, and does
+// not sign the user out.
+func TestUserEdit_KeepsTheStatusItDoesNotName(t *testing.T) {
+	_, op := operator(t)
+	name := fmt.Sprintf("status-keep-%d", time.Now().UnixNano())
+	userUUID, _ := createUser(t, op, name)
+	target := env.Internal.URL + "/api/v1/users/" + userUUID
+	require.NoError(t, env.DB.Exec(`INSERT INTO user_tokens (user_token_uuid, user_id, token_type, token, is_revoked)
+		SELECT gen_random_uuid(), user_id, 'user:session', ?, false FROM users WHERE user_uuid = ?`, name, userUUID).Error)
+	read := func() (status string, revoked bool) {
+		require.NoError(t, env.DB.Raw(`SELECT u.status, ut.is_revoked FROM users u JOIN user_tokens ut USING (user_id)
+			WHERE u.user_uuid = ? AND ut.token = ?`, userUUID, name).Row().Scan(&status, &revoked))
+		return status, revoked
+	}
+	edit := func(phone string) {
+		code, body, err := harness.Do(http.MethodPut, target, op, map[string]any{"username": name, "phone": phone})
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, code, string(body))
+	}
+
+	edit("+14155550101")
+	status, revoked := read()
+	assert.Equal(t, "active", status)
+	assert.False(t, revoked, "a phone edit does not end the user's sessions")
+
+	code, body, err := harness.Do(http.MethodPatch, target+"/status", op, map[string]any{"status": "suspended"})
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, code, string(body))
+	edit("+14155550102")
+	status, _ = read()
+	assert.Equal(t, "suspended", status)
+}

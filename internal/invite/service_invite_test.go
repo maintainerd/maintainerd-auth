@@ -718,6 +718,9 @@ func TestInviteService_SendInvite_RefusesAnAddressWithAPendingInvite(t *testing.
 func TestInviteRepository_FindPendingByEmail(t *testing.T) {
 	t.Run("case-insensitive, live and tenant scoped", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
+		// Every spelling of one address takes the same lock.
+		mock.ExpectExec(`SELECT pg_advisory_xact_lock\(hashtextextended\(\$1, \$2\)\)`).
+			WithArgs("invite:ada@example.com", int64(7)).WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectQuery(`lower\(invited_email\) = lower\(\$1\) AND status = \$2 AND \(expires_at IS NULL OR expires_at > \$3\)`).
 			WillReturnRows(sqlmock.NewRows([]string{"invite_id", "tenant_id", "invited_email"}).AddRow(1, 7, "ada@example.com"))
 		got, err := NewInviteRepository(db).FindPendingByEmail(context.Background(), 7, " ADA@example.com ")

@@ -9110,16 +9110,12 @@ components:
 
     UserUpdateRequest:
       type: object
-      required: [username, fullname, status]
+      required: [username]
       properties:
         username:
           type: string
           minLength: 3
           maxLength: 50
-        fullname:
-          type: string
-          minLength: 1
-          maxLength: 255
         email:
           type: string
           format: email
@@ -9128,6 +9124,7 @@ components:
           maxLength: 20
         status:
           type: string
+          description: Unchanged when absent.
           enum: [active, inactive, pending, suspended]
         metadata:
           type: object

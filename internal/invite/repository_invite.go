@@ -80,7 +80,7 @@ type InviteRepository interface {
 	// CountPendingByRegistrationFlowID counts tenantID's live pending invites
 	// that redeem through the flow.
 	CountPendingByRegistrationFlowID(ctx context.Context, tenantID, registrationFlowID int64) (int64, error)
-	// FindPendingByEmail returns tenantID's live pending invite for the address
+	// FindPendingByEmail returns, under a lock, tenantID's live pending invite for the address
 	// (compared case-insensitively), or nil. An invite past its expiry is not live.
 	FindPendingByEmail(ctx context.Context, tenantID int64, email string) (*Invite, error)
 }
@@ -251,6 +251,13 @@ func (r *inviteRepository) FindPendingByEmail(ctx context.Context, tenantID int6
 	email = strings.TrimSpace(email)
 	if email == "" {
 		return nil, nil
+	}
+	// Invitations of one address wait here for each other until the transaction
+	// ends: two at once each found none pending and both were sent (IDP-050). No
+	// unique index can hold the rule, because it depends on the clock.
+	if err := r.Conn(ctx).Exec("SELECT pg_advisory_xact_lock(hashtextextended(?, ?))",
+		"invite:"+strings.ToLower(email), tenantID).Error; err != nil {
+		return nil, err
 	}
 	var invite Invite
 	err := r.Conn(ctx).

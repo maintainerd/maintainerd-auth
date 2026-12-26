@@ -74,6 +74,10 @@ func Classify(err error) Classified {
 	// is the backstop for the race a uniqueness pre-check cannot close.
 	case errors.Is(err, gorm.ErrDuplicatedKey):
 		return Classified{Kind: KindConflict, Message: "A record with these values already exists"}
+	// Only this miss: a plain gorm.ErrRecordNotFound that got here is a lookup
+	// nobody handled, which is the server's fault.
+	case errors.Is(err, ErrGone):
+		return Classified{Kind: KindNotFound, Message: "The record no longer exists"}
 	case errors.Is(err, gorm.ErrForeignKeyViolated):
 		return Classified{Kind: KindValidation, Message: "A referenced record does not exist"}
 	}

@@ -77,7 +77,7 @@ func (dto UserUpdateRequestDTO) Validate() error {
 				return nil
 			}),
 		)),
-		validation.Field(&dto.Status, validation.Required, validation.In(shared.StatusActive, shared.StatusInactive, shared.StatusPending, shared.StatusSuspended)),
+		validation.Field(&dto.Status, validation.In(shared.StatusActive, shared.StatusInactive, shared.StatusPending, shared.StatusSuspended)),
 		validation.Field(&dto.Metadata, validation.By(metadataObject)),
 	)
 }

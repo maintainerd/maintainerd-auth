@@ -99,6 +99,11 @@ func TestUserRequestDTOs_MetadataMustBeAnObject(t *testing.T) {
 	}
 }
 
+// IAM-046: an edit that leaves the status out is valid and keeps it.
+func TestUserUpdateRequestDto_StatusIsOptional(t *testing.T) {
+	assert.NoError(t, UserUpdateRequestDTO{Username: "testuser"}.Validate())
+}
+
 func TestUserSetStatusRequestDto_Validate(t *testing.T) {
 	assert.NoError(t, UserSetStatusRequestDTO{Status: shared.StatusActive}.Validate())
 	assert.NoError(t, UserSetStatusRequestDTO{Status: shared.StatusSuspended}.Validate())

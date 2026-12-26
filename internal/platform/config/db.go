@@ -2,6 +2,7 @@ package config
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -21,12 +22,33 @@ const slowQueryThreshold = 200 * time.Millisecond
 // logger. GORM's default writes plain text to stdout with the bound values in
 // it, so emails and token hashes bypassed the PII redaction (PLT-057).
 func newGormLogger(l *slog.Logger) gormlogger.Interface {
-	return gormlogger.NewSlogLogger(l, gormlogger.Config{
+	return statementLogger{gormlogger.NewSlogLogger(l, gormlogger.Config{
 		LogLevel:                  gormlogger.Warn,
 		SlowThreshold:             slowQueryThreshold,
 		IgnoreRecordNotFoundError: true, // a miss is an answer, not a fault
 		ParameterizedQueries:      true,
-	})
+	})}
+}
+
+// statementLogger leaves out the failures that are an answer to the caller, not
+// a fault: a unique index refusing a duplicate, and a caller that hung up.
+type statementLogger struct{ gormlogger.Interface }
+
+func (l statementLogger) LogMode(level gormlogger.LogLevel) gormlogger.Interface {
+	return statementLogger{l.Interface.LogMode(level)}
+}
+
+func (l statementLogger) Trace(ctx context.Context, begin time.Time, fc func() (string, int64), err error) {
+	if errors.Is(err, gorm.ErrDuplicatedKey) || errors.Is(err, context.Canceled) {
+		err = nil
+	}
+	l.Interface.Trace(ctx, begin, fc, err)
+}
+
+// ParamsFilter is what keeps bound values out of the statement; embedding the
+// interface alone would lose it.
+func (l statementLogger) ParamsFilter(ctx context.Context, sql string, params ...any) (string, []any) {
+	return sql, nil
 }
 
 // InitDB opens a connection to the PostgreSQL database, waits for it to be

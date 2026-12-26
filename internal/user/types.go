@@ -254,10 +254,12 @@ type UserCreateRequestDTO struct {
 }
 
 type UserUpdateRequestDTO struct {
-	Username string         `json:"username"`
-	Email    *string        `json:"email,omitempty"`
-	Phone    *string        `json:"phone,omitempty"`
-	Status   string         `json:"status"`
+	Username string  `json:"username"`
+	Email    *string `json:"email,omitempty"`
+	Phone    *string `json:"phone,omitempty"`
+	// Status is unchanged when absent, so an edit of another field cannot undo a
+	// suspension made after the caller read the user (IAM-046).
+	Status   string         `json:"status,omitempty"`
 	Metadata datatypes.JSON `json:"metadata,omitempty"`
 }
 

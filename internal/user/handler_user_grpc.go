@@ -372,7 +372,7 @@ func (h *UserGRPCHandler) RemoveUserRole(ctx context.Context, req *authv1.Remove
 func tenantIDOf(t *TenantServiceDataResult) int64 { return t.TenantID }
 
 // grpcStatusToValidate lets gRPC create/update omit status as it always could
-// (the service keeps today's behaviour), while a sent status must be in the
+// (an update keeps the stored status), while a sent status must be in the
 // same enum REST requires.
 func grpcStatusToValidate(status string) string {
 	if status == "" {

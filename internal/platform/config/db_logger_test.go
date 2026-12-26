@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
+	gormlogger "gorm.io/gorm/logger"
 )
 
 // PLT-057: failed statements reach the server's logger as JSON, without values.
@@ -21,7 +23,9 @@ func TestGormLogger(t *testing.T) {
 
 	l.Trace(context.Background(), time.Now(), stmt, gorm.ErrRecordNotFound)
 	l.Trace(context.Background(), time.Now(), stmt, nil)
-	assert.Empty(t, out.String(), "a miss and a fast statement are not logged")
+	l.LogMode(gormlogger.Warn).Trace(context.Background(), time.Now(), stmt, fmt.Errorf("x: %w", gorm.ErrDuplicatedKey))
+	l.Trace(context.Background(), time.Now(), stmt, context.Canceled)
+	assert.Empty(t, out.String(), "a miss, a duplicate, a caller that hung up and a fast statement are not logged")
 
 	l.Trace(context.Background(), time.Now(), stmt, errors.New("boom"))
 	assert.Contains(t, out.String(), `"level":"ERROR"`)

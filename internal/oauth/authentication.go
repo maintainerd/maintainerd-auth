@@ -162,7 +162,7 @@ func authenticatePrivateKeyJWT(ctx context.Context, replay *ClientAssertionRepla
 
 	token, err := jwtlib.Parse(creds.ClientAssertion, func(t *jwtlib.Token) (interface{}, error) {
 		kid, _ := t.Header["kid"].(string)
-		key, err := findClientJWK(client, kid, t.Method.Alg())
+		key, err := findClientJWK(ctx, replay, client, kid, t.Method.Alg())
 		if err != nil {
 			return nil, err
 		}
@@ -371,44 +371,55 @@ func validateAssertionClaims(ctx context.Context, replay *ClientAssertionReplay,
 // findClientJWK returns the client's public key for an assertion signed with alg:
 // the one named by kid, or the first of the right type when the assertion names
 // none.
-func findClientJWK(client *Client, kid, alg string) (interface{}, error) {
+func findClientJWK(ctx context.Context, state *ClientAssertionReplay, client *Client, kid, alg string) (any, error) {
 	// An inline JWKS is authoritative when present; jwks_uri is the registry's
-	// other, equally valid form and has to be dereferenced or the client can
-	// never authenticate (see fetchClientJWKS).
-	raw := []byte(client.JWKS)
-	if len(raw) == 0 && client.JWKSUri != nil {
-		fetched, err := fetchClientJWKS(*client.JWKSUri)
-		if err != nil {
-			return nil, err
-		}
-		raw = fetched
+	// other, equally valid form.
+	if len(client.JWKS) > 0 {
+		return keyFromJWKS(client.JWKS, kid, alg)
 	}
+	if client.JWKSUri == nil {
+		return nil, fmt.Errorf("no JWKS configured for client")
+	}
+	if state == nil {
+		return nil, fmt.Errorf("client authentication is not wired")
+	}
+	raw, err := state.keys.load(ctx, *client.JWKSUri)
+	if err != nil {
+		return nil, err
+	}
+	key, err := keyFromJWKS(raw, kid, alg)
+	if err == nil || errors.Is(err, errWeakAssertionKey) {
+		return key, err
+	}
+	if fresh, ok := state.keys.refresh(ctx, *client.JWKSUri); ok {
+		return keyFromJWKS(fresh, kid, alg)
+	}
+	return nil, err
+}
 
-	if len(raw) > 0 {
-		var jwks struct {
-			Keys []json.RawMessage `json:"keys"`
-		}
-		if err := json.Unmarshal(raw, &jwks); err != nil {
-			return nil, fmt.Errorf("invalid JWKS format")
-		}
-		for _, rawKey := range jwks.Keys {
-			var key struct {
-				KID string `json:"kid"`
-			}
-			if err := json.Unmarshal(rawKey, &key); err != nil {
-				continue
-			}
-			if kid != "" && key.KID != kid {
-				continue
-			}
-			pub, err := assertionPublicKey(rawKey, alg)
-			if err == nil || errors.Is(err, errWeakAssertionKey) {
-				return pub, err
-			}
-		}
-		return nil, fmt.Errorf("no usable %s key found in client JWKS", alg)
+func keyFromJWKS(raw []byte, kid, alg string) (any, error) {
+	var jwks struct {
+		Keys []json.RawMessage `json:"keys"`
 	}
-	return nil, fmt.Errorf("no JWKS configured for client")
+	if err := json.Unmarshal(raw, &jwks); err != nil {
+		return nil, fmt.Errorf("invalid JWKS format")
+	}
+	for _, rawKey := range jwks.Keys {
+		var key struct {
+			KID string `json:"kid"`
+		}
+		if err := json.Unmarshal(rawKey, &key); err != nil {
+			continue
+		}
+		if kid != "" && key.KID != kid {
+			continue
+		}
+		pub, err := assertionPublicKey(rawKey, alg)
+		if err == nil || errors.Is(err, errWeakAssertionKey) {
+			return pub, err
+		}
+	}
+	return nil, fmt.Errorf("no usable %s key found in client JWKS", alg)
 }
 
 // errWeakAssertionKey ends the key search: the key was found and is refused.

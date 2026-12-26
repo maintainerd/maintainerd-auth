@@ -353,7 +353,6 @@ linters:
       - {linters: [funlen], path: '^internal/platform/middleware/multi_issuer_middleware\.go$', text: '^Function ''(?:MultiIssuerAuthMiddleware)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/secpolicy/service_setting\.go$', text: '^Function ''(?:updateConfig)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/server/grpc_interceptors\.go$', text: '^Function ''(?:authenticateAndAuthorizeGRPC)'' is too long'} # ARC-013
-      - {linters: [funlen], path: '^internal/server/handlers\.go$', text: '^Function ''(?:initHandlers)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/server/rest\.go$', text: '^Function ''(?:StartRESTServer)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/server/router\.go$', text: '^Function ''(?:buildPublicRouter)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/setup/seeder/004_permission\.go$', text: '^Function ''(?:defaultPermissions)'' is too long'} # ARC-013

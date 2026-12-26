@@ -28,10 +28,12 @@ type DPoPBindingValidator func(
 	cnfJKT string,
 ) error
 
-var (
-	dpopBindingValidator DPoPBindingValidator
-	dpopRequestURL       func(*http.Request) string
-)
+type dpopBindingKey struct{}
+
+type dpopBinding struct {
+	validate   DPoPBindingValidator
+	requestURL func(*http.Request) string
+}
 
 // DPoPProof is the request's DPoP header. Repeated headers are combined with a
 // comma (RFC 9110 §5.3), which no validator accepts as a JWT: RFC 9449 §4.3
@@ -70,16 +72,20 @@ func forwardedPrefix(r *http.Request) string {
 	return p
 }
 
-// ConfigureDPoPBinding installs the resource-side DPoP enforcement used by
-// JWTAuthMiddleware. Call once at startup, before serving.
+// DPoPBindingMiddleware puts the resource-side DPoP enforcement JWTAuthMiddleware
+// uses on every request. The routers mount it at their root (ARC-003).
 //
-// Until this is called, a sender-constrained token cannot be used at all: the
-// enforcement below fails closed rather than degrading to bearer semantics, since
-// silently accepting a bound token without its proof is exactly the theft scenario
-// DPoP exists to prevent.
-func ConfigureDPoPBinding(validator DPoPBindingValidator, requestURL func(*http.Request) string) {
-	dpopBindingValidator = validator
-	dpopRequestURL = requestURL
+// Without it, a sender-constrained token cannot be used at all: the enforcement
+// below fails closed rather than degrading to bearer semantics, since silently
+// accepting a bound token without its proof is exactly the theft scenario DPoP
+// exists to prevent.
+func DPoPBindingMiddleware(validator DPoPBindingValidator, requestURL func(*http.Request) string) func(http.Handler) http.Handler {
+	binding := dpopBinding{validate: validator, requestURL: requestURL}
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), dpopBindingKey{}, binding)))
+		})
+	}
 }
 
 // errDPoPRequired is returned when a sender-constrained token is presented without
@@ -134,18 +140,19 @@ func enforceDPoPBinding(r *http.Request, scheme, token string, rawClaims map[str
 	if v, ok := r.Context().Value(dpopVerifiedKey{}).(dpopVerified); ok && v == verified {
 		return r, nil
 	}
-	if dpopBindingValidator == nil {
+	binding, _ := r.Context().Value(dpopBindingKey{}).(dpopBinding)
+	if binding.validate == nil {
 		// Fail closed: with no validator wired there is no way to check the binding,
 		// and accepting the token anyway would silently reduce it to a bearer token.
 		return r, errDPoPRequired
 	}
 
 	requestURL := r.URL.String()
-	if dpopRequestURL != nil {
-		requestURL = dpopRequestURL(r)
+	if binding.requestURL != nil {
+		requestURL = binding.requestURL(r)
 	}
 
-	if err := dpopBindingValidator(r.Context(), proof, r.Method, requestURL, token, jkt); err != nil {
+	if err := binding.validate(r.Context(), proof, r.Method, requestURL, token, jkt); err != nil {
 		return r, err
 	}
 	return r.WithContext(context.WithValue(r.Context(), dpopVerifiedKey{}, verified)), nil

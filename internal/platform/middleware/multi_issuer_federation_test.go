@@ -86,8 +86,7 @@ func TestMultiIssuerAuthMiddleware_FederationGates(t *testing.T) {
 // proof; the handler never runs.
 func TestMultiIssuerAuthMiddleware_DPoPBoundFirstPartyToken(t *testing.T) {
 	initTestJWTKeys(t)
-	resetDPoPBinding(t)
-	ConfigureDPoPBinding(func(context.Context, string, string, string, string, string) error { return nil }, nil)
+	binding := DPoPBindingMiddleware(func(context.Context, string, string, string, string, string) error { return nil }, nil)
 	bound, err := jwt.GenerateAccessTokenWithOptions("user-1", "openid", "https://auth.example.com",
 		"my-client", "my-client", "provider-1", &jwt.AccessTokenOptions{DPoPThumbprint: "thumb-abc"})
 	require.NoError(t, err)
@@ -103,7 +102,7 @@ func TestMultiIssuerAuthMiddleware_DPoPBoundFirstPartyToken(t *testing.T) {
 				r.Header.Set("DPoP", hdr[1])
 			}
 			w := httptest.NewRecorder()
-			MultiIssuerAuthMiddleware(nil, nil, nil, nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true })).ServeHTTP(w, r)
+			binding(MultiIssuerAuthMiddleware(nil, nil, nil, nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true }))).ServeHTTP(w, r)
 			assert.Equal(t, http.StatusUnauthorized, w.Code)
 			assert.Contains(t, w.Header().Get("WWW-Authenticate"), "invalid_token")
 			assert.False(t, reached)

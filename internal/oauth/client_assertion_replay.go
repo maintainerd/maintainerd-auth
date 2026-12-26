@@ -17,12 +17,14 @@ type ClientAssertionReplay struct {
 	// replicas; nil falls back to the per-process guard.
 	store cache.JTIDenylister
 	local *clientAssertionReplayGuard
+	// keys are the clients' jwks_uri documents, shared by the same services.
+	keys *clientKeySets
 }
 
 // NewClientAssertionReplay returns the replay check over store. A nil store
 // keeps the per-process guard only (tests, single replica without Redis).
 func NewClientAssertionReplay(store cache.JTIDenylister) *ClientAssertionReplay {
-	return &ClientAssertionReplay{store: store, local: &clientAssertionReplayGuard{seen: map[string]time.Time{}}}
+	return &ClientAssertionReplay{store: store, local: &clientAssertionReplayGuard{seen: map[string]time.Time{}}, keys: newClientKeySets()}
 }
 
 // remember records a client assertion's jti and reports whether it was unused.

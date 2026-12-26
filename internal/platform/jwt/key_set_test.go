@@ -207,7 +207,7 @@ func TestGenerateLoginMFAChallengeTokenWithClaims(t *testing.T) {
 		tok, err := GenerateLoginMFAChallengeTokenWithClaims(context.Background(), "user-uuid", "client-uuid", time.Minute, "", []string{"totp"},
 			map[string]any{"upstream_sid": "idp-session-1"})
 		require.NoError(t, err)
-		claims, err := ValidateLoginMFAChallengeToken(tok)
+		claims, err := ValidateLoginMFAChallengeToken(context.Background(), tok)
 		require.NoError(t, err)
 		assert.Equal(t, "idp-session-1", claims["upstream_sid"])
 		assert.Equal(t, "client-uuid", claims["client_id"])
@@ -217,7 +217,7 @@ func TestGenerateLoginMFAChallengeTokenWithClaims(t *testing.T) {
 		tok, err := GenerateLoginMFAChallengeTokenWithClaims(context.Background(), "user-uuid", "client-uuid", time.Minute, AMRMagicLink, nil,
 			map[string]any{"sub": "attacker", "purpose": ChallengePurposeStepUp, "client_id": "other"})
 		require.NoError(t, err)
-		claims, err := ValidateLoginMFAChallengeToken(tok)
+		claims, err := ValidateLoginMFAChallengeToken(context.Background(), tok)
 		require.NoError(t, err)
 		assert.Equal(t, "user-uuid", claims["sub"])
 		assert.Equal(t, ChallengePurposeLoginMFA, claims["purpose"])

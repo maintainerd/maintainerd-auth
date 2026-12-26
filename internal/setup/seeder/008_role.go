@@ -51,22 +51,22 @@ func SeedRoles(db *gorm.DB, tenantID int64) (map[string]model.Role, error) {
 			First(&existing).Error
 
 		if err == nil {
-			slog.Info("Role already exists, skipping", "name", roleDef.role.Name, "id", existing.RoleID)
+			slog.InfoContext(db.Statement.Context, "Role already exists, skipping", "name", roleDef.role.Name, "id", existing.RoleID)
 			roleMap[roleDef.key] = existing
 			continue
 		}
 
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			slog.Error("Error checking role", "name", roleDef.role.Name, "error", err)
+			slog.ErrorContext(db.Statement.Context, "Error checking role", "name", roleDef.role.Name, "error", err)
 			return nil, err
 		}
 
 		if err := db.Create(&roleDef.role).Error; err != nil {
-			slog.Error("Failed to seed role", "name", roleDef.role.Name, "error", err)
+			slog.ErrorContext(db.Statement.Context, "Failed to seed role", "name", roleDef.role.Name, "error", err)
 			return nil, err
 		}
 
-		slog.Info("Role seeded", "name", roleDef.role.Name, "id", roleDef.role.RoleID)
+		slog.InfoContext(db.Statement.Context, "Role seeded", "name", roleDef.role.Name, "id", roleDef.role.RoleID)
 		roleMap[roleDef.key] = roleDef.role
 	}
 

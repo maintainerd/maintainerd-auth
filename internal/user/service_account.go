@@ -992,7 +992,7 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 	// when no such account does — an unthrottled "no such user" path is itself an
 	// enumeration and brute-force channel.
 	throttleKey := recoveryBackupCodeThrottlePrefix + req.ClientID + ":" + req.Email
-	if err := security.CheckRateLimit(throttleKey); err != nil {
+	if err := security.CheckRateLimit(ctx, throttleKey); err != nil {
 		return nil, apperror.NewTooManyRequests("too many recovery attempts; try again later")
 	}
 
@@ -1071,13 +1071,13 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 	})
 
 	if err != nil {
-		security.RecordFailedAttempt(throttleKey)
+		security.RecordFailedAttempt(ctx, throttleKey)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "backup code verification failed")
 		s.logRecoveryLogin(ctx, user, client, authevent.AuthEventResultFailure)
 		return nil, err
 	}
-	security.ResetFailedAttempts(throttleKey)
+	security.ResetFailedAttempts(ctx, throttleKey)
 
 	// Recovery completes a login, so it gets a real, policy-bound session like
 	// every other login: a token with no sid survives logout and is rejected

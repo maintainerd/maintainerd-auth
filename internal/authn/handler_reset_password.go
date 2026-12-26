@@ -50,13 +50,13 @@ func (h *ResetPasswordHandler) ResetPasswordContextPublic(w http.ResponseWriter,
 		return
 	}
 	// Same per-token lockout as the reset itself, so the read is no faster probe.
-	if err := security.CheckRateLimit(token); err != nil {
+	if err := security.CheckRateLimit(r.Context(), token); err != nil {
 		resp.Error(w, http.StatusTooManyRequests, "Too many requests. Please try again later.")
 		return
 	}
 	account, err := h.resetPasswordService.ResetPasswordContext(r.Context(), token, &clientID) // nosemgrep
 	if err != nil {
-		security.RecordFailedAttempt(token)
+		security.RecordFailedAttempt(r.Context(), token)
 		resp.HandleServiceError(w, r, resetLinkInvalidMessage, err)
 		return
 	}
@@ -103,7 +103,7 @@ func (h *ResetPasswordHandler) resetFromSignedURL(w http.ResponseWriter, r *http
 	// Validate signed URL parameters first (security critical)
 	signedParams, err := signedurl.ValidateSignedURL(signedurl.PurposeResetPassword, r.URL.Query())
 	if err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "reset_password_invalid_signature",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
@@ -124,7 +124,7 @@ func (h *ResetPasswordHandler) resetFromSignedURL(w http.ResponseWriter, r *http
 	urlToken := signedParams["token"]
 
 	if clientID == "" || tenantID != "" || urlToken == "" || (loginTicket && signedParams[passwordChangeTicketAMRParam] == "") {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "reset_password_missing_signed_params",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
@@ -142,7 +142,7 @@ func (h *ResetPasswordHandler) resetFromSignedURL(w http.ResponseWriter, r *http
 	// Parse request body
 	var req ResetPasswordRequestDTO
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "reset_password_invalid_json",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
@@ -159,7 +159,7 @@ func (h *ResetPasswordHandler) resetFromSignedURL(w http.ResponseWriter, r *http
 
 	// Validate request
 	if err := req.Validate(); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "reset_password_validation_failure",
 			UserID:    resetTokenLogRef(urlToken),
 			ClientIP:  clientIPStr,
@@ -179,8 +179,8 @@ func (h *ResetPasswordHandler) resetFromSignedURL(w http.ResponseWriter, r *http
 	token := urlToken
 
 	// Rate limiting check to prevent abuse
-	if err := security.CheckRateLimit(token); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+	if err := security.CheckRateLimit(r.Context(), token); err != nil {
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "reset_password_rate_limited",
 			UserID:    resetTokenLogRef(token),
 			ClientIP:  clientIPStr,
@@ -199,7 +199,7 @@ func (h *ResetPasswordHandler) resetFromSignedURL(w http.ResponseWriter, r *http
 	// Process reset password request
 	response, err := h.resetPasswordService.ResetPassword(r.Context(), token, req.NewPassword, stringPtrOrNil(clientID), nil) // nosemgrep
 	if err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "reset_password_service_error",
 			UserID:    resetTokenLogRef(token),
 			ClientIP:  clientIPStr,
@@ -211,13 +211,13 @@ func (h *ResetPasswordHandler) resetFromSignedURL(w http.ResponseWriter, r *http
 			Details:   "Password reset failed",
 			Severity:  "HIGH",
 		})
-		security.RecordFailedAttempt(token)
+		security.RecordFailedAttempt(r.Context(), token)
 		resp.HandleServiceError(w, r, "Failed to reset password", err)
 		return nil, nil, false
 	}
 
 	// authevent.Log successful password reset
-	security.LogSecurityEvent(security.SecurityEvent{
+	security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 		EventType: "reset_password_success",
 		UserID:    resetTokenLogRef(token),
 		ClientIP:  clientIPStr,

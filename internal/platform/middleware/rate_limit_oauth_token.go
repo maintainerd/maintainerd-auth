@@ -40,7 +40,7 @@ func OAuthTokenRateLimitMiddleware(rdb *redis.Client, failLimit, clientLimit int
 				next.ServeHTTP(w, r)
 				return
 			}
-			ctx := context.Background()
+			ctx := context.WithoutCancel(r.Context()) // hanging up must not escape the count
 			ip := extractClientIP(r)
 			bucket := "rl:oauth_" + path.Base(r.URL.Path)
 			failKey := bucket + ":fail:ip:" + ip
@@ -105,7 +105,7 @@ func tokenBucketExceeded(ctx context.Context, rdb *redis.Client, key string, lim
 }
 
 func writeTokenRateLimited(w http.ResponseWriter, r *http.Request, ip string, retryAfter int, details string) {
-	security.LogSecurityEvent(security.SecurityEvent{
+	security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 		EventType: "oauth_token_rate_limited",
 		ClientIP:  ip,
 		Endpoint:  r.URL.Path,

@@ -722,7 +722,7 @@ func TestStepUpChallengeToken_IncludesRequiredClaimsAndAllowedMethods(t *testing
 	token, err := GenerateStepUpChallengeToken("user-uuid", time.Minute, []string{"totp", "backup_code"})
 	require.NoError(t, err)
 
-	claims, err := ValidateStepUpChallengeToken(token)
+	claims, err := ValidateStepUpChallengeToken(context.Background(), token)
 	require.NoError(t, err)
 	assert.Equal(t, "user-uuid", claims["sub"])
 	assert.Equal(t, "https://auth.example.com", claims["iss"])
@@ -741,7 +741,7 @@ func TestStepUpChallengeToken_NoAllowedMethods(t *testing.T) {
 	token, err := GenerateStepUpChallengeToken("user-uuid", time.Minute)
 	require.NoError(t, err)
 
-	claims, err := ValidateStepUpChallengeToken(token)
+	claims, err := ValidateStepUpChallengeToken(context.Background(), token)
 	require.NoError(t, err)
 	assert.Equal(t, "user-uuid", claims["sub"])
 	assert.Equal(t, testIssuer, claims["iss"])
@@ -754,7 +754,7 @@ func TestValidateStepUpChallengeToken_WrongType(t *testing.T) {
 	tok, err := GenerateAccessToken("user-uuid", "read", "https://auth.example.com", "myapp", "client-1", "provider-1")
 	require.NoError(t, err)
 
-	_, err = ValidateStepUpChallengeToken(tok)
+	_, err = ValidateStepUpChallengeToken(context.Background(), tok)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "not a step-up challenge token")
 }
@@ -769,20 +769,20 @@ func TestChallengeTokens_PurposeAndClientBinding(t *testing.T) {
 	stepUp, err := GenerateStepUpChallengeTokenWithContext(context.Background(), "user-uuid", time.Minute, []string{"totp"})
 	require.NoError(t, err)
 
-	claims, err := ValidateLoginMFAChallengeToken(login)
+	claims, err := ValidateLoginMFAChallengeToken(context.Background(), login)
 	require.NoError(t, err)
 	assert.Equal(t, ChallengePurposeLoginMFA, claims["purpose"])
 	assert.Equal(t, "client-uuid", claims["client_id"])
 	assert.Equal(t, AMRMagicLink, claims["primary_amr"])
 
-	claims, err = ValidateStepUpChallengeToken(stepUp)
+	claims, err = ValidateStepUpChallengeToken(context.Background(), stepUp)
 	require.NoError(t, err)
 	assert.Equal(t, ChallengePurposeStepUp, claims["purpose"])
 	assert.Nil(t, claims["client_id"])
 
-	_, err = ValidateLoginMFAChallengeToken(stepUp)
+	_, err = ValidateLoginMFAChallengeToken(context.Background(), stepUp)
 	require.Error(t, err, "a step-up challenge must not finish a login")
-	_, err = ValidateStepUpChallengeToken(login)
+	_, err = ValidateStepUpChallengeToken(context.Background(), login)
 	require.Error(t, err, "a login challenge must not elevate a session")
 }
 
@@ -811,7 +811,7 @@ func TestAuthTimeClaim_AccessAndRefresh(t *testing.T) {
 }
 
 func TestValidateStepUpChallengeToken_InvalidToken(t *testing.T) {
-	_, err := ValidateStepUpChallengeToken("not-a-token")
+	_, err := ValidateStepUpChallengeToken(context.Background(), "not-a-token")
 	require.Error(t, err)
 }
 

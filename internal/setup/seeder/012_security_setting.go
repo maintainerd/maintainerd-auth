@@ -16,11 +16,11 @@ func SeedSecuritySettings(db *gorm.DB, tenantID int64) error {
 	if err == nil {
 		if model.ApplySecuritySettingDefaults(&existing) {
 			if err := db.Save(&existing).Error; err != nil {
-				slog.Error("Failed to backfill security setting defaults", "tenant_id", tenantID, "error", err)
+				slog.ErrorContext(db.Statement.Context, "Failed to backfill security setting defaults", "tenant_id", tenantID, "error", err)
 				return err
 			}
 		}
-		slog.Info("Security settings already exist, skipping", "tenant_id", tenantID)
+		slog.InfoContext(db.Statement.Context, "Security settings already exist, skipping", "tenant_id", tenantID)
 		return nil
 	}
 
@@ -45,10 +45,10 @@ func SeedSecuritySettings(db *gorm.DB, tenantID int64) error {
 	}
 
 	if err := db.Create(&securitySetting).Error; err != nil {
-		slog.Error("Failed to create security settings", "tenant_id", tenantID, "error", err)
+		slog.ErrorContext(db.Statement.Context, "Failed to create security settings", "tenant_id", tenantID, "error", err)
 		return err
 	}
 
-	slog.Info("Security settings seeded", "tenant_id", tenantID)
+	slog.InfoContext(db.Statement.Context, "Security settings seeded", "tenant_id", tenantID)
 	return nil
 }

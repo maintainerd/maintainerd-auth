@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - A super-admin can grant the permissions of the tenant's own APIs. Nobody could: a permission
   created after setup was held by no one, and an admin may grant only what they hold.
+- **Logs:** rate limits, lockouts, breach checks, security events and tenant setup carry the trace of their
+  request (ARC-008). An MFA code entered while token revocation cannot be read answers a 5xx, not "invalid".
 - **A burst of admin writes no longer freezes the server (PLT-056).** With the default pool of 25
   connections, 60 writes at once could leave every request, `/readyz` included, waiting for a connection.
 - **Security: required MFA holds when a tenant's settings cannot be read (PLT-055).** Sign-in fell back to

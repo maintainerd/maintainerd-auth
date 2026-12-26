@@ -26,7 +26,7 @@ func TestMFAService_VerifyStepUp_MintedClaims(t *testing.T) {
 	require.NoError(t, err)
 	originalValidate := validateStepUpChallengeToken
 	t.Cleanup(func() { validateStepUpChallengeToken = originalValidate })
-	validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
+	validateStepUpChallengeToken = func(context.Context, string) (jwtlib.MapClaims, error) {
 		return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"totp"}}, nil
 	}
 	svc := &mfaService{
@@ -65,7 +65,7 @@ func TestMFAService_VerifyStepUp_KeepsSessionExpiry(t *testing.T) {
 	secret := "JBSWY3DPEHPK3PXP"
 	originalValidate := validateStepUpChallengeToken
 	t.Cleanup(func() { validateStepUpChallengeToken = originalValidate })
-	validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
+	validateStepUpChallengeToken = func(context.Context, string) (jwtlib.MapClaims, error) {
 		return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"totp"}}, nil
 	}
 

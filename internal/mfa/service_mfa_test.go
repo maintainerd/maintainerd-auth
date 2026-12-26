@@ -453,7 +453,7 @@ func TestMFAService_EnrolledMFAMethods(t *testing.T) {
 func TestMFAService_VerifyFactorSMS(t *testing.T) {
 	originalRL := checkMFARateLimit
 	t.Cleanup(func() { checkMFARateLimit = originalRL })
-	checkMFARateLimit = func(string) error { return nil }
+	checkMFARateLimit = func(context.Context, string) error { return nil }
 
 	t.Run("policy disabled blocks stale SMS verification", func(t *testing.T) {
 		svc := &mfaService{secSettingRepo: &mockSecuritySettingRepo{findByTenantID: &secpolicy.SecuritySetting{
@@ -733,7 +733,7 @@ func TestMFAService_StepUp(t *testing.T) {
 		t.Cleanup(func() {
 			validateStepUpChallengeToken = originalValidate
 		})
-		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
+		validateStepUpChallengeToken = func(context.Context, string) (jwtlib.MapClaims, error) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"backup_code"}}, nil
 		}
 		var issued *authjwt.AccessTokenOptions
@@ -759,12 +759,12 @@ func TestMFAService_StepUp(t *testing.T) {
 		assert.WithinDuration(t, time.Now(), issued.AuthTime, 5*time.Second)
 		assert.Len(t, events.inputs, 1)
 
-		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) { return nil, errors.New("bad token") }
+		validateStepUpChallengeToken = func(context.Context, string) (jwtlib.MapClaims, error) { return nil, errors.New("bad token") }
 		_, err = svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "bad", Method: "backup_code"}, mfaTestUserID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "invalid or expired")
 
-		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) { return jwtlib.MapClaims{}, nil }
+		validateStepUpChallengeToken = func(context.Context, string) (jwtlib.MapClaims, error) { return jwtlib.MapClaims{}, nil }
 		_, err = svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "backup_code"}, mfaTestUserID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "missing sub")
@@ -773,7 +773,7 @@ func TestMFAService_StepUp(t *testing.T) {
 	t.Run("verify step-up rejects subject and method problems", func(t *testing.T) {
 		originalValidate := validateStepUpChallengeToken
 		t.Cleanup(func() { validateStepUpChallengeToken = originalValidate })
-		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
+		validateStepUpChallengeToken = func(context.Context, string) (jwtlib.MapClaims, error) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"totp"}}, nil
 		}
 
@@ -801,7 +801,7 @@ func TestMFAService_StepUp(t *testing.T) {
 		t.Cleanup(func() {
 			validateStepUpChallengeToken = originalValidate
 		})
-		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
+		validateStepUpChallengeToken = func(context.Context, string) (jwtlib.MapClaims, error) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"totp"}}, nil
 		}
 		stepUpMint := &mockAccessTokenMinter{mintFn: func(_ context.Context, _ authjwt.AccessTokenRequest) (string, error) {
@@ -825,7 +825,7 @@ func TestMFAService_StepUp(t *testing.T) {
 	t.Run("verify backup code error paths after allowed method", func(t *testing.T) {
 		originalValidate := validateStepUpChallengeToken
 		t.Cleanup(func() { validateStepUpChallengeToken = originalValidate })
-		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
+		validateStepUpChallengeToken = func(context.Context, string) (jwtlib.MapClaims, error) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"backup_code"}}, nil
 		}
 		svc := &mfaService{
@@ -856,10 +856,10 @@ func TestMFAService_StepUp(t *testing.T) {
 			validateStepUpChallengeToken = originalValidate
 			checkMFARateLimit = originalRateLimit
 		})
-		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
+		validateStepUpChallengeToken = func(context.Context, string) (jwtlib.MapClaims, error) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"backup_code"}}, nil
 		}
-		checkMFARateLimit = func(string) error { return errors.New("locked") }
+		checkMFARateLimit = func(context.Context, string) error { return errors.New("locked") }
 		svc := &mfaService{users: &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}}}
 
 		_, err := svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "backup_code", Code: "backup-code"}, mfaTestUserID)
@@ -875,7 +875,7 @@ func TestMFAService_StepUp(t *testing.T) {
 		t.Cleanup(func() {
 			validateStepUpChallengeToken = originalValidate
 		})
-		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
+		validateStepUpChallengeToken = func(context.Context, string) (jwtlib.MapClaims, error) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"backup_code"}}, nil
 		}
 		svc := &mfaService{
@@ -907,7 +907,7 @@ func TestMFAService_StepUp(t *testing.T) {
 	t.Run("verify rejects any method when the token carries no allowed_methods", func(t *testing.T) {
 		originalValidate := validateStepUpChallengeToken
 		t.Cleanup(func() { validateStepUpChallengeToken = originalValidate })
-		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
+		validateStepUpChallengeToken = func(context.Context, string) (jwtlib.MapClaims, error) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String()}, nil
 		}
 		svc := &mfaService{users: &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}}}
@@ -933,7 +933,7 @@ func TestMFAService_StepUp(t *testing.T) {
 		t.Cleanup(func() {
 			validateStepUpChallengeToken = originalValidate
 		})
-		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
+		validateStepUpChallengeToken = func(context.Context, string) (jwtlib.MapClaims, error) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"totp"}}, nil
 		}
 		var gotSub, gotClient, gotProvider, gotScope, gotSession string
@@ -982,7 +982,7 @@ func TestMFAService_StepUp(t *testing.T) {
 			validateStepUpChallengeToken = originalValidate
 			parseWebAuthnRequestResponse = originalParse
 		})
-		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
+		validateStepUpChallengeToken = func(context.Context, string) (jwtlib.MapClaims, error) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"webauthn"}}, nil
 		}
 		parseWebAuthnRequestResponse = func(io.Reader) (*protocol.ParsedCredentialAssertionData, error) {
@@ -1027,7 +1027,7 @@ func TestMFAService_StepUp(t *testing.T) {
 			validateStepUpChallengeToken = originalValidate
 			parseWebAuthnRequestResponse = originalParse
 		})
-		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
+		validateStepUpChallengeToken = func(context.Context, string) (jwtlib.MapClaims, error) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"webauthn"}}, nil
 		}
 		base := func() *mfaService {

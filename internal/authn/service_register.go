@@ -185,11 +185,11 @@ var captchaProviderConfigured = security.CaptchaConfigured
 // applied.
 var warnedCaptchaUnenforceableTenants sync.Map
 
-func warnCaptchaUnenforceable(tenantID int64) {
+func warnCaptchaUnenforceable(ctx context.Context, tenantID int64) {
 	if _, alreadyWarned := warnedCaptchaUnenforceableTenants.LoadOrStore(tenantID, struct{}{}); alreadyWarned {
 		return
 	}
-	slog.Warn("captcha_on_signup is enabled but no CAPTCHA provider is configured; the signup CAPTCHA check is NOT enforced",
+	slog.WarnContext(ctx, "captcha_on_signup is enabled but no CAPTCHA provider is configured; the signup CAPTCHA check is NOT enforced",
 		"tenant_id", tenantID)
 }
 
@@ -210,7 +210,7 @@ func enforceRegistrationAbuseControls(ctx context.Context, tenantID int64, regPo
 		// logged per tenant rather than swallowed; the moment a verifier exists
 		// the branch below denies on anything short of a provider pass.
 		if !captchaProviderConfigured() {
-			warnCaptchaUnenforceable(tenantID)
+			warnCaptchaUnenforceable(ctx, tenantID)
 		} else {
 			// With a provider configured the check is strict: a missing token, a
 			// provider rejection, and a provider/network error all mean "not
@@ -463,7 +463,7 @@ func (s *registerService) RegisterPublic(
 		throttleIdentity = strings.ToLower(strings.TrimSpace(*email))
 	}
 	throttleKey := identifierThrottleKey(publicClientTenant(ctx, clientID), "register", throttleIdentity)
-	if err := security.CheckRateLimit(throttleKey); err != nil {
+	if err := security.CheckRateLimit(ctx, throttleKey); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "register public failed")
 		return nil, loginRateLimitError(err, nil)
@@ -671,12 +671,12 @@ func (s *registerService) RegisterPublic(
 	})
 
 	if err != nil {
-		security.RecordFailedAttempt(throttleKey)
+		security.RecordFailedAttempt(ctx, throttleKey)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "register public failed")
 		return nil, err
 	}
-	security.ResetFailedAttempts(throttleKey)
+	security.ResetFailedAttempts(ctx, throttleKey)
 
 	if existingOwner != nil {
 		s.notifyExistingAccount(ctx, existingOwner)

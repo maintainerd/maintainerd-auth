@@ -31,7 +31,7 @@ func (h *EmailVerificationHandler) SendVerificationEmailPublic(w http.ResponseWr
 
 	clientID, tenantID, ok := authenticationContextQuery(r)
 	if !ok {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "email_verification_missing_params",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
@@ -60,7 +60,7 @@ func (h *EmailVerificationHandler) handleSendVerification(
 
 	var req SendEmailVerificationRequestDTO
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "email_verification_invalid_json",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
@@ -76,7 +76,7 @@ func (h *EmailVerificationHandler) handleSendVerification(
 	}
 
 	if err := req.Validate(); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "email_verification_validation_failure",
 			UserID:    req.Email,
 			ClientIP:  clientIPStr,
@@ -93,8 +93,8 @@ func (h *EmailVerificationHandler) handleSendVerification(
 	}
 
 	throttleKey := emailThrottleKey(publicClientTenant(r.Context(), clientID), "email-verification:send", req.Email)
-	if err := security.CheckRateLimit(throttleKey); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+	if err := security.CheckRateLimit(r.Context(), throttleKey); err != nil {
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "email_verification_rate_limited",
 			UserID:    req.Email,
 			ClientIP:  clientIPStr,
@@ -110,11 +110,11 @@ func (h *EmailVerificationHandler) handleSendVerification(
 		return
 	}
 	// The send is the metered side effect, so every request counts.
-	security.RecordFailedAttempt(throttleKey)
+	security.RecordFailedAttempt(r.Context(), throttleKey)
 
 	response, err := h.emailVerificationService.SendVerificationEmail(r.Context(), req.Email, clientID, providerID) // nosemgrep
 	if err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "email_verification_service_error",
 			UserID:    req.Email,
 			ClientIP:  clientIPStr,
@@ -130,7 +130,7 @@ func (h *EmailVerificationHandler) handleSendVerification(
 		return
 	}
 
-	security.LogSecurityEvent(security.SecurityEvent{
+	security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 		EventType: "email_verification_request",
 		UserID:    req.Email,
 		ClientIP:  clientIPStr,
@@ -162,7 +162,7 @@ func (h *EmailVerificationHandler) verifyEmail(w http.ResponseWriter, r *http.Re
 
 	var req VerifyEmailRequestDTO
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "email_verification_invalid_json",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
@@ -178,7 +178,7 @@ func (h *EmailVerificationHandler) verifyEmail(w http.ResponseWriter, r *http.Re
 	}
 
 	if err := req.Validate(); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "email_verification_validation_failure",
 			UserID:    req.Email,
 			ClientIP:  clientIPStr,
@@ -195,8 +195,8 @@ func (h *EmailVerificationHandler) verifyEmail(w http.ResponseWriter, r *http.Re
 	}
 
 	throttleKey := emailThrottleKey(publicClientTenant(r.Context(), clientID), "email-verification:verify", req.Email)
-	if err := security.CheckRateLimit(throttleKey); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+	if err := security.CheckRateLimit(r.Context(), throttleKey); err != nil {
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "email_verification_rate_limited",
 			UserID:    req.Email,
 			ClientIP:  clientIPStr,
@@ -214,12 +214,12 @@ func (h *EmailVerificationHandler) verifyEmail(w http.ResponseWriter, r *http.Re
 
 	response, err := h.emailVerificationService.VerifyEmail(r.Context(), req.Email, req.OTP, clientID, tenantID) // nosemgrep
 	if err != nil {
-		security.RecordFailedAttempt(throttleKey)
+		security.RecordFailedAttempt(r.Context(), throttleKey)
 		resp.HandleServiceError(w, r, "Failed to verify email", err)
 		return
 	}
 
-	security.ResetFailedAttempts(throttleKey)
+	security.ResetFailedAttempts(r.Context(), throttleKey)
 	resp.Success(w, response, "Email verified")
 }
 

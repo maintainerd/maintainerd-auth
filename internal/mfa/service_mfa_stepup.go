@@ -2,6 +2,7 @@ package mfa
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -73,7 +74,7 @@ func (s *mfaService) SendStepUpSMS(ctx context.Context, userID int64) error {
 		return apperror.NewValidation("no verified MFA phone on file")
 	}
 
-	if err := checkAndRecordOTPSend("mfa_sms_step_up", userID, phoneRecord.Phone); err != nil {
+	if err := checkAndRecordOTPSend(ctx, "mfa_sms_step_up", userID, phoneRecord.Phone); err != nil {
 		return err
 	}
 
@@ -132,7 +133,7 @@ func (s *mfaService) SendStepUpEmailOTP(ctx context.Context, userID int64) error
 		return apperror.NewValidation("no verified MFA email on file")
 	}
 
-	if err := checkAndRecordOTPSend("mfa_email_otp_step_up", userID, emailRecord.Email); err != nil {
+	if err := checkAndRecordOTPSend(ctx, "mfa_email_otp_step_up", userID, emailRecord.Email); err != nil {
 		return err
 	}
 
@@ -193,7 +194,10 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 	defer span.End()
 
 	// Validate the challenge token.
-	claims, err := validateStepUpChallengeToken(req.ChallengeToken)
+	claims, err := validateStepUpChallengeToken(ctx, req.ChallengeToken)
+	if errors.Is(err, jwt.ErrRevocationUnknown) {
+		return nil, apperror.NewInternal("the MFA challenge could not be checked", err)
+	}
 	if err != nil {
 		span.SetStatus(codes.Error, "invalid challenge token")
 		return nil, apperror.NewUnauthorized("invalid or expired step-up challenge token")

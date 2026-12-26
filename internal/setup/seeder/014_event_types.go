@@ -21,7 +21,7 @@ func SeedEventTypes(db *gorm.DB, tenantID int64) error {
 			return fmt.Errorf("failed to check event type %q: %w", spec.Key, err)
 		}
 		if exists {
-			slog.Info("Event type already exists, skipping", "key", spec.Key, "tenant_id", tenantID)
+			slog.InfoContext(db.Statement.Context, "Event type already exists, skipping", "key", spec.Key, "tenant_id", tenantID)
 			continue
 		}
 
@@ -38,7 +38,7 @@ func SeedEventTypes(db *gorm.DB, tenantID int64) error {
 			return fmt.Errorf("failed to seed event type %q: %w", spec.Key, err)
 		}
 
-		slog.Info("Event type seeded", "key", spec.Key, "tenant_id", tenantID)
+		slog.InfoContext(db.Statement.Context, "Event type seeded", "key", spec.Key, "tenant_id", tenantID)
 	}
 
 	return nil

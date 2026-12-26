@@ -1029,7 +1029,7 @@ func TestLoginPublic_TenantMFAPolicyRequiresChallengeBeforeTokens(t *testing.T) 
 	require.NotNil(t, resp.MFAChallengeToken)
 	assert.ElementsMatch(t, []string{"totp", "backup_code"}, resp.MFAAllowedMethods)
 
-	claims, err := jwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
+	claims, err := jwt.ValidateLoginMFAChallengeToken(context.Background(), *resp.MFAChallengeToken)
 	require.NoError(t, err)
 	assert.Equal(t, user.UserUUID.String(), claims["sub"])
 	assert.ElementsMatch(t, []any{"totp", "backup_code"}, claims["allowed_methods"])

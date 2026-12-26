@@ -133,12 +133,12 @@ type LoginAttempt struct {
 // management audit log (R17, ARC-002). A security fact that must be kept
 // belongs in one of those; the calls left may only shrink (tests/arch
 // TestLogSecurityEventCallsOnlyShrink).
-func LogSecurityEvent(event SecurityEvent) {
+func LogSecurityEvent(ctx context.Context, event SecurityEvent) {
 	if event.Severity == "" {
 		event.Severity = determineSeverity(event.EventType)
 	}
 
-	slog.Info("security_event",
+	slog.InfoContext(ctx, "security_event",
 		"event_type", logging.Sanitize(event.EventType),
 		"severity", logging.Sanitize(event.Severity),
 		"client_ip", logging.Sanitize(event.ClientIP),
@@ -375,17 +375,17 @@ var unconfiguredLimiterWarnOnce sync.Once
 //
 // redis.Nil (key absent) is NOT an outage — it is the normal "no failures
 // recorded yet" answer and must keep returning allow.
-func limiterNotConfigured(op string) {
+func limiterNotConfigured(ctx context.Context, op string) {
 	unconfiguredLimiterWarnOnce.Do(func() {
-		slog.Warn("rate limiter is not configured; account lockout and brute-force protection are DISABLED for this process. Call security.InitRateLimiter at startup.",
+		slog.WarnContext(ctx, "rate limiter is not configured; account lockout and brute-force protection are DISABLED for this process. Call security.InitRateLimiter at startup.",
 			"first_skipped_operation", op)
 	})
 }
 
 // limiterOutage reports a store failure on a credential path and returns the
 // fail-closed error.
-func limiterOutage(op string, err error) error {
-	slog.Error("rate limiter store unavailable; failing the authentication attempt closed rather than allowing it unmetered",
+func limiterOutage(ctx context.Context, op string, err error) error {
+	slog.ErrorContext(ctx, "rate limiter store unavailable; failing the authentication attempt closed rather than allowing it unmetered",
 		"operation", op,
 		"error", err,
 	)
@@ -407,23 +407,23 @@ func rateLimitLockKey(identifier string) string {
 }
 
 // CheckRateLimit returns an error if the identifier is currently locked out.
+// The limiter keeps the trace of ctx but not its cancellation: a client that
+// hangs up must not escape the count.
 // Complies with SOC2 CC6.1 and ISO27001 A.9.4.2
-func CheckRateLimit(identifier string) error {
-	_, span := otel.Tracer("security").Start(context.Background(), "security.check_rate_limit")
+func CheckRateLimit(ctx context.Context, identifier string) error {
+	ctx, span := otel.Tracer("security").Start(context.WithoutCancel(ctx), "security.check_rate_limit")
 	defer span.End()
 
 	if rateLimiterClient == nil {
-		limiterNotConfigured("CheckRateLimit")
+		limiterNotConfigured(ctx, "CheckRateLimit")
 		return nil // see limiterNotConfigured for why this stays fail-open
 	}
-
-	ctx := context.Background()
 
 	// Check lock key first
 	lockVal, err := rateLimiterClient.Get(ctx, rateLimitLockKey(identifier)).Result()
 	if isLimiterOutage(err) {
 		span.SetStatus(codes.Error, "rate limiter unavailable")
-		return limiterOutage("CheckRateLimit/lock", err)
+		return limiterOutage(ctx, "CheckRateLimit/lock", err)
 	}
 	if err == nil && lockVal != "" {
 		// Parse remaining TTL for a useful error message
@@ -437,7 +437,7 @@ func CheckRateLimit(identifier string) error {
 	countStr, err := rateLimiterClient.Get(ctx, rateLimitCountKey(identifier)).Result()
 	if isLimiterOutage(err) {
 		span.SetStatus(codes.Error, "rate limiter unavailable")
-		return limiterOutage("CheckRateLimit/count", err)
+		return limiterOutage(ctx, "CheckRateLimit/count", err)
 	}
 	if err != nil {
 		return nil // key absent ⇒ no attempts yet
@@ -448,7 +448,7 @@ func CheckRateLimit(identifier string) error {
 		_ = rateLimiterClient.Set(ctx, rateLimitLockKey(identifier), "1", AccountLockoutTime).Err()
 		_ = rateLimiterClient.Del(ctx, rateLimitCountKey(identifier)).Err()
 
-		LogSecurityEvent(SecurityEvent{
+		LogSecurityEvent(ctx, SecurityEvent{
 			EventType: "account_locked",
 			UserID:    identifier,
 			Timestamp: time.Now(),
@@ -464,15 +464,14 @@ func CheckRateLimit(identifier string) error {
 }
 
 // RecordFailedAttempt increments the failure counter in Redis with a sliding window TTL.
-func RecordFailedAttempt(identifier string) {
-	_, span := otel.Tracer("security").Start(context.Background(), "security.record_failed_attempt")
+func RecordFailedAttempt(ctx context.Context, identifier string) {
+	ctx, span := otel.Tracer("security").Start(context.WithoutCancel(ctx), "security.record_failed_attempt")
 	defer span.End()
 
 	if rateLimiterClient == nil {
-		limiterNotConfigured("RecordFailedAttempt")
+		limiterNotConfigured(ctx, "RecordFailedAttempt")
 		return
 	}
-	ctx := context.Background()
 	key := rateLimitCountKey(identifier)
 	pipe := rateLimiterClient.Pipeline()
 	pipe.Incr(ctx, key)
@@ -483,14 +482,14 @@ func RecordFailedAttempt(identifier string) {
 	// request (the caller has already rejected the credential), but an operator
 	// needs to see that the counter is not being written.
 	if _, err := pipe.Exec(ctx); err != nil {
-		slog.Error("failed login attempt was not recorded; account lockout will under-count this identifier",
+		slog.ErrorContext(ctx, "failed login attempt was not recorded; account lockout will under-count this identifier",
 			"error", err)
 	}
 }
 
 // CheckRateLimitWithConfig checks whether identifier is locked out using
 // tenant-specific thresholds. Falls back to hardcoded constants when cfg is nil.
-func CheckRateLimitWithConfig(identifier string, cfg *RateLimitConfig) error {
+func CheckRateLimitWithConfig(ctx context.Context, identifier string, cfg *RateLimitConfig) error {
 	maxAttempts := MaxLoginAttempts
 	lockoutDuration := AccountLockoutTime
 	observationWindow := LoginAttemptWindow
@@ -508,23 +507,22 @@ func CheckRateLimitWithConfig(identifier string, cfg *RateLimitConfig) error {
 			observationWindow = cfg.ObservationWindow
 		}
 	}
-	return checkRateLimitWithThresholds(identifier, maxAttempts, lockoutDuration, observationWindow, cfg)
+	return checkRateLimitWithThresholds(ctx, identifier, maxAttempts, lockoutDuration, observationWindow, cfg)
 }
 
-func checkRateLimitWithThresholds(identifier string, maxAttempts int, lockoutDuration, observationWindow time.Duration, cfg *RateLimitConfig) error {
-	_, span := otel.Tracer("security").Start(context.Background(), "security.check_rate_limit")
+func checkRateLimitWithThresholds(ctx context.Context, identifier string, maxAttempts int, lockoutDuration, observationWindow time.Duration, cfg *RateLimitConfig) error {
+	ctx, span := otel.Tracer("security").Start(context.WithoutCancel(ctx), "security.check_rate_limit")
 	defer span.End()
 
 	if rateLimiterClient == nil {
-		limiterNotConfigured("CheckRateLimitWithConfig")
+		limiterNotConfigured(ctx, "CheckRateLimitWithConfig")
 		return nil // see limiterNotConfigured for why this stays fail-open
 	}
-	ctx := context.Background()
 
 	lockVal, err := rateLimiterClient.Get(ctx, rateLimitLockKey(identifier)).Result()
 	if isLimiterOutage(err) {
 		span.SetStatus(codes.Error, "rate limiter unavailable")
-		return limiterOutage("CheckRateLimitWithConfig/lock", err)
+		return limiterOutage(ctx, "CheckRateLimitWithConfig/lock", err)
 	}
 	if err == nil && lockVal != "" {
 		ttl, _ := rateLimiterClient.TTL(ctx, rateLimitLockKey(identifier)).Result()
@@ -540,7 +538,7 @@ func checkRateLimitWithThresholds(identifier string, maxAttempts int, lockoutDur
 	countStr, err := rateLimiterClient.Get(ctx, rateLimitCountKey(identifier)).Result()
 	if isLimiterOutage(err) {
 		span.SetStatus(codes.Error, "rate limiter unavailable")
-		return limiterOutage("CheckRateLimitWithConfig/count", err)
+		return limiterOutage(ctx, "CheckRateLimitWithConfig/count", err)
 	}
 	if err != nil {
 		return nil
@@ -551,7 +549,7 @@ func checkRateLimitWithThresholds(identifier string, maxAttempts int, lockoutDur
 		_ = rateLimiterClient.Set(ctx, rateLimitLockKey(identifier), "1", effectiveDuration).Err()
 		_ = rateLimiterClient.Del(ctx, rateLimitCountKey(identifier)).Err()
 		details := fmt.Sprintf("Account locked after %d failed login attempts", count)
-		LogSecurityEvent(SecurityEvent{
+		LogSecurityEvent(ctx, SecurityEvent{
 			EventType: "account_locked",
 			UserID:    identifier,
 			Timestamp: time.Now(),
@@ -597,21 +595,16 @@ func effectiveLockoutDuration(ctx context.Context, identifier string, base time.
 }
 
 // ResetFailedAttemptsWithConfig clears rate-limit state when reset-on-success is enabled.
-func ResetFailedAttemptsWithConfig(identifier string, cfg *RateLimitConfig) {
+func ResetFailedAttemptsWithConfig(ctx context.Context, identifier string, cfg *RateLimitConfig) {
 	if cfg != nil && !cfg.ResetCountOnSuccess {
 		return
 	}
-	ResetFailedAttempts(identifier)
+	ResetFailedAttempts(ctx, identifier)
 }
 
-// ResetFailedAttempts clears all rate-limit state after a successful login.
-func ResetFailedAttempts(identifier string) {
-	ResetFailedAttemptsContext(context.Background(), identifier)
-}
-
-// ResetFailedAttemptsContext is ResetFailedAttempts on the caller's context, so
-// an admin unlock joins its request's trace and cancellation (AUN-026).
-func ResetFailedAttemptsContext(ctx context.Context, identifier string) {
+// ResetFailedAttempts clears all rate-limit state after a successful login or an
+// admin unlock (AUN-026).
+func ResetFailedAttempts(ctx context.Context, identifier string) {
 	ctx, span := otel.Tracer("security").Start(ctx, "security.reset_failed_attempts")
 	defer span.End()
 

@@ -34,7 +34,7 @@ func SeedPermissions(db *gorm.DB, tenantID, apiID int64) error {
 
 	for _, perm := range permissions {
 		if !isSeedableForTenant(perm.Name, sysCheck) {
-			slog.Info("Skipping system-only permission for non-system tenant", "name", perm.Name, "tenant_id", tenantID)
+			slog.InfoContext(db.Statement.Context, "Skipping system-only permission for non-system tenant", "name", perm.Name, "tenant_id", tenantID)
 			continue
 		}
 
@@ -43,7 +43,7 @@ func SeedPermissions(db *gorm.DB, tenantID, apiID int64) error {
 			return fmt.Errorf("failed to check permission %q: %w", perm.Name, err)
 		}
 		if exists {
-			slog.Info("Permission already exists, skipping", "name", perm.Name)
+			slog.InfoContext(db.Statement.Context, "Permission already exists, skipping", "name", perm.Name)
 			continue
 		}
 
@@ -51,7 +51,7 @@ func SeedPermissions(db *gorm.DB, tenantID, apiID int64) error {
 			return fmt.Errorf("failed to seed permission %q: %w", perm.Name, err)
 		}
 
-		slog.Info("Permission seeded", "name", perm.Name)
+		slog.InfoContext(db.Statement.Context, "Permission seeded", "name", perm.Name)
 	}
 
 	return pruneRetiredPermissions(db, tenantID, sysCheck)
@@ -131,7 +131,7 @@ func pruneRetiredPermissions(db *gorm.DB, tenantID int64, systemTenant bool) err
 		return fmt.Errorf("failed to prune retired permissions: %w", err)
 	}
 
-	slog.Warn("Retired permissions pruned", "tenant_id", tenantID, "count", len(names), "names", names)
+	slog.WarnContext(db.Statement.Context, "Retired permissions pruned", "tenant_id", tenantID, "count", len(names), "names", names)
 	return nil
 }
 

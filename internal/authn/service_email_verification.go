@@ -194,7 +194,7 @@ func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, em
 
 	if user != nil && otp != "" {
 		if err := s.sendVerificationEmail(ctx, user.TenantID, user.Email, otp); err != nil {
-			security.LogSecurityEvent(security.SecurityEvent{
+			security.LogSecurityEvent(ctx, security.SecurityEvent{
 				EventType: "email_verification_send_failure",
 				UserID:    user.UserUUID.String(),
 				Details:   fmt.Sprintf("Failed to send verification email: %v", err),
@@ -339,7 +339,7 @@ func (s *emailVerificationService) VerifyEmail(ctx context.Context, emailAddr, o
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "verification failed")
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(ctx, security.SecurityEvent{
 			EventType: "email_verification_failure",
 			UserID:    emailAddr,
 			Details:   fmt.Sprintf("Email verification failed: %v", err),
@@ -356,7 +356,7 @@ func (s *emailVerificationService) VerifyEmail(ctx context.Context, emailAddr, o
 		// back to email verification until the cache TTL expires.
 		s.invalidateUserContextCache(ctx, user.UserID)
 
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(ctx, security.SecurityEvent{
 			EventType: "email_verification_success",
 			UserID:    user.UserUUID.String(),
 			Details:   "Email verified successfully",

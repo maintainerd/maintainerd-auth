@@ -1926,9 +1926,9 @@ func TestWarnCaptchaUnenforceable_OncePerTenant(t *testing.T) {
 		warnedCaptchaUnenforceableTenants.Delete(tenantB)
 	})
 
-	warnCaptchaUnenforceable(tenantA)
-	warnCaptchaUnenforceable(tenantA)
-	warnCaptchaUnenforceable(tenantB)
+	warnCaptchaUnenforceable(context.Background(), tenantA)
+	warnCaptchaUnenforceable(context.Background(), tenantA)
+	warnCaptchaUnenforceable(context.Background(), tenantB)
 
 	assert.Equal(t, 1, strings.Count(logged.String(), "tenant_id=90001"))
 	assert.Equal(t, 1, strings.Count(logged.String(), "tenant_id=90002"))

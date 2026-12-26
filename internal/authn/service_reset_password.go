@@ -232,7 +232,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 		if user != nil {
 			failureSubject = user.UserUUID.String()
 		}
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(ctx, security.SecurityEvent{
 			EventType: "password_reset_failure",
 			UserID:    failureSubject,
 			Details:   fmt.Sprintf("Password reset failed: %v", err),
@@ -243,7 +243,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 	}
 
 	// authevent.Log successful password reset
-	security.LogSecurityEvent(security.SecurityEvent{
+	security.LogSecurityEvent(ctx, security.SecurityEvent{
 		EventType: "password_reset_success",
 		UserID:    user.UserUUID.String(),
 		Details:   "Password reset completed successfully",
@@ -261,7 +261,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 		if key == "" {
 			continue
 		}
-		security.ResetFailedAttemptsWithConfig(fmt.Sprintf("%d:%s", user.TenantID, key), lockoutPolicy)
+		security.ResetFailedAttemptsWithConfig(ctx, fmt.Sprintf("%d:%s", user.TenantID, key), lockoutPolicy)
 		if s.lockoutRepo != nil {
 			if err := s.lockoutRepo.ClearLockout(ctx, user.TenantID, key); err != nil {
 				slog.WarnContext(ctx, "failed to clear lockout after password reset", "user_id", user.UserID, "error", err)

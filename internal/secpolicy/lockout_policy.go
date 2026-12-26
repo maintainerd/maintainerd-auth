@@ -30,7 +30,7 @@ func LoadLockoutPolicy(ctx context.Context, repo SecuritySettingRepository, tena
 	}
 	ss, err := repo.FindByTenantID(ctx, tenantID)
 	if err != nil {
-		return lockoutPolicyFallback(tenantID, "security settings lookup failed", err)
+		return lockoutPolicyFallback(ctx, tenantID, "security settings lookup failed", err)
 	}
 	if ss == nil {
 		// A tenant with no row yet is expected during provisioning.
@@ -38,14 +38,14 @@ func LoadLockoutPolicy(ctx context.Context, repo SecuritySettingRepository, tena
 	}
 	cfg, err := NormalizeSecuritySettingConfig(settingKeyLockout, jsonutil.JSONToMap(ss.LockoutConfig), nil)
 	if err != nil {
-		return lockoutPolicyFallback(tenantID, "stored lockout config is not valid", err)
+		return lockoutPolicyFallback(ctx, tenantID, "stored lockout config is not valid", err)
 	}
 	return mapToLockoutConfig(cfg)
 }
 
 // lockoutPolicyFallback logs the degradation and returns the shipped defaults.
-func lockoutPolicyFallback(tenantID int64, reason string, err error) *security.RateLimitConfig {
-	slog.Warn("lockout policy falling back to defaults; the tenant's configured lockout thresholds are NOT being enforced",
+func lockoutPolicyFallback(ctx context.Context, tenantID int64, reason string, err error) *security.RateLimitConfig {
+	slog.WarnContext(ctx, "lockout policy falling back to defaults; the tenant's configured lockout thresholds are NOT being enforced",
 		"tenant_id", tenantID,
 		"reason", reason,
 		"error", err,

@@ -114,7 +114,7 @@ func TestGenerateStepUpChallengeTokenWithContext_NilContextAllowedMethodsAndSign
 	tok, err := GenerateStepUpChallengeTokenWithContext(nilTestContext, "user-uuid", time.Minute, []string{"totp"})
 	require.NoError(t, err)
 
-	claims, err := ValidateStepUpChallengeToken(tok)
+	claims, err := ValidateStepUpChallengeToken(context.Background(), tok)
 	require.NoError(t, err)
 	assert.Equal(t, testIssuer, claims["iss"])
 	assert.Equal(t, []any{"totp"}, claims["allowed_methods"])

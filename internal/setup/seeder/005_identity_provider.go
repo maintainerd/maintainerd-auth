@@ -22,12 +22,12 @@ func SeedIdentityProviders(db *gorm.DB, tenantID int64) (*model.IdentityProvider
 		First(&existing).Error
 
 	if err == nil {
-		slog.Info("Default identity provider already exists, skipping", "id", existing.IdentityProviderID)
+		slog.InfoContext(db.Statement.Context, "Default identity provider already exists, skipping", "id", existing.IdentityProviderID)
 		return &existing, nil
 	}
 
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		slog.Error("Error checking default identity provider", "error", err)
+		slog.ErrorContext(db.Statement.Context, "Error checking default identity provider", "error", err)
 		return nil, err
 	}
 
@@ -66,10 +66,10 @@ func SeedIdentityProviders(db *gorm.DB, tenantID int64) (*model.IdentityProvider
 	}
 
 	if err := db.Create(&provider).Error; err != nil {
-		slog.Error("Failed to seed default identity provider", "error", err)
+		slog.ErrorContext(db.Statement.Context, "Failed to seed default identity provider", "error", err)
 		return nil, err
 	}
 
-	slog.Info("Default identity provider seeded", "id", provider.IdentityProviderID)
+	slog.InfoContext(db.Statement.Context, "Default identity provider seeded", "id", provider.IdentityProviderID)
 	return &provider, nil
 }

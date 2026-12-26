@@ -47,7 +47,7 @@ func (h *RegisterHandler) RegisterPublic(w http.ResponseWriter, r *http.Request)
 
 	// Validate User-Agent for suspicious patterns
 	if !security.ValidateUserAgent(userAgentStr) {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "suspicious_user_agent",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
@@ -65,7 +65,7 @@ func (h *RegisterHandler) RegisterPublic(w http.ResponseWriter, r *http.Request)
 	// Validate body payload
 	var req RegisterRequestDTO
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "registration_malformed_request",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
@@ -88,7 +88,7 @@ func (h *RegisterHandler) RegisterPublic(w http.ResponseWriter, r *http.Request)
 			eventType = "registration_weak_password"
 		}
 
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: eventType,
 			UserID:    req.Username,
 			ClientIP:  clientIPStr,
@@ -110,7 +110,7 @@ func (h *RegisterHandler) RegisterPublic(w http.ResponseWriter, r *http.Request)
 		ctx, req.Username, req.Fullname, req.Password, req.Email, req.Phone, clientIDPtr, tenantIDPtr, q.RegistrationFlow,
 	)
 	if err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "registration_failure",
 			UserID:    req.Username,
 			ClientID:  q.ClientID,
@@ -128,7 +128,7 @@ func (h *RegisterHandler) RegisterPublic(w http.ResponseWriter, r *http.Request)
 	}
 
 	// authevent.Log successful registration
-	security.LogSecurityEvent(security.SecurityEvent{
+	security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 		EventType: "registration_success",
 		UserID:    req.Username,
 		ClientID:  q.ClientID,

@@ -1228,18 +1228,18 @@ func generateChallengeTokenWithContext(ctx context.Context, userUUID string, ttl
 // ValidateStepUpChallengeToken validates a step-up (session elevation)
 // challenge token and returns its claims. Returns an error when expired, wrong
 // type or purpose, or signature invalid.
-func ValidateStepUpChallengeToken(tokenString string) (jwtlib.MapClaims, error) {
-	return validateChallengeToken(tokenString, ChallengePurposeStepUp)
+func ValidateStepUpChallengeToken(ctx context.Context, tokenString string) (jwtlib.MapClaims, error) {
+	return validateChallengeToken(ctx, tokenString, ChallengePurposeStepUp)
 }
 
 // ValidateLoginMFAChallengeToken validates a login second-step challenge token
 // and returns its claims. A step-up challenge is rejected on its purpose.
-func ValidateLoginMFAChallengeToken(tokenString string) (jwtlib.MapClaims, error) {
-	return validateChallengeToken(tokenString, ChallengePurposeLoginMFA)
+func ValidateLoginMFAChallengeToken(ctx context.Context, tokenString string) (jwtlib.MapClaims, error) {
+	return validateChallengeToken(ctx, tokenString, ChallengePurposeLoginMFA)
 }
 
-func validateChallengeToken(tokenString, purpose string) (jwtlib.MapClaims, error) {
-	claims, err := ValidateToken(tokenString)
+func validateChallengeToken(ctx context.Context, tokenString, purpose string) (jwtlib.MapClaims, error) {
+	claims, err := ValidateTokenWithContext(ctx, tokenString)
 	if err != nil {
 		return nil, err
 	}

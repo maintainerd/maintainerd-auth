@@ -357,7 +357,7 @@ func TestFederatedMFAChallenge(t *testing.T) {
 		require.NotNil(t, resp)
 		assert.True(t, resp.MFARequired)
 		assert.Equal(t, []string{"totp"}, resp.MFAAllowedMethods)
-		claims, err := platformjwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
+		claims, err := platformjwt.ValidateLoginMFAChallengeToken(context.Background(), *resp.MFAChallengeToken)
 		require.NoError(t, err)
 		assert.Equal(t, platformjwt.AMRFederated, claims["primary_amr"])
 	})
@@ -423,7 +423,7 @@ func TestMagicLinkMFAChallenge(t *testing.T) {
 		require.NotNil(t, resp)
 		assert.True(t, resp.MFARequired)
 		assert.Equal(t, []string{"totp"}, resp.MFAAllowedMethods)
-		claims, err := platformjwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
+		claims, err := platformjwt.ValidateLoginMFAChallengeToken(context.Background(), *resp.MFAChallengeToken)
 		require.NoError(t, err)
 		assert.Equal(t, platformjwt.AMRMagicLink, claims["primary_amr"])
 	})
@@ -501,7 +501,7 @@ func TestSMSMFAChallenge(t *testing.T) {
 		// sms is excluded — it is the same phone the OTP arrived on, not a
 		// distinct factor.
 		assert.Equal(t, []string{"totp"}, resp.MFAAllowedMethods)
-		claims, err := platformjwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
+		claims, err := platformjwt.ValidateLoginMFAChallengeToken(context.Background(), *resp.MFAChallengeToken)
 		require.NoError(t, err)
 		assert.Equal(t, platformjwt.AMRSMS, claims["primary_amr"])
 	})

@@ -6,10 +6,13 @@ import (
 )
 
 // TestTransactionsUseTheirOwnContext: a closure that receives its transaction in
-// a context parameter (database.RunInTx, audit.InTx, UnitOfWork.Do) must not call
-// anything with the outer ctx, nor query s.db directly. Either asks the pool for
-// a second connection while the first is held, which hangs the server once every
-// connection waits like that (PLT-056).
+// a context parameter (database.RunInTx, audit.InTx, UnitOfWork.Do, or one kept
+// in a variable first) must not mention the outer ctx, nor query s.db directly.
+// Either asks the pool for a second connection while the first is held, which
+// hangs the server once every connection waits like that (OAU-041, PLT-056). The
+// closure's context carries every value ctx does, the trace included. A callee
+// that ignores the transaction in ctx is not caught here; the integration suite,
+// which runs on a pool of one connection, is what finds it.
 func TestTransactionsUseTheirOwnContext(t *testing.T) {
 	got := map[string]bool{}
 	for _, f := range parseInternal(t) {
@@ -19,19 +22,23 @@ func TestTransactionsUseTheirOwnContext(t *testing.T) {
 				return true
 			}
 			ast.Inspect(lit.Body, func(n ast.Node) bool {
-				call, ok := n.(*ast.CallExpr)
-				if !ok {
-					return true
-				}
-				if usesOuterContext(call) || queriesFieldDB(call) {
-					got[f.path+": "+callee(call)] = true
+				switch n := n.(type) {
+				case *ast.Ident:
+					if n.Name == "ctx" {
+						got[f.path+": "+enclosingFunc(f.ast, lit)] = true
+					}
+				case *ast.CallExpr:
+					if queriesFieldDB(n) {
+						got[f.path+": "+enclosingFunc(f.ast, lit)+" queries s.db"] = true
+					}
 				}
 				return true
 			})
 			return true
 		})
 	}
-	ratchet(t, "PLT-056 pass the transaction's own context: the outer one takes a second connection", got, nil)
+	// Empty and stays so: fix a new finding, do not list it.
+	ratchet(t, "OAU-041/PLT-056 a transaction closure uses its own context", got, nil)
 }
 
 // takesTxContext reports a closure whose context parameter has its own name.
@@ -50,20 +57,6 @@ func takesTxContext(lit *ast.FuncLit) bool {
 	return false
 }
 
-func usesOuterContext(call *ast.CallExpr) bool {
-	if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
-		if pkg, ok := sel.X.(*ast.Ident); ok && (pkg.Name == "slog" || pkg.Name == "tracer") {
-			return false
-		}
-	}
-	for _, arg := range call.Args {
-		if id, ok := arg.(*ast.Ident); ok && id.Name == "ctx" {
-			return true
-		}
-	}
-	return false
-}
-
 // queriesFieldDB reports s.db.Something(...).
 func queriesFieldDB(call *ast.CallExpr) bool {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
@@ -74,12 +67,14 @@ func queriesFieldDB(call *ast.CallExpr) bool {
 	return ok && field.Sel.Name == "db"
 }
 
-func callee(call *ast.CallExpr) string {
-	switch fn := call.Fun.(type) {
-	case *ast.SelectorExpr:
-		return fn.Sel.Name
-	case *ast.Ident:
-		return fn.Name
+func enclosingFunc(f *ast.File, n ast.Node) string {
+	for _, d := range f.Decls {
+		if fd, ok := d.(*ast.FuncDecl); ok && fd.Pos() <= n.Pos() && n.End() <= fd.End() {
+			if r := receiverName(fd); r != "" {
+				return r + "." + fd.Name.Name
+			}
+			return fd.Name.Name
+		}
 	}
-	return "call"
+	return "?"
 }

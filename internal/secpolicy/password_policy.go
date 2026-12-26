@@ -36,18 +36,18 @@ func LoadPasswordPolicy(ctx context.Context, repo SecuritySettingRepository, ten
 	}
 	cfg, err := NormalizeSecuritySettingConfig(settingKeyPassword, jsonutil.JSONToMap(ss.PasswordConfig), nil)
 	if err != nil {
-		return passwordPolicyFallback(tenantID, "stored password config is not valid", err), nil
+		return passwordPolicyFallback(ctx, tenantID, "stored password config is not valid", err), nil
 	}
 	b, err := json.Marshal(cfg)
 	if err != nil {
-		return passwordPolicyFallback(tenantID, "normalized password config could not be encoded", err), nil
+		return passwordPolicyFallback(ctx, tenantID, "normalized password config could not be encoded", err), nil
 	}
 	return security.MergePasswordPolicy(b), nil
 }
 
 // passwordPolicyFallback logs the degradation and returns the shipped defaults.
-func passwordPolicyFallback(tenantID int64, reason string, err error) security.PasswordPolicy {
-	slog.Warn("password policy falling back to defaults; the tenant's configured policy is NOT being enforced",
+func passwordPolicyFallback(ctx context.Context, tenantID int64, reason string, err error) security.PasswordPolicy {
+	slog.WarnContext(ctx, "password policy falling back to defaults; the tenant's configured policy is NOT being enforced",
 		"tenant_id", tenantID,
 		"reason", reason,
 		"error", err,

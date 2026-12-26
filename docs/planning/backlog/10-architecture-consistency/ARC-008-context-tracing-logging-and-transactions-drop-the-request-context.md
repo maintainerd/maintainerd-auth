@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (repository, transaction and request-scoped logging context done; platform `context.Background()` and the log calls of functions that take no context are open) |
+| Status | ✅ Done |
 | Type | Architecture · Maintainability (observability, cancellation) |
 | Severity | Medium |
 | Confidence | Confirmed (the effect on trace trees follows from otelgorm needing the statement ctx; not checked in a live Jaeger) |
@@ -54,28 +54,28 @@ TARGET-ARCHITECTURE R8, R13, R14.
 ## Checklist
 | # | Package | Spans dropping ctx | Repo methods without ctx | `s.db.Transaction` without ctx | ctx-less `slog` calls | Status |
 |---|---|---|---|---|---|---|
-| 1 | `internal/platform/database` (`BaseRepository`) | — | all 13 methods | — | — | ⬜ Todo |
-| 2 | `internal/user` | 44 | 71 | 17 | 13 | ⬜ Todo |
-| 3 | `internal/oauth` | 42 | 58 | 5 | 18 | ⬜ Todo |
-| 4 | `internal/iam` | 37 (tracer `"service"`, bare `"list"`/`"create"` at `service_service.go:106,182`) | 47 | 24 | 0 | ⬜ Todo |
-| 5 | `internal/client` | 21 | 38 | 15 | 0 | ⬜ Todo |
-| 6 | `internal/authn` | 23 | 15 (3 of 18 have ctx) | 10 | 14 | ⬜ Todo |
-| 7 | `internal/idp` | 23 | 23 | 18 | 2 | ⬜ Todo |
-| 8 | `internal/tenant` | 23 | 11 (UoW has ctx ✅) | 0 | 2 | 🟨 Partial |
-| 9 | `internal/mfa` | 21 | 27 | 0 | 11 | ⬜ Todo |
-| 10 | `internal/branding` | 21 | 13 | 0 | 0 | ⬜ Todo |
-| 11 | `internal/event` | 12 | 22 | 0 | 28 | ⬜ Todo |
-| 12 | `internal/secpolicy` (`Load*Policy(repo, tenantID)` without ctx) | 9 | 10 | 1 | 4 | ⬜ Todo |
-| 13 | `internal/authevent` | 7 | 11 | 0 | 12 | ⬜ Todo |
-| 14 | `internal/setup` | 6 | — | 7 | 57 | ⬜ Todo |
-| 15 | `internal/notifier` | 6 | 7 | 0 | 0 | ⬜ Todo |
-| 16 | `internal/webhook` | 6 | 24 | 0 | 3 | ⬜ Todo |
-| 17 | `internal/invite` | 5 | 9 | 1 | 0 | ⬜ Todo |
-| 18 | `internal/federation` | 5 | 3 | 0 | 3 | ⬜ Todo |
-| 19 | `internal/auditlog` | 1 | 3 | 0 | 0 | ⬜ Todo |
-| 20 | `internal/platform/{cache,jwt,security,sms,email,dpop}` | 26 (security uses `context.Background()` 18×) | — | — | 56 | ⬜ Todo |
-| 21 | `internal/app`, `internal/server`, `cmd/server` | 0 | — | — | 28 | 🟨 Partial |
-| 22 | Dual APIs in `internal/platform/jwt` (`GenerateAccessToken` + `…WithContext`, `ValidateToken` + `…WithContext`) and `platform/security` (`ValidatePasswordPolicy` + `…WithContext`) | — | — | — | — | ⬜ Todo |
+| 1 | `internal/platform/database` (`BaseRepository`) | — | all 13 methods | — | — | ✅ Done |
+| 2 | `internal/user` | 44 | 71 | 17 | 13 | ✅ Done |
+| 3 | `internal/oauth` | 42 | 58 | 5 | 18 | ✅ Done |
+| 4 | `internal/iam` | 37 (tracer `"service"`, bare `"list"`/`"create"` at `service_service.go:106,182`) | 47 | 24 | 0 | ✅ Done |
+| 5 | `internal/client` | 21 | 38 | 15 | 0 | ✅ Done |
+| 6 | `internal/authn` | 23 | 15 (3 of 18 have ctx) | 10 | 14 | ✅ Done |
+| 7 | `internal/idp` | 23 | 23 | 18 | 2 | ✅ Done |
+| 8 | `internal/tenant` | 23 | 11 (UoW has ctx ✅) | 0 | 2 | ✅ Done |
+| 9 | `internal/mfa` | 21 | 27 | 0 | 11 | ✅ Done |
+| 10 | `internal/branding` | 21 | 13 | 0 | 0 | ✅ Done |
+| 11 | `internal/event` | 12 | 22 | 0 | 28 | ✅ Done |
+| 12 | `internal/secpolicy` (`Load*Policy(repo, tenantID)` without ctx) | 9 | 10 | 1 | 4 | ✅ Done |
+| 13 | `internal/authevent` | 7 | 11 | 0 | 12 | ✅ Done |
+| 14 | `internal/setup` | 6 | — | 7 | 57 | ✅ Done |
+| 15 | `internal/notifier` | 6 | 7 | 0 | 0 | ✅ Done |
+| 16 | `internal/webhook` | 6 | 24 | 0 | 3 | ✅ Done |
+| 17 | `internal/invite` | 5 | 9 | 1 | 0 | ✅ Done |
+| 18 | `internal/federation` | 5 | 3 | 0 | 3 | ✅ Done |
+| 19 | `internal/auditlog` | 1 | 3 | 0 | 0 | ✅ Done |
+| 20 | `internal/platform/{cache,jwt,security,sms,email,dpop}` | 26 (security uses `context.Background()` 18×) | — | — | 56 | ✅ Done |
+| 21 | `internal/app`, `internal/server`, `cmd/server` | 0 | — | — | 28 | ✅ Done |
+| 22 | Dual APIs in `internal/platform/jwt` (`GenerateAccessToken` + `…WithContext`, `ValidateToken` + `…WithContext`) and `platform/security` (`ValidatePasswordPolicy` + `…WithContext`) | — | — | — | — | ✅ Done |
 
 ## How to enforce going forward
 - Semgrep: `_, $SPAN := otel.Tracer(...).Start(...)` → error. Also `otel.Tracer("service")` → error.
@@ -96,3 +96,11 @@ Every log call made where a context is in scope now passes it (`slog.*Context`),
 **Open:** 74 log calls in functions that take no context, 60 of them in the seeder, and `context.Background()` in `platform/{jwt,security,sms,email}`.
 
 **Behaviour:** log output only. The key change matters to anyone who filters logs on `err`.
+
+## Fix 2026-12-26
+- The rate limiters, account lockout, MFA throttles, breach check, security events and policy fallbacks take the request's context. A limiter keeps its trace and drops its cancellation (`context.WithoutCancel`): a client that hangs up must not escape the count. The management ceiling had that gap.
+- The seeders log with the context their database handle carries, so creating a tenant is one trace.
+- The MFA challenge check takes the context, and a revocation that cannot be read is a 5xx, not "invalid code" (PLT-054).
+- 38 allow-list entries are gone (474 to 436).
+
+What logs without a context has none: process start and stop, configuration, migrations, and the shared response and error writers, whose callers log the request themselves. The `if ctx == nil` guards stay.

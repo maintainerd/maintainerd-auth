@@ -125,8 +125,8 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 	// recorded before the user lookup so the throttle cannot reveal who exists.
 	// Keyed per tenant: the phone is unique only within one (MTN-015).
 	sendKey := identifierThrottleKey(tenantIDVal, "sms-otp:send", phone)
-	if err := security.CheckRateLimit(sendKey); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
+	if err := security.CheckRateLimit(ctx, sendKey); err != nil {
+		security.LogSecurityEvent(ctx, security.SecurityEvent{
 			EventType: "sms_otp_rate_limited",
 			UserID:    phone,
 			Timestamp: time.Now(),
@@ -134,7 +134,7 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 		})
 		return apperror.NewTooManyRequests(err.Error())
 	}
-	security.RecordFailedAttempt(sendKey)
+	security.RecordFailedAttempt(ctx, sendKey)
 
 	// Look up user by phone within the tenant — respond generically so we don't
 	// leak user existence.
@@ -216,8 +216,8 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 
 		// Read-only gate, keyed per tenant (MTN-015); wrong codes feed it below.
 		verifyKey = identifierThrottleKey(clientTenantID(client), "sms-otp:verify", phone)
-		if err := security.CheckRateLimit(verifyKey); err != nil {
-			security.LogSecurityEvent(security.SecurityEvent{
+		if err := security.CheckRateLimit(txCtx, verifyKey); err != nil {
+			security.LogSecurityEvent(txCtx, security.SecurityEvent{
 				EventType: "sms_otp_verify_rate_limited",
 				UserID:    phone,
 				Timestamp: time.Now(),
@@ -248,7 +248,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 		expectedHash := crypto.HashAuthorizationCode(otp)
 		if subtle.ConstantTimeCompare([]byte(otpRecord.OTPHash), []byte(expectedHash)) != 1 {
 			// Feeds the per-phone verify throttle checked above (read-only gate).
-			security.RecordFailedAttempt(verifyKey)
+			security.RecordFailedAttempt(txCtx, verifyKey)
 			failedOTPID = otpRecord.UserOTPID
 			return apperror.NewUnauthorized("invalid or expired OTP")
 		}

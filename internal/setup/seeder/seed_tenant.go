@@ -98,6 +98,6 @@ func SeedTenant(db *gorm.DB, tenantID int64, appVersion string) error {
 		return fmt.Errorf("seed event types: %w", err)
 	}
 
-	slog.Info("Tenant baseline seeded", "tenant_id", tenantID)
+	slog.InfoContext(db.Statement.Context, "Tenant baseline seeded", "tenant_id", tenantID)
 	return nil
 }

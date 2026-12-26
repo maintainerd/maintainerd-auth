@@ -199,7 +199,7 @@ func (s *mfaService) VerifyTOTP(ctx context.Context, userID int64, code string) 
 	}
 
 	rateLimitKey := security.RateLimitKey(fmt.Sprintf("totp:%d", userID), "verify")
-	if err := checkMFARateLimit(rateLimitKey); err != nil {
+	if err := checkMFARateLimit(ctx, rateLimitKey); err != nil {
 		span.SetStatus(codes.Error, "totp rate limited")
 		return false, apperror.NewUnauthorized("too many attempts; try again later")
 	}
@@ -222,13 +222,13 @@ func (s *mfaService) VerifyTOTP(ctx context.Context, userID int64, code string) 
 			return false, apperror.NewInternal("failed to update TOTP last-used step", err)
 		}
 		if !accepted {
-			security.RecordFailedAttempt(rateLimitKey)
+			security.RecordFailedAttempt(ctx, rateLimitKey)
 			span.SetStatus(codes.Error, "totp replay detected")
 			return false, nil
 		}
-		security.ResetFailedAttempts(rateLimitKey)
+		security.ResetFailedAttempts(ctx, rateLimitKey)
 	} else {
-		security.RecordFailedAttempt(rateLimitKey)
+		security.RecordFailedAttempt(ctx, rateLimitKey)
 	}
 	span.SetStatus(codes.Ok, "")
 	return valid, nil

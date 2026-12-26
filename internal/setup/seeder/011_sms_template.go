@@ -38,9 +38,9 @@ func SeedSMSTemplates(db *gorm.DB, tenantID int64) error {
 		if err == nil {
 			if existing.ParametersDoc == nil && t.ParametersDoc != nil {
 				db.Model(&existing).Update("parameters_doc", *t.ParametersDoc)
-				slog.Info("SMS template parameters_doc updated", "name", t.Name)
+				slog.InfoContext(db.Statement.Context, "SMS template parameters_doc updated", "name", t.Name)
 			} else {
-				slog.Info("SMS template already exists, skipping", "name", t.Name)
+				slog.InfoContext(db.Statement.Context, "SMS template already exists, skipping", "name", t.Name)
 			}
 			continue
 		}
@@ -49,7 +49,7 @@ func SeedSMSTemplates(db *gorm.DB, tenantID int64) error {
 			return err
 		}
 
-		slog.Info("SMS template seeded", "name", t.Name)
+		slog.InfoContext(db.Statement.Context, "SMS template seeded", "name", t.Name)
 	}
 
 	return nil

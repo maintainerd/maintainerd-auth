@@ -1,6 +1,7 @@
 package mfa
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -197,7 +198,7 @@ func TestMFAService_VerifyTOTP(t *testing.T) {
 	t.Run("rate limited", func(t *testing.T) {
 		original := checkMFARateLimit
 		t.Cleanup(func() { checkMFARateLimit = original })
-		checkMFARateLimit = func(string) error { return errors.New("locked") }
+		checkMFARateLimit = func(context.Context, string) error { return errors.New("locked") }
 		svc := &mfaService{mfaTotpRepo: &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: true}}}
 
 		_, err := svc.VerifyTOTP(t.Context(), mfaTestUserID, code)

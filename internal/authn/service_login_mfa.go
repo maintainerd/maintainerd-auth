@@ -3,6 +3,7 @@ package authn
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -420,7 +421,10 @@ func normalizeLoginMFAPolicyMethods(methods []string) []string {
 func (s *loginService) resolveMFAChallengeUser(ctx context.Context, challengeToken string) (*User, jwtlib.MapClaims, error) {
 	// Login purpose only: a step-up challenge (any signed-in user can get one)
 	// must never finish a login.
-	claims, err := platformjwt.ValidateLoginMFAChallengeToken(challengeToken)
+	claims, err := platformjwt.ValidateLoginMFAChallengeToken(ctx, challengeToken)
+	if errors.Is(err, platformjwt.ErrRevocationUnknown) {
+		return nil, nil, apperror.NewInternal("the MFA challenge could not be checked", err)
+	}
 	if err != nil {
 		return nil, nil, apperror.NewUnauthorized("invalid or expired MFA challenge")
 	}

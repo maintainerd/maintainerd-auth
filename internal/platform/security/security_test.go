@@ -204,7 +204,7 @@ func TestLogSecurityEvent_ExplicitSeverity(t *testing.T) {
 		Severity:  "INFO",
 		Timestamp: time.Now(),
 	}
-	assert.NotPanics(t, func() { LogSecurityEvent(event) })
+	assert.NotPanics(t, func() { LogSecurityEvent(context.Background(), event) })
 }
 
 func TestLogSecurityEvent_AutoDeterminedSeverity(t *testing.T) {
@@ -214,7 +214,7 @@ func TestLogSecurityEvent_AutoDeterminedSeverity(t *testing.T) {
 		UserID:    "user-456",
 		Timestamp: time.Now(),
 	}
-	assert.NotPanics(t, func() { LogSecurityEvent(event) })
+	assert.NotPanics(t, func() { LogSecurityEvent(context.Background(), event) })
 }
 
 // ---------------------------------------------------------------------------
@@ -320,18 +320,18 @@ func TestInitRateLimiter_AcceptsNil(t *testing.T) {
 
 func TestCheckRateLimit_NilClient(t *testing.T) {
 	InitRateLimiter(nil)
-	err := CheckRateLimit("user@example.com")
+	err := CheckRateLimit(context.Background(), "user@example.com")
 	assert.NoError(t, err, "nil client must degrade gracefully")
 }
 
 func TestRecordFailedAttempt_NilClient(t *testing.T) {
 	InitRateLimiter(nil)
-	assert.NotPanics(t, func() { RecordFailedAttempt("user@example.com") })
+	assert.NotPanics(t, func() { RecordFailedAttempt(context.Background(), "user@example.com") })
 }
 
 func TestResetFailedAttempts_NilClient(t *testing.T) {
 	InitRateLimiter(nil)
-	assert.NotPanics(t, func() { ResetFailedAttempts("user@example.com") })
+	assert.NotPanics(t, func() { ResetFailedAttempts(context.Background(), "user@example.com") })
 }
 
 func TestCheckAndRecordSMSDailyBudget_InMemoryFallback(t *testing.T) {
@@ -386,7 +386,7 @@ func TestCheckRateLimit_LockedAccount(t *testing.T) {
 	require.NoError(t, mr.Set(rateLimitLockKey(identifier), "1"))
 	mr.SetTTL(rateLimitLockKey(identifier), AccountLockoutTime)
 
-	err := CheckRateLimit(identifier)
+	err := CheckRateLimit(context.Background(), identifier)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "account is locked")
 	assert.ErrorIs(t, err, ErrAccountLocked, "AUN-025: a lock is told apart from a throttle or an outage")
@@ -404,7 +404,7 @@ func TestCheckRateLimit_BelowThreshold(t *testing.T) {
 
 	identifier := "user@example.com"
 	// No keys set at all → should pass
-	err := CheckRateLimit(identifier)
+	err := CheckRateLimit(context.Background(), identifier)
 	assert.NoError(t, err)
 }
 
@@ -421,7 +421,7 @@ func TestCheckRateLimit_ExceedsMaxAttempts(t *testing.T) {
 	// Pre-set the count at the max
 	require.NoError(t, mr.Set(rateLimitCountKey(identifier), fmt.Sprintf("%d", MaxLoginAttempts)))
 
-	err := CheckRateLimit(identifier)
+	err := CheckRateLimit(context.Background(), identifier)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "account locked")
 
@@ -443,7 +443,7 @@ func TestCheckRateLimit_BelowMaxAttempts(t *testing.T) {
 	identifier := "some-user@example.com"
 	require.NoError(t, mr.Set(rateLimitCountKey(identifier), "2"))
 
-	err := CheckRateLimit(identifier)
+	err := CheckRateLimit(context.Background(), identifier)
 	assert.NoError(t, err)
 }
 
@@ -457,14 +457,14 @@ func TestRecordFailedAttempt_WithRedis(t *testing.T) {
 	InitRateLimiter(cli)
 
 	identifier := "fail-user@example.com"
-	RecordFailedAttempt(identifier)
+	RecordFailedAttempt(context.Background(), identifier)
 
 	val, err := mr.Get(rateLimitCountKey(identifier))
 	require.NoError(t, err)
 	assert.Equal(t, "1", val)
 
 	// Second attempt
-	RecordFailedAttempt(identifier)
+	RecordFailedAttempt(context.Background(), identifier)
 	val, err = mr.Get(rateLimitCountKey(identifier))
 	require.NoError(t, err)
 	assert.Equal(t, "2", val)
@@ -483,7 +483,7 @@ func TestResetFailedAttempts_WithRedis(t *testing.T) {
 	require.NoError(t, mr.Set(rateLimitCountKey(identifier), "3"))
 	require.NoError(t, mr.Set(rateLimitLockKey(identifier), "1"))
 
-	ResetFailedAttempts(identifier)
+	ResetFailedAttempts(context.Background(), identifier)
 
 	assert.False(t, mr.Exists(rateLimitCountKey(identifier)))
 	assert.False(t, mr.Exists(rateLimitLockKey(identifier)))
@@ -631,7 +631,7 @@ func TestCheckRateLimit_LockedAccountTTLError(t *testing.T) {
 	mr.FastForward(time.Second)
 	// Key should still exist after fast-forward (TTL in miniredis may differ)
 
-	err := CheckRateLimit(identifier)
+	err := CheckRateLimit(context.Background(), identifier)
 	if err != nil {
 		assert.Contains(t, err.Error(), "account is locked")
 	}
@@ -647,7 +647,7 @@ func TestCheckRateLimit_EmptyLockValue(t *testing.T) {
 	InitRateLimiter(cli)
 
 	identifier := "empty-lock@example.com"
-	err := CheckRateLimit(identifier)
+	err := CheckRateLimit(context.Background(), identifier)
 	assert.NoError(t, err)
 }
 
@@ -731,6 +731,6 @@ func TestCheckRateLimit_CountKeyNotSet(t *testing.T) {
 	InitRateLimiter(cli)
 
 	identifier := "no-count@example.com"
-	err := CheckRateLimit(identifier)
+	err := CheckRateLimit(context.Background(), identifier)
 	assert.NoError(t, err)
 }

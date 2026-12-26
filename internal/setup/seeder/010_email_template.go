@@ -61,9 +61,9 @@ func SeedEmailTemplates(db *gorm.DB, tenantID int64) error {
 		if err == nil {
 			if existing.ParametersDoc == nil && t.ParametersDoc != nil {
 				db.Model(&existing).Update("parameters_doc", *t.ParametersDoc)
-				slog.Info("Email template parameters_doc updated", "name", t.Name)
+				slog.InfoContext(db.Statement.Context, "Email template parameters_doc updated", "name", t.Name)
 			} else {
-				slog.Info("Email template already exists, skipping", "name", t.Name)
+				slog.InfoContext(db.Statement.Context, "Email template already exists, skipping", "name", t.Name)
 			}
 			continue
 		}
@@ -72,7 +72,7 @@ func SeedEmailTemplates(db *gorm.DB, tenantID int64) error {
 			return err
 		}
 
-		slog.Info("Email template seeded", "name", t.Name)
+		slog.InfoContext(db.Statement.Context, "Email template seeded", "name", t.Name)
 	}
 
 	return nil

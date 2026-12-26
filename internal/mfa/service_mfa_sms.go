@@ -44,7 +44,7 @@ func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) 
 	// SMS provider and bomb arbitrary numbers at whatever the global per-IP limit
 	// allowed. Every other SMS path here is metered; this one is the cheapest to
 	// abuse because the destination is attacker-chosen.
-	if err := checkAndRecordOTPSend("mfa_sms_enroll", userID, phone); err != nil {
+	if err := checkAndRecordOTPSend(ctx, "mfa_sms_enroll", userID, phone); err != nil {
 		return err
 	}
 

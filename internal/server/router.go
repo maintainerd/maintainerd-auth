@@ -25,6 +25,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/dpop"
 	securityMiddleware "github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
@@ -394,6 +395,18 @@ func mountRequestDependencies(r chi.Router, application *Application) {
 	r.Use(securityMiddleware.TenantRefsMiddleware(application.TenantRefs))
 	r.Use(securityMiddleware.StepUpTTLMiddleware(&stepUpTTLAdapter{svc: application.SecuritySettingService}))
 	r.Use(securityMiddleware.AccessDeniedMiddleware(accessDeniedRecorder(application.AuthEventService)))
+	// Resource-side DPoP enforcement (RFC 9449 §7.1): a token issued with a
+	// cnf.jkt binding is refused without a matching proof, or the binding would
+	// protect nothing.
+	r.Use(securityMiddleware.DPoPBindingMiddleware(
+		func(ctx context.Context, proof, method, requestURL, accessToken, cnfJKT string) error {
+			_, err := dpop.ValidateResourceRequest(ctx, proof, method, requestURL, accessToken, cnfJKT, application.Cache)
+			return err
+		},
+		// htu is compared against the public URL of the endpoint, not the internal
+		// one the request happened to arrive on.
+		func(r *http.Request) string { return securityMiddleware.DPoPPublicURL(r, r.URL.Path) },
+	))
 }
 
 // accessDeniedRecorder writes the durable AUTHZ/failure event of a request

@@ -1,9 +1,6 @@
 package server
 
 import (
-	"context"
-	"net/http"
-
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
@@ -19,7 +16,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/dpop"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/setup"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
@@ -159,19 +155,6 @@ func initHandlers(application *Application) *handlers {
 	// …and the federated login options enabled on that client, so the hosted
 	// login page can render its provider buttons straight from initialization.
 	h.tenant.SetSurfaceConnectionsReader(surfaceConnectionsReaderAdapter{svc: application.OAuthConnectionsService})
-
-	// Resource-side DPoP enforcement (RFC 9449 §7.1): a token issued with a
-	// cnf.jkt binding is refused without a matching proof, or the binding would
-	// protect nothing.
-	middleware.ConfigureDPoPBinding(
-		func(ctx context.Context, proof, method, requestURL, accessToken, cnfJKT string) error {
-			_, err := dpop.ValidateResourceRequest(ctx, proof, method, requestURL, accessToken, cnfJKT, application.Cache)
-			return err
-		},
-		// htu is compared against the public URL of the endpoint, not the internal
-		// one the request happened to arrive on.
-		func(r *http.Request) string { return middleware.DPoPPublicURL(r, r.URL.Path) },
-	)
 
 	// Wire the DPoP server-nonce gate (RFC 9449 §8) onto the token endpoint.
 	// Only clients with dpop_required=TRUE are affected (default FALSE).

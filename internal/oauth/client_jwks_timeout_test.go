@@ -13,11 +13,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestFetchClientJWKS_SlowLorisTimesOut (TST-006 case 8): a jwks_uri host that
+// TestClientKeySets_SlowLorisTimesOut (TST-006 case 8): a jwks_uri host that
 // dribbles its headers or its body cannot hold the unauthenticated token
 // endpoint: the production client (its own timeout, only the dial pointed at
 // the local server) gives up at clientJWKSTimeout.
-func TestFetchClientJWKS_SlowLorisTimesOut(t *testing.T) {
+func TestClientKeySets_SlowLorisTimesOut(t *testing.T) {
 	cases := map[string]http.HandlerFunc{
 		"headers": func(w http.ResponseWriter, r *http.Request) {
 			conn, buf, err := w.(http.Hijacker).Hijack()
@@ -58,12 +58,11 @@ func TestFetchClientJWKS_SlowLorisTimesOut(t *testing.T) {
 			transport.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
 				return (&net.Dialer{}).DialContext(ctx, network, u.Host)
 			}
-			orig := clientJWKSHTTPClient
-			clientJWKSHTTPClient = client
-			t.Cleanup(func() { clientJWKSHTTPClient = orig })
+			keys := newClientKeySets()
+			keys.http = client
 
 			began := time.Now()
-			_, err := fetchClientJWKS("https://slow-" + name + ".example.com:" + u.Port() + "/jwks.json")
+			_, err := keys.load(context.Background(), "https://slow-"+name+".example.com:"+u.Port()+"/jwks.json")
 			elapsed := time.Since(began)
 			require.Error(t, err)
 			assert.GreaterOrEqual(t, elapsed, clientJWKSTimeout-500*time.Millisecond, "it was the timeout that ended it")

@@ -18,11 +18,11 @@ func boundClaims() map[string]any {
 	return map[string]any{"sub": "user-1", "cnf": map[string]any{"jkt": "thumb-abc"}}
 }
 
-func resetDPoPBinding(t *testing.T) {
-	t.Helper()
-	origValidator, origURL := dpopBindingValidator, dpopRequestURL
-	t.Cleanup(func() { dpopBindingValidator, dpopRequestURL = origValidator, origURL })
-	dpopBindingValidator, dpopRequestURL = nil, nil
+// through is r as mw hands it on: with the binding DPoPBindingMiddleware adds.
+func through(mw func(http.Handler) http.Handler, r *http.Request) *http.Request {
+	var seen *http.Request
+	mw(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { seen = r })).ServeHTTP(httptest.NewRecorder(), r)
+	return seen
 }
 
 func TestTokenConfirmationThumbprint(t *testing.T) {
@@ -37,9 +37,8 @@ func TestTokenConfirmationThumbprint(t *testing.T) {
 // The headline gap: a token bound to a key was accepted as a plain Bearer token, so
 // stealing it was enough and the binding protected nothing (RFC 9449 §7.1).
 func TestEnforceDPoPBinding_RejectsBoundTokenPresentedAsBearer(t *testing.T) {
-	resetDPoPBinding(t)
 	called := false
-	ConfigureDPoPBinding(func(context.Context, string, string, string, string, string) error {
+	bound := DPoPBindingMiddleware(func(context.Context, string, string, string, string, string) error {
 		called = true
 		return nil
 	}, nil)
@@ -47,7 +46,7 @@ func TestEnforceDPoPBinding_RejectsBoundTokenPresentedAsBearer(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/users", nil)
 	r.Header.Set("DPoP", "a-proof")
 
-	err := bindErr(enforceDPoPBinding(r, "bearer", "token", boundClaims()))
+	err := bindErr(enforceDPoPBinding(through(bound, r), "bearer", "token", boundClaims()))
 	require.Error(t, err)
 	assert.ErrorIs(t, err, errDPoPRequired)
 	assert.False(t, called, "the proof must not even be consulted under the wrong scheme")
@@ -55,34 +54,31 @@ func TestEnforceDPoPBinding_RejectsBoundTokenPresentedAsBearer(t *testing.T) {
 
 // A cookie carries no scheme, so a bound token must not be usable from one either.
 func TestEnforceDPoPBinding_RejectsBoundTokenFromCookie(t *testing.T) {
-	resetDPoPBinding(t)
-	ConfigureDPoPBinding(func(context.Context, string, string, string, string, string) error {
+	bound := DPoPBindingMiddleware(func(context.Context, string, string, string, string, string) error {
 		return nil
 	}, nil)
 
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/users", nil)
 	r.Header.Set("DPoP", "a-proof")
 
-	require.ErrorIs(t, bindErr(enforceDPoPBinding(r, "cookie", "token", boundClaims())), errDPoPRequired)
+	require.ErrorIs(t, bindErr(enforceDPoPBinding(through(bound, r), "cookie", "token", boundClaims())), errDPoPRequired)
 }
 
 func TestEnforceDPoPBinding_RejectsBoundTokenWithNoProof(t *testing.T) {
-	resetDPoPBinding(t)
-	ConfigureDPoPBinding(func(context.Context, string, string, string, string, string) error {
+	bound := DPoPBindingMiddleware(func(context.Context, string, string, string, string, string) error {
 		return nil
 	}, nil)
 
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/users", nil)
-	require.ErrorIs(t, bindErr(enforceDPoPBinding(r, "dpop", "token", boundClaims())), errDPoPRequired)
+	require.ErrorIs(t, bindErr(enforceDPoPBinding(through(bound, r), "dpop", "token", boundClaims())), errDPoPRequired)
 
 	r.Header.Set("DPoP", "   ")
-	require.ErrorIs(t, bindErr(enforceDPoPBinding(r, "dpop", "token", boundClaims())), errDPoPRequired)
+	require.ErrorIs(t, bindErr(enforceDPoPBinding(through(bound, r), "dpop", "token", boundClaims())), errDPoPRequired)
 }
 
 // With no validator wired there is no way to check the binding. Accepting the token
 // anyway would silently downgrade it to a bearer token.
 func TestEnforceDPoPBinding_FailsClosedWithoutAValidator(t *testing.T) {
-	resetDPoPBinding(t)
 
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/users", nil)
 	r.Header.Set("DPoP", "a-proof")
@@ -91,9 +87,8 @@ func TestEnforceDPoPBinding_FailsClosedWithoutAValidator(t *testing.T) {
 }
 
 func TestEnforceDPoPBinding_PassesTheRequestDetailsToTheValidator(t *testing.T) {
-	resetDPoPBinding(t)
 	var gotProof, gotMethod, gotURL, gotToken, gotJKT string
-	ConfigureDPoPBinding(
+	bound := DPoPBindingMiddleware(
 		func(_ context.Context, proof, method, requestURL, accessToken, cnfJKT string) error {
 			gotProof, gotMethod, gotURL, gotToken, gotJKT = proof, method, requestURL, accessToken, cnfJKT
 			return nil
@@ -106,7 +101,7 @@ func TestEnforceDPoPBinding_PassesTheRequestDetailsToTheValidator(t *testing.T) 
 	r := httptest.NewRequest(http.MethodPost, "/api/v1/users?page=2", nil)
 	r.Header.Set("DPoP", "a-proof")
 
-	require.NoError(t, bindErr(enforceDPoPBinding(r, "DPoP", "the-token", boundClaims())))
+	require.NoError(t, bindErr(enforceDPoPBinding(through(bound, r), "DPoP", "the-token", boundClaims())))
 	assert.Equal(t, "a-proof", gotProof)
 	assert.Equal(t, http.MethodPost, gotMethod)
 	assert.Equal(t, "https://auth.example.com/api/v1/users", gotURL)
@@ -116,15 +111,14 @@ func TestEnforceDPoPBinding_PassesTheRequestDetailsToTheValidator(t *testing.T) 
 
 // A mismatched key is the theft case: the thief has the token but not the key.
 func TestEnforceDPoPBinding_PropagatesAValidationFailure(t *testing.T) {
-	resetDPoPBinding(t)
-	ConfigureDPoPBinding(func(context.Context, string, string, string, string, string) error {
+	bound := DPoPBindingMiddleware(func(context.Context, string, string, string, string, string) error {
 		return errors.New("DPoP proof key thumbprint does not match token binding")
 	}, nil)
 
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/users", nil)
 	r.Header.Set("DPoP", "a-proof")
 
-	err := bindErr(enforceDPoPBinding(r, "dpop", "token", boundClaims()))
+	err := bindErr(enforceDPoPBinding(through(bound, r), "dpop", "token", boundClaims()))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "does not match token binding")
 }
@@ -132,16 +126,15 @@ func TestEnforceDPoPBinding_PropagatesAValidationFailure(t *testing.T) {
 // An unconstrained token keeps plain bearer semantics — this must not become a
 // blanket DPoP requirement for every caller.
 func TestEnforceDPoPBinding_UnboundTokenIsUnaffected(t *testing.T) {
-	resetDPoPBinding(t)
-	ConfigureDPoPBinding(func(context.Context, string, string, string, string, string) error {
+	bound := DPoPBindingMiddleware(func(context.Context, string, string, string, string, string) error {
 		return errors.New("must not be called")
 	}, nil)
 
 	unbound := map[string]any{"sub": "user-1"}
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/users", nil)
 
-	assert.NoError(t, bindErr(enforceDPoPBinding(r, "bearer", "token", unbound)))
-	assert.NoError(t, bindErr(enforceDPoPBinding(r, "cookie", "token", unbound)))
+	assert.NoError(t, bindErr(enforceDPoPBinding(through(bound, r), "bearer", "token", unbound)))
+	assert.NoError(t, bindErr(enforceDPoPBinding(through(bound, r), "cookie", "token", unbound)))
 }
 
 func bindErr(_ *http.Request, err error) error { return err }
@@ -151,10 +144,9 @@ func bindErr(_ *http.Request, err error) error { return err }
 // re-submit it to the validator (which would see a replay), while the same
 // proof sent on a NEW request must still be refused as a replay.
 func TestEnforceDPoPBinding_OneVerificationPerRequestAndReplayStillRefused(t *testing.T) {
-	resetDPoPBinding(t)
 	seen := map[string]bool{}
 	calls := 0
-	ConfigureDPoPBinding(func(_ context.Context, proof, _, _, _, _ string) error {
+	bound := DPoPBindingMiddleware(func(_ context.Context, proof, _, _, _, _ string) error {
 		calls++
 		if seen[proof] {
 			return errors.New("DPoP proof JTI has already been used")
@@ -166,7 +158,7 @@ func TestEnforceDPoPBinding_OneVerificationPerRequestAndReplayStillRefused(t *te
 	newReq := func() *http.Request {
 		r := httptest.NewRequest(http.MethodGet, "/api/v1/oauth/userinfo", nil)
 		r.Header.Set("DPoP", "proof-1")
-		return r
+		return through(bound, r)
 	}
 
 	r, err := enforceDPoPBinding(newReq(), "dpop", "tok", boundClaims())
@@ -186,9 +178,8 @@ func TestEnforceDPoPBinding_OneVerificationPerRequestAndReplayStillRefused(t *te
 // on one request; with a single-use proof both must accept it.
 func TestMultiIssuerThenJWTAuth_AcceptsOneDPoPProof(t *testing.T) {
 	initTestJWTKeys(t)
-	resetDPoPBinding(t)
 	seen := map[string]bool{}
-	ConfigureDPoPBinding(func(_ context.Context, proof, _, _, _, _ string) error {
+	binding := DPoPBindingMiddleware(func(_ context.Context, proof, _, _, _, _ string) error {
 		if seen[proof] {
 			return errors.New("DPoP proof JTI has already been used")
 		}
@@ -198,7 +189,7 @@ func TestMultiIssuerThenJWTAuth_AcceptsOneDPoPProof(t *testing.T) {
 	bound, err := jwt.GenerateAccessTokenWithOptions("user-1", "openid", "https://auth.example.com",
 		"my-client", "my-client", "provider-1", &jwt.AccessTokenOptions{DPoPThumbprint: "thumb-abc"})
 	require.NoError(t, err)
-	h := MultiIssuerAuthMiddleware(nil, nil, nil, nil)(JWTAuthMiddleware(okHandler()))
+	h := binding(MultiIssuerAuthMiddleware(nil, nil, nil, nil)(JWTAuthMiddleware(okHandler())))
 
 	call := func() int {
 		r := httptest.NewRequest(http.MethodGet, "/api/v1/oauth/userinfo", nil)

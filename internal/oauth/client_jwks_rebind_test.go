@@ -68,10 +68,10 @@ func TestClientJWKSHTTPClient_Redirects(t *testing.T) {
 	assert.Error(t, hop("https://keys.example.com/jwks.json", 5), "a chain past the limit is refused")
 }
 
-// TestFetchClientJWKS_BodyLimit (TST-006 case 8): an oversized jwks_uri
+// TestClientKeySets_BodyLimit (TST-006 case 8): an oversized jwks_uri
 // document is refused at the cap instead of being read whole, and is not
 // cached.
-func TestFetchClientJWKS_BodyLimit(t *testing.T) {
+func TestClientKeySets_BodyLimit(t *testing.T) {
 	var served atomic.Int64
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		chunk := strings.Repeat(" ", 64*1024)
@@ -84,22 +84,18 @@ func TestFetchClientJWKS_BodyLimit(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	orig := clientJWKSHTTPClient
-	clientJWKSHTTPClient = srv.Client()
-	t.Cleanup(func() { clientJWKSHTTPClient = orig })
+	keys := newClientKeySets()
+	keys.http = srv.Client()
 
 	// A public-looking https name (validateClientJWKSURI refuses loopback
 	// literals over https), dialed to the test server.
 	u, _ := url.Parse(srv.URL)
 	uri := "https://keys.example.com:" + u.Port() + "/jwks.json"
-	clientJWKSHTTPClient.Transport.(*http.Transport).DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
+	keys.http.Transport.(*http.Transport).DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, network, u.Host)
 	}
-	_, err := fetchClientJWKS(uri)
+	_, err := keys.load(context.Background(), uri)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "too large")
-	clientJWKSCache.mu.RLock()
-	_, cached := clientJWKSCache.entries[uri]
-	clientJWKSCache.mu.RUnlock()
-	assert.False(t, cached)
+	assert.NotContains(t, keys.entries, uri)
 }

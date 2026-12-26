@@ -16,8 +16,7 @@ import (
 // site, so a stolen cnf.jkt-bound token cannot be replayed as a plain Bearer.
 func TestJWTAuthMiddleware_EnforcesDPoPBinding(t *testing.T) {
 	initTestJWTKeys(t)
-	resetDPoPBinding(t)
-	ConfigureDPoPBinding(func(context.Context, string, string, string, string, string) error {
+	binding := DPoPBindingMiddleware(func(context.Context, string, string, string, string, string) error {
 		return nil
 	}, nil)
 
@@ -32,7 +31,7 @@ func TestJWTAuthMiddleware_EnforcesDPoPBinding(t *testing.T) {
 			r.Header.Set("DPoP", proof)
 		}
 		w := httptest.NewRecorder()
-		JWTAuthMiddleware(okHandler()).ServeHTTP(w, r)
+		binding(JWTAuthMiddleware(okHandler())).ServeHTTP(w, r)
 		return w.Code
 	}
 

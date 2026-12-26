@@ -42,6 +42,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   header. An `htu` that spells out the default port is accepted.
 
 ### Fixed
+- **Your own email works as your username (IDP-051).** Somebody else's email is refused, also
+  by the database (migration 083), and an identifier with an `@` always signs in the owner of
+  that email. Usernames may also contain `+ ! # $ ^ ~`.
+- **Lighter borders (UIX-327).** Inputs and outlined buttons have their light border back; the
+  darker one stays for people who ask their system for more contrast. The top navigation no
+  longer shows the tenant's name.
 - **Editing a user no longer undoes a suspension (IAM-046).** `PUT /users/{id}` leaves the
   status alone when it is not sent, and the console sends it only when it was changed.
 - **Requests at the same moment.** One invitation is sent, not several (IDP-050); deleting a

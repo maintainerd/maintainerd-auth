@@ -25,7 +25,7 @@ func (r *VerifyEmailChangeDTO) Validate() error {
 func (r *ChangeUsernameDTO) Validate() error {
 	r.NewUsername = security.SanitizeInput(r.NewUsername)
 	return validation.ValidateStruct(r,
-		validation.Field(&r.NewUsername, validation.Required, validation.RuneLength(3, 50), validation.By(valid.UsernameCharset)),
+		validation.Field(&r.NewUsername, validation.Required, validation.By(valid.UsernameLength), validation.By(valid.UsernameCharset)),
 		validation.Field(&r.CurrentPassword, validation.Required),
 	)
 }

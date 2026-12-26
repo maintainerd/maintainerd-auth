@@ -23,6 +23,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/codes"
@@ -502,6 +503,10 @@ func (s *accountService) ChangeUsername(ctx context.Context, userID int64, newUs
 	}
 	if !security.ComparePassword([]byte(*user.Password), []byte(currentPassword)) {
 		return apperror.NewUnauthorized("invalid current password")
+	}
+
+	if err := valid.UsernameOwnsEmail(newUsername, user.Email); err != nil {
+		return apperror.NewValidation(err.Error())
 	}
 
 	// Check username not taken within the user's tenant

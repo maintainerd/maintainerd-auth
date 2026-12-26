@@ -85,3 +85,6 @@ Extra case: an upstream with no email (e.g. GitHub user without a verified email
 - DB backstop: `users.username` carries `chk_users_username_no_at CHECK (position('@' in username) = 0)` (migration 029 in place). The anonymizer now writes the erased username as `deleted_<uuid>` (no `@`; the erased email keeps its placeholder).
 **Tests** (fail without the fix): `TestUserService_UsernameRule`, `TestCreateAdminRequestDto_Validate/username_with_@_is_rejected`.
 **DB:** before adding the CHECK to an existing DB, rename offending rows (the query from the earlier fix note) and run `UPDATE users SET username = split_part(username, '@', 1) WHERE username LIKE 'deleted\_%@erased';`.
+
+## Note 2026-12-26
+- IDP-051 replaced the ban on `@`: an account may use its own email as its username, and sign-in looks for the email first.

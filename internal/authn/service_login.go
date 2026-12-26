@@ -166,20 +166,15 @@ func NewLoginService(d LoginServiceDeps) (LoginService, error) {
 // can exist in multiple tenants, so an unscoped lookup could authenticate
 // against the wrong tenant's account. A tenantID is therefore required.
 func findLoginUser(ctx context.Context, repo UserRepository, usernameOrEmail string, tenantID int64) (*User, error) {
-	user, err := repo.FindByUsernameAndTenantID(ctx, usernameOrEmail, tenantID)
-	if err == nil && user != nil {
-		return user, nil
-	}
+	// The email owner always wins: a username may be an email too (IDP-051), and
+	// it must never capture that address's login.
 	if strings.Contains(usernameOrEmail, "@") {
-		emailUser, emailErr := repo.FindByEmailAndTenantID(ctx, usernameOrEmail, tenantID)
-		if emailErr == nil && emailUser != nil {
-			return emailUser, nil
-		}
-		if err == nil {
-			return emailUser, emailErr
+		user, err := repo.FindByEmailAndTenantID(ctx, usernameOrEmail, tenantID)
+		if err != nil || user != nil {
+			return user, err
 		}
 	}
-	return user, err
+	return repo.FindByUsernameAndTenantID(ctx, usernameOrEmail, tenantID)
 }
 
 func (s *loginService) enforceLoginEmailVerification(ctx context.Context, user *User, tenantID int64) error {

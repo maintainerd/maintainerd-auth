@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
 )
@@ -26,7 +27,7 @@ func (r *RegisterRequestDTO) Validate() error {
 			// email (valid.UsernameFromEmail), so no form has to invent one (AUN-023).
 			validation.Required.When(r.Email == nil || *r.Email == "").Error("Username is required"),
 			validation.RuneLength(0, 255).Error("Username must not exceed 255 characters"),
-			validation.By(valid.UsernameCharset),
+			validation.By(func(any) error { return valid.Username(r.Username, ptr.Deref(r.Email)) }),
 		),
 		validation.Field(&r.Fullname,
 			validation.RuneLength(0, 255).Error("Fullname must not exceed 255 characters"),

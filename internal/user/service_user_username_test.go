@@ -5,21 +5,21 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 // IDP-013: admin and gRPC user create/rename apply the registration username
-// rule, so no path can mint an email-shaped username that captures that
-// address's login. An unchanged legacy name does not block other edits.
+// rule, so no path can mint a username that is somebody else's email (IDP-051).
 func TestUserService_UsernameRule(t *testing.T) {
-	t.Run("create refuses an email-shaped username", func(t *testing.T) {
-		_, err := (&userService{}).Create(context.Background(), "alice@corp.com", nil, nil, "pw", "active", nil, uuid.NewString(), uuid.New())
+	t.Run("create refuses somebody else's email as the username", func(t *testing.T) {
+		_, err := (&userService{}).Create(context.Background(), "alice@corp.com", ptr.Ptr("eve@corp.com"), nil, "pw", "active", nil, uuid.NewString(), uuid.New())
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "username may only contain")
+		assert.Contains(t, err.Error(), "the account's own email")
 	})
 
-	t.Run("rename to an email-shaped username is refused", func(t *testing.T) {
+	t.Run("rename to somebody else's email is refused", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
 		calls := 0
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
@@ -38,6 +38,6 @@ func TestUserService_UsernameRule(t *testing.T) {
 		mock.ExpectRollback()
 		_, err := svc.Update(context.Background(), uuid.New(), 1, "alice@corp.com", nil, nil, "active", nil, uuid.New())
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "username may only contain")
+		assert.Contains(t, err.Error(), "the account's own email")
 	})
 }

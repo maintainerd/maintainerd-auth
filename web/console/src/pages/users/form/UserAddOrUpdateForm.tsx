@@ -176,7 +176,10 @@ export default function UserAddOrUpdateForm() {
         parseError(error),
         setError,
         Object.fromEntries(known.map((f) => [f, f])),
-        known.filter((f) => f !== "password" || isCreating).map((f) => [f, f] as const),
+        [
+          ["account's own email", "username", t("validation.user.usernameNotOwnEmail")],
+          ...known.filter((f) => f !== "password" || isCreating).map((f) => [f, f] as const),
+        ],
       )
       showError(error)
     }

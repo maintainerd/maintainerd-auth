@@ -122,8 +122,31 @@ describe('ChangeUsernamePage conflict handling', () => {
     await user.type(screen.getByLabelText(/Current password/), 'Password123!')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Use only letters, digits and . _ -')).toBeInTheDocument()
+    expect(await screen.findByText('Use letters, digits and . _ - + ! # $ ^ ~, or your email address.')).toBeInTheDocument()
     expect(changeUsernameMock).not.toHaveBeenCalled()
+  })
+
+  // IDP-051: the owner could not use their own email as their username.
+  it('accepts an email address as the username', async () => {
+    const user = userEvent.setup()
+    changeUsernameMock.mockReturnValue(new Promise(() => {}))
+    renderWithProviders(<ChangeUsernamePage />, { route: '/account/security/username', path: '/account/security/username' })
+
+    await user.type(screen.getByLabelText(/New username/), 'ada+x@corp.com')
+    await user.type(screen.getByLabelText(/Current password/), 'Password123!')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await vi.waitFor(() => expect(changeUsernameMock).toHaveBeenCalledTimes(1))
+  })
+
+  it('says on the field that the address must be your own', async () => {
+    const user = userEvent.setup()
+    changeUsernameMock.mockRejectedValueOnce(serverError(400, "a username that is an email address must be the account's own email"))
+    renderWithProviders(<ChangeUsernamePage />, { route: '/account/security/username', path: '/account/security/username' })
+
+    await submitUsername(user)
+
+    expect(await screen.findByText('An email address can only be used as a username if it is your own.')).toBeInTheDocument()
   })
 
   it('a double click on Save sends one request (UIX-306)', async () => {

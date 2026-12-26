@@ -139,13 +139,12 @@ func (dto RegisterControlServiceRequestDTO) Validate() error {
 func (dto CreateAdminRequestDTO) Validate() error {
 	return validation.ValidateStruct(&dto,
 		// Optional: the wizard asks for an email, and the service derives the
-		// username from it (AUN-023, UIX-259). One that is given still obeys the
-		// rule, and never has an '@': users.username carries
-		// chk_users_username_no_at (IDP-013).
+		// username from it (AUN-023, UIX-259). One that is given obeys the shared
+		// rule (IDP-013).
 		validation.Field(&dto.Username,
 			validation.When(dto.Username != "",
-				validation.RuneLength(3, 50).Error("Username must be between 3 and 50 characters"),
-				validation.Match(regexp.MustCompile(`^[a-zA-Z0-9_\-\.]+$`)).Error("Username contains invalid characters"),
+				validation.By(valid.UsernameLength),
+				validation.By(func(any) error { return valid.Username(dto.Username, dto.Email) }),
 			),
 		),
 		validation.Field(&dto.Password,

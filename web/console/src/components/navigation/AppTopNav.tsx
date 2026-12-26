@@ -10,7 +10,6 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Badge,
   cn,
   useSidebar,
 } from "@maintainerd/maintainerd-ui"
@@ -30,7 +29,6 @@ import {
   HelpCircle,
   LogOut,
   MenuIcon,
-  Shield,
   MessageSquare,
   User,
 } from "lucide-react"
@@ -108,23 +106,6 @@ export function AppTopNav() {
           </span>
         )}
         <div className="hidden items-center gap-2 sm:flex ml-6">
-          {/* The current tenant, as context only: each console is one tenant's
-              console; other tenants are reached through Tenants → details (UIX-099). */}
-          {currentTenant && (
-            <span
-              data-console-tenant-label
-              title={t("components.topNav.currentTenant")}
-              className="flex h-10 min-w-0 max-w-56 items-center gap-2 rounded-md border border-[var(--md-top-dropdown-border,#334155)] bg-white/5 px-2 text-sm text-[var(--md-top-control-text,#cbd5e1)]"
-            >
-              <span className="truncate font-medium">{currentTenant.display_name || currentTenant.name}</span>
-              {currentTenant.is_system && (
-                <Badge variant="secondary" className="h-4 shrink-0 gap-0.5 px-1 text-[10px]">
-                  <Shield className="size-2.5" />
-                  {t("components.topNav.root")}
-                </Badge>
-              )}
-            </span>
-          )}
           <FeatureSearch className="w-80" />
         </div>
       </div>

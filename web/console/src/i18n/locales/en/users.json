@@ -328,7 +328,7 @@
     "accountDescription": "Sign-in credentials and contact details for this user.",
     "usernameLabel": "Username",
     "usernamePlaceholder": "e.g., john.doe",
-    "usernameDescription": "Unique username for login",
+    "usernameDescription": "Used to sign in. Can be a name or the user's email address.",
     "emailLabel": "Email",
     "emailDescription": "User's email address",
     "phoneLabel": "Phone",

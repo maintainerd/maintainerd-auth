@@ -44,7 +44,7 @@ RUN npm run build --workspace identity
 # Build on the native BUILDPLATFORM and cross-compile via GOOS/GOARCH so multi-arch
 # builds never run this stage under QEMU emulation. The `embedassets` build tag
 # turns on the go:embed of the two dist trees copied in below.
-FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine@sha256:d34389256c71ba781b9caf896befc399bc5327885fe91de8d3edf449a6c04b2c AS backend
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS backend
 # Build with the digest-pinned toolchain above, never a downloaded one. The
 # image's Go must stay >= go.mod's `go` line or this stage fails (PLT-027).
 ENV GOTOOLCHAIN=local

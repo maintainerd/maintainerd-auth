@@ -42,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   header. An `htu` that spells out the default port is accepted.
 
 ### Fixed
+- A super-admin can grant the permissions of the tenant's own APIs. Nobody could: a permission
+  created after setup was held by no one, and an admin may grant only what they hold.
 - **Security: required MFA holds when a tenant's settings cannot be read (PLT-055).** Sign-in fell back to
   "MFA optional", so a password alone was enough. Sign-in, sign-up and password changes answer a 5xx now.
 - **Revoke and logout no longer answer success when they failed (OAU-046).** `/oauth/revoke`,

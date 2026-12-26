@@ -73,7 +73,7 @@ func TestAccountHandler_PasswordVerifyingEndpointsAreThrottled(t *testing.T) {
 					return nil, errors.New("invalid current password")
 				},
 			}
-			h := NewAccountHandler(svc, &mockSessionService{}, nil)
+			h := NewAccountHandler(svc, &mockSessionService{})
 
 			// security.MaxLoginAttempts wrong guesses are tolerated; the next one
 			// must be refused without ever reaching the password comparison.
@@ -105,7 +105,7 @@ func TestAccountHandler_PasswordThrottleBudgetIsShared(t *testing.T) {
 			return nil, errors.New("invalid current password")
 		},
 	}
-	h := NewAccountHandler(svc, &mockSessionService{}, nil)
+	h := NewAccountHandler(svc, &mockSessionService{})
 
 	// Spread the allowance across every endpoint that verifies a password.
 	burn := []func(){

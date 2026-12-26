@@ -701,7 +701,7 @@ func TestProfileService_SetDefaultForeignProfileIsNotFound(t *testing.T) {
 	}, &mockUserRepo{
 		findByUUIDFn: func(_ any, _ ...string) (*User, error) { return &User{UserID: 1}, nil },
 	})
-	_, err := svc.SetDefault(context.Background(), profileUUID, userUUID)
+	_, err := svc.SetDefault(context.Background(), ProfileOpSetDefault, profileUUID, userUUID)
 	var nf *apperror.NotFoundError
 	require.ErrorAs(t, err, &nf)
 }

@@ -263,7 +263,7 @@ func TestProfileHandlers_NameTheirAuditOp(t *testing.T) {
 func profileOpsOf(t *testing.T, call func(*ProfileHandler, http.ResponseWriter, *http.Request), admin bool) []ProfileOp {
 	t.Helper()
 	svc := &mockProfileService{}
-	h := NewProfileHandler(svc)
+	h := NewProfileHandler(svc, nil)
 	if admin {
 		h = adminProfileHandler(svc)
 	}

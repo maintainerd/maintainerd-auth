@@ -139,7 +139,7 @@ No environment variables govern webhook delivery — everything is per-endpoint 
 | `status` | Optional on create/update; `active` or `inactive` (`quarantined` is set only by the system) |
 | `subscribe_all` | Bool; when true, receives every subscribed-eligible event without per-type rows |
 
-Per-tenant cap: **50** endpoints, enforced by `RateLimitAndCapMiddleware` on create, which **fails closed** (503) if the count can't be verified and returns 429 when the cap is hit (`handler_replay.go:21`).
+Per-tenant cap: **50** endpoints, enforced by `WebhookEndpointService.Create`, which **fails closed** (503) if the count can't be verified and returns 429 when the cap is hit (`handler_replay.go:21`).
 
 ## Security considerations
 

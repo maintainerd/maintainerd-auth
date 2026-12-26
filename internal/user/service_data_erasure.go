@@ -59,6 +59,10 @@ type RequestErasureInput struct {
 // DataErasureService manages GDPR Article 17 erasure requests: it records the
 // request lifecycle and drives the background anonymization worker.
 type DataErasureService interface {
+	// RequestErasureByAdmin is RequestErasure for the user an admin names. It
+	// also finds a soft-deleted account, whose PII is still held (IDP-019), and
+	// refuses a user the admin may not manage (IDP-005).
+	RequestErasureByAdmin(ctx context.Context, in AdminErasureInput) (*DataErasureRequestResult, error)
 	// RequestErasure records an erasure request for a user, scheduled 30 days
 	// out per GDPR Art.17(3). If a pending/in-progress request already exists for
 	// the user it is returned unchanged (idempotent).
@@ -68,7 +72,16 @@ type DataErasureService interface {
 	ProcessPendingErasureRequests(ctx context.Context) error
 }
 
+// AdminErasureInput is an admin's erasure request for a user of the tenant.
+type AdminErasureInput struct {
+	TenantID    int64
+	UserUUID    uuid.UUID
+	ActorUserID int64
+	Reason      string
+}
+
 type dataErasureService struct {
+	users      UserRepository
 	repo       DataErasureRequestRepository
 	anonymizer UserAnonymizer
 	// mailer delivers the subject notice; nil sends nothing.
@@ -80,6 +93,8 @@ type dataErasureService struct {
 
 // DataErasureServiceDeps are the collaborators of NewDataErasureService.
 type DataErasureServiceDeps struct {
+	// Users finds the subject and the acting admin of an admin's request.
+	Users      UserRepository
 	Repo       DataErasureRequestRepository
 	Anonymizer UserAnonymizer
 	// Mailer lets the service email the subject of an admin-requested erasure
@@ -97,7 +112,7 @@ func NewDataErasureService(d DataErasureServiceDeps) (DataErasureService, error)
 	if d.Audit == nil {
 		return nil, errors.New("user: data erasure service needs an audit recorder")
 	}
-	return &dataErasureService{repo: d.Repo, anonymizer: d.Anonymizer, mailer: d.Mailer, events: d.Events, audit: d.Audit}, nil
+	return &dataErasureService{users: d.Users, repo: d.Repo, anonymizer: d.Anonymizer, mailer: d.Mailer, events: d.Events, audit: d.Audit}, nil
 }
 
 // recordRequest writes the audit row of an erasure request, including an
@@ -117,6 +132,35 @@ func toErasureResult(r *DataErasureRequest) *DataErasureRequestResult {
 		ScheduledAt: r.ScheduledAt,
 		CreatedAt:   r.CreatedAt,
 	}
+}
+
+// RequestErasureByAdmin implements DataErasureService.
+func (s *dataErasureService) RequestErasureByAdmin(ctx context.Context, in AdminErasureInput) (*DataErasureRequestResult, error) {
+	request, err := adminErasureRequest(ctx, s.users, in)
+	if err != nil {
+		return nil, err
+	}
+	return s.RequestErasure(ctx, request)
+}
+
+// adminErasureRequest finds the subject and checks the acting admin may erase
+// them.
+func adminErasureRequest(ctx context.Context, users UserRepository, in AdminErasureInput) (RequestErasureInput, error) {
+	target, err := users.FindByUUIDIncludingDeleted(ctx, in.UserUUID)
+	if err != nil || target == nil || target.TenantID != in.TenantID {
+		return RequestErasureInput{}, apperror.NewNotFoundWithReason("User not found")
+	}
+	actor, err := users.FindByID(ctx, in.ActorUserID)
+	if err != nil || actor == nil {
+		return RequestErasureInput{}, apperror.NewUnauthorized("Unauthorized")
+	}
+	if err := assertCanManageUser(ctx, users, actor, target, in.TenantID); err != nil {
+		return RequestErasureInput{}, err
+	}
+	return RequestErasureInput{
+		TenantID: in.TenantID, UserID: target.UserID, UserUUID: in.UserUUID,
+		RequestedByAdminID: &in.ActorUserID, Reason: in.Reason, NotifyEmail: target.Email,
+	}, nil
 }
 
 // RequestErasure implements DataErasureService.

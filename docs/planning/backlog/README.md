@@ -167,7 +167,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 15 | 5 | 29 | 29/29 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 20 | 11 | 45 | 43/45 | 0 |
-| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 19 | 14 | 40 | 40/40 | 8 |
+| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 20 | 14 | 41 | 41/41 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 25 | 20 | 50 | 49/50 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 11 | 86 | 66 | 163 | 162/163 | 0 |
-| **Total** | **17** | **97** | **268** | **177** | **559** | **517/559** | **27** |
+| **Total** | **17** | **97** | **269** | **177** | **560** | **518/560** | **27** |
 
 ### All tickets (most severe first)
 
@@ -411,6 +411,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IDP-038](06-idp-users-privacy/IDP-038-invite-is-stored-before-the-mail-is-sent-and-left-pending-when-delivery-fails.md) | 06-idp-users-privacy | 🟡 Medium | Bug | POST /invite stores the invitation before sending the mail: a delivery failure answers 500 and leaves a pending invitation | Confirmed |
 | ✅ Done | [IDP-042](06-idp-users-privacy/IDP-042-create-identity-provider-ignores-allow-registration-false.md) | 06-idp-users-privacy | 🟡 Medium | Bug | POST /identity_providers ignores allow_registration=false: the provider is created with registration allowed | Confirmed |
 | ✅ Done | [IDP-048](06-idp-users-privacy/IDP-048-post-account-consent-answers-500-when-the-same-consent-type-and-versio.md) | 06-idp-users-privacy | 🟡 Medium | Bug | POST /account/consent answers 500 when the same consent type and version is recorded twice | Confirmed |
+| ✅ Done | [IDP-049](06-idp-users-privacy/IDP-049-admin-profile-device-and-consent-changes-skip-the-privilege-rule.md) | 06-idp-users-privacy | 🟡 Medium | Security | Admin changes to a user's profiles, trusted devices and consents skip the privilege rule, and gRPC SetDefaultUserProfile changes nothing | Confirmed |
 | ✅ Done | [MTN-004](13-multi-tenancy/MTN-004-one-cross-tenant-root-it-authorizer-for-rest-and-grpc.md) | 13-multi-tenancy | 🟡 Medium | Design change | Root-IT cross-tenant access is decided by three different rules, and REST and gRPC disagree on what root IT may do and how narrowly it can be granted | Confirmed |
 | ✅ Done | [MTN-005](13-multi-tenancy/MTN-005-one-tenant-resolution-and-scoping-mechanism-with-arch-test.md) | 13-multi-tenancy | 🟡 Medium | Design change | The request tenant is resolved five different ways and every repository scopes by hand, with no architecture test or real-Postgres test that fails on unscoped tenant access | Confirmed |
 | ✅ Done | [MTN-006](13-multi-tenancy/MTN-006-tenant-owners-and-members-are-copies-of-root-accounts.md) | 13-multi-tenancy | 🟡 Medium | Design change | Tenant owners and members can only be copies of root-tenant accounts (password hash included), the `admin` member role means nothing, and any member holding `tenant:update` can remove other members | Confirmed |

@@ -3,57 +3,12 @@ package webhook
 import (
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"net/http"
 
 	"github.com/google/uuid"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
-
-const (
-	maxEndpointsPerTenant = 50
-)
-
-// RateLimitAndCapMiddleware checks that a tenant hasn't exceeded the
-// maximum number of webhook endpoints before allowing creation.
-// Returns 429 Too Many Requests when the cap is hit.
-func RateLimitAndCapMiddleware(repo WebhookEndpointRepository) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// Defensive: if the repo was not wired, do not panic — log and pass
-			// through (the cap simply isn't enforced until wiring is fixed).
-			if repo == nil {
-				slog.ErrorContext(r.Context(), "webhook rate limit: endpoint repo not wired; cap not enforced")
-				next.ServeHTTP(w, r)
-				return
-			}
-			tenant := tenancy.FromContext(r.Context())
-			if tenant == nil {
-				next.ServeHTTP(w, r)
-				return
-			}
-
-			count, err := repo.CountByTenantID(r.Context(), tenant.TenantID)
-			if err != nil {
-				slog.ErrorContext(r.Context(), "webhook rate limit: failed to count endpoints",
-					"tenant_id", tenant.TenantID, "error", err)
-				// Fail closed: do not allow creation when the cap cannot be verified.
-				resp.Error(w, http.StatusServiceUnavailable,
-					"Unable to verify webhook endpoint quota, try again later")
-				return
-			}
-
-			if count >= maxEndpointsPerTenant {
-				resp.Error(w, http.StatusTooManyRequests,
-					"Maximum number of webhook endpoints reached for this tenant")
-				return
-			}
-
-			next.ServeHTTP(w, r)
-		})
-	}
-}
 
 // ReplayHandler handles replay of webhook deliveries.
 type ReplayHandler struct {

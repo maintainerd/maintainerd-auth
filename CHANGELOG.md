@@ -42,6 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   header. An `htu` that spells out the default port is accepted.
 
 ### Fixed
+- **Admin changes to a user's profiles, trusted devices and consents (IDP-049)** follow the same rule as
+  the other admin changes: 403 for a user the admin may not manage. gRPC `SetDefaultUserProfile` now
+  moves the default (it answered success and changed nothing).
 - **Links in plain-text emails (PLT-024).** The password-reset, magic-link and invite links in the
   plain-text part of the email were HTML-escaped and refused when opened. Invitation emails now show
   the tenant's logo, and no email shows a broken image when no logo is set.

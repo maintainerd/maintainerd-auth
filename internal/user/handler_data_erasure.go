@@ -40,13 +40,12 @@ type ErasureResponseDTO struct {
 // DataErasureHandler handles GDPR Article 17 erasure-request endpoints on the
 // internal port (admin) and public port (self-service).
 type DataErasureHandler struct {
-	service  DataErasureService
-	userRepo UserRepository
+	service DataErasureService
 }
 
 // NewDataErasureHandler creates a new DataErasureHandler.
-func NewDataErasureHandler(service DataErasureService, userRepo UserRepository) *DataErasureHandler {
-	return &DataErasureHandler{service: service, userRepo: userRepo}
+func NewDataErasureHandler(service DataErasureService) *DataErasureHandler {
+	return &DataErasureHandler{service: service}
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -63,7 +62,6 @@ func (h *DataErasureHandler) RequestAdmin(w http.ResponseWriter, r *http.Request
 		resp.TenantNotInContext(w)
 		return
 	}
-	tenantID := tenant.TenantID
 
 	userUUID, err := uuid.Parse(chi.URLParam(r, "user_uuid"))
 	if err != nil {
@@ -71,30 +69,8 @@ func (h *DataErasureHandler) RequestAdmin(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Including soft-deleted accounts: an admin delete keeps the PII, and erasure
-	// is how it goes (IDP-019).
-	target, err := h.userRepo.FindByUUIDIncludingDeleted(r.Context(), userUUID)
-	if err != nil || target == nil {
-		resp.Error(w, http.StatusNotFound, "User not found")
-		return
-	}
-	if target.TenantID != tenantID {
-		resp.Error(w, http.StatusNotFound, "User not found")
-		return
-	}
-	// Erasing an account is the most destructive admin action: the same rule
-	// as every other admin change to a user applies (IDP-005).
 	if auth.User == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
-		return
-	}
-	actor, err := h.userRepo.FindByID(r.Context(), auth.User.UserID)
-	if err != nil || actor == nil {
-		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
-		return
-	}
-	if err := assertCanManageUser(r.Context(), h.userRepo, actor, target, tenantID); err != nil {
-		resp.HandleServiceError(w, r, "Failed to create erasure request", err)
 		return
 	}
 
@@ -107,18 +83,8 @@ func (h *DataErasureHandler) RequestAdmin(w http.ResponseWriter, r *http.Request
 		}
 	}
 
-	var actorUserID *int64
-	if auth.User != nil {
-		actorUserID = &auth.User.UserID
-	}
-
-	result, err := h.service.RequestErasure(r.Context(), RequestErasureInput{
-		TenantID:           tenantID,
-		UserID:             target.UserID,
-		UserUUID:           userUUID,
-		RequestedByAdminID: actorUserID,
-		Reason:             body.Reason,
-		NotifyEmail:        target.Email,
+	result, err := h.service.RequestErasureByAdmin(r.Context(), AdminErasureInput{
+		TenantID: tenant.TenantID, UserUUID: userUUID, ActorUserID: auth.User.UserID, Reason: body.Reason,
 	})
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to create erasure request", err)

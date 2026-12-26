@@ -16,11 +16,10 @@ import (
 type AccountHandler struct {
 	accountService AccountService
 	sessionService SessionLister
-	profileRepo    ProfileRepository
 }
 
-func NewAccountHandler(accountService AccountService, sessionService SessionLister, profileRepo ProfileRepository) *AccountHandler {
-	return &AccountHandler{accountService: accountService, sessionService: sessionService, profileRepo: profileRepo}
+func NewAccountHandler(accountService AccountService, sessionService SessionLister) *AccountHandler {
+	return &AccountHandler{accountService: accountService, sessionService: sessionService}
 }
 
 // accountPasswordThrottleKey is the shared counter for every /account endpoint
@@ -91,22 +90,16 @@ func (h *AccountHandler) GetAccount(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var profiles []AccountProfileDTO
-	if h.profileRepo != nil {
-		if result, err := h.profileRepo.FindAllByUserID(r.Context(), ProfileRepositoryGetFilter{UserID: auth.User.UserID}); err == nil {
-			for _, p := range result.Data {
-				profiles = append(profiles, AccountProfileDTO{
-					ProfileID:   p.ProfileUUID.String(),
-					FirstName:   p.FirstName,
-					LastName:    p.LastName,
-					DisplayName: p.DisplayName,
-					// Report the row's real flag. This was hardcoded true, so a
-					// user with several profiles had every one of them marked
-					// default — the field was unusable for the one thing it exists
-					// to say.
-					Default: p.IsDefault,
-				})
-			}
-		}
+	for _, p := range h.accountService.Profiles(r.Context(), auth.User.UserID) {
+		profiles = append(profiles, AccountProfileDTO{
+			ProfileID:   p.ProfileUUID.String(),
+			FirstName:   p.FirstName,
+			LastName:    p.LastName,
+			DisplayName: p.DisplayName,
+			// The row's real flag: this was hardcoded true, so every profile of
+			// a user with several was marked default.
+			Default: p.IsDefault,
+		})
 	}
 
 	resp.Success(w, AccountResponseDTO{

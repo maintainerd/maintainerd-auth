@@ -111,7 +111,7 @@ func buildInternalRouter(h *handlers, application *Application) http.Handler {
 			notifier.EmailConfigRoute(api, h.emailConfig, userProvider, application.Cache, tenantRateLimit)
 			notifier.SMSConfigRoute(api, h.smsConfig, userProvider, application.Cache, tenantRateLimit)
 			deliveryHistoryHandler := webhook.NewDeliveryHistoryHandler(application.WebhookDeliveryHistoryService)
-			webhook.WebhookEndpointRoute(api, h.webhookEndpoint, application.WebhookReplayHandler, application.WebhookSubscriptionHandler, deliveryHistoryHandler, application.WebhookEndpointRepo, userProvider, application.Cache, tenantRateLimit)
+			webhook.WebhookEndpointRoute(api, h.webhookEndpoint, webhook.NewReplayHandler(application.WebhookReplayService), webhook.NewSubscriptionHandler(application.WebhookSubscriptionService), deliveryHistoryHandler, userProvider, application.Cache, tenantRateLimit)
 			authevent.AuthEventRoute(api, h.authEvent, userProvider, application.Cache, tenantRateLimit)
 			event.ConfigRoute(api, h.eventConfig, h.eventManagement, userProvider, application.Cache, tenantRateLimit)
 			// The full variant: Dynamic Client Registration (RFC 7591/7592) and the

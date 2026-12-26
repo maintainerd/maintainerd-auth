@@ -71,6 +71,9 @@ type AccountService interface {
 	SetRecoveryLoginIssuer(RecoveryLoginIssuer)
 	// SetCacheInvalidator wires the user-context cache invalidator.
 	SetCacheInvalidator(cache.Invalidator)
+	// Profiles lists the user's profiles for the account summary; it is empty
+	// when they cannot be read, so the summary still answers.
+	Profiles(ctx context.Context, userID int64) []Profile
 	InitiateEmailChange(ctx context.Context, userID int64, newEmail, currentPassword string) error
 	VerifyEmailChange(ctx context.Context, userID int64, otp string) error
 	ChangeUsername(ctx context.Context, userID int64, newUsername, currentPassword string) error
@@ -1245,4 +1248,13 @@ func accountClientTenantID(client *Client) int64 {
 		return 0
 	}
 	return client.TenantID
+}
+
+func (s *accountService) Profiles(ctx context.Context, userID int64) []Profile {
+	result, err := s.profileRepo.FindAllByUserID(ctx, ProfileRepositoryGetFilter{UserID: userID})
+	if err != nil {
+		slog.WarnContext(ctx, "account summary without profiles", "user_id", userID, "error", err)
+		return nil
+	}
+	return result.Data
 }

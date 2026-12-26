@@ -35,7 +35,7 @@ func (m *mockUserTrustedDeviceService) DeleteDevice(ctx context.Context, deviceU
 }
 
 func TestUserTrustedDeviceHandler_ListMyDevices_NoAuth(t *testing.T) {
-	h := NewUserTrustedDeviceHandler(&mockUserTrustedDeviceService{}, nil, nil)
+	h := NewUserTrustedDeviceHandler(&mockUserTrustedDeviceService{}, nil)
 	r := httptest.NewRequest(http.MethodGet, "/me/devices", nil)
 	w := httptest.NewRecorder()
 	h.ListMyDevices(w, r)
@@ -48,7 +48,7 @@ func TestUserTrustedDeviceHandler_ListMyDevices_ServiceError(t *testing.T) {
 			return nil, assert.AnError
 		},
 	}
-	h := NewUserTrustedDeviceHandler(svc, nil, nil)
+	h := NewUserTrustedDeviceHandler(svc, nil)
 	r := withTenantAndUser(httptest.NewRequest(http.MethodGet, "/me/devices", nil))
 	w := httptest.NewRecorder()
 	h.ListMyDevices(w, r)
@@ -61,7 +61,7 @@ func TestUserTrustedDeviceHandler_ListMyDevices_Success(t *testing.T) {
 			return []UserTrustedDevice{}, nil
 		},
 	}
-	h := NewUserTrustedDeviceHandler(svc, nil, nil)
+	h := NewUserTrustedDeviceHandler(svc, nil)
 	r := withTenantAndUser(httptest.NewRequest(http.MethodGet, "/me/devices", nil))
 	w := httptest.NewRecorder()
 	h.ListMyDevices(w, r)
@@ -69,7 +69,7 @@ func TestUserTrustedDeviceHandler_ListMyDevices_Success(t *testing.T) {
 }
 
 func TestUserTrustedDeviceHandler_DeleteMyDevice_NoAuth(t *testing.T) {
-	h := NewUserTrustedDeviceHandler(&mockUserTrustedDeviceService{}, nil, nil)
+	h := NewUserTrustedDeviceHandler(&mockUserTrustedDeviceService{}, nil)
 	r := httptest.NewRequest(http.MethodDelete, "/me/devices/123", nil)
 	w := httptest.NewRecorder()
 	h.DeleteMyDevice(w, r)
@@ -77,7 +77,7 @@ func TestUserTrustedDeviceHandler_DeleteMyDevice_NoAuth(t *testing.T) {
 }
 
 func TestUserTrustedDeviceHandler_DeleteMyDevice_MissingUUID(t *testing.T) {
-	h := NewUserTrustedDeviceHandler(&mockUserTrustedDeviceService{}, nil, nil)
+	h := NewUserTrustedDeviceHandler(&mockUserTrustedDeviceService{}, nil)
 	r := withTenantAndUser(httptest.NewRequest(http.MethodDelete, "/me/devices/123", nil))
 	r = withChiParam(r, "device_uuid", "")
 	w := httptest.NewRecorder()
@@ -93,7 +93,7 @@ func TestUserTrustedDeviceHandler_DeleteMyDevice_NotOwned(t *testing.T) {
 			return []UserTrustedDevice{{UserTrustedDeviceUUID: uuid.New()}}, nil
 		},
 	}
-	h := NewUserTrustedDeviceHandler(svc, nil, nil)
+	h := NewUserTrustedDeviceHandler(svc, nil)
 	r := withTenantAndUser(httptest.NewRequest(http.MethodDelete, "/me/devices/123", nil))
 	r = withChiParam(r, "device_uuid", uuid.New().String())
 	w := httptest.NewRecorder()
@@ -111,7 +111,7 @@ func TestUserTrustedDeviceHandler_DeleteMyDevice_ServiceError(t *testing.T) {
 			return assert.AnError
 		},
 	}
-	h := NewUserTrustedDeviceHandler(svc, nil, nil)
+	h := NewUserTrustedDeviceHandler(svc, nil)
 	r := withTenantAndUser(httptest.NewRequest(http.MethodDelete, "/me/devices/123", nil))
 	r = withChiParam(r, "device_uuid", devUUID.String())
 	w := httptest.NewRecorder()
@@ -126,7 +126,7 @@ func TestUserTrustedDeviceHandler_DeleteMyDevice_Success(t *testing.T) {
 			return []UserTrustedDevice{{UserTrustedDeviceUUID: devUUID}}, nil
 		},
 	}
-	h := NewUserTrustedDeviceHandler(svc, nil, nil)
+	h := NewUserTrustedDeviceHandler(svc, nil)
 	r := withTenantAndUser(httptest.NewRequest(http.MethodDelete, "/me/devices/123", nil))
 	r = withChiParam(r, "device_uuid", devUUID.String())
 	w := httptest.NewRecorder()
@@ -135,7 +135,7 @@ func TestUserTrustedDeviceHandler_DeleteMyDevice_Success(t *testing.T) {
 }
 
 func TestUserTrustedDeviceHandler_GetUserDevices_MissingUUID(t *testing.T) {
-	h := NewUserTrustedDeviceHandler(&mockUserTrustedDeviceService{}, nil, nil)
+	h := NewUserTrustedDeviceHandler(&mockUserTrustedDeviceService{}, nil)
 	r := withTenant(httptest.NewRequest(http.MethodGet, "/users/123/devices", nil))
 	r = withChiParam(r, "user_uuid", "")
 	w := httptest.NewRecorder()
@@ -144,7 +144,7 @@ func TestUserTrustedDeviceHandler_GetUserDevices_MissingUUID(t *testing.T) {
 }
 
 func TestUserTrustedDeviceHandler_GetUserDevices_InvalidUUID(t *testing.T) {
-	h := NewUserTrustedDeviceHandler(&mockUserTrustedDeviceService{}, nil, nil)
+	h := NewUserTrustedDeviceHandler(&mockUserTrustedDeviceService{}, nil)
 	r := withTenant(httptest.NewRequest(http.MethodGet, "/users/123/devices", nil))
 	r = withChiParam(r, "user_uuid", "not-a-uuid")
 	w := httptest.NewRecorder()
@@ -153,11 +153,11 @@ func TestUserTrustedDeviceHandler_GetUserDevices_InvalidUUID(t *testing.T) {
 }
 
 func TestUserTrustedDeviceHandler_GetUserDevices_UserNotFound(t *testing.T) {
-	h := NewUserTrustedDeviceHandler(&mockUserTrustedDeviceService{}, nil, &mockUserRepo{
+	h := NewUserTrustedDeviceHandler(&mockUserTrustedDeviceService{}, usersOver(&mockUserRepo{
 		findByUUIDFn: func(id any, p ...string) (*User, error) {
 			return nil, nil
 		},
-	})
+	}))
 	uu := uuid.New().String()
 	r := withTenant(httptest.NewRequest(http.MethodGet, "/users/"+uu+"/devices", nil))
 	r = withChiParam(r, "user_uuid", uu)
@@ -170,11 +170,11 @@ func TestUserTrustedDeviceHandler_GetUserDevices_WrongTenant(t *testing.T) {
 	// Tenant isolation: a user that belongs to another tenant is a 404, so an
 	// admin cannot read across tenants by guessing a user UUID.
 	testUser := &User{UserID: 42, UserIdentities: []UserIdentity{{TenantID: tenantID + 999}}}
-	h := NewUserTrustedDeviceHandler(&mockUserTrustedDeviceService{}, nil, &mockUserRepo{
+	h := NewUserTrustedDeviceHandler(&mockUserTrustedDeviceService{}, usersOver(&mockUserRepo{
 		findByUUIDFn: func(id any, p ...string) (*User, error) {
 			return testUser, nil
 		},
-	})
+	}))
 	uu := uuid.New().String()
 	r := withTenant(httptest.NewRequest(http.MethodGet, "/users/"+uu+"/devices", nil))
 	r = withChiParam(r, "user_uuid", uu)
@@ -190,11 +190,11 @@ func TestUserTrustedDeviceHandler_GetUserDevices_ServiceError(t *testing.T) {
 			return nil, assert.AnError
 		},
 	}
-	h := NewUserTrustedDeviceHandler(svc, nil, &mockUserRepo{
+	h := NewUserTrustedDeviceHandler(svc, usersOver(&mockUserRepo{
 		findByUUIDFn: func(id any, p ...string) (*User, error) {
 			return testUser, nil
 		},
-	})
+	}))
 	uu := uuid.New().String()
 	r := withTenant(httptest.NewRequest(http.MethodGet, "/users/"+uu+"/devices", nil))
 	r = withChiParam(r, "user_uuid", uu)
@@ -210,11 +210,11 @@ func TestUserTrustedDeviceHandler_GetUserDevices_Success(t *testing.T) {
 			return []UserTrustedDevice{}, nil
 		},
 	}
-	h := NewUserTrustedDeviceHandler(svc, nil, &mockUserRepo{
+	h := NewUserTrustedDeviceHandler(svc, usersOver(&mockUserRepo{
 		findByUUIDFn: func(id any, p ...string) (*User, error) {
 			return testUser, nil
 		},
-	})
+	}))
 	uu := uuid.New().String()
 	r := withTenantAndUser(httptest.NewRequest(http.MethodGet, "/users/"+uu+"/devices", nil))
 	r = withChiParam(r, "user_uuid", uu)

@@ -53,7 +53,7 @@ func TestWebhookDestinationRoutesRequireStepUp(t *testing.T) {
 	}
 
 	router := chi.NewRouter()
-	WebhookEndpointRoute(router, NewWebhookEndpointHandler(&mockWebhookEndpointService{}), nil, nil, nil, nil, nil, nil)
+	WebhookEndpointRoute(router, NewWebhookEndpointHandler(&mockWebhookEndpointService{}), nil, nil, nil, nil, nil)
 
 	id := uuid.NewString()
 	for _, tc := range []struct{ method, path string }{

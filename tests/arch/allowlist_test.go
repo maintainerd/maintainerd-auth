@@ -126,7 +126,6 @@ var setterInjectionAllowList = []string{
 	"internal/tenant.TenantHandler.SetClientBrandingReader",
 	"internal/tenant.TenantHandler.SetSurfaceClientReader",
 	"internal/tenant.TenantHandler.SetSurfaceConnectionsReader",
-	"internal/user.ProfileHandler.SetUserRepo",
 	"internal/user.accountService.SetCacheInvalidator",
 	"internal/user.accountService.SetRecoveryLoginIssuer",
 	"internal/user.userService.SetLogoutNotifier",
@@ -153,13 +152,7 @@ var variadicConstructorAllowList = []string{
 }
 
 // R6: handler structs that hold a repository (ARC-009).
-var handlerRepositoryAllowList = []string{
-	"internal/user.AccountHandler holds ProfileRepository",
-	"internal/user.DataErasureHandler holds UserRepository",
-	"internal/user.ProfileHandler holds UserRepository",
-	"internal/user.UserConsentHandler holds UserRepository",
-	"internal/user.UserTrustedDeviceHandler holds UserRepository",
-}
+var handlerRepositoryAllowList []string
 
 // R21: source files over 1000 lines (ARC-013).
 var oversizedFileAllowList = []string{

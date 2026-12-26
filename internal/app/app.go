@@ -52,7 +52,6 @@ type App struct {
 	RegistrationContextService   authn.RegistrationContextService
 	LoginService                 authn.LoginService
 	ProfileService               user.ProfileService
-	ProfileRepo                  user.ProfileRepository
 	UserSettingService           user.UserSettingService
 	UserConsentService           user.UserConsentService
 	UserTrustedDeviceService     user.UserTrustedDeviceService
@@ -99,9 +98,8 @@ type App struct {
 	TenantEventTypeConfigService event.TenantEventTypeConfigService
 	EventRouteService            event.EventRouteService
 	// Webhook management wiring used by the REST router.
-	WebhookEndpointRepo               webhook.WebhookEndpointRepository
-	WebhookSubscriptionHandler        *webhook.SubscriptionHandler
-	WebhookReplayHandler              *webhook.ReplayHandler
+	WebhookSubscriptionService        webhook.SubscriptionService
+	WebhookReplayService              webhook.ReplayService
 	IPRestrictionRuleRepo             secpolicy.IPRestrictionRuleRepository
 	AuditLogger                       auditlog.ManagementAuditLogger
 	AuditLogReader                    auditlog.ManagementAuditLogReader
@@ -225,7 +223,6 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 		RegistrationContextService:   s.registrationContextService,
 		LoginService:                 s.loginService,
 		ProfileService:               s.profileService,
-		ProfileRepo:                  s.profileRepo,
 		UserSettingService:           s.userSettingService,
 		UserConsentService:           s.userConsentService,
 		UserTrustedDeviceService:     s.userTrustedDeviceService,
@@ -271,9 +268,8 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 		EventTypeService:             s.eventTypeService,
 		TenantEventTypeConfigService: s.tenantEventTypeConfigService,
 		EventRouteService:            s.eventRouteService,
-		WebhookEndpointRepo:          s.webhookEndpointRepo,
-		WebhookSubscriptionHandler:   s.webhookSubscriptionHandler,
-		WebhookReplayHandler:         s.webhookReplayHandler,
+		WebhookSubscriptionService:   s.webhookSubscriptionService,
+		WebhookReplayService:         s.webhookReplayService,
 		IPRestrictionRuleRepo:        s.ipRestrictionRuleRepo,
 		AuditLogger:                  s.auditLogger,
 		AuditLogReader:               auditlog.NewManagementAuditLogReader(r.auditLogRepo),

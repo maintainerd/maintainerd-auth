@@ -15,7 +15,7 @@ import (
 
 func TestAccountRoute(t *testing.T) {
 	r := chi.NewRouter()
-	h := NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil)
+	h := NewAccountHandler(&mockAccountService{}, &mockSessionService{})
 	AccountRoute(r, h, nil, nil, nil, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/account/sessions", nil)
@@ -26,7 +26,7 @@ func TestAccountRoute(t *testing.T) {
 
 func TestRecoveryRoute(t *testing.T) {
 	r := chi.NewRouter()
-	h := NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil)
+	h := NewAccountHandler(&mockAccountService{}, &mockSessionService{})
 	RecoveryRoute(r, h)
 
 	req := jsonReq(t, http.MethodPost, "/recovery/backup-code", map[string]string{})
@@ -37,7 +37,7 @@ func TestRecoveryRoute(t *testing.T) {
 
 func TestProfileRoute(t *testing.T) {
 	r := chi.NewRouter()
-	h := NewProfileHandler(&mockProfileService{})
+	h := NewProfileHandler(&mockProfileService{}, nil)
 	ProfileRoute(r, h, nil, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/profile", nil)
@@ -71,7 +71,7 @@ func mountedRoutes(t *testing.T, r chi.Routes) map[string]bool {
 // only one of which anything exercises.
 func TestAccountSelfReadRoute_MountsOnlyTheSignedInAsRead(t *testing.T) {
 	r := chi.NewRouter()
-	AccountSelfReadRoute(r, NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil), nil, nil)
+	AccountSelfReadRoute(r, NewAccountHandler(&mockAccountService{}, &mockSessionService{}), nil, nil)
 
 	// Exhaustive, not a spot-check: anything added to this surface later has to
 	// be justified against the comment above rather than slipping in.
@@ -81,7 +81,7 @@ func TestAccountSelfReadRoute_MountsOnlyTheSignedInAsRead(t *testing.T) {
 
 func TestProfileSelfReadRoute_MountsOnlyTheDisplayReads(t *testing.T) {
 	r := chi.NewRouter()
-	ProfileSelfReadRoute(r, NewProfileHandler(&mockProfileService{}), nil, nil)
+	ProfileSelfReadRoute(r, NewProfileHandler(&mockProfileService{}, nil), nil, nil)
 
 	assert.Equal(t, map[string]bool{
 		// The signed-in admin's own profile — name and avatar in the top nav.
@@ -147,7 +147,7 @@ func TestUserRoute_UpdateRequiresStepUp(t *testing.T) {
 // same step-up as the email change.
 func TestAccountRoute_IdentifierChangesRequireStepUp(t *testing.T) {
 	r := chi.NewRouter()
-	AccountRoute(r, NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil), nil, nil, nil, nil)
+	AccountRoute(r, NewAccountHandler(&mockAccountService{}, &mockSessionService{}), nil, nil, nil, nil)
 
 	assert.True(t, routeHasStepUp(t, r, "POST /account/email/change"))
 	assert.True(t, routeHasStepUp(t, r, "POST /account/phone/send-verification"))

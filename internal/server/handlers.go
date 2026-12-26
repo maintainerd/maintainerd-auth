@@ -105,7 +105,7 @@ func initHandlers(application *Application) *handlers {
 		register:            authn.NewRegisterHandler(application.RegisterService),
 		registrationContext: authn.NewRegistrationContextHandler(application.RegistrationContextService),
 		login:               authn.NewLoginHandler(application.LoginService),
-		profile:             user.NewProfileHandler(application.ProfileService),
+		profile:             user.NewProfileHandler(application.ProfileService, application.UserService),
 		userSetting:         user.NewUserSettingHandler(application.UserSettingService),
 		invite:              invite.NewInviteHandler(application.InviteService),
 		forgotPassword:      authn.NewForgotPasswordHandler(application.ForgotPasswordService),
@@ -138,9 +138,9 @@ func initHandlers(application *Application) *handlers {
 		oauthCIBA:           oauth.NewOAuthCIBAHandler(application.OAuthCIBAService),
 		oauthRegister:       oauth.NewOAuthRegisterHandler(application.OAuthRegisterService),
 		oauthSigningKey:     oauth.NewOAuthSigningKeyHandler(application.KeyRotationService),
-		account:             user.NewAccountHandler(application.AccountService, application.UserSessionService, application.ProfileRepo),
-		userConsent:         user.NewUserConsentHandler(application.UserConsentService, application.UserService, application.UserRepo),
-		userTrustedDevice:   user.NewUserTrustedDeviceHandler(application.UserTrustedDeviceService, application.UserService, application.UserRepo),
+		account:             user.NewAccountHandler(application.AccountService, application.UserSessionService),
+		userConsent:         user.NewUserConsentHandler(application.UserConsentService, application.UserService),
+		userTrustedDevice:   user.NewUserTrustedDeviceHandler(application.UserTrustedDeviceService, application.UserService),
 		smsLogin:            authn.NewSMSLoginHandler(application.SMSLoginService),
 		mfa:                 mfa.NewMFAHandler(application.MFAService, application.WebAuthnService),
 		federation:          idp.NewFederationHandler(application.FederationService),
@@ -149,7 +149,7 @@ func initHandlers(application *Application) *handlers {
 		dashboard:           dashboard.NewHandler(application.DashboardService),
 		auditLog:            auditlog.NewManagementAuditLogHandler(application.AuditLogReader),
 		wif:                 federation.NewWorkloadIdentityFederationHandler(application.WorkloadIdentityFederationService),
-		dataErasure:         user.NewDataErasureHandler(application.DataErasureService, application.UserRepo),
+		dataErasure:         user.NewDataErasureHandler(application.DataErasureService),
 		accountLink:         authn.NewAccountLinkHandler(application.AccountLinkService),
 	}
 
@@ -159,7 +159,6 @@ func initHandlers(application *Application) *handlers {
 	// …and the federated login options enabled on that client, so the hosted
 	// login page can render its provider buttons straight from initialization.
 	h.tenant.SetSurfaceConnectionsReader(surfaceConnectionsReaderAdapter{svc: application.OAuthConnectionsService})
-	h.profile.SetUserRepo(application.UserRepo)
 
 	// Resource-side DPoP enforcement (RFC 9449 §7.1): a token issued with a
 	// cnf.jkt binding is refused without a matching proof, or the binding would

@@ -13,7 +13,6 @@ func WebhookEndpointRoute(
 	replayHandler *ReplayHandler,
 	subscriptionHandler *SubscriptionHandler,
 	deliveryHistoryHandler *DeliveryHistoryHandler,
-	endpointRepo WebhookEndpointRepository,
 	userService middleware.UserContextProvider,
 	appCache *cache.Cache,
 	rateLimitMiddleware ...middleware.Middleware,
@@ -36,9 +35,8 @@ func WebhookEndpointRoute(
 		// the same "where does data go" change as a client redirect-URI edit, so it
 		// takes a fresh step-up (IAM-027).
 
-		// Create webhook endpoint (rate-limited + capped)
+		// Create webhook endpoint (the service caps them per tenant)
 		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:create"}), middleware.RequireStepUp).
-			With(RateLimitAndCapMiddleware(endpointRepo)).
 			Post("/", webhookEndpointHandler.Create)
 
 		// Update webhook endpoint

@@ -1122,3 +1122,11 @@ func (m *testUserService) CountByStatus(context.Context, int64, string) (int64, 
 
 func (m *testUserService) HoldsRole(context.Context, int64, int64) (bool, error)   { return false, nil }
 func (m *testUserService) EmailTaken(context.Context, int64, string) (bool, error) { return false, nil }
+
+func (s *testUserService) FindInTenant(context.Context, uuid.UUID, int64) (*TenantUser, error) {
+	return &TenantUser{}, nil
+}
+
+func (s *testUserService) FindManageable(context.Context, uuid.UUID, int64, uuid.UUID) (*TenantUser, error) {
+	return &TenantUser{}, nil
+}

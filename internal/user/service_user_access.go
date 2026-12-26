@@ -72,6 +72,41 @@ func assertCanManageUser(ctx context.Context, repo UserRepository, actor *User, 
 	return nil
 }
 
+// TenantUser is the user an admin route names, once found in the tenant.
+type TenantUser struct {
+	UserID   int64
+	UserUUID uuid.UUID
+}
+
+// AdminTargets finds the user an admin route acts on. UserService implements
+// it; the handlers of a user's profiles, consents and devices hold it.
+type AdminTargets interface {
+	// FindInTenant is for reads: another tenant's user is not found.
+	FindInTenant(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*TenantUser, error)
+	// FindManageable is for changes: FindInTenant, then the IDP-005 rule for
+	// the acting admin (see assertCanManageUser).
+	FindManageable(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*TenantUser, error)
+}
+
+func (s *userService) FindInTenant(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*TenantUser, error) {
+	u, ok := findTenantUser(ctx, s.userRepo, userUUID.String(), tenantID)
+	if !ok {
+		return nil, apperror.NewNotFoundWithReason("User not found")
+	}
+	return &TenantUser{UserID: u.UserID, UserUUID: u.UserUUID}, nil
+}
+
+func (s *userService) FindManageable(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*TenantUser, error) {
+	target, err := s.FindInTenant(ctx, userUUID, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.AssertCanManage(ctx, userUUID, tenantID, actorUserUUID); err != nil {
+		return nil, err
+	}
+	return target, nil
+}
+
 // findTenantUser is the one admin-route tenant-isolation lookup (ARC-001): it
 // returns the user only when it has an identity in tenantID, so a guessed UUID
 // from another tenant reads as "not found".

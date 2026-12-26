@@ -19,13 +19,19 @@ func validProfileBody() map[string]any {
 // adminProfileHandler builds a ProfileHandler whose admin tenant-access guard
 // passes: the target user resolves to a member of the test tenant.
 func adminProfileHandler(svc ProfileService) *ProfileHandler {
-	h := NewProfileHandler(svc)
-	h.SetUserRepo(&mockUserRepo{
-		findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-			return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: tenantID}}}, nil
-		},
-	})
-	return h
+	return NewProfileHandler(svc, usersOver(memberRepo()))
+}
+
+// usersOver is the real user service over repo: the admin routes' tenant and
+// privilege checks live there, so their handler tests run them.
+func usersOver(repo UserRepository) AdminTargets { return &userService{userRepo: repo} }
+
+// memberRepo finds a user of the test tenant for every UUID; the acting admin
+// is the same user, whom the privilege rule lets through.
+func memberRepo() *mockUserRepo {
+	return &mockUserRepo{findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: tenantID, Tenant: &Tenant{TenantID: tenantID}}}}, nil
+	}}
 }
 
 func TestProfileHandler_CreateOrUpdate(t *testing.T) {
@@ -38,7 +44,7 @@ func TestProfileHandler_CreateOrUpdate(t *testing.T) {
 		r := jsonReq(t, http.MethodPost, "/profiles", validProfileBody())
 		r = withTenantAndUser(r)
 		w := httptest.NewRecorder()
-		NewProfileHandler(svc).CreateOrUpdate(w, r)
+		NewProfileHandler(svc, nil).CreateOrUpdate(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
@@ -51,7 +57,7 @@ func TestProfileHandler_CreateOrUpdate(t *testing.T) {
 		r := jsonReq(t, http.MethodPost, "/profiles", validProfileBody())
 		r = withTenantAndUser(r)
 		w := httptest.NewRecorder()
-		NewProfileHandler(svc).CreateOrUpdate(w, r)
+		NewProfileHandler(svc, nil).CreateOrUpdate(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }
@@ -66,7 +72,7 @@ func TestProfileHandler_CreateProfile(t *testing.T) {
 		r := jsonReq(t, http.MethodPost, "/profiles", validProfileBody())
 		r = withTenantAndUser(r)
 		w := httptest.NewRecorder()
-		NewProfileHandler(svc).CreateProfile(w, r)
+		NewProfileHandler(svc, nil).CreateProfile(w, r)
 		assert.Equal(t, http.StatusCreated, w.Code)
 	})
 }
@@ -79,7 +85,7 @@ func TestProfileHandler_UpdateProfile(t *testing.T) {
 		r = withTenantAndUser(r)
 		r = withChiParam(r, "profile_uuid", "bad")
 		w := httptest.NewRecorder()
-		NewProfileHandler(&mockProfileService{}).UpdateProfile(w, r)
+		NewProfileHandler(&mockProfileService{}, nil).UpdateProfile(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
@@ -93,7 +99,7 @@ func TestProfileHandler_UpdateProfile(t *testing.T) {
 		r = withTenantAndUser(r)
 		r = withChiParam(r, "profile_uuid", profUUID.String())
 		w := httptest.NewRecorder()
-		NewProfileHandler(svc).UpdateProfile(w, r)
+		NewProfileHandler(svc, nil).UpdateProfile(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }
@@ -103,7 +109,7 @@ func TestProfileHandler_Get(t *testing.T) {
 		r := jsonReq(t, http.MethodGet, "/profiles", nil)
 		r = withTenantAndUser(r)
 		w := httptest.NewRecorder()
-		NewProfileHandler(&mockProfileService{}).Get(w, r)
+		NewProfileHandler(&mockProfileService{}, nil).Get(w, r)
 		assert.Equal(t, http.StatusNotFound, w.Code)
 	})
 
@@ -116,7 +122,7 @@ func TestProfileHandler_Get(t *testing.T) {
 		r := jsonReq(t, http.MethodGet, "/profiles", nil)
 		r = withTenantAndUser(r)
 		w := httptest.NewRecorder()
-		NewProfileHandler(svc).Get(w, r)
+		NewProfileHandler(svc, nil).Get(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }
@@ -126,7 +132,7 @@ func TestProfileHandler_GetAll(t *testing.T) {
 		r := jsonReq(t, http.MethodGet, "/profiles?page=1&limit=10", nil)
 		r = withTenantAndUser(r)
 		w := httptest.NewRecorder()
-		NewProfileHandler(&mockProfileService{}).GetAll(w, r)
+		NewProfileHandler(&mockProfileService{}, nil).GetAll(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 
@@ -139,7 +145,7 @@ func TestProfileHandler_GetAll(t *testing.T) {
 		r := jsonReq(t, http.MethodGet, "/profiles?page=1&limit=10", nil)
 		r = withTenantAndUser(r)
 		w := httptest.NewRecorder()
-		NewProfileHandler(svc).GetAll(w, r)
+		NewProfileHandler(svc, nil).GetAll(w, r)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 }
@@ -150,7 +156,7 @@ func TestProfileHandler_Delete(t *testing.T) {
 		r := jsonReq(t, http.MethodDelete, "/profiles", nil)
 		r = withTenantAndUser(r)
 		w := httptest.NewRecorder()
-		NewProfileHandler(&mockProfileService{}).Delete(w, r)
+		NewProfileHandler(&mockProfileService{}, nil).Delete(w, r)
 		assert.Equal(t, http.StatusNotFound, w.Code)
 	})
 
@@ -167,7 +173,7 @@ func TestProfileHandler_Delete(t *testing.T) {
 		r := jsonReq(t, http.MethodDelete, "/profiles", nil)
 		r = withTenantAndUser(r)
 		w := httptest.NewRecorder()
-		NewProfileHandler(svc).Delete(w, r)
+		NewProfileHandler(svc, nil).Delete(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }
@@ -180,7 +186,7 @@ func TestProfileHandler_GetByUUID(t *testing.T) {
 		r = withTenantAndUser(r)
 		r = withChiParam(r, "profile_uuid", "bad")
 		w := httptest.NewRecorder()
-		NewProfileHandler(&mockProfileService{}).GetByUUID(w, r)
+		NewProfileHandler(&mockProfileService{}, nil).GetByUUID(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
@@ -194,7 +200,7 @@ func TestProfileHandler_GetByUUID(t *testing.T) {
 		r = withTenantAndUser(r)
 		r = withChiParam(r, "profile_uuid", profUUID.String())
 		w := httptest.NewRecorder()
-		NewProfileHandler(svc).GetByUUID(w, r)
+		NewProfileHandler(svc, nil).GetByUUID(w, r)
 		assert.Equal(t, http.StatusNotFound, w.Code)
 	})
 
@@ -208,7 +214,7 @@ func TestProfileHandler_GetByUUID(t *testing.T) {
 		r = withTenantAndUser(r)
 		r = withChiParam(r, "profile_uuid", profUUID.String())
 		w := httptest.NewRecorder()
-		NewProfileHandler(svc).GetByUUID(w, r)
+		NewProfileHandler(svc, nil).GetByUUID(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }
@@ -226,7 +232,7 @@ func TestProfileHandler_DeleteByUUID(t *testing.T) {
 		r = withTenantAndUser(r)
 		r = withChiParam(r, "profile_uuid", profUUID.String())
 		w := httptest.NewRecorder()
-		NewProfileHandler(svc).DeleteByUUID(w, r)
+		NewProfileHandler(svc, nil).DeleteByUUID(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }
@@ -238,7 +244,7 @@ func TestProfileHandler_AdminGetAllProfiles(t *testing.T) {
 		r := jsonReq(t, http.MethodGet, "/", nil)
 		r = withChiParam(r, "user_uuid", "bad")
 		w := httptest.NewRecorder()
-		NewProfileHandler(&mockProfileService{}).AdminGetAllProfiles(w, r)
+		NewProfileHandler(&mockProfileService{}, nil).AdminGetAllProfiles(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
@@ -336,7 +342,7 @@ func TestProfileHandler_CreateOrUpdate_BadJSON(t *testing.T) {
 	r := badJSONReq(t, http.MethodPost, "/profiles")
 	r = withTenantAndUser(r)
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).CreateOrUpdate(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).CreateOrUpdate(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -344,7 +350,7 @@ func TestProfileHandler_CreateOrUpdate_ValidationError(t *testing.T) {
 	r := jsonReq(t, http.MethodPost, "/profiles", map[string]any{})
 	r = withTenantAndUser(r)
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).CreateOrUpdate(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).CreateOrUpdate(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -359,7 +365,7 @@ func TestProfileHandler_CreateOrUpdate_WithBirthdate(t *testing.T) {
 	r := jsonReq(t, http.MethodPost, "/profiles", body)
 	r = withTenantAndUser(r)
 	w := httptest.NewRecorder()
-	NewProfileHandler(svc).CreateOrUpdate(w, r)
+	NewProfileHandler(svc, nil).CreateOrUpdate(w, r)
 	assert.Equal(t, http.StatusOK, w.Code)
 }
 
@@ -369,7 +375,7 @@ func TestProfileHandler_CreateProfile_BadJSON(t *testing.T) {
 	r := badJSONReq(t, http.MethodPost, "/profiles")
 	r = withTenantAndUser(r)
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).CreateProfile(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).CreateProfile(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -377,7 +383,7 @@ func TestProfileHandler_CreateProfile_ValidationError(t *testing.T) {
 	r := jsonReq(t, http.MethodPost, "/profiles", map[string]any{})
 	r = withTenantAndUser(r)
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).CreateProfile(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).CreateProfile(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -392,7 +398,7 @@ func TestProfileHandler_CreateProfile_WithBirthdate(t *testing.T) {
 	r := jsonReq(t, http.MethodPost, "/profiles", body)
 	r = withTenantAndUser(r)
 	w := httptest.NewRecorder()
-	NewProfileHandler(svc).CreateProfile(w, r)
+	NewProfileHandler(svc, nil).CreateProfile(w, r)
 	assert.Equal(t, http.StatusCreated, w.Code)
 }
 
@@ -405,7 +411,7 @@ func TestProfileHandler_CreateProfile_ServiceError(t *testing.T) {
 	r := jsonReq(t, http.MethodPost, "/profiles", validProfileBody())
 	r = withTenantAndUser(r)
 	w := httptest.NewRecorder()
-	NewProfileHandler(svc).CreateProfile(w, r)
+	NewProfileHandler(svc, nil).CreateProfile(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -417,7 +423,7 @@ func TestProfileHandler_UpdateProfile_BadJSON(t *testing.T) {
 	r = withTenantAndUser(r)
 	r = withChiParam(r, "profile_uuid", profUUID.String())
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).UpdateProfile(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).UpdateProfile(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -427,7 +433,7 @@ func TestProfileHandler_UpdateProfile_ValidationError(t *testing.T) {
 	r = withTenantAndUser(r)
 	r = withChiParam(r, "profile_uuid", profUUID.String())
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).UpdateProfile(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).UpdateProfile(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -443,7 +449,7 @@ func TestProfileHandler_UpdateProfile_WithBirthdate(t *testing.T) {
 	r = withTenantAndUser(r)
 	r = withChiParam(r, "profile_uuid", profUUID.String())
 	w := httptest.NewRecorder()
-	NewProfileHandler(svc).UpdateProfile(w, r)
+	NewProfileHandler(svc, nil).UpdateProfile(w, r)
 	assert.Equal(t, http.StatusOK, w.Code)
 }
 
@@ -458,7 +464,7 @@ func TestProfileHandler_UpdateProfile_ServiceError(t *testing.T) {
 	r = withTenantAndUser(r)
 	r = withChiParam(r, "profile_uuid", profUUID.String())
 	w := httptest.NewRecorder()
-	NewProfileHandler(svc).UpdateProfile(w, r)
+	NewProfileHandler(svc, nil).UpdateProfile(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -468,7 +474,7 @@ func TestProfileHandler_GetAll_ValidationError(t *testing.T) {
 	r := jsonReq(t, http.MethodGet, "/profiles?sort_order=bad", nil)
 	r = withTenantAndUser(r)
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).GetAll(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).GetAll(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -483,7 +489,7 @@ func TestProfileHandler_GetAll_IsDefaultTrue(t *testing.T) {
 	r := jsonReq(t, http.MethodGet, "/profiles?is_default=true&page=1&limit=10", nil)
 	r = withTenantAndUser(r)
 	w := httptest.NewRecorder()
-	NewProfileHandler(svc).GetAll(w, r)
+	NewProfileHandler(svc, nil).GetAll(w, r)
 	assert.Equal(t, http.StatusOK, w.Code)
 }
 
@@ -491,7 +497,7 @@ func TestProfileHandler_GetAll_IsDefaultFalse(t *testing.T) {
 	r := jsonReq(t, http.MethodGet, "/profiles?is_default=false&page=1&limit=10", nil)
 	r = withTenantAndUser(r)
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).GetAll(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).GetAll(w, r)
 	assert.Equal(t, http.StatusOK, w.Code)
 }
 
@@ -510,7 +516,7 @@ func TestProfileHandler_Delete_ServiceError(t *testing.T) {
 	r := jsonReq(t, http.MethodDelete, "/profiles", nil)
 	r = withTenantAndUser(r)
 	w := httptest.NewRecorder()
-	NewProfileHandler(svc).Delete(w, r)
+	NewProfileHandler(svc, nil).Delete(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -527,7 +533,7 @@ func TestProfileHandler_GetByUUID_Forbidden(t *testing.T) {
 	r = withTenantAndUser(r)
 	r = withChiParam(r, "profile_uuid", profUUID.String())
 	w := httptest.NewRecorder()
-	NewProfileHandler(svc).GetByUUID(w, r)
+	NewProfileHandler(svc, nil).GetByUUID(w, r)
 	assert.Equal(t, http.StatusForbidden, w.Code)
 }
 
@@ -538,7 +544,7 @@ func TestProfileHandler_DeleteByUUID_InvalidUUID(t *testing.T) {
 	r = withTenantAndUser(r)
 	r = withChiParam(r, "profile_uuid", "bad")
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).DeleteByUUID(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).DeleteByUUID(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -553,7 +559,7 @@ func TestProfileHandler_DeleteByUUID_Forbidden(t *testing.T) {
 	r = withTenantAndUser(r)
 	r = withChiParam(r, "profile_uuid", profUUID.String())
 	w := httptest.NewRecorder()
-	NewProfileHandler(svc).DeleteByUUID(w, r)
+	NewProfileHandler(svc, nil).DeleteByUUID(w, r)
 	assert.Equal(t, http.StatusForbidden, w.Code)
 }
 
@@ -568,7 +574,7 @@ func TestProfileHandler_DeleteByUUID_ServiceError(t *testing.T) {
 	r = withTenantAndUser(r)
 	r = withChiParam(r, "profile_uuid", profUUID.String())
 	w := httptest.NewRecorder()
-	NewProfileHandler(svc).DeleteByUUID(w, r)
+	NewProfileHandler(svc, nil).DeleteByUUID(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -579,7 +585,7 @@ func TestProfileHandler_AdminGetAllProfiles_ValidationError(t *testing.T) {
 	r := jsonReq(t, http.MethodGet, "/?sort_order=bad", nil)
 	r = withChiParam(r, "user_uuid", userUUID.String())
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).AdminGetAllProfiles(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).AdminGetAllProfiles(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -631,7 +637,7 @@ func TestProfileHandler_AdminGetProfile_InvalidUserUUID(t *testing.T) {
 	r := jsonReq(t, http.MethodGet, "/", nil)
 	r = withChiParam(r, "user_uuid", "bad")
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).AdminGetProfile(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).AdminGetProfile(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -641,7 +647,7 @@ func TestProfileHandler_AdminGetProfile_InvalidProfileUUID(t *testing.T) {
 	r = withChiParam(r, "user_uuid", userUUID.String())
 	r = withChiParam(r, "profile_uuid", "bad")
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).AdminGetProfile(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).AdminGetProfile(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -668,7 +674,7 @@ func TestProfileHandler_AdminCreateProfile_InvalidUserUUID(t *testing.T) {
 	r := jsonReq(t, http.MethodPost, "/", validProfileBody())
 	r = withChiParam(r, "user_uuid", "bad")
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).AdminCreateProfile(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).AdminCreateProfile(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -677,7 +683,7 @@ func TestProfileHandler_AdminCreateProfile_BadJSON(t *testing.T) {
 	r := badJSONReq(t, http.MethodPost, "/")
 	r = withChiParam(r, "user_uuid", userUUID.String())
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).AdminCreateProfile(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).AdminCreateProfile(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -686,7 +692,7 @@ func TestProfileHandler_AdminCreateProfile_ValidationError(t *testing.T) {
 	r := jsonReq(t, http.MethodPost, "/", map[string]any{})
 	r = withChiParam(r, "user_uuid", userUUID.String())
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).AdminCreateProfile(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).AdminCreateProfile(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -727,7 +733,7 @@ func TestProfileHandler_AdminUpdateProfile_InvalidUserUUID(t *testing.T) {
 	r := jsonReq(t, http.MethodPut, "/", validProfileBody())
 	r = withChiParam(r, "user_uuid", "bad")
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).AdminUpdateProfile(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).AdminUpdateProfile(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -737,7 +743,7 @@ func TestProfileHandler_AdminUpdateProfile_InvalidProfileUUID(t *testing.T) {
 	r = withChiParam(r, "user_uuid", userUUID.String())
 	r = withChiParam(r, "profile_uuid", "bad")
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).AdminUpdateProfile(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).AdminUpdateProfile(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -748,7 +754,7 @@ func TestProfileHandler_AdminUpdateProfile_BadJSON(t *testing.T) {
 	r = withChiParam(r, "user_uuid", userUUID.String())
 	r = withChiParam(r, "profile_uuid", profUUID.String())
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).AdminUpdateProfile(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).AdminUpdateProfile(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -759,7 +765,7 @@ func TestProfileHandler_AdminUpdateProfile_ValidationError(t *testing.T) {
 	r = withChiParam(r, "user_uuid", userUUID.String())
 	r = withChiParam(r, "profile_uuid", profUUID.String())
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).AdminUpdateProfile(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).AdminUpdateProfile(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -804,7 +810,7 @@ func TestProfileHandler_AdminDeleteProfile_InvalidUserUUID(t *testing.T) {
 	r := jsonReq(t, http.MethodDelete, "/", nil)
 	r = withChiParam(r, "user_uuid", "bad")
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).AdminDeleteProfile(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).AdminDeleteProfile(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -814,7 +820,7 @@ func TestProfileHandler_AdminDeleteProfile_InvalidProfileUUID(t *testing.T) {
 	r = withChiParam(r, "user_uuid", userUUID.String())
 	r = withChiParam(r, "profile_uuid", "bad")
 	w := httptest.NewRecorder()
-	NewProfileHandler(&mockProfileService{}).AdminDeleteProfile(w, r)
+	NewProfileHandler(&mockProfileService{}, nil).AdminDeleteProfile(w, r)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 

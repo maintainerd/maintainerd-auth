@@ -13,38 +13,17 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 type ProfileHandler struct {
 	profileService ProfileService
-	userRepo       UserRepository
+	targets        AdminTargets
 }
 
-func NewProfileHandler(profileService ProfileService) *ProfileHandler {
-	return &ProfileHandler{profileService: profileService}
-}
-
-// SetUserRepo injects the user repository used to enforce tenant isolation on the
-// admin profile endpoints (called by the wiring layer).
-func (h *ProfileHandler) SetUserRepo(r UserRepository) { h.userRepo = r }
-
-// assertAdminTenantAccess verifies the target user exists and belongs to the
-// caller's tenant before an admin profile operation. It fails closed: a missing
-// tenant context or unconfigured userRepo is treated as no access. On failure it
-// writes the response and returns false. This prevents cross-tenant IDOR — an
-// admin in tenant A must not read/modify/delete a user's profile in tenant B.
-func (h *ProfileHandler) assertAdminTenantAccess(w http.ResponseWriter, r *http.Request, userUUID string) bool {
-	tenant := tenancy.FromContext(r.Context())
-	if tenant == nil || h.userRepo == nil {
-		resp.TenantNotInContext(w)
-		return false
-	}
-	if _, ok := findTenantUser(r.Context(), h.userRepo, userUUID, tenant.TenantID); !ok {
-		resp.Error(w, http.StatusNotFound, "User not found")
-		return false
-	}
-	return true
+// NewProfileHandler builds the profile handler; targets finds the user of the
+// admin routes, so an admin cannot reach another tenant's profiles.
+func NewProfileHandler(profileService ProfileService, targets AdminTargets) *ProfileHandler {
+	return &ProfileHandler{profileService: profileService, targets: targets}
 }
 
 func (h *ProfileHandler) CreateOrUpdate(w http.ResponseWriter, r *http.Request) {
@@ -245,7 +224,7 @@ func (h *ProfileHandler) SetDefaultProfile(w http.ResponseWriter, r *http.Reques
 	}
 
 	user := middleware.AuthFromRequest(r).User
-	profile, err := h.profileService.SetDefault(r.Context(), profileUUID, user.UserUUID)
+	profile, err := h.profileService.SetDefault(r.Context(), ProfileOpSetDefault, profileUUID, user.UserUUID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Set default profile failed", err)
 		return
@@ -341,7 +320,7 @@ func (h *ProfileHandler) AdminGetAllProfiles(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if !h.assertAdminTenantAccess(w, r, userUUIDStr) {
+	if readTarget(w, r, h.targets, userUUID) == nil {
 		return
 	}
 
@@ -397,11 +376,11 @@ func (h *ProfileHandler) AdminGetProfile(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if !h.assertAdminTenantAccess(w, r, userUUIDStr) {
+	if readTarget(w, r, h.targets, userUUID) == nil {
 		return
 	}
 
-	// Get profile by UUID (tenant access verified above)
+	// Get profile by UUID
 	profile, err := h.profileService.GetByUUID(r.Context(), profileUUID, userUUID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Profile not found", err)
@@ -438,7 +417,7 @@ func (h *ProfileHandler) AdminCreateProfile(w http.ResponseWriter, r *http.Reque
 		birthdate = &parsed
 	}
 
-	if !h.assertAdminTenantAccess(w, r, userUUIDStr) {
+	if changeTarget(w, r, h.targets, userUUID) == nil {
 		return
 	}
 
@@ -502,7 +481,7 @@ func (h *ProfileHandler) AdminUpdateProfile(w http.ResponseWriter, r *http.Reque
 		birthdate = &parsed
 	}
 
-	if !h.assertAdminTenantAccess(w, r, userUUIDStr) {
+	if changeTarget(w, r, h.targets, userUUID) == nil {
 		return
 	}
 
@@ -545,11 +524,11 @@ func (h *ProfileHandler) AdminDeleteProfile(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	if !h.assertAdminTenantAccess(w, r, userUUIDStr) {
+	if changeTarget(w, r, h.targets, userUUID) == nil {
 		return
 	}
 
-	// Delete by profile UUID (tenant access verified above)
+	// Delete by profile UUID
 	deletedProfile, err := h.profileService.DeleteByUUID(r.Context(), ProfileOpAdminDelete, profileUUID, userUUID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Delete profile failed", err)

@@ -323,7 +323,7 @@ func TestCORSOriginResolver_ExcludesSoftDeletedClients(t *testing.T) {
 	mock.ExpectQuery(`client_uris\.deleted_at IS NULL.*clients\.deleted_at IS NULL`).
 		WillReturnRows(corsOriginRows("https://app.example"))
 
-	resolver := NewCORSOriginResolver(gormDB)
+	resolver := NewCORSOriginResolver(NewCORSOriginRepository(gormDB))
 	assert.True(t, resolver.IsAllowedCORSOrigin(context.Background(), "https://app.example"))
 	require.NoError(t, mock.ExpectationsWereMet())
 }
@@ -336,7 +336,7 @@ func TestCORSOriginResolver_FiltersOnTenantLifecycle(t *testing.T) {
 	mock.ExpectQuery(`tenants\.deleted_at IS NULL.*tenants\.status`).
 		WillReturnRows(corsOriginRows("https://app.example"))
 
-	resolver := NewCORSOriginResolver(gormDB)
+	resolver := NewCORSOriginResolver(NewCORSOriginRepository(gormDB))
 	assert.True(t, resolver.IsAllowedCORSOrigin(context.Background(), "https://app.example"))
 	require.NoError(t, mock.ExpectationsWereMet())
 }
@@ -364,7 +364,7 @@ func TestCORSOriginResolver_MatchesAnyRegisteredOriginDeploymentWide(t *testing.
 		"https://other-app.example",
 		"https://ops.example",
 	))
-	resolver := NewCORSOriginResolver(gormDB)
+	resolver := NewCORSOriginResolver(NewCORSOriginRepository(gormDB))
 
 	assert.True(t, resolver.IsAllowedCORSOrigin(context.Background(), "https://acme-app.example"))
 	assert.True(t, resolver.IsAllowedCORSOrigin(context.Background(), "https://other-app.example"))
@@ -380,7 +380,7 @@ func TestCORSOriginResolver_MatchesAnyRegisteredOriginDeploymentWide(t *testing.
 // match.
 func TestCORSOriginResolver_DeniesMalformedOrigins(t *testing.T) {
 	gormDB, mock := newMockGormDBRegex(t)
-	resolver := NewCORSOriginResolver(gormDB)
+	resolver := NewCORSOriginResolver(NewCORSOriginRepository(gormDB))
 
 	for _, bad := range []string{"", "   ", "null", "app.example", "file:///x"} {
 		assert.False(t, resolver.IsAllowedCORSOrigin(context.Background(), bad), "origin %q must be denied", bad)

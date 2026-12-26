@@ -59,7 +59,7 @@ func TestUploadPicture(t *testing.T) {
 		body, contentType := multipartPNG(t)
 		rec := httptest.NewRecorder()
 
-		NewProfileHandler(svc).UploadPicture(rec, pictureRequest(t, profileUUID, body, contentType))
+		NewProfileHandler(svc, nil).UploadPicture(rec, pictureRequest(t, profileUUID, body, contentType))
 
 		assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 		assert.Contains(t, rec.Body.String(), "/picture")
@@ -77,7 +77,7 @@ func TestUploadPicture(t *testing.T) {
 		body, _ := multipartPNG(t)
 		rec := httptest.NewRecorder()
 
-		NewProfileHandler(&mockProfileService{}).UploadPicture(rec, pictureRequest(t, profileUUID, body, "application/json"))
+		NewProfileHandler(&mockProfileService{}, nil).UploadPicture(rec, pictureRequest(t, profileUUID, body, "application/json"))
 
 		assert.Equal(t, http.StatusBadRequest, rec.Code)
 		assert.NotContains(t, rec.Body.String(), "larger than",
@@ -95,7 +95,7 @@ func TestUploadPicture(t *testing.T) {
 		require.NoError(t, w.Close())
 
 		rec := httptest.NewRecorder()
-		NewProfileHandler(&mockProfileService{}).UploadPicture(rec, pictureRequest(t, profileUUID, &buf, w.FormDataContentType()))
+		NewProfileHandler(&mockProfileService{}, nil).UploadPicture(rec, pictureRequest(t, profileUUID, &buf, w.FormDataContentType()))
 
 		assert.Equal(t, http.StatusRequestEntityTooLarge, rec.Code)
 	})
@@ -107,7 +107,7 @@ func TestUploadPicture(t *testing.T) {
 		require.NoError(t, w.Close())
 
 		rec := httptest.NewRecorder()
-		NewProfileHandler(&mockProfileService{}).UploadPicture(rec, pictureRequest(t, profileUUID, &buf, w.FormDataContentType()))
+		NewProfileHandler(&mockProfileService{}, nil).UploadPicture(rec, pictureRequest(t, profileUUID, &buf, w.FormDataContentType()))
 
 		assert.Equal(t, http.StatusBadRequest, rec.Code)
 	})
@@ -139,7 +139,7 @@ func TestGetPictureAccessScope(t *testing.T) {
 
 	t.Run("a stranger cannot fetch someone else's avatar", func(t *testing.T) {
 		rec := httptest.NewRecorder()
-		NewProfileHandler(notOwner).GetPicture(rec, getRequest(&authctx.AuthUser{UserID: 9}))
+		NewProfileHandler(notOwner, nil).GetPicture(rec, getRequest(&authctx.AuthUser{UserID: 9}))
 		// Not-found, not forbidden: probing UUIDs must not reveal which exist.
 		assert.Equal(t, http.StatusNotFound, rec.Code)
 	})
@@ -153,7 +153,7 @@ func TestGetPictureAccessScope(t *testing.T) {
 			},
 		}
 		rec := httptest.NewRecorder()
-		NewProfileHandler(served).GetPicture(rec, getRequest(&authctx.AuthUser{
+		NewProfileHandler(served, nil).GetPicture(rec, getRequest(&authctx.AuthUser{
 			UserID: 9,
 			// Permissions hang off roles, which is how the middleware resolves them.
 			Roles: []authctx.AuthRole{{
@@ -186,7 +186,7 @@ func TestGetPictureAccessScope(t *testing.T) {
 		auth.Tenant = &authctx.AuthTenant{TenantID: 3}
 		req = middleware.WithAuthContext(req, auth)
 		rec := httptest.NewRecorder()
-		NewProfileHandler(otherTenant).GetPicture(rec, req)
+		NewProfileHandler(otherTenant, nil).GetPicture(rec, req)
 		assert.Equal(t, http.StatusNotFound, rec.Code)
 		assert.Equal(t, int64(3), gotTenant)
 	})
@@ -199,7 +199,7 @@ func TestGetPictureAccessScope(t *testing.T) {
 			},
 		}
 		rec := httptest.NewRecorder()
-		NewProfileHandler(owned).GetPicture(rec, getRequest(&authctx.AuthUser{UserID: 7}))
+		NewProfileHandler(owned, nil).GetPicture(rec, getRequest(&authctx.AuthUser{UserID: 7}))
 		assert.Equal(t, http.StatusOK, rec.Code)
 	})
 }

@@ -9,20 +9,17 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 type UserTrustedDeviceHandler struct {
 	deviceService UserTrustedDeviceService
-	userService   UserService
-	userRepo      UserRepository
+	targets       AdminTargets
 }
 
-func NewUserTrustedDeviceHandler(deviceService UserTrustedDeviceService, userService UserService, userRepo UserRepository) *UserTrustedDeviceHandler {
+func NewUserTrustedDeviceHandler(deviceService UserTrustedDeviceService, targets AdminTargets) *UserTrustedDeviceHandler {
 	return &UserTrustedDeviceHandler{
 		deviceService: deviceService,
-		userService:   userService,
-		userRepo:      userRepo,
+		targets:       targets,
 	}
 }
 
@@ -129,27 +126,14 @@ func (h *UserTrustedDeviceHandler) DeleteMyDevice(w http.ResponseWriter, r *http
 //
 // GET /users/{user_uuid}/devices
 func (h *UserTrustedDeviceHandler) GetUserDevices(w http.ResponseWriter, r *http.Request) {
-	userUUID := chi.URLParam(r, "user_uuid")
-	if userUUID == "" {
-		resp.Error(w, http.StatusBadRequest, "Missing user_uuid")
-		return
-	}
-
-	if _, err := uuid.Parse(userUUID); err != nil {
+	userUUID, err := uuid.Parse(chi.URLParam(r, "user_uuid"))
+	if err != nil {
 		resp.Error(w, http.StatusBadRequest, "Invalid user_uuid format")
 		return
 	}
 
-	tenant := tenancy.FromContext(r.Context())
-	if tenant == nil {
-		resp.TenantNotInContext(w)
-		return
-	}
-
-	// Tenant isolation: another tenant's user reads as not found.
-	u, ok := findTenantUser(r.Context(), h.userRepo, userUUID, tenant.TenantID)
-	if !ok {
-		resp.Error(w, http.StatusNotFound, "User not found")
+	u := readTarget(w, r, h.targets, userUUID)
+	if u == nil {
 		return
 	}
 
@@ -171,31 +155,19 @@ func (h *UserTrustedDeviceHandler) GetUserDevices(w http.ResponseWriter, r *http
 //
 // DELETE /users/{user_uuid}/devices/{device_uuid}
 func (h *UserTrustedDeviceHandler) DeleteUserDevice(w http.ResponseWriter, r *http.Request) {
-	userUUID := chi.URLParam(r, "user_uuid")
-	deviceUUID := chi.URLParam(r, "device_uuid")
-	if userUUID == "" || deviceUUID == "" {
-		resp.Error(w, http.StatusBadRequest, "Missing user_uuid or device_uuid")
-		return
-	}
-	if _, err := uuid.Parse(userUUID); err != nil {
+	userUUID, err := uuid.Parse(chi.URLParam(r, "user_uuid"))
+	if err != nil {
 		resp.Error(w, http.StatusBadRequest, "Invalid user_uuid format")
 		return
 	}
+	deviceUUID := chi.URLParam(r, "device_uuid")
 	if _, err := uuid.Parse(deviceUUID); err != nil {
 		resp.Error(w, http.StatusBadRequest, "Invalid device_uuid format")
 		return
 	}
 
-	tenant := tenancy.FromContext(r.Context())
-	if tenant == nil {
-		resp.TenantNotInContext(w)
-		return
-	}
-
-	// Tenant isolation: another tenant's user reads as not found.
-	u, ok := findTenantUser(r.Context(), h.userRepo, userUUID, tenant.TenantID)
-	if !ok {
-		resp.Error(w, http.StatusNotFound, "User not found")
+	u := changeTarget(w, r, h.targets, userUUID)
+	if u == nil {
 		return
 	}
 

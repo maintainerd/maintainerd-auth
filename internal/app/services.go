@@ -104,9 +104,8 @@ type svcs struct {
 	relay                        *event.Relay
 	retrier                      *event.BackgroundRetrier
 	retentionRunner              *event.RetentionRunner
-	webhookEndpointRepo          webhook.WebhookEndpointRepository
-	webhookSubscriptionHandler   *webhook.SubscriptionHandler
-	webhookReplayHandler         *webhook.ReplayHandler
+	webhookSubscriptionService   webhook.SubscriptionService
+	webhookReplayService         webhook.ReplayService
 	ipRestrictionRuleRepo        secpolicy.IPRestrictionRuleRepository
 	auditLogger                  auditlog.ManagementAuditLogger
 	keyRotationService           oauth.KeyRotationService
@@ -242,7 +241,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
-	webhookSubscriptionHandler := webhook.NewSubscriptionHandler(webhookSubscriptionSvc)
 	webhookReplaySvc, err := webhook.NewReplayService(webhook.ReplayServiceDeps{
 		Endpoints: r.webhookEndpointRepo,
 		Replay:    webhook.NewReplayFn(r.outboxRepo, r.deliveryHistoryRepo, r.webhookEndpointRepo, eventPublicIDs),
@@ -251,7 +249,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
-	webhookReplayHandler := webhook.NewReplayHandler(webhookReplaySvc)
 	keyRotationSvc, err := oauth.NewKeyRotationService(oauth.KeyRotationServiceDeps{Repo: r.signingKeyRepo, DB: db, Audit: auditRecorder})
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
@@ -671,7 +668,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	}
 	dataErasureSvc, err := user.NewDataErasureService(user.DataErasureServiceDeps{
 		Mailer: mailer,
-		Repo:   r.dataErasureRequestRepo, Anonymizer: userSvc, Events: authEventSvc, Audit: auditRecorder,
+		Users:  r.userRepo, Repo: r.dataErasureRequestRepo, Anonymizer: userSvc, Events: authEventSvc, Audit: auditRecorder,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
@@ -686,7 +683,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		// cannot POST to /oauth/token, so authorization-code + PKCE dies at the
 		// exchange even though the code is valid — and registering the origin in
 		// the admin console has no effect.
-		corsOrigins: client.NewCORSOriginResolver(db),
+		corsOrigins: client.NewCORSOriginResolver(client.NewCORSOriginRepository(db)),
 		// Tokens carry the tenant's opaque UUID in the `tenant_id` claim (never the
 		// internal PK); the server installs this on every request so the mint layer
 		// stamps the UUID and the JWT parse layer resolves it back (ARC-003).
@@ -814,9 +811,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		relay:                        relay,
 		retrier:                      retrier,
 		retentionRunner:              retentionRunner,
-		webhookEndpointRepo:          r.webhookEndpointRepo,
-		webhookSubscriptionHandler:   webhookSubscriptionHandler,
-		webhookReplayHandler:         webhookReplayHandler,
+		webhookSubscriptionService:   webhookSubscriptionSvc,
+		webhookReplayService:         webhookReplaySvc,
 		ipRestrictionRuleRepo:        r.ipRestrictionRuleRepo,
 		auditLogger:                  auditLogger,
 		// db is what makes Rotate work: without it the service is JWKS-serving only

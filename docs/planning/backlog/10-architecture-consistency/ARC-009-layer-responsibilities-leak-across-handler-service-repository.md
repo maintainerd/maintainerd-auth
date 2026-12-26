@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (row 11, dashboard raw SQL, done; user handler repositories, the webhook endpoint-cap middleware, SAML *http.Request, the CORS resolver on `*gorm.DB`, relation names, app-built webhook handlers still open) |
+| Status | 🟨 Partial (left: rows 12 SAML `*http.Request`, 14 relation names, 15 `DB`/`UserRepo` on the transport bundle, 18 throttles in the authn handlers) |
 | Type | Architecture · Consistency · Testability |
 | Severity | Medium |
 | Confidence | Confirmed |
@@ -50,23 +50,23 @@ TARGET-ARCHITECTURE R6, R7, R1.
 ## Checklist
 | # | File / package | Current style | Status |
 |---|---|---|---|
-| 1 | `internal/auditlog/handler_management_audit_log.go:16-20,58-68,79,115` | handler → repository; manual query parsing; no service in the path | ⬜ Todo |
-| 2 | `internal/user/handler_profile.go:21,34,47` | `SetUserRepo` setter + repo lookup for tenant isolation | ⬜ Todo |
-| 3 | `internal/user/handler_user_consent.go:17,139,211` | repo lookup + isolation in handler | ⬜ Todo |
-| 4 | `internal/user/handler_user_trusted_device.go:19,180,231` | repo lookup + isolation in handler | ⬜ Todo |
-| 5 | `internal/user/handler_data_erasure.go:44,92` | repo lookup in handler | ⬜ Todo |
-| 6 | `internal/user/handler_account.go:20,113-114` | `profileRepo` in handler | ⬜ Todo |
-| 7 | `internal/webhook/handler_delivery_history.go:40,48` | two repositories in handler, no service | ⬜ Todo |
-| 8 | `internal/webhook/handler_replay.go:21,60-73,121,133` | middleware + handler over repositories | 🟨 Partial (handler done; `RateLimitAndCapMiddleware` still counts through the repository) |
+| 1 | `internal/auditlog/handler_management_audit_log.go:16-20,58-68,79,115` | handler → repository; manual query parsing; no service in the path | ✅ Done |
+| 2 | `internal/user/handler_profile.go:21,34,47` | `SetUserRepo` setter + repo lookup for tenant isolation | ✅ Done |
+| 3 | `internal/user/handler_user_consent.go:17,139,211` | repo lookup + isolation in handler | ✅ Done |
+| 4 | `internal/user/handler_user_trusted_device.go:19,180,231` | repo lookup + isolation in handler | ✅ Done |
+| 5 | `internal/user/handler_data_erasure.go:44,92` | repo lookup in handler | ✅ Done |
+| 6 | `internal/user/handler_account.go:20,113-114` | `profileRepo` in handler | ✅ Done |
+| 7 | `internal/webhook/handler_delivery_history.go:40,48` | two repositories in handler, no service | ✅ Done |
+| 8 | `internal/webhook/handler_replay.go:21,60-73,121,133` | middleware + handler over repositories | ✅ Done |
 | 9 | `internal/webhook/handler_subscription.go:16-25` | three repositories (one is `event.EventTypeRepository`) in handler | ✅ Done |
-| 10 | `internal/event/service_management.go:228-427` | HTTP handler + DTOs in a service file; imports chi + response (depguard) | ⬜ Todo |
+| 10 | `internal/event/service_management.go:228-427` | HTTP handler + DTOs in a service file; imports chi + response (depguard) | ✅ Done |
 | 11 | `internal/dashboard/service.go:14-83`, `handler.go` | service = raw SQL over `*gorm.DB`, constructed by transport | ✅ Done (the service holds no `*gorm.DB`: it counts through the owning services' `CountByStatus` / `CountByEventTypeSince`, and `internal/app` builds it; ARC-004 unit C part 14) |
 | 12 | `internal/idp/service_saml.go:113`, `service_saml_slo.go:212`, `service_federation.go:214,234` | service API takes `*http.Request` | ⬜ Todo |
-| 13 | `internal/client/cors_origins.go:82-94` | `*gorm.DB` queried outside a repository (built in `app/services.go:254`) | ⬜ Todo |
+| 13 | `internal/client/cors_origins.go:82-94` | `*gorm.DB` queried outside a repository (built in `app/services.go:254`) | ✅ Done |
 | 14 | 89 call sites passing relation names (e.g. `h.userRepo.FindByUUID(userUUID, "UserIdentities")`) | persistence detail chosen by callers, including handlers | ⬜ Todo |
-| 15 | `internal/server/application.go:31-33,51,55,90-108` | transport bundle exposes `DB`, `RedisClient`, 10 repositories | ⬜ Todo |
-| 16 | `internal/server/handlers.go:150-153`, `router.go:98-102` | transport constructs services/repos (`dashboard.NewService(DB)`, `webhook.NewDeliveryHistoryRepository(DB)`) | ⬜ Todo |
-| 17 | `internal/app/services.go:173-178`, `app.go:98-99,117` | composition root constructs two webhook handlers despite its own comment | ⬜ Todo |
+| 15 | `internal/server/application.go:31-33,51,55,90-108` | transport bundle exposes `DB`, `RedisClient`, 10 repositories | 🟨 Partial |
+| 16 | `internal/server/handlers.go:150-153`, `router.go:98-102` | transport constructs services/repos (`dashboard.NewService(DB)`, `webhook.NewDeliveryHistoryRepository(DB)`) | ✅ Done |
+| 17 | `internal/app/services.go:173-178`, `app.go:98-99,117` | composition root constructs two webhook handlers despite its own comment | ✅ Done |
 | 18 | `internal/authn/handler_{login,register,forgot_password,email_verification,reset_password,magic_link}.go` | security-event logging + throttles in handlers (see ARC-001/ARC-002) | ⬜ Todo |
 | 19 | `internal/iam/handler_*.go`, `internal/notifier/handler_*.go`, `internal/tenant/handler_*.go` | decode → Validate → service → map | ✅ Done |
 
@@ -111,3 +111,12 @@ Branch `arc-c-dashboard-counts` (with ARC-004 row 17). Row 11 is done.
 **Tests:** `internal/dashboard/service_dashboard_test.go` (new). The repository and service tests are listed in ARC-004's Fix of the same date.
 
 **DB:** none
+
+## Fix 2026-12-26
+- Rows 2-6: the user handlers hold no repository. The admin routes find their user through `user.AdminTargets`, erasure through `DataErasureService.RequestErasureByAdmin`, the account summary through `AccountService.Profiles`. This showed that three kinds of admin change skipped the privilege rule (IDP-049).
+- Row 8: the 50-endpoint cap moved from a route middleware into `WebhookEndpointService.Create`. Same 429 and 503; the body is validated first now.
+- Row 13: `client.CORSOriginRepository` holds the query; the resolver keeps the cache.
+- Row 17: `internal/server` builds the two webhook handlers.
+- Row 15: `ProfileRepo` and `WebhookEndpointRepo` left the bundle.
+
+**Tests:** `TestHandlersHoldNoRepositories` has no exceptions left. `TestWebhookEndpointService_CreateCap`. The route table loses one middleware, on `POST /webhook-endpoints/`.

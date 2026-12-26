@@ -367,10 +367,34 @@ jobs:
         with:
           context: .
           push: false
+          load: true
+          # The name in examples/quickstart/docker-compose.yml, so the step below
+          # runs this build with the file as users download it.
+          tags: xreyc/maintainerd-auth:latest
           build-args: |
             VERSION=ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Nothing else starts the image the way users do: with .env mounted at /.env
+      # (PLT-061).
+      - name: Quickstart comes up with this image
+        run: |
+          cp -r examples/quickstart "$RUNNER_TEMP/quickstart" && cd "$RUNNER_TEMP/quickstart"
+          cp .env.example .env && ./setup.sh
+          docker compose up -d
+          get() { curl -fsSk --max-time 5 --resolve "$1:443:127.0.0.1" "https://$1$2"; }
+          for _ in $(seq 1 40); do
+            if get identity-api.auth.maintainerd.local /.well-known/openid-configuration >/dev/null 2>&1; then break; fi
+            sleep 3
+          done
+          get identity-api.auth.maintainerd.local /.well-known/openid-configuration | grep -q '"issuer":"https://identity-api.auth.maintainerd.local"'
+          get console.auth.maintainerd.local /setup/tenant | grep -qi '<!doctype html>'
+          get console.auth.maintainerd.local /api/v1/setup/status | grep -q '"is_setup_complete":false'
+
+      - name: Quickstart logs
+        if: failure()
+        run: cd "$RUNNER_TEMP/quickstart" && docker compose ps -a && docker compose logs --no-color --tail 60 auth nginx
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Frontend — the CI the console + identity repos carried before they were

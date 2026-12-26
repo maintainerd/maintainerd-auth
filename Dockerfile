@@ -97,6 +97,10 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=5 \
 
 USER nonroot:nonroot
 
+# The server reads .env from its working directory, and deployments mount it at
+# /.env (examples/quickstart). The base image's own directory is /home/nonroot.
+WORKDIR /
+
 # The backend is PID 1 and spawns no children, so no init is needed: on SIGTERM
 # it turns readiness to 503, waits SHUTDOWN_DELAY_SECONDS, drains the HTTP
 # servers (30s) and the gRPC server (25s), stops every background worker and

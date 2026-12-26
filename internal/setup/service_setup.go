@@ -209,7 +209,7 @@ func (s *setupService) CreateTenant(ctx context.Context, req CreateTenantRequest
 		}
 
 		// Run all other seeders
-		if err := setupRunSeeders(database.Conn(txCtx, s.db), "v0.1.0"); err != nil {
+		if err := setupRunSeeders(database.Conn(txCtx, s.db), config.AppVersion); err != nil {
 			return apperror.NewInternal("failed to initialize tenant structure", err)
 		}
 

@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/setup/seeder"
 	"github.com/stretchr/testify/assert"
@@ -701,7 +702,10 @@ func TestSetupService_CreateTenant(t *testing.T) {
 	t.Run("success without metadata", func(t *testing.T) {
 		origRunSeeders := setupRunSeeders
 		defer func() { setupRunSeeders = origRunSeeders }()
-		setupRunSeeders = func(_ *gorm.DB, _ string) error { return nil }
+		setupRunSeeders = func(_ *gorm.DB, version string) error {
+			assert.Equal(t, config.AppVersion, version, "the auth service is recorded with the running version")
+			return nil
+		}
 
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()

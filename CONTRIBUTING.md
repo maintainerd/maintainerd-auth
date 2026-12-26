@@ -41,7 +41,7 @@ See [docs/contributing/testing.md](docs/contributing/testing.md) for test conven
 
 ## Database migrations
 
-See [docs/contributing/database-migrations.md](docs/contributing/database-migrations.md). While pre-release, migrations are create-only — edit the original `NNN_create_*.go` file in place to change a table schema. Only brand-new tables get a new migration.
+See [docs/contributing/database-migrations.md](docs/contributing/database-migrations.md). Released migrations are frozen: a schema change is a new forward migration, and CI fails when an old one is edited.
 
 ## Getting help
 

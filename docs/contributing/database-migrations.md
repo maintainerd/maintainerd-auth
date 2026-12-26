@@ -1,41 +1,25 @@
 # Database Migrations
 
-## Policy: create-only until the v0.2.0 tag, forward-only after it
+## Policy: frozen and forward-only
 
-**Until the `v0.2.0` tag**, migrations are **create-only**: there is no
-persistent or production database whose data we must preserve, so we keep the
-schema as a set of **canonical create migrations — one `CREATE TABLE` migration
-per table — and nothing else.** (v0.1.0 was tagged on 2026-08-14 under this
-policy, and its migrations have been edited in place since; that is why
-v0.1.0 → v0.2.0 needs a fresh database — see the
-[operator runbook](../operations/operator-runbook.md#upgrading-from-v010-to-v020).)
+Every migration up to v0.2.0 is **frozen**: never edit, reorder, renumber or delete
+one. A schema change ships as a **new** migration appended to the registry in
+`internal/platform/runner/migration.go` (`ALTER TABLE …`, backfills and all), with the
+matching GORM model changed in its domain package.
 
-**Do not** add migrations that mutate an existing table:
+Two checks enforce this:
 
-- ❌ no `ALTER TABLE … ADD COLUMN` / `DROP COLUMN` / `ALTER COLUMN`
-- ❌ no `*_add_*`, `*_alter_*`, `*_drop_*`, `*_rename_*`, `*_backfill_*` migration files
-- ❌ no data `UPDATE` / backfill migrations
+- **CI.** `TestMigrations_ReleasedOnesAreFrozen` compares each migration's checksum with
+  `internal/platform/runner/testdata/frozen_migrations.txt`. A new migration is added to
+  that file by the release that ships it (`UPDATE_FROZEN=1 go test
+  ./internal/platform/runner -run ReleasedOnesAreFrozen`, which never changes a line that
+  is already there).
+- **At start.** A deployed database whose applied SQL differs from the build refuses to
+  start (see the checksum guard below).
 
-**Instead:** to change a table's schema, **edit that table's original
-`NNN_create_<table>_table.go` migration in place** (and update the matching GORM model in
-the owning domain package, such as `internal/user`, `internal/client`, or `internal/mfa`).
-The schema stays readable as a single source of truth per table, with no archaeology across
-a chain of alters.
-
-The only thing that gets a **new** migration is a brand-new table (or a new schema object such
-as a rule/index that logically belongs to a table — prefer folding those into that table's
-create migration too). New create migrations are appended at the bottom of the registry.
-
-### From the v0.2.0 tag: frozen and forward-only
-
-**Create-only editing ends at the `v0.2.0` tag.** From then on every migration
-in the registry is frozen: never edit, reorder, renumber or delete one. A
-schema change ships as a **new** migration appended to the registry (`ALTER
-TABLE …`, backfills and all), and the person who tags v0.2.0 updates this page
-to drop the create-only section above.
-
-The checksum guard (below) enforces this: a deployed database whose applied
-SQL differs from the code refuses to start.
+Until v0.2.0, migrations were edited in place, one `CREATE TABLE` migration per table.
+That is why v0.1.0 → v0.2.0 needs a fresh database; see the
+[operator runbook](../operations/operator-runbook.md#upgrading-from-v010-to-v020).
 
 ### From the v0.2.0 tag: expand/contract
 
@@ -120,17 +104,16 @@ CI always starts from an empty database, so it always reflects the edited migrat
 
 ---
 
-## Checklist when changing the schema (until v0.2.0)
+## Checklist when changing the schema
 
-1. Edit the table's `NNN_create_<table>_table.go` SQL (add/remove/modify the column there).
+1. Append a new migration with the next number; it may only add (expand/contract, above).
 2. Update the matching GORM model struct in the owning package.
 3. Update any affected seeders, repositories, and tests.
-4. Reset your local DB and run the app to confirm the schema applies cleanly from empty.
-5. Do **not** create a new `*_add_*` / `*_alter_*` migration.
+4. Run it on a database of the previous release and on an empty one.
 
 ## Post-release index creation
 
-From the v0.2.0 freeze (see above), all new index DDL on the
+All new index DDL on the
 following high-volume tables **must** use `CREATE INDEX CONCURRENTLY` (outside a
 transaction, in its own migration):
 

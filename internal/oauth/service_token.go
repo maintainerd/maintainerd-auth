@@ -497,7 +497,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 			Result:      authevent.AuthEventResultFailure,
 			Description: ptr.Ptr(fmt.Sprintf("Refresh token reuse detected, revoking family %s", storedToken.FamilyID)),
 		})
-		_, _ = s.refreshTokenRepo.RevokeByFamily(ctx, storedToken.FamilyID)
+		s.revokeStolenFamily(ctx, storedToken)
 		span.SetStatus(codes.Error, "refresh token reuse")
 		return nil, apperror.NewOAuthInvalidGrant("the refresh token has been revoked")
 	}
@@ -544,7 +544,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 			})
 			// A proof over a different key means the token is in hands other than
 			// the ones it was issued to — treat it exactly like reuse.
-			_, _ = s.refreshTokenRepo.RevokeByFamily(ctx, storedToken.FamilyID)
+			s.revokeStolenFamily(ctx, storedToken)
 			span.SetStatus(codes.Error, "dpop key mismatch")
 			return nil, apperror.NewOAuthInvalidGrant("the refresh token is bound to a different DPoP key")
 		}
@@ -847,6 +847,16 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 	}, nil
 }
 
+// revokeStolenFamily ends the family of a refresh token that was presented by
+// the wrong party. The caller refuses the grant either way, so a failure is only
+// visible in the log.
+func (s *oauthTokenService) revokeStolenFamily(ctx context.Context, token *OAuthRefreshToken) {
+	if _, err := s.refreshTokenRepo.RevokeByFamily(ctx, token.FamilyID); err != nil {
+		slog.ErrorContext(ctx, "refresh token reuse detected but its family could NOT be revoked; the tokens stay usable",
+			"family_id", token.FamilyID, "user_id", token.UserID, "error", err)
+	}
+}
+
 // Revoke implements OAuthTokenService.
 func (s *oauthTokenService) Revoke(ctx context.Context, req OAuthRevokeRequestDTO, creds OAuthClientCredentials) *apperror.OAuthError {
 	ctx, span := tracer.Start(ctx, "oauth_token.revoke")
@@ -862,11 +872,19 @@ func (s *oauthTokenService) Revoke(ctx context.Context, req OAuthRevokeRequestDT
 	tokenHash := crypto.HashRefreshToken(req.Token)
 	storedRT, err := s.refreshTokenRepo.FindByTokenHash(ctx, tokenHash)
 	if err != nil {
+		// A 200 tells the client the token is dead (RFC 7009 §2.2).
 		span.RecordError(err)
+		span.SetStatus(codes.Error, "refresh token lookup failed")
+		return apperror.NewOAuthServerError("an unexpected error occurred")
 	}
-	if err == nil && storedRT != nil && storedRT.ClientID == client.ClientID {
+	if storedRT != nil && storedRT.ClientID == client.ClientID {
 		if !storedRT.IsRevoked {
-			_ = s.refreshTokenRepo.RevokeByID(ctx, storedRT.OAuthRefreshTokenID)
+			// A conflict is a rotation or another revoke that got there first.
+			if err := s.refreshTokenRepo.RevokeByID(ctx, storedRT.OAuthRefreshTokenID); err != nil && apperror.Classify(err).Kind != apperror.KindConflict {
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "refresh token revoke failed")
+				return apperror.NewOAuthServerError("an unexpected error occurred")
+			}
 			s.authEventService.Log(ctx, authevent.AuthEventInput{
 				TenantID:    client.TenantID,
 				ActorUserID: &storedRT.UserID,

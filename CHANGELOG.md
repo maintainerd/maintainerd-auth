@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - A super-admin can grant the permissions of the tenant's own APIs. Nobody could: a permission
   created after setup was held by no one, and an admin may grant only what they hold.
+- **Revoke and logout no longer answer success when they failed (OAU-046).** `/oauth/revoke`,
+  `/oauth/end_session`, back-channel logout and "sign out everywhere" answer an error, and can be tried again.
 - **A short database outage no longer signs users out (PLT-054).** Refresh answers a 5xx (`server_error` for
   OAuth clients) and keeps the cookies, where it answered 401 or `invalid_grant`. A lookup that fails is a
   500, not a 404. A token whose revocation cannot be read is refused with 503.

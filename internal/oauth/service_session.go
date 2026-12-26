@@ -2,7 +2,6 @@ package oauth
 
 import (
 	"context"
-	"log/slog"
 	"net/url"
 	"time"
 
@@ -213,7 +212,12 @@ func (s *oauthSessionService) EndSession(ctx context.Context, req OAuthEndSessio
 			req.ClientID = hintClient
 		}
 		if sub, ok := claims["sub"].(string); ok && sub != "" && hintInTenant {
-			user, _ := s.userRepo.FindBySubAndClientID(ctx, sub, req.ClientID)
+			user, err := s.userRepo.FindBySubAndClientID(ctx, sub, req.ClientID)
+			if err != nil {
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "user lookup failed")
+				return "", apperror.NewOAuthServerError("an unexpected error occurred")
+			}
 			if user != nil {
 				userID, tenantID = &user.UserID, user.TenantID
 				sid, _ := claims["sid"].(string)
@@ -221,17 +225,10 @@ func (s *oauthSessionService) EndSession(ctx context.Context, req OAuthEndSessio
 				// refresh tokens alone left the user_sessions row live, so the very
 				// next /oauth/authorize saw a valid session and issued a fresh code
 				// with no re-authentication — the browser was never logged out.
-				s.terminateSessions(ctx, user.UserID, sid)
-				if sessionUUID, parseErr := uuid.Parse(sid); parseErr == nil {
-					// Scoped to the session the RP asked to end. Revoking every
-					// refresh token for the user would also sign them out on their
-					// other browsers and devices, which is what "sign out everywhere"
-					// is for and RP-initiated logout is not.
-					_, _ = s.refreshTokenRepo.RevokeBySession(ctx, sessionUUID)
-				} else {
-					// No usable sid: fall back to the whole user rather than leaving
-					// refresh tokens alive after an explicit logout.
-					_, _ = s.refreshTokenRepo.RevokeByUserID(ctx, user.UserID)
+				if err := s.terminateSessions(ctx, user.UserID, sid); err != nil {
+					span.RecordError(err)
+					span.SetStatus(codes.Error, "session termination failed")
+					return "", apperror.NewOAuthServerError("an unexpected error occurred")
 				}
 			}
 		}
@@ -307,11 +304,10 @@ func (s *oauthSessionService) BackchannelLogout(ctx context.Context, req OAuthBa
 	}
 
 	if user != nil {
-		s.terminateSessions(ctx, user.UserID, sid)
-		if sessionUUID, parseErr := uuid.Parse(sid); parseErr == nil {
-			_, _ = s.refreshTokenRepo.RevokeBySession(ctx, sessionUUID)
-		} else {
-			_, _ = s.refreshTokenRepo.RevokeByUserID(ctx, user.UserID)
+		if err := s.terminateSessions(ctx, user.UserID, sid); err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "session termination failed")
+			return apperror.NewOAuthServerError("an unexpected error occurred")
 		}
 
 		s.authEventService.Log(ctx, authevent.AuthEventInput{
@@ -385,19 +381,30 @@ func (s *oauthSessionService) clientInRequestTenant(ctx context.Context, clientI
 // When sid names a session, only that session ends; a user's other browsers and
 // devices are untouched. With no usable sid, every live session for the user is
 // ended, because an unscoped logout that ends nothing is worse than one that
-// ends too much.
-func (s *oauthSessionService) terminateSessions(ctx context.Context, userID int64, sid string) {
-	if s.sessions == nil {
-		return
-	}
+// ends too much. The refresh tokens follow the same scope.
+//
+// A failure is returned: the browser is still signed in, and a page that says
+// "signed out" on a shared computer would be a lie (OAU-046).
+func (s *oauthSessionService) terminateSessions(ctx context.Context, userID int64, sid string) error {
 	var only *uuid.UUID
 	if sessionUUID, err := uuid.Parse(sid); err == nil {
 		only = &sessionUUID
 	}
-	if err := s.sessions.EndSessions(ctx, userID, only, shared.SessionRevokeLogout); err != nil {
-		slog.WarnContext(ctx, "oauth logout could not revoke the user session; the browser stays signed in",
-			"user_id", userID, "error", err)
+	if s.sessions != nil {
+		if err := s.sessions.EndSessions(ctx, userID, only, shared.SessionRevokeLogout); err != nil {
+			return apperror.NewInternal("failed to end the sessions", err)
+		}
 	}
+	var err error
+	if only != nil {
+		_, err = s.refreshTokenRepo.RevokeBySession(ctx, *only)
+	} else {
+		_, err = s.refreshTokenRepo.RevokeByUserID(ctx, userID)
+	}
+	if err != nil {
+		return apperror.NewInternal("failed to revoke the refresh tokens", err)
+	}
+	return nil
 }
 
 // appendLogoutState adds the RP's `state` to the post-logout redirect.

@@ -56,13 +56,6 @@ func (e *IntegrationEvent) SetChangedFields(fields ...string) *IntegrationEvent 
 	return e
 }
 
-// SetTraceInfo sets trace and request context.
-func (e *IntegrationEvent) SetTraceInfo(traceID, requestID string) *IntegrationEvent {
-	e.TraceID = traceID
-	e.RequestID = requestID
-	return e
-}
-
 // SetPayload sets additional JSON payload (must not contain PII values).
 func (e *IntegrationEvent) SetPayload(payload datatypes.JSON) *IntegrationEvent {
 	e.Payload = payload

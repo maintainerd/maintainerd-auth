@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 )
 
 type tallyAuthEvents struct {
@@ -123,4 +124,23 @@ func TestTokenExchange_UnknownRevocationIsServerError(t *testing.T) {
 		require.NotNil(t, oerr)
 		assert.Equal(t, "server_error", oerr.Code)
 	}
+}
+
+// PLT-055: "is PKCE required" is not answered from defaults.
+func TestCheckPKCEPolicy_UnreadableSettings(t *testing.T) {
+	client := &Client{ClientID: 10, TenantID: 7}
+	_, oerr := checkPKCEPolicy(context.Background(), unreadableSettings{}, client, "", "")
+	require.NotNil(t, oerr)
+	assert.Equal(t, "server_error", oerr.Code)
+
+	_, oerr = withReadableSettings(context.Background(), nil, client)
+	assert.Nil(t, oerr, "a service built without settings runs on defaults")
+}
+
+type unreadableSettings struct {
+	secpolicy.SecuritySettingRepository
+}
+
+func (unreadableSettings) FindByTenantID(context.Context, int64) (*secpolicy.SecuritySetting, error) {
+	return nil, errors.New("db down")
 }

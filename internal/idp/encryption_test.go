@@ -108,29 +108,34 @@ func TestPreserveIdpClientSecret(t *testing.T) {
 	})
 }
 
-func TestIdentityProvider_DecryptedProviderClientSecret(t *testing.T) {
+func TestIdentityProvider_DecryptedProviderClientSecretStrict(t *testing.T) {
 	setTestEncryptionKey(t)
 
 	t.Run("nil column yields empty", func(t *testing.T) {
 		idp := &IdentityProvider{}
-		assert.Equal(t, "", idp.DecryptedProviderClientSecret())
+		secret, err := idp.DecryptedProviderClientSecretStrict()
+		require.NoError(t, err)
+		assert.Empty(t, secret)
 	})
 
 	t.Run("empty column yields empty", func(t *testing.T) {
 		empty := ""
 		idp := &IdentityProvider{ProviderClientSecretEncrypted: &empty}
-		assert.Equal(t, "", idp.DecryptedProviderClientSecret())
+		secret, err := idp.DecryptedProviderClientSecretStrict()
+		require.NoError(t, err)
+		assert.Empty(t, secret)
 	})
 
 	t.Run("set column decrypts", func(t *testing.T) {
 		enc, err := crypto.EncryptAtRest("topsecret", crypto.AtRestContext(crypto.PurposeIdPClientSecret, 7))
 		require.NoError(t, err)
 		idp := &IdentityProvider{TenantID: 7, ProviderClientSecretEncrypted: &enc}
-		assert.Equal(t, "topsecret", idp.DecryptedProviderClientSecret())
+		secret, err := idp.DecryptedProviderClientSecretStrict()
+		require.NoError(t, err)
+		assert.Equal(t, "topsecret", secret)
 
 		// PLT-018: the same ciphertext copied onto another tenant's provider is useless.
 		other := &IdentityProvider{TenantID: 8, ProviderClientSecretEncrypted: &enc}
-		assert.Equal(t, "", other.DecryptedProviderClientSecret())
 		_, err = other.DecryptedProviderClientSecretStrict()
 		assert.Error(t, err)
 	})

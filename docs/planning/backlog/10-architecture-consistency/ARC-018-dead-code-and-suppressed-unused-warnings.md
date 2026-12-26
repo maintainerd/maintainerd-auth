@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (rows 1, 3, 9–14 and 16 done; row 15, the GORM/JSON reflection targets and the cross-package test-support API left) |
+| Status | ✅ Done |
 | Type | Tech debt · Maintainability |
 | Severity | Low |
 | Confidence | Confirmed (`deadcode ./cmd/server`; the 6 `webui` hits are build-tag artefacts and excluded) |
@@ -39,22 +39,22 @@ TARGET-ARCHITECTURE R22. Code unreachable from `cmd/server` is deleted or wired.
 ## Checklist
 | # | File | Unreachable / suppressed | Status |
 |---|---|---|---|
-| 1 | `internal/oauth/service_backchannel_logout.go:51,66,129,165` | entire OP back-channel logout sender (wire it per OAU-021 or delete) | ⬜ Todo |
-| 2 | `internal/oauth/service_authorize.go:770`, `startup_signing_key.go:53`, `client_jwks.go:126` (U1000), `client_assertion_replay.go:61` (U1000), `api_audience.go:46`, the token service's `buildIDTokenParams` | 6 funcs | ⬜ Todo |
-| 3 | `internal/platform/dpop/{middleware.go:20,61, nonce.go:28,37,52,63,79}` | in-memory nonce manager + middleware (superseded) | ⬜ Todo |
-| 4 | `internal/platform/jwt/jwt.go:141,177,196,299,394,421,975,1238` | non-ctx variants, test resets, unused `GenerateLogoutToken` | ⬜ Todo |
-| 5 | `internal/platform/middleware/{jwt_middleware.go:69,184(U1000),267,276, optional_auth_middleware.go:17(U1000), security_middleware.go:125, session_middleware.go:37}` | 7 funcs incl. `SessionValidationMiddleware`, `IPWhitelistMiddleware` | ⬜ Todo |
-| 6 | `internal/platform/security/{password_policy.go:484, security.go:198,243,681,695}` | 5 funcs | ⬜ Todo |
-| 7 | `internal/platform/{cache/cache.go:271,272,335,341, config/config.go:356, config (LoadSecretOptional), signedurl/signedurl.go:95,213, valid/date.go:14,29, mrn/mrn.go:93}` | 11 funcs | ⬜ Todo |
-| 8 | `internal/platform/model/base.go` | whole package, 0 importers | ⬜ Todo |
-| 9 | `internal/authn/{service_magic_link.go:421 (U1000), token_helper.go:39,46,50, validation_magic_link.go:21}` | 5 funcs | ⬜ Todo |
-| 10 | `internal/branding/{handler_email_template.go:136,243, handler_sms_template.go:146,252, validation_email_template.go:8, validation_sms_template.go:8}` | unrouted handlers + their DTO validators | ⬜ Todo |
-| 11 | `internal/tenant/service_tenant.go:482,493,500` | dead `ValidateTenantAccess*` copy | ⬜ Todo |
-| 12 | `internal/user/{handler_setting.go:134, service_account.go:47 (U1000), 811 (U1000), service_profile_picture.go:105, service_user.go:2366}` | 5 items incl. `hashBackupCode`, `backupCodeLength` | ⬜ Todo |
-| 13 | `internal/secpolicy/{lockout_policy.go:57, password_policy.go:86, validation_setting.go:50}` | 3 funcs | ⬜ Todo |
-| 14 | `internal/idp/{deps.go:143, service_federation.go:2019}`, `internal/invite/deps.go:75`, `internal/client/validation_client.go:190` | 4 funcs | ⬜ Todo |
-| 15 | `internal/setup/seeder/015_branding.go:41 (U1000), 425` | unused seeder branding copy (ARC-005) | ⬜ Todo |
-| 16 | `internal/server/grpc_interceptors.go:568 (U1000)` | `int64Claim` | ⬜ Todo |
+| 1 | `internal/oauth/service_backchannel_logout.go:51,66,129,165` | entire OP back-channel logout sender (wire it per OAU-021 or delete) | ✅ Done |
+| 2 | `internal/oauth/service_authorize.go:770`, `startup_signing_key.go:53`, `client_jwks.go:126` (U1000), `client_assertion_replay.go:61` (U1000), `api_audience.go:46`, the token service's `buildIDTokenParams` | 6 funcs | ✅ Done |
+| 3 | `internal/platform/dpop/{middleware.go:20,61, nonce.go:28,37,52,63,79}` | in-memory nonce manager + middleware (superseded) | ✅ Done |
+| 4 | `internal/platform/jwt/jwt.go:141,177,196,299,394,421,975,1238` | non-ctx variants, test resets, unused `GenerateLogoutToken` | ✅ Done |
+| 5 | `internal/platform/middleware/{jwt_middleware.go:69,184(U1000),267,276, optional_auth_middleware.go:17(U1000), security_middleware.go:125, session_middleware.go:37}` | 7 funcs incl. `SessionValidationMiddleware`, `IPWhitelistMiddleware` | ✅ Done |
+| 6 | `internal/platform/security/{password_policy.go:484, security.go:198,243,681,695}` | 5 funcs | ✅ Done |
+| 7 | `internal/platform/{cache/cache.go:271,272,335,341, config/config.go:356, config (LoadSecretOptional), signedurl/signedurl.go:95,213, valid/date.go:14,29, mrn/mrn.go:93}` | 11 funcs | ✅ Done |
+| 8 | `internal/platform/model/base.go` | whole package, 0 importers | ✅ Done |
+| 9 | `internal/authn/{service_magic_link.go:421 (U1000), token_helper.go:39,46,50, validation_magic_link.go:21}` | 5 funcs | ✅ Done |
+| 10 | `internal/branding/{handler_email_template.go:136,243, handler_sms_template.go:146,252, validation_email_template.go:8, validation_sms_template.go:8}` | unrouted handlers + their DTO validators | ✅ Done |
+| 11 | `internal/tenant/service_tenant.go:482,493,500` | dead `ValidateTenantAccess*` copy | ✅ Done |
+| 12 | `internal/user/{handler_setting.go:134, service_account.go:47 (U1000), 811 (U1000), service_profile_picture.go:105, service_user.go:2366}` | 5 items incl. `hashBackupCode`, `backupCodeLength` | ✅ Done |
+| 13 | `internal/secpolicy/{lockout_policy.go:57, password_policy.go:86, validation_setting.go:50}` | 3 funcs | ✅ Done |
+| 14 | `internal/idp/{deps.go:143, service_federation.go:2019}`, `internal/invite/deps.go:75`, `internal/client/validation_client.go:190` | 4 funcs | ✅ Done |
+| 15 | `internal/setup/seeder/015_branding.go:41 (U1000), 425` | unused seeder branding copy (ARC-005) | ✅ Done |
+| 16 | `internal/server/grpc_interceptors.go:568 (U1000)` | `int64Claim` | ✅ Done |
 
 ## How to enforce going forward
 CI: `deadcode -test=false ./cmd/server` with an allow-list file that may only shrink. golangci `unused` stays on, `nolintlint` requires explanations, and a grep check fails on `lint:ignore U1000`.
@@ -89,3 +89,8 @@ Commit fcfc68d7. Deleted, each with no caller:
 Kept: the tenant `ValidateTenantAccess*` copy (row 11). It is dead in production, but `isolation_test.go` pins the rule through it, so deleting it goes with ARC-005's convergence. No behaviour change.
 
 Rows 1 (already wired at HEAD: the back-channel logout notifier is reachable through `userSvc.SetLogoutNotifier`; `deadcode` no longer lists it), 3, 9, 10, 11, 12 (except `ValidateProfileURL`), 13, 14 (except the `TableName` methods), 16 → ✅ Done. `deadcode ./cmd/server` (webui excluded): 81 → 35.
+
+## Fix 2026-12-26
+Deleted, each used by its own test only: `event.IntegrationEvent.SetTraceInfo` (`Emit` fills the trace), `idp.DecryptedProviderClientSecret` (it returned the raw ciphertext when a secret could not be decrypted; the strict variant stays), `idp.ResolveFederatedPrincipal` (a copy of `ResolvePrincipal`), `oauth.findClientByIdentifier` and `security.IsDisallowedOutboundIP`. Row 15 was done with ARC-005.
+
+What `tests/arch` still lists as unreachable stays on purpose: helpers that tests of other packages call (a fake clock, key resets, token builders), methods a library calls (`TableName`, JSON), and `internal/webui`, which is behind a build tag. The list may only shrink, so new dead code fails CI. No behaviour change.

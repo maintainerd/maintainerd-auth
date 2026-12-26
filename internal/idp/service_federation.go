@@ -336,7 +336,7 @@ func (s *federationService) SetAccountLinkService(svc authn.AccountLinkRequestSe
 // buildOIDCConfig unmarshals the non-secret JSONB config (endpoints / scopes /
 // attribute_mapping). Issuer, provider client_id and the client secret are NOT
 // part of this struct — read them off the model columns (idp.IssuerOrEmpty(),
-// idp.ProviderClientIDOrEmpty(), idp.DecryptedProviderClientSecret()).
+// idp.ProviderClientIDOrEmpty(), idp.DecryptedProviderClientSecretStrict()).
 func buildOIDCConfig(idp *IdentityProvider) (OIDCProviderConfig, error) {
 	var cfg OIDCProviderConfig
 	if len(idp.Config) > 0 {

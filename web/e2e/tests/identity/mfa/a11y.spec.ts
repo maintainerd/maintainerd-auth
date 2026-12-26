@@ -57,8 +57,8 @@ test.describe('keyboard and axe', () => {
 
     const dialog = page.getByRole('dialog', { name: 'Save your backup codes' })
     await expect(dialog).toBeVisible()
-    // Focus is inside the dialog, and Tab stays there.
-    expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+    // Focus moves inside the dialog (just after it opens), and Tab stays there.
+    await expect.poll(() => dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true)
     await expectAccessible(page, 'backup codes hidden')
     await tabTo(page, dialog.getByRole('button', { name: 'Reveal codes' }))
     await page.keyboard.press('Enter')
@@ -115,7 +115,7 @@ test.describe('keyboard and axe', () => {
     await tabTo(page, page.getByRole('button', { name: 'Begin setup' }))
     await page.keyboard.press('Enter')
     await expect(page.getByRole('button', { name: "I've scanned the code" })).toBeVisible()
-    expect(await focusIsLost(page), 'focus after the wizard moved to the scan step').toBe(false)
+    await expect.poll(() => focusIsLost(page), 'focus after the wizard moved to the scan step').toBe(false)
   })
 
   test('I-MFA-57 closing a dialog with Escape returns focus to the control that opened it', async ({ page, readyUser }) => {

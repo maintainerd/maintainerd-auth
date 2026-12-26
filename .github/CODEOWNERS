@@ -1,0 +1,8 @@
+# Files that can weaken a security check without failing a test.
+/scripts/mutation-waivers.txt                   @xreyc
+/docs/testing/mutation-baseline.md              @xreyc
+/internal/server/testdata/route_authz*          @xreyc
+/internal/server/router.go                      @xreyc
+/.golangci.yml                                  @xreyc
+/tests/arch/                                    @xreyc
+/.github/                                       @xreyc

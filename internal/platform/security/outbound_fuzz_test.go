@@ -8,7 +8,7 @@ import (
 
 // FuzzSafeDial (TST-019 case 12, TST-006): every outbound fetch of a URL
 // someone else chose (webhooks, federation, client jwks_uri, IdP calls) dials
-// only addresses IsDisallowedOutboundIP lets through. Whatever it lets through
+// only addresses IsDisallowedOutbound lets through. Whatever it lets through
 // must be public by an independent oracle built on net/netip, in its IPv4,
 // IPv4-mapped and IPv6 spellings.
 func FuzzSafeDial(f *testing.F) {
@@ -35,7 +35,7 @@ func FuzzSafeDial(f *testing.F) {
 		if len(b) != 4 && len(b) != 16 {
 			return
 		}
-		if IsDisallowedOutboundIP(net.IP(b)) {
+		if IsDisallowedOutbound("", net.IP(b)) {
 			return
 		}
 		addr, _ := netip.AddrFromSlice(b)

@@ -84,7 +84,7 @@ type IdentityProviderResponseDTO struct {
 // polymorphic fields below (endpoints / scopes / attribute mapping). The issuer,
 // provider client_id, client secret and allow_jit_provisioning live in dedicated
 // columns and are read directly off the model (idp.IssuerOrEmpty(),
-// idp.ProviderClientIDOrEmpty(), idp.DecryptedProviderClientSecret(),
+// idp.ProviderClientIDOrEmpty(), idp.DecryptedProviderClientSecretStrict(),
 // idp.AllowJITProvisioning).
 type OIDCProviderConfig struct {
 	Scopes           []string          `json:"scopes,omitempty"`

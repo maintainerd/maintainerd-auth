@@ -56,20 +56,14 @@ func TestIntegrationEvent_SetChangedFields(t *testing.T) {
 	})
 }
 
-func TestIntegrationEvent_SetTraceInfo(t *testing.T) {
-	evt := NewIntegrationEvent("test.event", 1, 1).SetTraceInfo("trace123", "req456")
-	assert.Equal(t, "trace123", evt.TraceID)
-	assert.Equal(t, "req456", evt.RequestID)
-}
-
 func TestIntegrationEvent_ToOutbox(t *testing.T) {
 	actor := int64(100)
 	subject := uuid.New()
 	evt := NewIntegrationEvent(EventTypeUserCreated, 1, 42).
 		SetActor(&actor).
 		SetSubject(&subject, "user").
-		SetChangedFields("username", "email").
-		SetTraceInfo("traceX", "reqY")
+		SetChangedFields("username", "email")
+	evt.TraceID, evt.RequestID = "traceX", "reqY"
 
 	outbox := evt.ToOutbox()
 	assert.Equal(t, evt.EventID, outbox.EventID)

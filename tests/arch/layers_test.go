@@ -84,6 +84,43 @@ func TestHandlersHoldNoRepositories(t *testing.T) {
 	ratchet(t, "R6 handlers hold no repositories", got, handlerRepositoryAllowList)
 }
 
+// R7 / ARC-009: the transport's dependency bundle has no database handle and no
+// repository, so a handler cannot query past the services. Middleware that needs
+// a read gets an interface with that read alone.
+func TestTransportBundleHoldsNoStores(t *testing.T) {
+	got, fields := map[string]bool{}, 0
+	for _, f := range parseInternal(t) {
+		if f.pkg != "internal/server" {
+			continue
+		}
+		ast.Inspect(f.ast, func(n ast.Node) bool {
+			ts, ok := n.(*ast.TypeSpec)
+			if !ok || ts.Name.Name != "Application" {
+				return true
+			}
+			for _, fld := range ts.Type.(*ast.StructType).Fields.List {
+				fields++
+				typ := fld.Type
+				if star, ok := typ.(*ast.StarExpr); ok {
+					typ = star.X
+				}
+				sel, ok := typ.(*ast.SelectorExpr)
+				if !ok {
+					continue
+				}
+				if pkg, ok := sel.X.(*ast.Ident); ok && (pkg.Name == "gorm" || strings.HasSuffix(sel.Sel.Name, "Repository")) {
+					got[pkg.Name+"."+sel.Sel.Name] = true
+				}
+			}
+			return false
+		})
+	}
+	if fields == 0 {
+		t.Fatal("server.Application not found: the rule checks nothing")
+	}
+	ratchet(t, "R7 the transport bundle holds no stores", got, nil)
+}
+
 // R7 / ARC-009: the transport builds handlers from the services internal/app
 // hands it; it never constructs a service or a repository itself.
 func TestTransportBuildsNoServices(t *testing.T) {

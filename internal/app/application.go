@@ -9,8 +9,15 @@ func (a *App) ServerApplication() *server.Application {
 		return nil
 	}
 
+	var pinger server.DatabasePinger
+	if a.DB != nil {
+		if sqlDB, err := a.DB.DB(); err == nil {
+			pinger = sqlDB
+		}
+	}
+
 	return &server.Application{
-		DB:                                a.DB,
+		Database:                          pinger,
 		RedisClient:                       a.RedisClient,
 		Cache:                             a.Cache,
 		ServiceService:                    a.ServiceService,

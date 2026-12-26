@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (left: rows 14 relation names, 15 `DB`/`UserRepo` on the transport bundle, 18 throttles in the authn handlers) |
+| Status | ✅ Done |
 | Type | Architecture · Consistency · Testability |
 | Severity | Medium |
 | Confidence | Confirmed |
@@ -63,11 +63,11 @@ TARGET-ARCHITECTURE R6, R7, R1.
 | 11 | `internal/dashboard/service.go:14-83`, `handler.go` | service = raw SQL over `*gorm.DB`, constructed by transport | ✅ Done (the service holds no `*gorm.DB`: it counts through the owning services' `CountByStatus` / `CountByEventTypeSince`, and `internal/app` builds it; ARC-004 unit C part 14) |
 | 12 | `internal/idp/service_saml.go:113`, `service_saml_slo.go:212`, `service_federation.go:214,234` | service API takes `*http.Request` | ✅ Done |
 | 13 | `internal/client/cors_origins.go:82-94` | `*gorm.DB` queried outside a repository (built in `app/services.go:254`) | ✅ Done |
-| 14 | 89 call sites passing relation names (e.g. `h.userRepo.FindByUUID(userUUID, "UserIdentities")`) | persistence detail chosen by callers, including handlers | ⬜ Todo |
-| 15 | `internal/server/application.go:31-33,51,55,90-108` | transport bundle exposes `DB`, `RedisClient`, 10 repositories | 🟨 Partial |
+| 14 | 89 call sites passing relation names (e.g. `h.userRepo.FindByUUID(userUUID, "UserIdentities")`) | persistence detail chosen by callers, including handlers | ✅ Settled |
+| 15 | `internal/server/application.go:31-33,51,55,90-108` | transport bundle exposes `DB`, `RedisClient`, 10 repositories | ✅ Done |
 | 16 | `internal/server/handlers.go:150-153`, `router.go:98-102` | transport constructs services/repos (`dashboard.NewService(DB)`, `webhook.NewDeliveryHistoryRepository(DB)`) | ✅ Done |
 | 17 | `internal/app/services.go:173-178`, `app.go:98-99,117` | composition root constructs two webhook handlers despite its own comment | ✅ Done |
-| 18 | `internal/authn/handler_{login,register,forgot_password,email_verification,reset_password,magic_link}.go` | security-event logging + throttles in handlers (see ARC-001/ARC-002) | ⬜ Todo |
+| 18 | `internal/authn/handler_{login,register,forgot_password,email_verification,reset_password,magic_link}.go` | security-event logging + throttles in handlers (see ARC-001/ARC-002) | ✅ Settled |
 | 19 | `internal/iam/handler_*.go`, `internal/notifier/handler_*.go`, `internal/tenant/handler_*.go` | decode → Validate → service → map | ✅ Done |
 
 ## How to enforce going forward
@@ -127,3 +127,10 @@ Branch `arc-c-dashboard-counts` (with ARC-004 row 17). Row 11 is done.
 - An SLO request with an unreadable form answers 400; it was 401.
 
 **Tests:** `TestServicesTakeNoHTTPRequest` (architecture test, no exceptions).
+
+## Fix 2026-12-26 (rows 14, 15, 18)
+- **Row 15 done.** `server.Application` has no `*gorm.DB` and no repository. The health checks get a `DatabasePinger`; the middleware gets one-read interfaces (`ActorReader`, `FederatedProviderReader`, `AllowedAudienceReader`, `IPRestrictionRuleReader`, `dpop.NonceStore`). Health answers are unchanged.
+- **Row 14 settled, no change.** No handler passes a relation name since rows 2-6. The calls left are in services, on the repositories of their own domain, where the model is known anyway. A named method per combination would add about sixty methods and hide nothing.
+- **Row 18 settled, no change.** Sign-in, sign-up, reset, verification and magic links exist on one transport, the public HTTP API, so no second caller misses the throttle. The keys are made of request facts (address, token), and `TestThrottleChecksAlsoRecord` holds the rule that matters: a checked throttle also counts. Move them if gRPC ever gets one of these flows.
+
+**Tests:** `TestTransportBundleHoldsNoStores` (architecture test, no exceptions).

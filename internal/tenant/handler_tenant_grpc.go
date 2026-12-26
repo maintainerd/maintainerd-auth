@@ -29,7 +29,7 @@ func NewTenantGRPCHandler(tenantService TenantService, tenantMemberService Tenan
 // perform (creating tenants): the caller's own tenant must be root.
 func (h *TenantGRPCHandler) requireSystemTenantActor(ctx context.Context) error {
 	if root, err := middleware.IsRootActor(ctx); err != nil || !root {
-		return apperror.ToGRPCError(apperror.NewForbidden("only members of the system tenant can create tenants"))
+		return apperror.ToGRPCError(apperror.OnMiss(err, apperror.NewForbidden("only members of the system tenant can create tenants")))
 	}
 	return nil
 }

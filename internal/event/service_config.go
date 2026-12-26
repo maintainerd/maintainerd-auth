@@ -152,7 +152,7 @@ func (s *tenantEventTypeConfigService) SetEnabled(ctx context.Context, tenantID 
 	et, err := s.eventTypeRepo.FindByUUID(ctx, eventTypeUUID)
 	if err != nil || et == nil {
 		span.SetStatus(codes.Error, "event type not found")
-		return nil, apperror.NewNotFound("event type")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("event type"))
 	}
 	if et.TenantID != tenantID {
 		span.SetStatus(codes.Error, "event type tenant mismatch")

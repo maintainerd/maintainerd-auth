@@ -110,7 +110,7 @@ func (s *userService) UnlockUser(ctx context.Context, userUUID uuid.UUID, tenant
 	// Tenant-scoped lookup: a user outside this tenant is not found.
 	u, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.Tenant")
 	if err != nil || u == nil || !userHasTenantAccess(u, tenantID) {
-		return apperror.NewNotFound("user")
+		return apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 	typed := lockoutIdentifiers(u.Username, u.Email)
 	for _, key := range append([]string{security.AccountLockoutKey(u.UserID)}, typed...) {

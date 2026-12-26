@@ -15,7 +15,7 @@ import (
 func (s *clientService) requireActorTenantAccess(ctx context.Context, actorUserUUID uuid.UUID, tenantID int64) (int64, error) {
 	actorUser, err := s.actors.FindActor(ctx, actorUserUUID)
 	if err != nil || actorUser == nil {
-		return 0, apperror.NewNotFoundWithReason("actor user not found")
+		return 0, apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 	}
 	if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 		return 0, err

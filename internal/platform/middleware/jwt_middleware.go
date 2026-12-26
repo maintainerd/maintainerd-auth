@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -148,8 +149,15 @@ func JWTAuthMiddleware(next http.Handler) http.Handler {
 // writeInvalidToken answers a rejected token with an RFC 6750 / RFC 9449
 // challenge and a generic body. The cause stays in the server log: it can name
 // an unknown kid, a rejected issuer or the revocation store's connection error,
-// which is an oracle for an attacker and noise for a client (TOK-018).
+// which is an oracle for an attacker and noise for a client (TOK-018). A token
+// whose revocation could not be read is refused with 503 instead: a 401 makes
+// the client sign its user out over an outage (PLT-054).
 func writeInvalidToken(w http.ResponseWriter, r *http.Request, scheme string, cause error) {
+	if errors.Is(cause, jwt.ErrRevocationUnknown) {
+		slog.ErrorContext(r.Context(), "access token could not be checked", "error", logging.Sanitize(cause.Error()))
+		resp.Error(w, http.StatusServiceUnavailable, "Unable to verify the access token, try again later")
+		return
+	}
 	challenge := "Bearer"
 	if scheme == schemeDPoP {
 		challenge = "DPoP"

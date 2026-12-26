@@ -269,7 +269,7 @@ func (s *accountService) InitiateEmailChange(ctx context.Context, userID int64, 
 
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return apperror.NewNotFound("user")
+		return apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
 	// Verify current password
@@ -369,7 +369,7 @@ func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, ot
 
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return apperror.NewNotFound("user")
+		return apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
 	// Find the most recent unused, unexpired email-change OTP for this user.
@@ -494,7 +494,7 @@ func (s *accountService) ChangeUsername(ctx context.Context, userID int64, newUs
 
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return apperror.NewNotFound("user")
+		return apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
 	if user.Password == nil {
@@ -556,7 +556,7 @@ func (s *accountService) ChangePassword(
 
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return nil, apperror.NewNotFound("user")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
 	// A federated or passwordless account has nothing to rotate. 400, not 500.
@@ -908,7 +908,7 @@ func (s *accountService) ExportAccountData(ctx context.Context, userID int64) (*
 
 	user, err := s.userRepo.FindByID(ctx, userID, "Roles", "Profile", "UserSetting")
 	if err != nil || user == nil {
-		return nil, apperror.NewNotFound("user")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
 	roleNames := make([]string, len(user.Roles))
@@ -1001,7 +1001,7 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		if req.ProviderID != "" {
 			found, idpErr := s.providers.IdentifierExists(txCtx, req.ProviderID)
 			if idpErr != nil || !found {
-				return apperror.NewUnauthorized("authentication failed")
+				return apperror.OnMiss(idpErr, apperror.NewUnauthorized("authentication failed"))
 			}
 			client, txErr = s.clientRepo.FindByClientIDAndIdentityProvider(txCtx, req.ClientID, req.ProviderID)
 		} else {
@@ -1009,7 +1009,7 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		}
 		if txErr != nil || client == nil ||
 			client.Status != shared.StatusActive {
-			return apperror.NewUnauthorized("authentication failed")
+			return apperror.OnMiss(txErr, apperror.NewUnauthorized("authentication failed"))
 		}
 
 		// Check tenant MFA policy: backup-code recovery is an MFA factor;
@@ -1056,7 +1056,7 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		// Resolve user identity sub
 		userIdentity, txErr := s.userIdentityRepo.FindByUserIDAndClientReachable(txCtx, user.UserID, client.ClientID)
 		if txErr != nil || userIdentity == nil {
-			return apperror.NewUnauthorized("authentication failed")
+			return apperror.OnMiss(txErr, apperror.NewUnauthorized("authentication failed"))
 		}
 		userIdentitySub = userIdentity.Sub
 
@@ -1135,7 +1135,7 @@ func (s *accountService) SendPhoneVerification(ctx context.Context, userID int64
 
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return apperror.NewNotFound("user")
+		return apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
 	// Per-user throttle (IDP-022): one code per minute. The IP limiter alone let
@@ -1202,7 +1202,7 @@ func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, c
 
 	otpRecord, lerr := s.smsOtpRepo.FindValid(ctx, userID, phoneVerifyChannel, phone)
 	if lerr != nil || otpRecord == nil {
-		return apperror.NewUnauthorized("invalid or expired verification code")
+		return apperror.OnMiss(lerr, apperror.NewUnauthorized("invalid or expired verification code"))
 	}
 
 	if subtle.ConstantTimeCompare([]byte(otpRecord.OTPHash), []byte(crypto.HashAuthorizationCode(code))) != 1 {

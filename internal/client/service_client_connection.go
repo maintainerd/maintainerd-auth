@@ -61,12 +61,12 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
-			return apperror.NewNotFound("auth client")
+			return apperror.OnMiss(err, apperror.NewNotFound("auth client"))
 		}
 
 		actorUser, err := s.actors.FindActor(txCtx, actorUserUUID)
 		if err != nil || actorUser == nil {
-			return apperror.NewNotFoundWithReason("actor user not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 		}
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
@@ -83,7 +83,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 		// Another tenant's provider answers like a missing one: no existence oracle (TST-013).
 		providerID, name, err := s.providers.ProviderInTenant(txCtx, identityProviderUUID, tenantID)
 		if err != nil || providerID == 0 {
-			return apperror.NewNotFoundWithReason("identity provider not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("identity provider not found"))
 		}
 		providerName = name
 
@@ -120,7 +120,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 
 		ClientUpdated, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || ClientUpdated == nil {
-			return apperror.NewNotFoundWithReason("auth client not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("auth client not found"))
 		}
 		updatedClient = ClientUpdated
 		s.record(txCtx, tenantID, "add_connection", "client", ClientUUID, auditlog.Change{After: map[string]any{
@@ -166,12 +166,12 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
-			return apperror.NewNotFound("auth client")
+			return apperror.OnMiss(err, apperror.NewNotFound("auth client"))
 		}
 
 		actorUser, err := s.actors.FindActor(txCtx, actorUserUUID)
 		if err != nil || actorUser == nil {
-			return apperror.NewNotFoundWithReason("actor user not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 		}
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
@@ -187,7 +187,7 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 
 		connection, err := s.clientIdentityProviderRepo.FindByUUIDAndTenantID(txCtx, connectionUUID.String(), tenantID)
 		if err != nil || connection == nil {
-			return apperror.NewNotFound("identity provider connection")
+			return apperror.OnMiss(err, apperror.NewNotFound("identity provider connection"))
 		}
 		if connection.ClientID != Client.ClientID {
 			return apperror.NewValidation("identity provider connection does not belong to the specified auth client")
@@ -237,7 +237,7 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 
 		ClientUpdated, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || ClientUpdated == nil {
-			return apperror.NewNotFoundWithReason("auth client not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("auth client not found"))
 		}
 		updatedClient = ClientUpdated
 		s.record(txCtx, tenantID, "update_connection", "client", ClientUUID, auditlog.Change{After: map[string]any{
@@ -287,12 +287,12 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
-			return apperror.NewNotFound("auth client")
+			return apperror.OnMiss(err, apperror.NewNotFound("auth client"))
 		}
 
 		actorUser, err := s.actors.FindActor(txCtx, actorUserUUID)
 		if err != nil || actorUser == nil {
-			return apperror.NewNotFoundWithReason("actor user not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 		}
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
@@ -308,7 +308,7 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 
 		connection, err := s.clientIdentityProviderRepo.FindByUUIDAndTenantID(txCtx, connectionUUID.String(), tenantID)
 		if err != nil || connection == nil {
-			return apperror.NewNotFound("identity provider connection")
+			return apperror.OnMiss(err, apperror.NewNotFound("identity provider connection"))
 		}
 		if connection.ClientID != Client.ClientID {
 			return apperror.NewValidation("identity provider connection does not belong to the specified auth client")
@@ -325,7 +325,7 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 
 		ClientUpdated, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || ClientUpdated == nil {
-			return apperror.NewNotFoundWithReason("auth client not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("auth client not found"))
 		}
 		updatedClient = ClientUpdated
 		s.record(txCtx, tenantID, "remove_connection", "client", ClientUUID, auditlog.Change{After: map[string]any{"connection_id": connectionUUID.String()}})

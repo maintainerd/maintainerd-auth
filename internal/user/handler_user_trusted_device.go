@@ -50,7 +50,7 @@ func (h *UserTrustedDeviceHandler) ListMyDevices(w http.ResponseWriter, r *http.
 
 	devices, err := h.deviceService.ListDevices(r.Context(), auth.User.UserID)
 	if err != nil {
-		resp.Error(w, http.StatusInternalServerError, "Failed to retrieve devices")
+		resp.HandleServiceError(w, r, "Failed to retrieve devices", err)
 		return
 	}
 
@@ -92,7 +92,7 @@ func (h *UserTrustedDeviceHandler) DeleteMyDevice(w http.ResponseWriter, r *http
 	// cannot revoke someone else's device by guessing its UUID (IDOR).
 	devices, err := h.deviceService.ListDevices(r.Context(), auth.User.UserID)
 	if err != nil {
-		resp.Error(w, http.StatusInternalServerError, "Failed to retrieve devices")
+		resp.HandleServiceError(w, r, "Failed to retrieve devices", err)
 		return
 	}
 	var target *UserTrustedDevice
@@ -108,7 +108,7 @@ func (h *UserTrustedDeviceHandler) DeleteMyDevice(w http.ResponseWriter, r *http
 	}
 
 	if err := h.deviceService.DeleteDevice(r.Context(), deviceUUID); err != nil {
-		resp.Error(w, http.StatusInternalServerError, "Failed to delete device")
+		resp.HandleServiceError(w, r, "Failed to delete device", err)
 		return
 	}
 
@@ -139,7 +139,7 @@ func (h *UserTrustedDeviceHandler) GetUserDevices(w http.ResponseWriter, r *http
 
 	devices, err := h.deviceService.ListDevices(r.Context(), u.UserID)
 	if err != nil {
-		resp.Error(w, http.StatusInternalServerError, "Failed to retrieve devices")
+		resp.HandleServiceError(w, r, "Failed to retrieve devices", err)
 		return
 	}
 
@@ -175,7 +175,7 @@ func (h *UserTrustedDeviceHandler) DeleteUserDevice(w http.ResponseWriter, r *ht
 	// so an admin can't revoke an arbitrary device by guessing its UUID.
 	devices, err := h.deviceService.ListDevices(r.Context(), u.UserID)
 	if err != nil {
-		resp.Error(w, http.StatusInternalServerError, "Failed to retrieve devices")
+		resp.HandleServiceError(w, r, "Failed to retrieve devices", err)
 		return
 	}
 	owned := false
@@ -191,7 +191,7 @@ func (h *UserTrustedDeviceHandler) DeleteUserDevice(w http.ResponseWriter, r *ht
 	}
 
 	if err := h.deviceService.RevokeUserDevice(r.Context(), deviceUUID); err != nil {
-		resp.Error(w, http.StatusInternalServerError, "Failed to revoke device")
+		resp.HandleServiceError(w, r, "Failed to revoke device", err)
 		return
 	}
 

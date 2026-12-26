@@ -30,7 +30,7 @@ func (s *userService) GetUserIdentities(ctx context.Context, userUUID uuid.UUID,
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "user not found")
-		return nil, 0, apperror.NewNotFound("user")
+		return nil, 0, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
 	if !userHasTenantAccess(user, tenantID) {
@@ -126,7 +126,7 @@ func (s *userService) adminLinkIdentity(ctx context.Context, userUUID uuid.UUID,
 	user, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.Tenant")
 	if err != nil || user == nil {
 		span.SetStatus(codes.Error, "user not found")
-		return nil, apperror.NewNotFound("user")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 	if !userHasTenantAccess(user, tenantID) {
 		span.SetStatus(codes.Error, "tenant access denied")
@@ -135,7 +135,7 @@ func (s *userService) adminLinkIdentity(ctx context.Context, userUUID uuid.UUID,
 
 	actor, err := s.userRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 	if err != nil || actor == nil {
-		return nil, apperror.NewNotFoundWithReason("actor user not found")
+		return nil, apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 	}
 	if err := validateActorTenant(ctx, actor, user.UserIdentities[0].Tenant); err != nil {
 		return nil, err

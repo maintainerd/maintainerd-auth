@@ -398,7 +398,7 @@ func TestInviteService_SendInvite_FlowLookupMisses(t *testing.T) {
 	}{
 		"invalid uuid": {&bad, &fakeFlows{}, "invalid registration flow UUID"},
 		"no flow":      {&good, &fakeFlows{}, "registration flow not found"},
-		"read error":   {&good, &fakeFlows{flowErr: assert.AnError}, "registration flow not found"},
+		"read error":   {&good, &fakeFlows{flowErr: assert.AnError}, "lookup failed"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -439,9 +439,12 @@ func TestInviteService_SendInvite_RefusesAnUnusableFlowClient(t *testing.T) {
 
 			_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, &flowUUID, nil)
 
-			var nf *apperror.NotFoundError
-			require.ErrorAs(t, err, &nf)
-			require.ErrorContains(t, err, "registration flow client")
+			if name == "read error" {
+				require.Equal(t, apperror.KindInternal, apperror.Classify(err).Kind)
+			} else {
+				require.Equal(t, apperror.KindNotFound, apperror.Classify(err).Kind)
+				require.ErrorContains(t, err, "registration flow client")
+			}
 			assert.Nil(t, repo.created)
 			require.NoError(t, mock.ExpectationsWereMet())
 		})

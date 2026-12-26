@@ -58,7 +58,7 @@ func (s *clientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, 
 		// the actor is resolved and checked against the tenant like every other one.
 		actorUser, err := s.actors.FindActor(txCtx, actorUserUUID)
 		if err != nil || actorUser == nil {
-			return apperror.NewNotFoundWithReason("actor user not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 		}
 		if err := validateActorTenant(txCtx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err

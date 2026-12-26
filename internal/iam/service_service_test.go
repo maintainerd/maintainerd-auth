@@ -97,7 +97,7 @@ func TestServiceService_GetByUUID(t *testing.T) {
 		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
 		_, err := svc.GetByUUID(context.Background(), id, tid)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "service not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 	})
 
 	t.Run("access denied - not in tenant", func(t *testing.T) {
@@ -264,7 +264,7 @@ func TestServiceService_Update(t *testing.T) {
 		})
 		_, err := svc.Update(context.Background(), id, tid, "new", "New", "d", "v1", false, "active")
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "service not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 	})
 
 	t.Run("access denied → rollback", func(t *testing.T) {

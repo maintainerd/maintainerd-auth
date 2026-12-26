@@ -136,6 +136,9 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 
 	// Validate the subject token.
 	claims, err := oauthTokenExchangeValidateTokenWithContext(ctx, req.SubjectToken)
+	if errors.Is(err, jwt.ErrRevocationUnknown) {
+		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	}
 	if err != nil {
 		span.SetStatus(codes.Error, "subject token invalid")
 		return nil, apperror.NewOAuthInvalidGrant("subject_token is invalid or expired")
@@ -448,6 +451,9 @@ func (s *oauthTokenExchangeService) validateActorToken(ctx context.Context, req 
 	}
 
 	actorClaims, err := oauthTokenExchangeValidateTokenWithContext(ctx, req.ActorToken)
+	if errors.Is(err, jwt.ErrRevocationUnknown) {
+		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	}
 	if err != nil {
 		return nil, apperror.NewOAuthInvalidGrant("actor_token is invalid or expired")
 	}

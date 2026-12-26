@@ -46,7 +46,7 @@ func (p crossTenantPolicy) AllowOnTenant(ctx context.Context, pr middleware.Cros
 	}
 	target, err := p.tenants.GetByUUID(ctx, targetUUID)
 	if err != nil || target == nil {
-		return apperror.NewForbidden("cross-tenant access cannot be verified")
+		return apperror.OnMiss(err, apperror.NewForbidden("cross-tenant access cannot be verified"))
 	}
 	req := iam.AuthzRequest{
 		Principal: pr.Service,

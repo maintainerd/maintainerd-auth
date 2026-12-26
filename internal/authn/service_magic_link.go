@@ -215,7 +215,7 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 		if txErr != nil || Client == nil ||
 			Client.Status != shared.StatusActive ||
 			clientTenantID(Client) == 0 {
-			return apperror.NewUnauthorized("authentication failed")
+			return apperror.OnMiss(txErr, apperror.NewUnauthorized("authentication failed"))
 		}
 
 		// Find an active, non-revoked magic-link token matching the supplied value.
@@ -238,7 +238,7 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 		// Resolve user.
 		user, txErr = s.userRepo.FindByID(txCtx, match.UserID)
 		if txErr != nil || user == nil {
-			return apperror.NewUnauthorized("authentication failed")
+			return apperror.OnMiss(txErr, apperror.NewUnauthorized("authentication failed"))
 		}
 		if user.TenantID != clientTenantID(Client) {
 			return apperror.NewUnauthorized("authentication failed")
@@ -250,7 +250,7 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 		// Resolve user identity sub for token issuance.
 		userIdentity, txErr := s.userIdentityRepo.FindByUserIDAndClientReachable(txCtx, user.UserID, Client.ClientID)
 		if txErr != nil || userIdentity == nil {
-			return apperror.NewUnauthorized("authentication failed")
+			return apperror.OnMiss(txErr, apperror.NewUnauthorized("authentication failed"))
 		}
 		userIdentitySub = userIdentity.Sub
 

@@ -2,7 +2,7 @@ package oauth
 
 import (
 	"context"
-	"errors"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"testing"
 	"time"
@@ -65,7 +65,7 @@ func TestTokenGrants_RefuseInactiveUserOrEndedSession(t *testing.T) {
 			&mockUserRepo{findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: 1, UserUUID: uuid.New(), Status: "active"}, nil
 			}}, reachableIdentity(), &mockAuthEventService{})
-		svc.SetSessionValidator(&fakeSessionValidator{err: errors.New("session has been revoked")})
+		svc.SetSessionValidator(&fakeSessionValidator{err: apperror.NewUnauthorized("session has been revoked")})
 
 		_, oerr := svc.Exchange(ctx, codeReq, OAuthClientCredentials{ClientID: "my-client"})
 		require.NotNil(t, oerr)

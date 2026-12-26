@@ -119,7 +119,7 @@ func (s *mfaService) VerifySMS(ctx context.Context, userID int64, phone, code st
 
 	otpRecord, lerr := s.smsOtpRepo.FindValid(ctx, userID, "sms", phone)
 	if lerr != nil || otpRecord == nil {
-		return apperror.NewUnauthorized("invalid or expired SMS code")
+		return apperror.OnMiss(lerr, apperror.NewUnauthorized("invalid or expired SMS code"))
 	}
 
 	if subtle.ConstantTimeCompare([]byte(otpRecord.OTPHash), []byte(crypto.HashAuthorizationCode(code))) != 1 {

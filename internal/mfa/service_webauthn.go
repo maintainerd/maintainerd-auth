@@ -442,7 +442,7 @@ func (s *webAuthnService) DeleteCredential(ctx context.Context, credentialUUIDSt
 func (s *webAuthnService) loadWebAuthnUser(ctx context.Context, userID int64) (*webAuthnUser, error) {
 	user, err := s.users.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return nil, apperror.NewNotFound("user")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
 	storedCreds, err := s.mfaWebAuthnCredRepo.FindByUserID(ctx, userID)
@@ -504,7 +504,7 @@ func (s *webAuthnService) DownloadCredential(ctx context.Context, credentialUUID
 	}
 	cred, err := s.mfaWebAuthnCredRepo.FindByUUID(ctx, credUUID)
 	if err != nil || cred == nil {
-		return nil, apperror.NewNotFound("credential")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("credential"))
 	}
 	if cred.UserID != userID {
 		return nil, apperror.NewNotFound("credential")

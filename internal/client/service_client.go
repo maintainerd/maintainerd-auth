@@ -545,7 +545,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 		case actor.UserUUID != nil:
 			actorUser, err := s.actors.FindActor(txCtx, *actor.UserUUID)
 			if err != nil || actorUser == nil {
-				return apperror.NewNotFoundWithReason("actor user not found")
+				return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 			}
 			if err := validateActorTenant(txCtx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 				return err
@@ -768,7 +768,7 @@ func (s *clientService) resolveInitialIdentityProvider(ctx context.Context, tena
 	// Another tenant's provider answers like a missing one: no existence oracle (TST-013).
 	id, _, err := s.providers.ProviderInTenant(ctx, idpUUIDParsed, tenantID)
 	if err != nil || id == 0 {
-		return 0, apperror.NewNotFoundWithReason("identity provider not found")
+		return 0, apperror.OnMiss(err, apperror.NewNotFoundWithReason("identity provider not found"))
 	}
 	return id, nil
 }
@@ -830,7 +830,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		// Get auth client
 		Client, err := s.clientRepo.FindByUUIDAndTenantIDForUpdate(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
-			return apperror.NewNotFoundWithReason("auth client not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("auth client not found"))
 		}
 
 		// Optimistic concurrency. An update replaces the whole client (config
@@ -853,7 +853,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		case actor.UserUUID != nil:
 			actorUser, err := s.actors.FindActor(txCtx, *actor.UserUUID)
 			if err != nil || actorUser == nil {
-				return apperror.NewNotFoundWithReason("actor user not found")
+				return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 			}
 			if err := validateActorTenant(txCtx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 				return err
@@ -1037,13 +1037,13 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 		// Get auth client
 		Client, err := s.clientRepo.FindByUUIDAndTenantIDForUpdate(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
-			return apperror.NewNotFoundWithReason("auth client not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("auth client not found"))
 		}
 
 		// Get actor user with tenant info
 		actorUser, err := s.actors.FindActor(txCtx, actorUserUUID)
 		if err != nil || actorUser == nil {
-			return apperror.NewNotFoundWithReason("actor user not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 		}
 
 		// Validate tenant access permissions
@@ -1125,13 +1125,13 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 		// Get auth client
 		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
-			return apperror.NewNotFoundWithReason("auth client not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("auth client not found"))
 		}
 
 		// Get actor user with tenant info
 		actorUser, err := s.actors.FindActor(txCtx, actorUserUUID)
 		if err != nil || actorUser == nil {
-			return apperror.NewNotFoundWithReason("actor user not found")
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
 		}
 
 		// Validate tenant access permissions

@@ -124,7 +124,7 @@ func (s *eventRouteService) Create(ctx context.Context, tenantID int64, eventTyp
 	et, err := s.eventTypeRepo.FindByUUID(ctx, eventTypeUUID)
 	if err != nil || et == nil {
 		span.SetStatus(codes.Error, "event type not found")
-		return nil, apperror.NewNotFound("event type")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("event type"))
 	}
 	if et.TenantID != tenantID {
 		span.SetStatus(codes.Error, "event type tenant mismatch")
@@ -182,7 +182,7 @@ func (s *eventRouteService) Update(ctx context.Context, tenantID int64, eventRou
 	route, err := s.eventRouteRepo.FindByUUID(ctx, eventRouteUUID)
 	if err != nil || route == nil {
 		span.SetStatus(codes.Error, "event route not found")
-		return nil, apperror.NewNotFound("event route")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("event route"))
 	}
 	if route.TenantID != tenantID {
 		return nil, apperror.NewNotFound("event route")
@@ -232,7 +232,7 @@ func (s *eventRouteService) Delete(ctx context.Context, tenantID int64, eventRou
 	route, err := s.eventRouteRepo.FindByUUID(ctx, eventRouteUUID)
 	if err != nil || route == nil {
 		span.SetStatus(codes.Error, "event route not found")
-		return apperror.NewNotFound("event route")
+		return apperror.OnMiss(err, apperror.NewNotFound("event route"))
 	}
 	if route.TenantID != tenantID {
 		return apperror.NewNotFound("event route")

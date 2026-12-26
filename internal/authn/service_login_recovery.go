@@ -13,11 +13,11 @@ import (
 func (s *loginService) IssueRecoveryCodeSession(ctx context.Context, sub string, userID int64, clientID string) (*LoginResponseDTO, error) {
 	client, err := resolvePublicClient(ctx, s.tenants, s.clientRepo, &clientID, nil)
 	if err != nil || client == nil {
-		return nil, apperror.NewUnauthorized("authentication failed")
+		return nil, apperror.OnMiss(err, apperror.NewUnauthorized("authentication failed"))
 	}
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return nil, apperror.NewUnauthorized("authentication failed")
+		return nil, apperror.OnMiss(err, apperror.NewUnauthorized("authentication failed"))
 	}
 	return s.generateTokenResponseWithAuth(ctx, sub, user, client, []string{platformjwt.AMRPassword, platformjwt.AMRMFA}, platformjwt.ACRLevel2)
 }

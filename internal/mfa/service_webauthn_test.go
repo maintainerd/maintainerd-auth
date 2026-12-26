@@ -139,7 +139,7 @@ func TestWebAuthnService_LoadWebAuthnUser(t *testing.T) {
 	}{
 		{name: "maps valid credentials and skips invalid ids", user: &shared.UserAccount{UserID: mfaTestUserID, Email: "user@example.com"}, creds: []UserMFAWebAuthnCredential{{CredentialKeyID: encodedID, PublicKey: []byte("public"), SignCount: 9, IsBackupEligible: true}, {CredentialKeyID: "%"}}, wantLen: 1},
 		{name: "missing user", wantErr: "user not found"},
-		{name: "user repo error", userErr: errors.New("db down"), wantErr: "user not found"},
+		{name: "user repo error", userErr: errors.New("db down"), wantErr: "lookup failed"},
 		{name: "credential lookup error", user: &shared.UserAccount{UserID: mfaTestUserID}, credErr: errors.New("db down"), wantErr: "credential lookup failed"},
 	}
 

@@ -1,8 +1,10 @@
 package middleware
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -11,6 +13,8 @@ import (
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 )
 
 // TOK-018: every 401 from the guard carries an RFC 6750 challenge, and the body
@@ -29,6 +33,21 @@ func TestJWTAuthMiddleware_ChallengeAndGenericBody(t *testing.T) {
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 		assert.Contains(t, w.Header().Get("WWW-Authenticate"), "Bearer realm=")
 		assert.NotContains(t, w.Header().Get("WWW-Authenticate"), "error=")
+	})
+
+	// PLT-054: the token is refused, but not as an invalid one.
+	t.Run("revocation cannot be read", func(t *testing.T) {
+		tok, err := jwt.GenerateAccessTokenWithOptions("user-1", "openid", "https://auth.example.com", "my-client", "my-client", "provider-1", &jwt.AccessTokenOptions{})
+		require.NoError(t, err)
+		jwt.SetJTIChecker(func(context.Context, string) (bool, error) { return false, errors.New("db-host refused") })
+		t.Cleanup(jwt.ResetJTIChecker)
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.Header.Set("Authorization", "Bearer "+tok)
+		w := serve(r)
+		assert.Equal(t, http.StatusServiceUnavailable, w.Code)
+		assert.Empty(t, w.Header().Get("WWW-Authenticate"))
+		assert.NotContains(t, w.Body.String(), "db-host")
+		jwt.ResetJTIChecker()
 	})
 
 	t.Run("unknown kid", func(t *testing.T) {

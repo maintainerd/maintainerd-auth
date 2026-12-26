@@ -253,7 +253,7 @@ func TestRegistrationFlowService_Get(t *testing.T) {
 		m.clientRepo.findByUUIDFn = func(_ any, _ ...string) (*Client, error) { return nil, errors.New("db") }
 		_, err := m.svc(db).Get(context.Background(), RegistrationFlowServiceGetFilter{TenantID: tenantID, ClientUUID: &clientUUID})
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "auth client not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 	})
 
 	t.Run("client from another tenant answers like a missing one", func(t *testing.T) {
@@ -307,7 +307,7 @@ func TestRegistrationFlowService_GetByUUID(t *testing.T) {
 		assert.Contains(t, err.Error(), "registration flow not found")
 	})
 
-	t.Run("repo error is reported as not found (no existence oracle)", func(t *testing.T) {
+	t.Run("a repo error is not a missing flow", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
 		m := newRFSvcMocks()
 		m.flowRepo.findByUUIDAndTenantIDFn = func(uuid.UUID, int64, ...string) (*RegistrationFlow, error) {
@@ -315,7 +315,7 @@ func TestRegistrationFlowService_GetByUUID(t *testing.T) {
 		}
 		_, err := m.svc(db).GetByUUID(context.Background(), flow.RegistrationFlowUUID, tenantID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "registration flow not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 	})
 
 	t.Run("success preloads the client and is tenant-scoped", func(t *testing.T) {
@@ -384,7 +384,7 @@ func TestRegistrationFlowService_Create(t *testing.T) {
 		m.actors.findActorFn = func(uuid.UUID) (*shared.ActorRef, error) { return nil, errors.New("db error") }
 		_, err := m.svc(db).Create(context.Background(), validCreateInput())
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "actor user not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -759,7 +759,7 @@ func TestRegistrationFlowService_Update(t *testing.T) {
 		}
 		_, err := m.svc(db).Update(context.Background(), validUpdateInput(uuid.New()))
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "registration flow not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -1206,12 +1206,12 @@ func TestRegistrationFlowService_GrantableRoleCap(t *testing.T) {
 		assert.Contains(t, err.Error(), "role not found: "+roleUUID.String())
 	})
 
-	t.Run("role lookup error is reported as not found", func(t *testing.T) {
+	t.Run("a role lookup error is not a missing role", func(t *testing.T) {
 		err := runUpdateWithRole(t, func(m *rfSvcMocks) {
 			m.roleRepo.findByUUIDFn = func(_ any, _ ...string) (*Role, error) { return nil, errors.New("db error") }
 		})
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "role not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 	})
 
 	t.Run("role from another tenant answers like a missing role", func(t *testing.T) {
@@ -1811,7 +1811,7 @@ func TestRegistrationFlowService_GetRoles(t *testing.T) {
 		}
 		_, err := m.svc(db).GetRoles(context.Background(), uuid.New(), tenantID, 1, 10)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "registration flow not found")
+		assert.Contains(t, err.Error(), "lookup failed")
 	})
 
 	t.Run("pagination error", func(t *testing.T) {

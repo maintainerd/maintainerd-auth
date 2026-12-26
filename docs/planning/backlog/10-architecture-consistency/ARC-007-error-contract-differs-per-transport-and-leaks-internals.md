@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (internal-only `fmt.Errorf` left: `oauth/service_device.go:509`, `oauth/service_ciba.go:463` email rendering, `mfa/service_webauthn.go:93,102` constructor, `idp/service_federation.go` diagnostics check results — none reaches a client) |
+| Status | ✅ Done |
 | Type | Consistency · Security-relevant design |
 | Severity | Medium |
 | Confidence | Confirmed |
@@ -52,20 +52,20 @@ TARGET-ARCHITECTURE R9.
 ## Checklist
 | # | File / package | Current style | Status |
 |---|---|---|---|
-| 1 | `internal/oauth/service_signing_key.go:111,161-173,213,228-238` | `fmt.Errorf` + raw repo error from a service | ⬜ Todo |
-| 2 | `internal/oauth/handler_signing_key.go:57` | any error → 409 with `err.Error()` | ⬜ Todo |
-| 3 | `internal/platform/middleware/jwt_middleware.go:115,122` | `err.Error()` in 401 details (TOK-018) | ⬜ Todo |
-| 4 | `internal/platform/middleware/session_middleware.go:112` | `err.Error()` as 401 message | ⬜ Todo |
-| 5 | `internal/iam/handler_authorization.go:58` | MRN parser `err.Error()` in 400 details | ⬜ Todo |
-| 6 | `internal/platform/response/response.go:126` | `ValidationError` echoes non-ozzo `err.Error()` | ⬜ Todo |
-| 7 | `internal/notifier/service_email_config.go:92,115,144,173,189`, `service_sms_config.go` | raw repo/crypto errors, 0 `apperror` | ⬜ Todo |
-| 8 | `internal/auditlog/handler_management_audit_log.go:79-82,115-122` | hand-written 500/404 without `HandleServiceError`; nothing logged | ⬜ Todo |
-| 9 | `internal/idp/service_federation.go:102,1341-1366,2149-2199`, `service_identity_link.go:257` | `fmt.Errorf` in service (12) | ⬜ Todo |
-| 10 | `internal/oauth/service_device.go:488`, `service_ciba.go:435` | `fmt.Errorf` in service | ⬜ Todo |
-| 11 | `internal/mfa/service_webauthn.go:93,102`, `internal/user/service_account.go:293`, `internal/iam/service_permission.go:303`, `internal/setup/service_setup.go:513`, `internal/authn/service_client.go:36` | `fmt.Errorf`/`errors.New` in service | ⬜ Todo |
-| 12 | `internal/secpolicy/validation_setting.go:50-55` | `fmt.Errorf` from a `Validate()` (other packages use ozzo errors) | ⬜ Todo |
-| 13 | 175 × `resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")` across handlers | a missing-middleware wiring fault reported as 401; copy-pasted literal | ⬜ Todo |
-| 14 | `internal/platform/apperror/grpc.go:91-99` vs `response.go:187-205` | divergent classification (see ARC-006 #12) | ⬜ Todo |
+| 1 | `internal/oauth/service_signing_key.go:111,161-173,213,228-238` | `fmt.Errorf` + raw repo error from a service | ✅ Done |
+| 2 | `internal/oauth/handler_signing_key.go:57` | any error → 409 with `err.Error()` | ✅ Done |
+| 3 | `internal/platform/middleware/jwt_middleware.go:115,122` | `err.Error()` in 401 details (TOK-018) | ✅ Done |
+| 4 | `internal/platform/middleware/session_middleware.go:112` | `err.Error()` as 401 message | ✅ Done |
+| 5 | `internal/iam/handler_authorization.go:58` | MRN parser `err.Error()` in 400 details | ✅ Done |
+| 6 | `internal/platform/response/response.go:126` | `ValidationError` echoes non-ozzo `err.Error()` | ✅ Done |
+| 7 | `internal/notifier/service_email_config.go:92,115,144,173,189`, `service_sms_config.go` | raw repo/crypto errors, 0 `apperror` | ✅ Done |
+| 8 | `internal/auditlog/handler_management_audit_log.go:79-82,115-122` | hand-written 500/404 without `HandleServiceError`; nothing logged | ✅ Done |
+| 9 | `internal/idp/service_federation.go:102,1341-1366,2149-2199`, `service_identity_link.go:257` | `fmt.Errorf` in service (12) | ✅ Done |
+| 10 | `internal/oauth/service_device.go:488`, `service_ciba.go:435` | `fmt.Errorf` in service | ✅ Done |
+| 11 | `internal/mfa/service_webauthn.go:93,102`, `internal/user/service_account.go:293`, `internal/iam/service_permission.go:303`, `internal/setup/service_setup.go:513`, `internal/authn/service_client.go:36` | `fmt.Errorf`/`errors.New` in service | ✅ Done |
+| 12 | `internal/secpolicy/validation_setting.go:50-55` | `fmt.Errorf` from a `Validate()` (other packages use ozzo errors) | ✅ Done |
+| 13 | 175 × `resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")` across handlers | a missing-middleware wiring fault reported as 401; copy-pasted literal | ✅ Done |
+| 14 | `internal/platform/apperror/grpc.go:91-99` vs `response.go:187-205` | divergent classification (see ARC-006 #12) | ✅ Done |
 | 15 | `internal/client`, `internal/iam`, `internal/user`, `internal/tenant`, `internal/mfa` services | `apperror` throughout | ✅ Done |
 
 ## How to enforce going forward
@@ -87,3 +87,7 @@ Commits 1c45d990, 6aee525e. Rows 1, 2, 5, 6, 8, 10, 14 were done before; rows 3,
 **Tests:** unit: platform/response, secpolicy, authn, notifier, and every package the helper swap touched (auditlog, authevent, branding, client, event, federation, iam, idp, invite, mfa, notifier, platform/middleware, tenant, user, webhook), tests/arch.
 
 **DB:** none
+
+## Fix 2026-12-26
+- The part that reached clients: a failed lookup was answered as not found or unauthorized (PLT-054).
+- Rows 9, 10 and 11 stay as they are: the `fmt.Errorf` left in services never reaches a client. `oauth/service_device.go` and `service_ciba.go` return it from email rendering, which logs it; `mfa/service_webauthn.go` from the constructor, which stops the boot; `idp/service_federation.go` puts it in the connection-test result the admin asked for.

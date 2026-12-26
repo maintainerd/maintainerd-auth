@@ -45,7 +45,7 @@ type PasswordCheckResultDTO struct {
 func (s *loginService) CheckPassword(ctx context.Context, clientID string, req PasswordCheckRequestDTO) (*PasswordCheckResultDTO, error) {
 	client, err := resolvePublicClient(ctx, s.tenants, s.clientRepo, &clientID, nil)
 	if err != nil || client == nil {
-		return nil, apperror.NewUnauthorized("invalid client")
+		return nil, apperror.OnMiss(err, apperror.NewUnauthorized("invalid client"))
 	}
 	policy := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, clientTenantID(client))
 	policy.CheckHIBP = false

@@ -120,8 +120,7 @@ func MultiIssuerAuthMiddleware(
 			if iss := peekIss(rawToken); iss != "" && isFirstPartyIssuer(iss) {
 				claims, err := jwtlib.ValidateAccessTokenWithContext(r.Context(), rawToken) // an ID token is not a bearer (TOK-005)
 				if err != nil {
-					w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
-					resp.Error(w, http.StatusUnauthorized, "Invalid or expired token")
+					writeInvalidToken(w, r, scheme, err)
 					return
 				}
 				// A token bound to a DPoP key needs its proof here too, or this path

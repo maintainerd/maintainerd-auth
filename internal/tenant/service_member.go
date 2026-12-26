@@ -373,7 +373,7 @@ func (s *tenantMemberService) CreateByUserUUID(ctx context.Context, tenantID int
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "user not found")
-		return nil, apperror.NewNotFound("user")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
 	// Members are accounts of the tenant itself (MTN-006). The one exception
@@ -454,7 +454,7 @@ func (s *tenantMemberService) GetByUUID(ctx context.Context, tenantMemberUUID uu
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "tenant member not found")
-		return nil, apperror.NewNotFoundWithReason("tenant member not found")
+		return nil, apperror.OnMiss(err, apperror.NewNotFoundWithReason("tenant member not found"))
 	}
 	span.SetStatus(codes.Ok, "")
 	return toTenantMemberServiceDataResult(tu), nil
@@ -471,7 +471,7 @@ func (s *tenantMemberService) GetByTenantAndUser(ctx context.Context, tenantID i
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "tenant member not found")
-		return nil, apperror.NewNotFoundWithReason("tenant member not found")
+		return nil, apperror.OnMiss(err, apperror.NewNotFoundWithReason("tenant member not found"))
 	}
 	span.SetStatus(codes.Ok, "")
 	return toTenantMemberServiceDataResult(tu), nil
@@ -903,7 +903,7 @@ func (s *tenantMemberService) IsUserInTenant(ctx context.Context, userID int64, 
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "tenant not found")
-		return false, apperror.NewNotFound("tenant")
+		return false, apperror.OnMiss(err, apperror.NewNotFound("tenant"))
 	}
 
 	// Check if user is in tenant_members
@@ -932,7 +932,7 @@ func (s *tenantMemberService) CanManageTenant(ctx context.Context, userID int64,
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "tenant not found")
-		return false, apperror.NewNotFound("tenant")
+		return false, apperror.OnMiss(err, apperror.NewNotFound("tenant"))
 	}
 
 	// Member of the target tenant?

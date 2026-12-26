@@ -230,7 +230,7 @@ func NewMFAService(d MFAServiceDeps) (MFAService, error) {
 func (s *mfaService) GetMFAStatus(ctx context.Context, userID int64) (*MFAStatusResponseDTO, error) {
 	user, err := s.users.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return nil, apperror.NewNotFound("user")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
 	backupCount, _ := s.GetBackupCodesCount(ctx, userID)
@@ -553,12 +553,14 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 		// MFA phone, so verification must look it up the same way.
 		phone, perr := s.mfaPhoneRepo.FindByUserID(ctx, userID)
 		if perr != nil || phone == nil || !phone.IsVerified || phone.Phone == "" {
-			return nil, apperror.NewUnauthorized("no verified phone on file")
+			return nil, apperror.OnMiss(perr, apperror.NewUnauthorized("no verified phone on file"))
 		}
 		record, lerr := s.smsOtpRepo.FindValid(ctx, userID, "sms", phone.Phone)
 		if lerr != nil || record == nil {
-			security.RecordFailedAttempt(smsRateLimitKey)
-			return nil, apperror.NewUnauthorized("no valid SMS code found — request a new one")
+			if lerr == nil {
+				security.RecordFailedAttempt(smsRateLimitKey)
+			}
+			return nil, apperror.OnMiss(lerr, apperror.NewUnauthorized("no valid SMS code found — request a new one"))
 		}
 		if subtle.ConstantTimeCompare([]byte(record.OTPHash), []byte(crypto.HashAuthorizationCode(code))) != 1 {
 			_ = s.smsOtpRepo.RecordFailure(ctx, record.UserOTPID, smsStepUpMaxFailed)
@@ -580,12 +582,14 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 		}
 		emailRecord, perr := s.emailOTPRepo.FindByUserID(ctx, userID)
 		if perr != nil || emailRecord == nil || !emailRecord.IsVerified || emailRecord.Email == "" {
-			return nil, apperror.NewUnauthorized("no verified email OTP on file")
+			return nil, apperror.OnMiss(perr, apperror.NewUnauthorized("no verified email OTP on file"))
 		}
 		record, lerr := s.smsOtpRepo.FindValid(ctx, userID, "email", emailRecord.Email)
 		if lerr != nil || record == nil {
-			security.RecordFailedAttempt(emailRateLimitKey)
-			return nil, apperror.NewUnauthorized("no valid email code found — request a new one")
+			if lerr == nil {
+				security.RecordFailedAttempt(emailRateLimitKey)
+			}
+			return nil, apperror.OnMiss(lerr, apperror.NewUnauthorized("no valid email code found — request a new one"))
 		}
 		if subtle.ConstantTimeCompare([]byte(record.OTPHash), []byte(crypto.HashAuthorizationCode(code))) != 1 {
 			_ = s.smsOtpRepo.RecordFailure(ctx, record.UserOTPID, smsStepUpMaxFailed)
@@ -695,7 +699,7 @@ func mfaUserTenantID(ctx context.Context, users UserAccounts, userID int64) int6
 func (s *mfaService) EnrolledMFAMethods(ctx context.Context, userID int64) ([]string, error) {
 	user, err := s.users.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return nil, apperror.NewNotFound("user")
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 	tenantID := mfaUserTenantID(ctx, s.users, userID)
 	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, tenantID)

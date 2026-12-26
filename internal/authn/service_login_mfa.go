@@ -218,11 +218,11 @@ func (s *loginService) SMSMFAChallenge(ctx context.Context, user *User, client *
 func (s *loginService) FederatedMFAChallenge(ctx context.Context, userID int64, clientUUID uuid.UUID, tenantID int64, identityProviderID int64, upstreamSID string) (*LoginResponseDTO, error) {
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil || user.Status != shared.StatusActive {
-		return nil, apperror.NewUnauthorized("authentication failed")
+		return nil, apperror.OnMiss(err, apperror.NewUnauthorized("authentication failed"))
 	}
 	client, err := s.clientRepo.FindByUUIDAndTenantID(ctx, clientUUID, tenantID)
 	if err != nil || client == nil {
-		return nil, apperror.NewUnauthorized("authentication failed")
+		return nil, apperror.OnMiss(err, apperror.NewUnauthorized("authentication failed"))
 	}
 	extra := map[string]any{federatedIDPClaim: identityProviderID}
 	if upstreamSID != "" {
@@ -421,7 +421,7 @@ func (s *loginService) resolveMFAChallengeUser(ctx context.Context, challengeTok
 	}
 	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
-		return nil, nil, apperror.NewUnauthorized("authentication failed")
+		return nil, nil, apperror.OnMiss(err, apperror.NewUnauthorized("authentication failed"))
 	}
 	return user, claims, nil
 }
@@ -449,7 +449,7 @@ func (s *loginService) CompleteMFALogin(ctx context.Context, challengeToken, met
 	var client *Client
 	client, err = resolveClientForContext(ctx, s.tenants, s.clientRepo, clientID, tenantID)
 	if err != nil || client == nil || client.Status != shared.StatusActive {
-		return nil, apperror.NewUnauthorized("authentication failed")
+		return nil, apperror.OnMiss(err, apperror.NewUnauthorized("authentication failed"))
 	}
 	// The challenge is bound to the client the first factor was proven against;
 	// redeeming it for another client would skip that client's login checks.

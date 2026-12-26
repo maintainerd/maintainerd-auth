@@ -43,7 +43,7 @@ func (m *mockUserConsentService) FindByUserID(ctx context.Context, userID int64)
 }
 
 func TestUserConsentHandler_RecordConsent_NoAuth(t *testing.T) {
-	h := NewUserConsentHandler(&mockUserConsentService{}, nil, nil)
+	h := NewUserConsentHandler(&mockUserConsentService{}, nil)
 	r := httptest.NewRequest(http.MethodPost, "/me/consent", nil)
 	w := httptest.NewRecorder()
 	h.RecordConsent(w, r)
@@ -51,7 +51,7 @@ func TestUserConsentHandler_RecordConsent_NoAuth(t *testing.T) {
 }
 
 func TestUserConsentHandler_RecordConsent_BadJSON(t *testing.T) {
-	h := NewUserConsentHandler(&mockUserConsentService{}, nil, nil)
+	h := NewUserConsentHandler(&mockUserConsentService{}, nil)
 	r := withTenantAndUser(badJSONReq(t, http.MethodPost, "/me/consent"))
 	w := httptest.NewRecorder()
 	h.RecordConsent(w, r)
@@ -59,7 +59,7 @@ func TestUserConsentHandler_RecordConsent_BadJSON(t *testing.T) {
 }
 
 func TestUserConsentHandler_RecordConsent_EmptyBody(t *testing.T) {
-	h := NewUserConsentHandler(&mockUserConsentService{}, nil, nil)
+	h := NewUserConsentHandler(&mockUserConsentService{}, nil)
 	r := withTenantAndUser(httptest.NewRequest(http.MethodPost, "/me/consent", nil))
 	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -78,7 +78,7 @@ func TestUserConsentHandler_RecordConsent_MissingFields(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := NewUserConsentHandler(&mockUserConsentService{}, nil, nil)
+			h := NewUserConsentHandler(&mockUserConsentService{}, nil)
 			r := withTenantAndUser(jsonReq(t, http.MethodPost, "/me/consent", tt.body))
 			w := httptest.NewRecorder()
 			h.RecordConsent(w, r)
@@ -93,7 +93,7 @@ func TestUserConsentHandler_RecordConsent_ServiceError(t *testing.T) {
 			return assert.AnError
 		},
 	}
-	h := NewUserConsentHandler(svc, nil, nil)
+	h := NewUserConsentHandler(svc, nil)
 	r := withTenantAndUser(jsonReq(t, http.MethodPost, "/me/consent", map[string]string{
 		"consent_type": "terms_of_service", "policy_version": "v1",
 	}))
@@ -103,7 +103,7 @@ func TestUserConsentHandler_RecordConsent_ServiceError(t *testing.T) {
 }
 
 func TestUserConsentHandler_RecordConsent_Success(t *testing.T) {
-	h := NewUserConsentHandler(&mockUserConsentService{}, nil, nil)
+	h := NewUserConsentHandler(&mockUserConsentService{}, nil)
 	r := withTenantAndUser(jsonReq(t, http.MethodPost, "/me/consent", map[string]string{
 		"consent_type": "privacy_policy", "policy_version": "v2",
 	}))
@@ -113,7 +113,7 @@ func TestUserConsentHandler_RecordConsent_Success(t *testing.T) {
 }
 
 func TestUserConsentHandler_GetUserConsents_MissingUUID(t *testing.T) {
-	h := NewUserConsentHandler(&mockUserConsentService{}, nil, nil)
+	h := NewUserConsentHandler(&mockUserConsentService{}, nil)
 	r := withTenant(httptest.NewRequest(http.MethodGet, "/users/123/consents", nil))
 	r = withChiParam(r, "user_uuid", "")
 	w := httptest.NewRecorder()
@@ -122,7 +122,7 @@ func TestUserConsentHandler_GetUserConsents_MissingUUID(t *testing.T) {
 }
 
 func TestUserConsentHandler_GetUserConsents_InvalidUUID(t *testing.T) {
-	h := NewUserConsentHandler(&mockUserConsentService{}, nil, nil)
+	h := NewUserConsentHandler(&mockUserConsentService{}, nil)
 	r := withTenant(httptest.NewRequest(http.MethodGet, "/users/123/consents", nil))
 	r = withChiParam(r, "user_uuid", "not-a-uuid")
 	w := httptest.NewRecorder()
@@ -131,11 +131,11 @@ func TestUserConsentHandler_GetUserConsents_InvalidUUID(t *testing.T) {
 }
 
 func TestUserConsentHandler_GetUserConsents_UserNotFound(t *testing.T) {
-	h := NewUserConsentHandler(&mockUserConsentService{}, nil, &mockUserRepo{
+	h := NewUserConsentHandler(&mockUserConsentService{}, usersOver(&mockUserRepo{
 		findByUUIDFn: func(id any, p ...string) (*User, error) {
 			return nil, nil
 		},
-	})
+	}))
 	uu := uuid.New().String()
 	r := withTenant(httptest.NewRequest(http.MethodGet, "/users/"+uu+"/consents", nil))
 	r = withChiParam(r, "user_uuid", uu)
@@ -151,11 +151,11 @@ func TestUserConsentHandler_GetUserConsents_ServiceError(t *testing.T) {
 			return nil, assert.AnError
 		},
 	}
-	h := NewUserConsentHandler(svc, nil, &mockUserRepo{
+	h := NewUserConsentHandler(svc, usersOver(&mockUserRepo{
 		findByUUIDFn: func(id any, p ...string) (*User, error) {
 			return testUser, nil
 		},
-	})
+	}))
 	uu := uuid.New().String()
 	r := withTenant(httptest.NewRequest(http.MethodGet, "/users/"+uu+"/consents", nil))
 	r = withChiParam(r, "user_uuid", uu)
@@ -174,11 +174,11 @@ func TestUserConsentHandler_GetUserConsents_Success(t *testing.T) {
 			}, nil
 		},
 	}
-	h := NewUserConsentHandler(svc, nil, &mockUserRepo{
+	h := NewUserConsentHandler(svc, usersOver(&mockUserRepo{
 		findByUUIDFn: func(id any, p ...string) (*User, error) {
 			return testUser, nil
 		},
-	})
+	}))
 	uu := uuid.New().String()
 	r := withTenantAndUser(httptest.NewRequest(http.MethodGet, "/users/"+uu+"/consents", nil))
 	r = withChiParam(r, "user_uuid", uu)

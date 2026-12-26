@@ -96,7 +96,7 @@ The access, ID, and refresh tokens are minted together (`generateTokenSetWithAut
 | `APP_PUBLIC_HOSTNAME` | env (`config.go:156`) | Token `iss`, discovery issuer, and the base of signed magic-link / reset-password URLs |
 | `CAPTCHA_SECRET` | env | Enables the signup CAPTCHA check; when unset, a tenant's `captcha_on_signup` flag is logged as unenforceable (one line per tenant) rather than blocking all signups (`service_register.go:183-212`) |
 | `BcryptCost` = 12 | constant (`hash.go:23`) | bcrypt work factor (not env-tunable) |
-| `password_config` | per-tenant `security_settings` | Length/complexity, `hash_algorithm`, common-password + HIBP rejection, `history_count`, expiry days, temporary-password window |
+| `password_config` | per-tenant `security_settings` | Length/complexity, `hash_algorithm`, common-password + HIBP rejection, `password_history_count`, `max_age_days`, temporary-password window |
 | `lockout_config` | per-tenant | Max failed attempts, duration, progressive/auto-unlock, reset-on-success |
 | `registration_config` | per-tenant | `self_registration_enabled`, email/phone-verification requirements, allow/block email domains, `verification_token_ttl_hours`, `captcha_on_signup`, per-IP registration rate limit |
 | `threat_config` | per-tenant | Brute-force / velocity / impossible-travel detection, risk-based step-up |

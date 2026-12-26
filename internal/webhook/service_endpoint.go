@@ -3,6 +3,7 @@ package webhook
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -164,6 +165,11 @@ func (s *webhookEndpointService) Create(ctx context.Context, tenantID int64, url
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
+	if err := s.assertBelowEndpointCap(ctx, tenantID); err != nil {
+		span.SetStatus(codes.Error, "webhook endpoint cap")
+		return nil, err
+	}
+
 	rawSecret, secretErr := crypto.GenerateRandomString(48)
 	if secretErr != nil {
 		span.RecordError(secretErr)
@@ -214,6 +220,23 @@ func (s *webhookEndpointService) Create(ctx context.Context, tenantID int64, url
 
 	span.SetStatus(codes.Ok, "")
 	return &result, nil
+}
+
+// maxEndpointsPerTenant bounds how many endpoints one tenant event fans out to.
+const maxEndpointsPerTenant = 50
+
+// assertBelowEndpointCap refuses another endpoint at the cap, and when the
+// tenant's endpoints cannot be counted.
+func (s *webhookEndpointService) assertBelowEndpointCap(ctx context.Context, tenantID int64) error {
+	count, err := s.webhookEndpointRepo.CountByTenantID(ctx, tenantID)
+	if err != nil {
+		slog.ErrorContext(ctx, "webhook endpoint cap: failed to count endpoints", "tenant_id", tenantID, "error", err)
+		return apperror.NewServiceUnavailable("Unable to verify webhook endpoint quota, try again later")
+	}
+	if count >= maxEndpointsPerTenant {
+		return apperror.NewTooManyRequests("Maximum number of webhook endpoints reached for this tenant")
+	}
+	return nil
 }
 
 // Update updates an existing webhook endpoint, verifying tenant ownership.

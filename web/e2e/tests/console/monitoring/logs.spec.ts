@@ -162,7 +162,8 @@ test.describe('sign-in log', () => {
 
   test('C-MON-09 the list is newest first, as the server orders it, and no column header offers a sort', async ({ page, admin }) => {
     await signInToConsole(page, admin)
-    const answered = page.waitForResponse((r) => r.url().includes(`${EVENTS_API}?`) && r.url().includes('sort_order=desc'))
+    // limit=20 tells this list from the dashboard's own request, whose body is lost when the page moves on.
+    const answered = page.waitForResponse((r) => r.url().includes(`${EVENTS_API}?`) && r.url().includes('limit=20') && r.url().includes('sort_order=desc'))
     await openLogs(page, 'limit=20')
     const rows = ((await (await answered).json()) as { data: { rows: AuthEvent[] } }).data.rows
     expect(rows.length).toBeGreaterThan(1)

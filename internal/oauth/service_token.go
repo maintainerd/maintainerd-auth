@@ -1534,12 +1534,12 @@ func buildUserProfile(user *User) *jwt.UserProfile {
 	}
 	if pr := user.Profile; pr != nil {
 		p.GivenName = pr.FirstName
-		p.FamilyName = derefString(pr.LastName)
-		p.MiddleName = derefString(pr.MiddleName)
-		p.Picture = derefString(pr.ProfileURL)
-		p.Gender = derefString(pr.Gender)
-		p.Zoneinfo = derefString(pr.Zoneinfo)
-		p.Locale = derefString(pr.Locale)
+		p.FamilyName = ptr.Deref(pr.LastName)
+		p.MiddleName = ptr.Deref(pr.MiddleName)
+		p.Picture = ptr.Deref(pr.ProfileURL)
+		p.Gender = ptr.Deref(pr.Gender)
+		p.Zoneinfo = ptr.Deref(pr.Zoneinfo)
+		p.Locale = ptr.Deref(pr.Locale)
 		p.Address = pr.Address
 		if pr.Birthdate != nil {
 			p.Birthdate = pr.Birthdate.Format("2006-01-02")

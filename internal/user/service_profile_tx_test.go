@@ -107,7 +107,7 @@ func TestProfileService_SetDefaultJoinsOneTransaction(t *testing.T) {
 		mock.ExpectExec(`UPDATE "profiles" SET "is_default"=.* WHERE profile_id = \$\d+`).
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
-		got, err := svc.SetDefault(context.Background(), profileUUID, userUUID)
+		got, err := svc.SetDefault(context.Background(), ProfileOpSetDefault, profileUUID, userUUID)
 		require.NoError(t, err)
 		require.NotNil(t, got)
 		require.NoError(t, mock.ExpectationsWereMet())
@@ -118,7 +118,7 @@ func TestProfileService_SetDefaultJoinsOneTransaction(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectExec(`UPDATE "profiles" SET "is_default"`).WillReturnError(errors.New("db down"))
 		mock.ExpectRollback()
-		_, err := svc.SetDefault(context.Background(), profileUUID, userUUID)
+		_, err := svc.SetDefault(context.Background(), ProfileOpSetDefault, profileUUID, userUUID)
 		require.Error(t, err)
 		require.NoError(t, mock.ExpectationsWereMet())
 	})

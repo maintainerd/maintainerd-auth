@@ -26,7 +26,7 @@ func TestAccountHandler_DeleteAccount_ReportsSchedule(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			svc := &mockAccountService{deleteAccountFn: func(int64, string) (*AccountDeletionResult, error) { return tc.res, nil }}
 			w := httptest.NewRecorder()
-			NewAccountHandler(svc, &mockSessionService{}, nil).DeleteAccount(w,
+			NewAccountHandler(svc, &mockSessionService{}).DeleteAccount(w,
 				withAuthUser(jsonReq(t, http.MethodDelete, "/account", map[string]string{"current_password": "pass"})))
 			require.Equal(t, http.StatusOK, w.Code)
 			var body struct {
@@ -45,7 +45,7 @@ func TestAccountHandler_DeleteAccount_ReportsSchedule(t *testing.T) {
 			return nil, apperror.NewUnauthorized("invalid current password")
 		}}
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).DeleteAccount(w,
+		NewAccountHandler(svc, &mockSessionService{}).DeleteAccount(w,
 			withAuthUser(jsonReq(t, http.MethodDelete, "/account", map[string]string{"current_password": "nope"})))
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
@@ -54,7 +54,7 @@ func TestAccountHandler_DeleteAccount_ReportsSchedule(t *testing.T) {
 // The account page states the grace period before the user asks (D1).
 func TestAccountHandler_GetAccount_ReportsDeletionGraceDays(t *testing.T) {
 	w := httptest.NewRecorder()
-	NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).GetAccount(w,
+	NewAccountHandler(&mockAccountService{}, &mockSessionService{}).GetAccount(w,
 		withTenantAndActor(httptest.NewRequest(http.MethodGet, "/account", nil), 42))
 	require.Equal(t, http.StatusOK, w.Code)
 	var body struct {
@@ -67,13 +67,13 @@ func TestAccountHandler_GetAccount_ReportsDeletionGraceDays(t *testing.T) {
 func TestAccountHandler_CancelAccountDeletion(t *testing.T) {
 	t.Run("invalid JSON returns 400", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).CancelAccountDeletion(w, badJSONReq(t, http.MethodPost, "/account/deletion/cancel"))
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).CancelAccountDeletion(w, badJSONReq(t, http.MethodPost, "/account/deletion/cancel"))
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
 	t.Run("missing token returns 400", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).CancelAccountDeletion(w,
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).CancelAccountDeletion(w,
 			jsonReq(t, http.MethodPost, "/account/deletion/cancel", map[string]string{"token": ""}))
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
@@ -88,7 +88,7 @@ func TestAccountHandler_CancelAccountDeletion(t *testing.T) {
 		t.Run(name+" answers the generic error", func(t *testing.T) {
 			svc := &mockAccountService{cancelDeletionFn: func(string) error { return svcErr }}
 			w := httptest.NewRecorder()
-			NewAccountHandler(svc, &mockSessionService{}, nil).CancelAccountDeletion(w,
+			NewAccountHandler(svc, &mockSessionService{}).CancelAccountDeletion(w,
 				jsonReq(t, http.MethodPost, "/account/deletion/cancel", map[string]string{"token": "t"}))
 			assert.Equal(t, http.StatusBadRequest, w.Code)
 			assert.Contains(t, w.Body.String(), "invalid or has expired")
@@ -100,7 +100,7 @@ func TestAccountHandler_CancelAccountDeletion(t *testing.T) {
 		var got string
 		svc := &mockAccountService{cancelDeletionFn: func(tok string) error { got = tok; return nil }}
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).CancelAccountDeletion(w,
+		NewAccountHandler(svc, &mockSessionService{}).CancelAccountDeletion(w,
 			jsonReq(t, http.MethodPost, "/account/deletion/cancel", map[string]string{"token": "abc"}))
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, "abc", got)
@@ -115,13 +115,13 @@ func TestAccountHandler_CancelAccountDeletionAdmin(t *testing.T) {
 
 	t.Run("invalid UUID returns 400", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).CancelAccountDeletionAdmin(w, withTenantAndActor(req(t, "nope"), 9))
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).CancelAccountDeletionAdmin(w, withTenantAndActor(req(t, "nope"), 9))
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
 	t.Run("no tenant returns 401", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).CancelAccountDeletionAdmin(w, req(t, target.String()))
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).CancelAccountDeletionAdmin(w, req(t, target.String()))
 		assert.NotEqual(t, http.StatusOK, w.Code)
 	})
 
@@ -130,7 +130,7 @@ func TestAccountHandler_CancelAccountDeletionAdmin(t *testing.T) {
 			return apperror.NewNotFound("pending account deletion")
 		}}
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).CancelAccountDeletionAdmin(w, withTenantAndActor(req(t, target.String()), 9))
+		NewAccountHandler(svc, &mockSessionService{}).CancelAccountDeletionAdmin(w, withTenantAndActor(req(t, target.String()), 9))
 		assert.Equal(t, http.StatusNotFound, w.Code)
 	})
 
@@ -142,7 +142,7 @@ func TestAccountHandler_CancelAccountDeletionAdmin(t *testing.T) {
 			return nil
 		}}
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).CancelAccountDeletionAdmin(w, withTenantAndActor(req(t, target.String()), 9))
+		NewAccountHandler(svc, &mockSessionService{}).CancelAccountDeletionAdmin(w, withTenantAndActor(req(t, target.String()), 9))
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, target, gotUser)
 		assert.Equal(t, tenantID, gotTenant)

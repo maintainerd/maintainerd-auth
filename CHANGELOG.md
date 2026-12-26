@@ -44,6 +44,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - A super-admin can grant the permissions of the tenant's own APIs. Nobody could: a permission
   created after setup was held by no one, and an admin may grant only what they hold.
+- **Admin changes to a user's profiles, trusted devices and consents (IDP-049)** follow the same rule as
+  the other admin changes: 403 for a user the admin may not manage. gRPC `SetDefaultUserProfile` now
+  moves the default (it answered success and changed nothing).
+- **Links in plain-text emails (PLT-024).** The password-reset, magic-link and invite links in the
+  plain-text part of the email were HTML-escaped and refused when opened. Invitation emails now show
+  the tenant's logo, and no email shows a broken image when no logo is set.
 - `GET /openapi.json` answered 500 because the spec had duplicate keys.
 - `PUT /users/{id}/force-password-change` answered 404 for every user, so the console action did
   nothing.

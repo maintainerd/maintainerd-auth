@@ -14,15 +14,15 @@ import (
 type PasswordPolicy struct {
 	MinLength        int  `json:"min_length"`
 	MaxLength        int  `json:"max_length"`
-	RequireUpper     bool `json:"require_upper"`
-	RequireLower     bool `json:"require_lower"`
-	RequireDigit     bool `json:"require_digit"`
-	RequireSpecial   bool `json:"require_special"`
-	BlocklistEnabled bool `json:"blocklist_enabled"`
+	RequireUpper     bool `json:"require_uppercase"`
+	RequireLower     bool `json:"require_lowercase"`
+	RequireDigit     bool `json:"require_number"`
+	RequireSpecial   bool `json:"require_symbol"`
+	BlocklistEnabled bool `json:"reject_common_passwords"`
 	// HistoryCount is the number of previous hashes to check for reuse. 0 disables history.
-	HistoryCount int `json:"history_count"`
+	HistoryCount int `json:"password_history_count"`
 	// ExpiryDays forces password change after N days. 0 disables expiry.
-	ExpiryDays int `json:"expiry_days"`
+	ExpiryDays int `json:"max_age_days"`
 	// CheckHIBP checks k-anonymity against HaveIBeenPwned on password change.
 	CheckHIBP bool `json:"check_hibp"`
 	// MinStrengthScore is the minimum guessability score, 0-4, as produced by
@@ -53,101 +53,17 @@ func basePasswordPolicy() PasswordPolicy {
 	}
 }
 
-// MergePasswordPolicy parses raw JSON (e.g. SecuritySetting.PasswordConfig) and
-// merges it over the defaults. Fields absent in the JSON keep their default values.
+// MergePasswordPolicy reads a password_config document over the base policy: a
+// field the JSON leaves out keeps its base value, and an unreadable document
+// yields the base policy. The json tags are the settings schema's key names,
+// the only spelling the settings API stores (ARC-005).
 func MergePasswordPolicy(raw []byte) PasswordPolicy {
 	policy := basePasswordPolicy()
 	if len(raw) == 0 {
 		return policy
 	}
-	s := strings.TrimSpace(string(raw))
-	if s == "{}" || s == "null" || s == "" {
-		return policy
-	}
-	var override struct {
-		MinLength                      *int    `json:"min_length"`
-		MaxLength                      *int    `json:"max_length"`
-		RequireUpper                   *bool   `json:"require_upper"`
-		RequireUppercase               *bool   `json:"require_uppercase"`
-		RequireLower                   *bool   `json:"require_lower"`
-		RequireLowercase               *bool   `json:"require_lowercase"`
-		RequireDigit                   *bool   `json:"require_digit"`
-		RequireNumber                  *bool   `json:"require_number"`
-		RequireSpecial                 *bool   `json:"require_special"`
-		RequireSymbol                  *bool   `json:"require_symbol"`
-		BlocklistEnabled               *bool   `json:"blocklist_enabled"`
-		RejectCommonPasswords          *bool   `json:"reject_common_passwords"`
-		HistoryCount                   *int    `json:"history_count"`
-		PasswordHistoryCount           *int    `json:"password_history_count"`
-		ExpiryDays                     *int    `json:"expiry_days"`
-		MaxAgeDays                     *int    `json:"max_age_days"`
-		CheckHIBP                      *bool   `json:"check_hibp"`
-		MinStrengthScore               *int    `json:"min_strength_score"`
-		HashAlgorithm                  *string `json:"hash_algorithm"`
-		TemporaryPasswordValidityHours *int    `json:"temporary_password_validity_hours"`
-	}
-	if err := json.Unmarshal(raw, &override); err != nil {
-		return policy
-	}
-	if override.MinLength != nil {
-		policy.MinLength = *override.MinLength
-	}
-	if override.MaxLength != nil {
-		policy.MaxLength = *override.MaxLength
-	}
-	if override.RequireUpper != nil {
-		policy.RequireUpper = *override.RequireUpper
-	}
-	if override.RequireUppercase != nil {
-		policy.RequireUpper = *override.RequireUppercase
-	}
-	if override.RequireLower != nil {
-		policy.RequireLower = *override.RequireLower
-	}
-	if override.RequireLowercase != nil {
-		policy.RequireLower = *override.RequireLowercase
-	}
-	if override.RequireDigit != nil {
-		policy.RequireDigit = *override.RequireDigit
-	}
-	if override.RequireNumber != nil {
-		policy.RequireDigit = *override.RequireNumber
-	}
-	if override.RequireSpecial != nil {
-		policy.RequireSpecial = *override.RequireSpecial
-	}
-	if override.RequireSymbol != nil {
-		policy.RequireSpecial = *override.RequireSymbol
-	}
-	if override.BlocklistEnabled != nil {
-		policy.BlocklistEnabled = *override.BlocklistEnabled
-	}
-	if override.RejectCommonPasswords != nil {
-		policy.BlocklistEnabled = *override.RejectCommonPasswords
-	}
-	if override.HistoryCount != nil {
-		policy.HistoryCount = *override.HistoryCount
-	}
-	if override.PasswordHistoryCount != nil {
-		policy.HistoryCount = *override.PasswordHistoryCount
-	}
-	if override.ExpiryDays != nil {
-		policy.ExpiryDays = *override.ExpiryDays
-	}
-	if override.MaxAgeDays != nil {
-		policy.ExpiryDays = *override.MaxAgeDays
-	}
-	if override.CheckHIBP != nil {
-		policy.CheckHIBP = *override.CheckHIBP
-	}
-	if override.MinStrengthScore != nil {
-		policy.MinStrengthScore = *override.MinStrengthScore
-	}
-	if override.HashAlgorithm != nil {
-		policy.HashAlgorithm = *override.HashAlgorithm
-	}
-	if override.TemporaryPasswordValidityHours != nil {
-		policy.TempPasswordValidityHours = *override.TemporaryPasswordValidityHours
+	if err := json.Unmarshal(raw, &policy); err != nil {
+		return basePasswordPolicy()
 	}
 	return policy
 }

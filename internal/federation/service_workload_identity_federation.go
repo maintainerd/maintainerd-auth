@@ -289,7 +289,7 @@ func toServiceResult(f *WorkloadIdentityFederation, clientUUID uuid.UUID) Worklo
 		WorkloadIdentityFederationUUID: f.WorkloadIdentityFederationUUID,
 		ClientUUID:                     clientUUID,
 		Name:                           f.Name,
-		Description:                    derefString(f.Description),
+		Description:                    ptr.Deref(f.Description),
 		IssuerURL:                      f.IssuerURL,
 		Audience:                       f.Audience,
 		SubjectClaim:                   f.SubjectClaim,

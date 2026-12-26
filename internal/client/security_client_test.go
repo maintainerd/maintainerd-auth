@@ -253,7 +253,7 @@ func TestClientService_Create_NeverMarksTheClientDefault(t *testing.T) {
 		&mockAPIReader{}, actorReader(tenantID), nil, nil)
 
 	_, err := svc.Create(context.Background(), tenantID, "app", "App", "public", "example.com",
-		nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, UserActor(actorUUID), nil)
+		nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, shared.UserActor(actorUUID), nil)
 	require.NoError(t, err)
 	require.NotNil(t, created)
 	assert.False(t, created.IsDefault, "is_default is not tenant-admin input")
@@ -290,7 +290,7 @@ func TestClientService_Update_DoesNotPromoteToDefault(t *testing.T) {
 		&mockAPIReader{}, actorReader(tenantID), nil, nil)
 
 	_, err := svc.Update(context.Background(), cUUID, tenantID, "app", "App", "spa", "example.com",
-		nil, "active", nil, nil, nil, nil, nil, nil, nil, UserActor(actorUUID), nil, nil)
+		nil, "active", nil, nil, nil, nil, nil, nil, nil, shared.UserActor(actorUUID), nil, nil)
 	require.NoError(t, err)
 	require.NotNil(t, saved)
 	assert.False(t, saved.IsDefault)
@@ -323,7 +323,7 @@ func TestCORSOriginResolver_ExcludesSoftDeletedClients(t *testing.T) {
 	mock.ExpectQuery(`client_uris\.deleted_at IS NULL.*clients\.deleted_at IS NULL`).
 		WillReturnRows(corsOriginRows("https://app.example"))
 
-	resolver := NewCORSOriginResolver(gormDB)
+	resolver := NewCORSOriginResolver(NewCORSOriginRepository(gormDB))
 	assert.True(t, resolver.IsAllowedCORSOrigin(context.Background(), "https://app.example"))
 	require.NoError(t, mock.ExpectationsWereMet())
 }
@@ -336,7 +336,7 @@ func TestCORSOriginResolver_FiltersOnTenantLifecycle(t *testing.T) {
 	mock.ExpectQuery(`tenants\.deleted_at IS NULL.*tenants\.status`).
 		WillReturnRows(corsOriginRows("https://app.example"))
 
-	resolver := NewCORSOriginResolver(gormDB)
+	resolver := NewCORSOriginResolver(NewCORSOriginRepository(gormDB))
 	assert.True(t, resolver.IsAllowedCORSOrigin(context.Background(), "https://app.example"))
 	require.NoError(t, mock.ExpectationsWereMet())
 }
@@ -364,7 +364,7 @@ func TestCORSOriginResolver_MatchesAnyRegisteredOriginDeploymentWide(t *testing.
 		"https://other-app.example",
 		"https://ops.example",
 	))
-	resolver := NewCORSOriginResolver(gormDB)
+	resolver := NewCORSOriginResolver(NewCORSOriginRepository(gormDB))
 
 	assert.True(t, resolver.IsAllowedCORSOrigin(context.Background(), "https://acme-app.example"))
 	assert.True(t, resolver.IsAllowedCORSOrigin(context.Background(), "https://other-app.example"))
@@ -380,7 +380,7 @@ func TestCORSOriginResolver_MatchesAnyRegisteredOriginDeploymentWide(t *testing.
 // match.
 func TestCORSOriginResolver_DeniesMalformedOrigins(t *testing.T) {
 	gormDB, mock := newMockGormDBRegex(t)
-	resolver := NewCORSOriginResolver(gormDB)
+	resolver := NewCORSOriginResolver(NewCORSOriginRepository(gormDB))
 
 	for _, bad := range []string{"", "   ", "null", "app.example", "file:///x"} {
 		assert.False(t, resolver.IsAllowedCORSOrigin(context.Background(), bad), "origin %q must be denied", bad)
@@ -414,7 +414,7 @@ func TestClientService_MutationsReadTheClientUnderARowLock(t *testing.T) {
 	assert.Equal(t, 1, repo.lockedReads, "SetStatusByUUID")
 
 	repo = &mockClientRepo{findByUUIDAndTenantIDFn: notFound}
-	_, err = newSvc(t, repo).Update(context.Background(), cUUID, tenantID, "test", "Test Name", shared.ClientTypeTraditional, "ex.com", nil, "active", nil, nil, nil, nil, nil, nil, nil, ServiceActor("core"), nil, nil)
+	_, err = newSvc(t, repo).Update(context.Background(), cUUID, tenantID, "test", "Test Name", shared.ClientTypeTraditional, "ex.com", nil, "active", nil, nil, nil, nil, nil, nil, nil, shared.ServiceActor("core"), nil, nil)
 	require.Error(t, err)
 	assert.Equal(t, 1, repo.lockedReads, "Update")
 }

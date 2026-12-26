@@ -48,7 +48,7 @@ func TestClientService_EmitsIntegrationEventInTx(t *testing.T) {
 				},
 			},
 			call: func(svc ClientService) error {
-				_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, UserActor(actorUUID), nil)
+				_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, shared.UserActor(actorUUID), nil)
 				return err
 			},
 		},
@@ -61,7 +61,7 @@ func TestClientService_EmitsIntegrationEventInTx(t *testing.T) {
 				return &mockClientRepo{findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return c, nil }}
 			},
 			call: func(svc ClientService) error {
-				_, err := svc.Update(context.Background(), cUUID, tenantID, "test", "Test", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, UserActor(actorUUID), nil, nil)
+				_, err := svc.Update(context.Background(), cUUID, tenantID, "test", "Test", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, shared.UserActor(actorUUID), nil, nil)
 				return err
 			},
 		},

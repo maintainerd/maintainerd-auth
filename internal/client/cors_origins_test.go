@@ -78,7 +78,7 @@ func TestCORSOriginResolver_DerivesOriginsFromRedirectURIs(t *testing.T) {
 		WithArgs("cors_origin_uri", "origin_uri", "redirect_uri", "m2m", "active", "active").
 		WillReturnRows(corsOriginRows("https://app.example.com/callback", "com.example.app:/oauth"))
 
-	r := NewCORSOriginResolver(gormDB)
+	r := NewCORSOriginResolver(NewCORSOriginRepository(gormDB))
 	assert.True(t, r.IsAllowedCORSOrigin(context.Background(), "https://app.example.com"),
 		"the origin of a registered redirect URI must be allowed")
 	assert.True(t, r.IsAllowedCORSOrigin(context.Background(), "https://app.example.com:443"))
@@ -109,7 +109,7 @@ func TestCORSOriginResolver_MissRefreshesTheRegistry(t *testing.T) {
 		// The miss triggers a second read, which now sees the registration.
 		mock.ExpectQuery(`client_uris`).WillReturnRows(corsOriginRows("https://console.example"))
 
-		r := NewCORSOriginResolver(gormDB)
+		r := NewCORSOriginResolver(NewCORSOriginRepository(gormDB))
 		assert.False(t, r.IsAllowedCORSOrigin(context.Background(), "https://console.example"),
 			"not registered at first load")
 		// Age the miss-refresh slot past the rate limit; the cache itself is
@@ -131,7 +131,7 @@ func TestCORSOriginResolver_MissRefreshesTheRegistry(t *testing.T) {
 		mock.ExpectQuery(`client_uris`).WillReturnRows(corsOriginRows())
 		mock.ExpectQuery(`client_uris`).WillReturnRows(corsOriginRows())
 
-		r := NewCORSOriginResolver(gormDB)
+		r := NewCORSOriginResolver(NewCORSOriginRepository(gormDB))
 		// Load (query 1), then one miss-refresh (query 2) claims the slot.
 		assert.False(t, r.IsAllowedCORSOrigin(context.Background(), "https://attacker.example"))
 		r.mu.Lock()
@@ -180,7 +180,7 @@ func corsStack(t *testing.T, uris ...string) (http.Handler, sqlmock.Sqlmock) {
 	gormDB, mock := newMockGormDBRegex(t)
 	mock.ExpectQuery(`client_uris`).WillReturnRows(corsOriginRows(uris...))
 
-	return middleware.CORSMiddleware(NewCORSOriginResolver(gormDB))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	return middleware.CORSMiddleware(NewCORSOriginResolver(NewCORSOriginRepository(gormDB)))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})), mock
 }

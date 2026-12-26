@@ -53,7 +53,6 @@ type Application struct {
 	RegistrationContextService   authn.RegistrationContextService
 	LoginService                 authn.LoginService
 	ProfileService               user.ProfileService
-	ProfileRepo                  user.ProfileRepository
 	UserSettingService           user.UserSettingService
 	UserConsentService           user.UserConsentService
 	UserTrustedDeviceService     user.UserTrustedDeviceService
@@ -100,9 +99,8 @@ type Application struct {
 	EventRouteService            event.EventRouteService
 	// Webhook management wiring (subscription + replay handlers, endpoint repo
 	// for the per-tenant creation cap).
-	WebhookEndpointRepo               webhook.WebhookEndpointRepository
-	WebhookSubscriptionHandler        *webhook.SubscriptionHandler
-	WebhookReplayHandler              *webhook.ReplayHandler
+	WebhookSubscriptionService        webhook.SubscriptionService
+	WebhookReplayService              webhook.ReplayService
 	IPRestrictionRuleRepo             secpolicy.IPRestrictionRuleRepository
 	AuditLogger                       auditlog.ManagementAuditLogger
 	AuditLogReader                    auditlog.ManagementAuditLogReader

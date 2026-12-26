@@ -8,6 +8,8 @@ import (
 	authv1 "github.com/maintainerd/maintainerd-auth/api/gen/maintainerd/auth/v1"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -24,7 +26,7 @@ func NewUserProfileGRPCHandler(tenantResolver TenantResolver, profileService Pro
 }
 
 func (h *UserProfileGRPCHandler) ListUserProfiles(ctx context.Context, req *authv1.ListUserProfilesRequest) (*authv1.ListUserProfilesResponse, error) {
-	userUUID, err := h.tenantUserUUID(ctx, req.GetTenantId(), req.GetUserId())
+	userUUID, err := h.tenantUserUUID(ctx, false, req.GetTenantId(), req.GetUserId())
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +52,7 @@ func (h *UserProfileGRPCHandler) ListUserProfiles(ctx context.Context, req *auth
 }
 
 func (h *UserProfileGRPCHandler) GetUserProfile(ctx context.Context, req *authv1.GetUserProfileRequest) (*authv1.GetUserProfileResponse, error) {
-	userUUID, profileUUID, err := h.profileRequestIDs(ctx, req.GetTenantId(), req.GetUserId(), req.GetProfileId())
+	userUUID, profileUUID, err := h.profileRequestIDs(ctx, false, req.GetTenantId(), req.GetUserId(), req.GetProfileId())
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +69,7 @@ func (h *UserProfileGRPCHandler) GetUserProfile(ctx context.Context, req *authv1
 // database level stops a retry from creating a second, non-default profile for
 // the same person. The ledger is what makes this RPC safe to retry at all.
 func (h *UserProfileGRPCHandler) CreateUserProfile(ctx context.Context, req *authv1.CreateUserProfileRequest) (*authv1.CreateUserProfileResponse, error) {
-	userUUID, err := h.tenantUserUUID(ctx, req.GetTenantId(), req.GetUserId())
+	userUUID, err := h.tenantUserUUID(ctx, true, req.GetTenantId(), req.GetUserId())
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +86,7 @@ func (h *UserProfileGRPCHandler) CreateUserProfile(ctx context.Context, req *aut
 }
 
 func (h *UserProfileGRPCHandler) UpdateUserProfile(ctx context.Context, req *authv1.UpdateUserProfileRequest) (*authv1.UpdateUserProfileResponse, error) {
-	userUUID, profileUUID, err := h.profileRequestIDs(ctx, req.GetTenantId(), req.GetUserId(), req.GetProfileId())
+	userUUID, profileUUID, err := h.profileRequestIDs(ctx, true, req.GetTenantId(), req.GetUserId(), req.GetProfileId())
 	if err != nil {
 		return nil, err
 	}
@@ -101,11 +103,11 @@ func (h *UserProfileGRPCHandler) UpdateUserProfile(ctx context.Context, req *aut
 }
 
 func (h *UserProfileGRPCHandler) SetDefaultUserProfile(ctx context.Context, req *authv1.SetDefaultUserProfileRequest) (*authv1.SetDefaultUserProfileResponse, error) {
-	userUUID, profileUUID, err := h.profileRequestIDs(ctx, req.GetTenantId(), req.GetUserId(), req.GetProfileId())
+	userUUID, profileUUID, err := h.profileRequestIDs(ctx, true, req.GetTenantId(), req.GetUserId(), req.GetProfileId())
 	if err != nil {
 		return nil, err
 	}
-	result, err := h.profileService.GetByUUID(ctx, profileUUID, userUUID)
+	result, err := h.profileService.SetDefault(ctx, ProfileOpAdminSetDefault, profileUUID, userUUID)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}
@@ -113,7 +115,7 @@ func (h *UserProfileGRPCHandler) SetDefaultUserProfile(ctx context.Context, req 
 }
 
 func (h *UserProfileGRPCHandler) DeleteUserProfile(ctx context.Context, req *authv1.DeleteUserProfileRequest) (*authv1.DeleteUserProfileResponse, error) {
-	userUUID, profileUUID, err := h.profileRequestIDs(ctx, req.GetTenantId(), req.GetUserId(), req.GetProfileId())
+	userUUID, profileUUID, err := h.profileRequestIDs(ctx, true, req.GetTenantId(), req.GetUserId(), req.GetProfileId())
 	if err != nil {
 		return nil, err
 	}
@@ -124,8 +126,8 @@ func (h *UserProfileGRPCHandler) DeleteUserProfile(ctx context.Context, req *aut
 	return &authv1.DeleteUserProfileResponse{Profile: toUserProfileProto(result)}, nil
 }
 
-func (h *UserProfileGRPCHandler) profileRequestIDs(ctx context.Context, tenantUUID string, userUUID string, profileUUID string) (uuid.UUID, uuid.UUID, error) {
-	parsedUserUUID, err := h.tenantUserUUID(ctx, tenantUUID, userUUID)
+func (h *UserProfileGRPCHandler) profileRequestIDs(ctx context.Context, change bool, tenantUUID string, userUUID string, profileUUID string) (uuid.UUID, uuid.UUID, error) {
+	parsedUserUUID, err := h.tenantUserUUID(ctx, change, tenantUUID, userUUID)
 	if err != nil {
 		return uuid.Nil, uuid.Nil, err
 	}
@@ -140,8 +142,8 @@ func (h *UserProfileGRPCHandler) profileRequestIDs(ctx context.Context, tenantUU
 // user outside that tenant. The profile service looks the user up by UUID alone
 // (it was written for self-service, where the user is implicit), so without this
 // every profile on the instance was reachable through any tenant. Mirrors
-// ProfileHandler.assertAdminTenantAccess on the REST side.
-func (h *UserProfileGRPCHandler) tenantUserUUID(ctx context.Context, tenantUUID string, userUUID string) (uuid.UUID, error) {
+// readTarget and changeTarget on the REST side.
+func (h *UserProfileGRPCHandler) tenantUserUUID(ctx context.Context, change bool, tenantUUID string, userUUID string) (uuid.UUID, error) {
 	tenant, err := grpcutil.ResolveTenant(ctx, tenantUUID, h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return uuid.Nil, err
@@ -152,6 +154,12 @@ func (h *UserProfileGRPCHandler) tenantUserUUID(ctx context.Context, tenantUUID 
 	}
 	if _, err := h.userService.GetByUUID(ctx, parsed, tenant.TenantID); err != nil {
 		return uuid.Nil, apperror.ToGRPCError(err)
+	}
+	// A service acting alone is held to its own policy; a user, to IDP-005.
+	if auth := middleware.AuthFromContext(ctx); change && auth != nil && auth.User != nil {
+		if err := h.userService.AssertCanManage(ctx, parsed, tenant.TenantID, auth.User.UserUUID); err != nil {
+			return uuid.Nil, apperror.ToGRPCError(err)
+		}
 	}
 	return parsed, nil
 }
@@ -221,15 +229,15 @@ func toUserProfileProto(result *ProfileServiceDataResult) *authv1.UserProfile {
 	profile := &authv1.UserProfile{
 		ProfileId:   result.ProfileUUID.String(),
 		FirstName:   result.FirstName,
-		MiddleName:  stringValue(result.MiddleName),
-		LastName:    stringValue(result.LastName),
-		DisplayName: stringValue(result.DisplayName),
-		Gender:      stringValue(result.Gender),
-		Email:       stringValue(result.Email),
-		Timezone:    stringValue(result.Timezone),
-		Language:    stringValue(result.Language),
-		ProfileUrl:  stringValue(result.ProfileURL),
-		IsDefault:   true,
+		MiddleName:  ptr.Deref(result.MiddleName),
+		LastName:    ptr.Deref(result.LastName),
+		DisplayName: ptr.Deref(result.DisplayName),
+		Gender:      ptr.Deref(result.Gender),
+		Email:       ptr.Deref(result.Email),
+		Timezone:    ptr.Deref(result.Timezone),
+		Language:    ptr.Deref(result.Language),
+		ProfileUrl:  ptr.Deref(result.ProfileURL),
+		IsDefault:   result.IsDefault,
 		Metadata:    profileMapToStruct(result.Metadata),
 		CreatedAt:   timestamppb.New(result.CreatedAt),
 		UpdatedAt:   timestamppb.New(result.UpdatedAt),
@@ -238,11 +246,4 @@ func toUserProfileProto(result *ProfileServiceDataResult) *authv1.UserProfile {
 		profile.Birthdate = result.Birthdate.Format("2006-01-02")
 	}
 	return profile
-}
-
-func stringValue(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
 }

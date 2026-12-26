@@ -237,7 +237,7 @@ func TestClientService_Create_ServiceActor(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		id := serviceUUID.String()
-		_, err := svc.Create(context.Background(), tenantID, "test", "Test", shared.ClientTypeSPA, "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, ServiceActor("core"), &id)
+		_, err := svc.Create(context.Background(), tenantID, "test", "Test", shared.ClientTypeSPA, "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, shared.ServiceActor("core"), &id)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "m2m client bound to a service")
 	})
@@ -246,7 +246,7 @@ func TestClientService_Create_ServiceActor(t *testing.T) {
 		svc, mock := newSvc(t, &mockClientRepo{})
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		_, err := svc.Create(context.Background(), tenantID, "test", "Test", shared.ClientTypeM2M, "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, ServiceActor("core"), nil)
+		_, err := svc.Create(context.Background(), tenantID, "test", "Test", shared.ClientTypeM2M, "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, shared.ServiceActor("core"), nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "m2m client bound to a service")
 	})
@@ -282,7 +282,7 @@ func TestClientService_Create_ServiceActor(t *testing.T) {
 		mock.ExpectCommit()
 
 		id := serviceUUID.String()
-		res, err := svc.Create(context.Background(), tenantID, "core-agent", "Core Agent Client", shared.ClientTypeM2M, "svc.example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, ServiceActor("core"), &id)
+		res, err := svc.Create(context.Background(), tenantID, "core-agent", "Core Agent Client", shared.ClientTypeM2M, "svc.example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, shared.ServiceActor("core"), &id)
 		require.NoError(t, err)
 		require.NotNil(t, res)
 		require.NoError(t, mock.ExpectationsWereMet())
@@ -315,7 +315,7 @@ func TestClientService_Update_ServiceActor(t *testing.T) {
 		svc, mock := newSvc(t, clientRepo)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		_, err := svc.Update(context.Background(), cUUID, tenantID, "test", "Test Name", shared.ClientTypeTraditional, "ex.com", nil, "active", nil, nil, nil, nil, nil, nil, nil, ServiceActor("core"), nil, nil)
+		_, err := svc.Update(context.Background(), cUUID, tenantID, "test", "Test Name", shared.ClientTypeTraditional, "ex.com", nil, "active", nil, nil, nil, nil, nil, nil, nil, shared.ServiceActor("core"), nil, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "away from m2m")
 	})
@@ -326,7 +326,7 @@ func TestClientService_Update_ServiceActor(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		empty := ""
-		_, err := svc.Update(context.Background(), cUUID, tenantID, "test", "Test Name", shared.ClientTypeM2M, "ex.com", nil, "active", nil, nil, nil, nil, nil, nil, nil, ServiceActor("core"), nil, &empty)
+		_, err := svc.Update(context.Background(), cUUID, tenantID, "test", "Test Name", shared.ClientTypeM2M, "ex.com", nil, "active", nil, nil, nil, nil, nil, nil, nil, shared.ServiceActor("core"), nil, &empty)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "cannot unbind")
 	})
@@ -338,7 +338,7 @@ func TestClientService_Update_ServiceActor(t *testing.T) {
 		svc, mock := newSvc(t, clientRepo)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		_, err := svc.Update(context.Background(), cUUID, tenantID, "test", "Test Name", shared.ClientTypeM2M, "ex.com", nil, "active", nil, nil, nil, nil, nil, nil, nil, ServiceActor("core"), nil, nil)
+		_, err := svc.Update(context.Background(), cUUID, tenantID, "test", "Test Name", shared.ClientTypeM2M, "ex.com", nil, "active", nil, nil, nil, nil, nil, nil, nil, shared.ServiceActor("core"), nil, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "bound to a service")
 	})
@@ -348,7 +348,7 @@ func TestClientService_Update_ServiceActor(t *testing.T) {
 		svc, mock := newSvc(t, clientRepo)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		res, err := svc.Update(context.Background(), cUUID, tenantID, "test", "Test Name", shared.ClientTypeM2M, "ex.com", nil, "active", nil, nil, nil, nil, nil, nil, nil, ServiceActor("core"), nil, nil)
+		res, err := svc.Update(context.Background(), cUUID, tenantID, "test", "Test Name", shared.ClientTypeM2M, "ex.com", nil, "active", nil, nil, nil, nil, nil, nil, nil, shared.ServiceActor("core"), nil, nil)
 		require.NoError(t, err)
 		assert.NotNil(t, res)
 	})
@@ -383,7 +383,7 @@ func TestClientService_Update_HumanUnbindsWithEmptyString(t *testing.T) {
 		&mockAPIReader{}, actorReader(tenantID), nil, nil)
 
 	empty := ""
-	_, err := svc.Update(context.Background(), cUUID, tenantID, "test", "Test Name", shared.ClientTypeM2M, "ex.com", nil, "active", nil, nil, nil, nil, nil, nil, nil, UserActor(actorUUID), nil, &empty)
+	_, err := svc.Update(context.Background(), cUUID, tenantID, "test", "Test Name", shared.ClientTypeM2M, "ex.com", nil, "active", nil, nil, nil, nil, nil, nil, nil, shared.UserActor(actorUUID), nil, &empty)
 	require.NoError(t, err)
 	require.NotNil(t, saved)
 	assert.Nil(t, saved.ServiceID, "an explicit empty string must clear the binding")
@@ -417,7 +417,7 @@ func TestClientService_Create_HumanServiceBindingContainment(t *testing.T) {
 	}
 	create := func(svc ClientService) error {
 		id := serviceUUID.String()
-		_, err := svc.Create(context.Background(), tenantID, "minted", "Minted", shared.ClientTypeM2M, "svc.example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, UserActor(actorUUID), &id)
+		_, err := svc.Create(context.Background(), tenantID, "minted", "Minted", shared.ClientTypeM2M, "svc.example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, shared.UserActor(actorUUID), &id)
 		return err
 	}
 
@@ -485,13 +485,13 @@ func TestClientGRPCHandler_GrantActor(t *testing.T) {
 		t.Run(name+": a service principal acts as itself", func(t *testing.T) {
 			svc.grantActor = ClientActor{}
 			require.NoError(t, call(grpcServiceCallerCtx(1, "core")))
-			assert.Equal(t, ServiceActor("core"), svc.grantActor)
+			assert.Equal(t, shared.ServiceActor("core"), svc.grantActor)
 		})
 		t.Run(name+": a delegated user stays the actor", func(t *testing.T) {
 			svc.grantActor = ClientActor{}
 			user := uuid.New()
 			require.NoError(t, call(grpcCallerCtxAs(1, user)))
-			assert.Equal(t, UserActor(user), svc.grantActor)
+			assert.Equal(t, shared.UserActor(user), svc.grantActor)
 		})
 		t.Run(name+": a service principal of another tenant is refused", func(t *testing.T) {
 			svc.grantActor = ClientActor{}
@@ -552,7 +552,7 @@ func TestClientService_Grants_ServiceActor(t *testing.T) {
 	for name, grant := range grants {
 		t.Run(name+": the service client is granted", func(t *testing.T) {
 			svc, written := build(t, target(nil), true)
-			require.NoError(t, grant(allowAll, svc, ServiceActor("core")))
+			require.NoError(t, grant(allowAll, svc, shared.ServiceActor("core")))
 			assert.Equal(t, 1, *written)
 		})
 		for label, tc := range map[string]struct {
@@ -566,7 +566,7 @@ func TestClientService_Grants_ServiceActor(t *testing.T) {
 		} {
 			t.Run(name+": refused for "+label, func(t *testing.T) {
 				svc, written := build(t, tc.client, false)
-				require.ErrorContains(t, grant(allowAll, svc, ServiceActor("core")), tc.want)
+				require.ErrorContains(t, grant(allowAll, svc, shared.ServiceActor("core")), tc.want)
 				assert.Zero(t, *written)
 			})
 		}
@@ -589,13 +589,13 @@ func TestClientService_Grants_ServiceActor(t *testing.T) {
 			},
 		})
 		svc, written := build(t, target(nil), false)
-		require.ErrorContains(t, addPermissions(ctx, svc, ServiceActor("core")), `may not grant "storage:object:read"`)
+		require.ErrorContains(t, addPermissions(ctx, svc, shared.ServiceActor("core")), `may not grant "storage:object:read"`)
 		assert.Equal(t, []string{"mrn:auth:acme::permission/storage:object:read"}, asked)
 		assert.Zero(t, *written)
 	})
 	t.Run("permissions: no authorizer fails closed", func(t *testing.T) {
 		svc, written := build(t, target(nil), false)
-		require.ErrorContains(t, addPermissions(context.Background(), svc, ServiceActor("core")), "its policy does not allow it")
+		require.ErrorContains(t, addPermissions(context.Background(), svc, shared.ServiceActor("core")), "its policy does not allow it")
 		assert.Zero(t, *written)
 	})
 }

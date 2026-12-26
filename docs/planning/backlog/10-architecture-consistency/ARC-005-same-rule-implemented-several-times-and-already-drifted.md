@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (open: rows 2, 4, 7, 12, 13, 14 (non-gRPC value helpers), 17, 19 and the permission-resolver copies) |
+| Status | ✅ Done |
 | Type | Consistency · Security-relevant design · Tech debt |
 | Severity | High |
 | Confidence | Confirmed |
@@ -48,24 +48,24 @@ TARGET-ARCHITECTURE R18. Each rule has exactly one definition in the package tha
 | # | Rule / helper | Copies (file:line) | Drift | Status |
 |---|---|---|---|---|
 | 1 | `ValidateTenantAccess` | `internal/client/service_client.go:2662`, `internal/iam/service_role.go:1056`, `internal/idp/deps.go:247`, `internal/user/service_user.go:2309`, `internal/tenant/service_tenant.go:482` (+`ValidateTenantAccessByID` `:493`) | error kinds differ; tenant copy dead; idp copy lives in `deps.go` | ⬜ Todo |
-| 2 | Caller/actor tenant boundary | `internal/iam/grpc_helpers.go:95`, `internal/client/handler_client_grpc.go:600`, `internal/tenant/handler_tenant_grpc.go:67`, `internal/user/handler_profile.go:41`, `internal/user/service_user.go:2300` (`userHasTenantAccess`) | 5 shapes | ⬜ Todo |
+| 2 | Caller/actor tenant boundary | `internal/iam/grpc_helpers.go:95`, `internal/client/handler_client_grpc.go:600`, `internal/tenant/handler_tenant_grpc.go:67`, `internal/user/handler_profile.go:41`, `internal/user/service_user.go:2300` (`userHasTenantAccess`) | 5 shapes | ✅ Done |
 | 3 | `DefaultPasswordPolicy` | `internal/platform/security/password_policy.go:43`, `internal/secpolicy/password_policy.go:99` | 8 + composition vs 12 + HIBP | ⬜ Todo |
-| 4 | Password-config key aliases | defaults map, DTO tags, `internal/secpolicy/password_policy.go:127`, `security.MergePasswordPolicy` | admitted drift | ⬜ Todo |
+| 4 | Password-config key aliases | defaults map, DTO tags, `internal/secpolicy/password_policy.go:127`, `security.MergePasswordPolicy` | admitted drift | ✅ Done |
 | 5 | `int64Claim` / `stringSliceClaim` / `stringClaim` | `internal/platform/middleware/jwt_middleware.go:184,202`, `internal/server/grpc_interceptors.go:568,580,585`, `internal/authn/service_refresh.go:390`, `internal/idp/service_federation.go:1985` | `json.Number` handled in one copy only | ⬜ Todo |
 | 6 | Branding theme defaults (`SystemBrandingThemeDefaults`, `mustBrandingMetadata`, `componentTheme`, `switchTheme`, `badgeThemes`) | `internal/shared/branding_theme_defaults.go:15,251,347,359,366`, `internal/setup/seeder/015_branding.go:425,253,356,368,375` | seeder copy diverged (e.g. lacks `topPanelSearchTrigger`) and is unreachable | ⬜ Todo |
-| 7 | `UserActor` / `ServiceActor` | `internal/client/service_client.go:149,154`, `internal/iam/service_role.go:97,102` | — | ⬜ Todo |
+| 7 | `UserActor` / `ServiceActor` | `internal/client/service_client.go:149,154`, `internal/iam/service_role.go:97,102` | — | ✅ Done |
 | 8 | `validateUsernameCharset` | `internal/authn/validation_register.go:99`, `internal/user/validation_account.go:50` | — | ⬜ Todo |
 | 9 | `isRedeemableBackupCodeHash` (+ dead `hashBackupCode`) | `internal/mfa/service_mfa.go:563`, `internal/user/service_account.go:823,811` | — | ⬜ Todo |
 | 10 | `coalesceAuthEventService` | `internal/client/foundation.go:18`, `internal/iam/foundation.go:22`, `internal/user/foundation.go:17` | — | ⬜ Todo |
 | 11 | `grpcPagination` / `grpcPageProto` / UUID parsers | `internal/client/handler_client_grpc.go:705,723,738`, `internal/user/handler_user_grpc.go:348,380,395`, `internal/tenant/handler_tenant_grpc.go:433`, `internal/federation/…_grpc.go:180`, `internal/iam/grpc_helpers.go` (`iamParseUUID`) | 5 UUID parsers with different messages | ⬜ Todo |
-| 12 | `toTenantServiceDataResult` / `toRoleServiceDataResult` / `toPermissionServiceDataResult` / `ToClientServiceDataResult` | `internal/idp/deps.go:268`, `internal/tenant/service_tenant.go:456`, `internal/user/service_user.go:2330,2350,2366`, `internal/iam/service_role.go:1029`, `internal/iam/service_permission.go:467`, `internal/client/deps.go:197`, `internal/client/service_client.go:2097` | — | ⬜ Todo |
-| 13 | `clientTenantID` | `internal/authn/service_security_policy.go:54`, `internal/oauth/service_connections.go:143` | — | ⬜ Todo |
-| 14 | `stringValue` / `boolValue` / `intValue` / `mapFromJSON` / `optionalStr(ing)` | `internal/authevent/audit_config.go:70,83,109`, `internal/secpolicy/validation_setting.go:604,620,625`, `internal/user/handler_profile_grpc.go:242`, `internal/client/handler_client.go:1352`, `internal/idp/service_federation.go:1951`, `internal/secpolicy/password_policy.go:112`, `internal/client/handler_client_grpc.go:716`, `internal/user/handler_user_grpc.go:359`, `internal/setup/handler_setup_grpc.go:161`, `internal/tenant/handler_tenant_grpc.go:524` | — | ⬜ Todo |
+| 12 | `toTenantServiceDataResult` / `toRoleServiceDataResult` / `toPermissionServiceDataResult` / `ToClientServiceDataResult` | `internal/idp/deps.go:268`, `internal/tenant/service_tenant.go:456`, `internal/user/service_user.go:2330,2350,2366`, `internal/iam/service_role.go:1029`, `internal/iam/service_permission.go:467`, `internal/client/deps.go:197`, `internal/client/service_client.go:2097` | — | ✅ Done |
+| 13 | `clientTenantID` | `internal/authn/service_security_policy.go:54`, `internal/oauth/service_connections.go:143` | — | ✅ Done |
+| 14 | `stringValue` / `boolValue` / `intValue` / `mapFromJSON` / `optionalStr(ing)` | `internal/authevent/audit_config.go:70,83,109`, `internal/secpolicy/validation_setting.go:604,620,625`, `internal/user/handler_profile_grpc.go:242`, `internal/client/handler_client.go:1352`, `internal/idp/service_federation.go:1951`, `internal/secpolicy/password_policy.go:112`, `internal/client/handler_client_grpc.go:716`, `internal/user/handler_user_grpc.go:359`, `internal/setup/handler_setup_grpc.go:161`, `internal/tenant/handler_tenant_grpc.go:524` | — | ✅ Done |
 | 15 | `validateDateFormat` | `internal/setup/validation_setup.go:217`, `internal/user/validation_profile.go:33` | — | ⬜ Todo |
 | 16 | `publicAuthSurface` route helper | `internal/authn/routes.go:12`, `internal/invite/routes.go:46` | — | ⬜ Todo |
-| 17 | Email/SMS provider factory + template cache (`NewProviderFromDB`, `RenderTemplate`, `InvalidateTemplateCache`) | `internal/platform/email/{factory.go:15,template.go:41,117}`, `internal/platform/sms/{factory.go:13,template.go:31,85}` | parallel copies incl. system-tenant fallback | ⬜ Todo |
+| 17 | Email/SMS provider factory + template cache (`NewProviderFromDB`, `RenderTemplate`, `InvalidateTemplateCache`) | `internal/platform/email/{factory.go:15,template.go:41,117}`, `internal/platform/sms/{factory.go:13,template.go:31,85}` | parallel copies incl. system-tenant fallback | ✅ Done |
 | 18 | `writeJSON` | `internal/platform/response/response.go:142`, `internal/server/health.go:83` | — | ⬜ Todo |
-| 19 | Per-handler `logAudit` | 19 files (see ARC-002) | — | ⬜ Todo |
+| 19 | Per-handler `logAudit` | 19 files (see ARC-002) | — | ✅ Done |
 
 ## How to enforce going forward
 - golangci `dupl` (threshold ~100 tokens) on non-test code.
@@ -114,3 +114,18 @@ Commit 050c137b. Rows 1, 3 and the claim-array half of row 5 were done before; r
 **Tests:** new `tests/arch` rule `TestSharedRulesDefinedOnce` (18 watched names may have one package-level definition under `internal/`; 4 typed-adapter entries allowed, may only shrink). `TestCommentBlocksStayShort` allow-list shrank by `internal/user/validation_account.go`. Unit: platform/valid, platform/security, platform/middleware, platform/response, authevent, invite, setup, setup/seeder, mfa, client, iam, user, authn, server, tests/arch.
 
 **DB:** none
+
+## Fix 2026-12-26
+- **Email rendering (a copy this ticket missed, and a live bug).** Password reset, magic link, email verification and invite each rendered their own templates, so the PLT-024 fix in `email.RenderTemplate` never reached them: the link in the plain-text part was HTML-escaped and failed verification. `branding.RenderEmail` (own template, then the system tenant's) and `email.Render` are the one path now. Invites also set the logo like the others. `tests/arch` refuses `html/template` in any other package that sends mail.
+- Row 2: one resolver, `grpcutil.ResolveTenant`, called by each gRPC handler.
+- Row 4: the short password keys are deleted, not merged. The settings API refuses them and v0.2.0 needs a fresh database, so none can be stored. `security.PasswordPolicy` uses the schema's key names; a test compares the two sets.
+- Row 7: `shared.MutationActor`; `ClientActor` and `RoleActor` are aliases of it.
+- Row 12: not copies of a rule. Each mapper fills its own domain's type.
+- Row 13: `clients.tenant_id` is NOT NULL, so the provider fallbacks (which had drifted) are gone; what is left reads one field.
+- Row 14: `ptr.Deref`, `jsonutil.JSONToMap` and `jsonutil.Int/Bool/String/Strings`. `authevent` keeps its own readers: they take a fallback and accept numbers and booleans as text.
+- Row 17: `platform/templatecache` serves both channels. The provider factories stay apart: only SMS has a daily budget and several providers.
+- Row 19: no copy left (ARC-002).
+- Permission resolvers: one per principal (user: `userRepository.EffectivePermissions`; client: the client domain); the request path filters with `shared.StatusGrants`.
+- `RenderTemplate` takes the request context, which removes ten lint exceptions (489 to 479).
+
+**Tests:** `TestEmailLinks_PlainTextLinkVerifies`, `TestSendInviteEmail_LogoAndPlainLink` (both fail with the old rendering), `TestPasswordPolicyKeysAreTheSchemaKeys`, `TestCache`. The browser suite's mail helper resolved `&amp;` in the plain part too, which hid the bug; it now does so in the HTML part only.

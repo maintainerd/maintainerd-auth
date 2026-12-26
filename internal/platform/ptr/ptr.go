@@ -19,3 +19,11 @@ func Ptr(s string) *string {
 func TimePtr(t time.Time) *time.Time {
 	return &t
 }
+
+// Deref returns the string p points to, or "" when p is nil.
+func Deref(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}

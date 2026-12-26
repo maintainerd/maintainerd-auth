@@ -179,7 +179,7 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 		slog.WarnContext(ctx, "SMS provider init failed; login OTP not delivered", "error", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otp))
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otp}
-		msg, tplErr := sms.RenderTemplate(s.messenger, "sms:login:otp", tenantIDVal, data)
+		msg, tplErr := sms.RenderTemplate(ctx, s.messenger, "sms:login:otp", tenantIDVal, data)
 		if tplErr != nil {
 			slog.WarnContext(ctx, "SMS template render failed, using fallback", "error", tplErr)
 			msg = fmt.Sprintf("Your verification code is: %s", otp)
@@ -308,7 +308,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 	span.SetStatus(codes.Ok, "")
 	// Record threat success for SMS login — marks device/last-login for future assessments.
 	tenantIDVal := clientTenantID(client)
-	security.RecordLoginThreatSuccess(ctx, tenantIDVal, user.UserID, middleware.ClientIPFromContext(ctx), middleware.UserAgentFromContext(ctx), secpolicy.LoadThreatPolicy(ctx, s.securitySettingRepo, tenantIDVal))
+	recordLoginThreatSuccess(ctx, s.authEventService, tenantIDVal, user.UserID, secpolicy.LoadThreatPolicy(ctx, s.securitySettingRepo, tenantIDVal))
 
 	// Apply the tenant's MFA policy before issuing a session. SMS OTP is a single
 	// possession factor; when the tenant enforces MFA this login must still be

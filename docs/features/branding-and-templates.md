@@ -52,9 +52,9 @@ The former singleton `branding` model no longer matches the code: branding is no
 
 Feature flows resolve a template by a **name key** at send time:
 
-1. Caller invokes `email.RenderTemplate(db, cache, name, tenantID, data)` or `sms.RenderTemplate(...)` with a name like `user:invite`, `user:password:reset`, `user:mfa:stepup`, `sms:login:otp`, `sms:mfa:enroll` (callers: `internal/mfa`, `internal/authn`, `internal/user`, `internal/oauth`).
+1. Caller invokes `email.RenderTemplate(ctx, mailer, name, tenantID, data)` or `sms.RenderTemplate(...)` with a name like `user:invite`, `user:password:reset`, `user:mfa:stepup`, `sms:login:otp`, `sms:mfa:enroll` (callers: `internal/mfa`, `internal/authn`, `internal/user`, `internal/oauth`).
 2. `fetchTemplate` looks up Redis (`email_tpl:{tenant}:{name}` / `sms_tpl:{tenant}:{name}`, 15m TTL), else queries the table `WHERE name = ? AND tenant_id = ? AND status = 'active' AND deleted_at IS NULL`.
-3. The body is parsed and executed with the caller's `data` struct — **email uses `html/template`** (auto-escaping); **SMS uses `text/template`**. Email also renders `body_plain` when present.
+3. The body is parsed and executed with the caller's `data` struct — **the email HTML part uses `html/template`** (auto-escaping); **SMS and the email `body_plain` part use `text/template`**, so links stay byte for byte. Password reset, magic link, verification and invite call `branding.RenderEmail`, which falls back to the system tenant's template; both end in `email.Render`.
 4. On template edit/status change the service calls `Invalidate` on its injected `email.TemplateCache` / `sms.TemplateCache` so the next render re-reads the DB.
 
 System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in the service layer.

@@ -3,30 +3,21 @@ package email
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"html/template"
 	texttemplate "text/template"
-	"time"
 
 	"github.com/redis/go-redis/v9"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/templatecache"
 )
 
-const emailTemplateCacheTTL = 15 * time.Minute
-
-// TemplateCache holds template sources in Redis for emailTemplateCacheTTL, keyed
-// per tenant and name. A nil *TemplateCache is valid: every render reads the
-// database and Invalidate does nothing.
-type TemplateCache struct {
-	rdb *redis.Client
-}
+// TemplateCache holds email template sources per tenant and name.
+type TemplateCache = templatecache.Cache[cachedTemplate]
 
 // NewTemplateCache returns a cache over rdb, or nil (no cache) when rdb is nil.
 func NewTemplateCache(rdb *redis.Client) *TemplateCache {
-	if rdb == nil {
-		return nil
-	}
-	return &TemplateCache{rdb: rdb}
+	return templatecache.New[cachedTemplate](rdb, "email_tpl")
 }
 
 type RenderedEmail struct {
@@ -41,22 +32,23 @@ type cachedTemplate struct {
 	BodyPlain *string `json:"body_plain,omitempty"`
 }
 
-func emailTemplateCacheKey(tenantID int64, name string) string {
-	return fmt.Sprintf("email_tpl:%d:%s", tenantID, name)
-}
-
 // RenderTemplate renders the tenant's active template. cache, when non-nil,
 // holds the template source for a while; nil reads the database every time.
-func RenderTemplate(m *Mailer, templateName string, tenantID int64, data any) (*RenderedEmail, error) {
+func RenderTemplate(ctx context.Context, m *Mailer, templateName string, tenantID int64, data any) (*RenderedEmail, error) {
 	if m == nil || m.templates == nil {
 		return nil, fmt.Errorf("mailer is nil")
 	}
 
-	row, err := fetchTemplate(m, templateName, tenantID)
+	row, err := fetchTemplate(ctx, m, templateName, tenantID)
 	if err != nil {
 		return nil, err
 	}
+	return Render(*row, data)
+}
 
+// Render fills a template with data. It is the only place an email body is
+// rendered, so every sender gets the same escaping (ARC-005).
+func Render(row StoredTemplate, data any) (*RenderedEmail, error) {
 	htmlTmpl, err := template.New("html").Parse(row.BodyHTML)
 	if err != nil {
 		return nil, err
@@ -88,48 +80,20 @@ func RenderTemplate(m *Mailer, templateName string, tenantID int64, data any) (*
 	}, nil
 }
 
-func fetchTemplate(m *Mailer, name string, tenantID int64) (*StoredTemplate, error) {
-	ctx := context.Background()
-	cache := m.cache
-	cacheKey := emailTemplateCacheKey(tenantID, name)
-
-	if cache != nil {
-		cached, err := cache.rdb.Get(ctx, cacheKey).Bytes()
-		if err == nil {
-			var ct cachedTemplate
-			if json.Unmarshal(cached, &ct) == nil {
-				return &StoredTemplate{
-					Subject:   ct.Subject,
-					BodyHTML:  ct.BodyHTML,
-					BodyPlain: ct.BodyPlain,
-				}, nil
-			}
+func fetchTemplate(ctx context.Context, m *Mailer, name string, tenantID int64) (*StoredTemplate, error) {
+	source, err := m.cache.Load(ctx, tenantID, name, func() (cachedTemplate, error) {
+		stored, err := m.templates.ActiveTemplate(ctx, tenantID, name)
+		if err != nil {
+			return cachedTemplate{}, err
 		}
-	}
-
-	stored, err := m.templates.ActiveTemplate(ctx, tenantID, name)
+		if stored == nil {
+			return cachedTemplate{}, ErrTemplateNotFound
+		}
+		return cachedTemplate(*stored), nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	if stored == nil {
-		return nil, ErrTemplateNotFound
-	}
-	row := *stored
-
-	if cache != nil {
-		ct := cachedTemplate(row)
-		if b, err := json.Marshal(ct); err == nil {
-			_ = cache.rdb.Set(ctx, cacheKey, b, emailTemplateCacheTTL).Err()
-		}
-	}
-
+	row := StoredTemplate(source)
 	return &row, nil
-}
-
-// Invalidate drops the cached source of a template after it changed.
-func (c *TemplateCache) Invalidate(tenantID int64, name string) {
-	if c == nil {
-		return
-	}
-	_ = c.rdb.Del(context.Background(), emailTemplateCacheKey(tenantID, name)).Err()
 }

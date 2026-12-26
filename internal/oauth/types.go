@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/branding"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 )
 
 // Authorization Endpoint
@@ -153,7 +154,7 @@ func pendingRequestDTO(client *Client, scopes []string, bindingMessage *string, 
 	}
 	if client != nil {
 		dto.ClientName = client.DisplayName
-		dto.ClientID = ptrOrEmpty(client.Identifier)
+		dto.ClientID = ptr.Deref(client.Identifier)
 	}
 	if bindingMessage != nil {
 		dto.BindingMessage = *bindingMessage

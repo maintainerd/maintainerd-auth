@@ -71,6 +71,9 @@ type AccountService interface {
 	SetRecoveryLoginIssuer(RecoveryLoginIssuer)
 	// SetCacheInvalidator wires the user-context cache invalidator.
 	SetCacheInvalidator(cache.Invalidator)
+	// Profiles lists the user's profiles for the account summary; it is empty
+	// when they cannot be read, so the summary still answers.
+	Profiles(ctx context.Context, userID int64) []Profile
 	InitiateEmailChange(ctx context.Context, userID int64, newEmail, currentPassword string) error
 	VerifyEmailChange(ctx context.Context, userID int64, otp string) error
 	ChangeUsername(ctx context.Context, userID int64, newUsername, currentPassword string) error
@@ -343,7 +346,7 @@ func (s *accountService) sendEmailChangeOTP(ctx context.Context, sendEmail func(
 		LogoURL: email.GetLogoURL(ctx, s.mailer, tenantID),
 	}
 
-	rendered, err := email.RenderTemplate(s.mailer, "user:email:change", tenantID, data)
+	rendered, err := email.RenderTemplate(ctx, s.mailer, "user:email:change", tenantID, data)
 	if err != nil {
 		return fmt.Errorf("failed to render email change template: %w", err)
 	}
@@ -1172,7 +1175,7 @@ func (s *accountService) SendPhoneVerification(ctx context.Context, userID int64
 		slog.WarnContext(ctx, "SMS provider init failed; phone-verification OTP not delivered", "error", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otpCode}
-		msg, tplErr := sms.RenderTemplate(s.messenger, "sms:phone:verify", tenantID, data)
+		msg, tplErr := sms.RenderTemplate(ctx, s.messenger, "sms:phone:verify", tenantID, data)
 		if tplErr != nil {
 			slog.WarnContext(ctx, "SMS template render failed, using fallback", "error", tplErr)
 			msg = fmt.Sprintf("Your phone verification code is: %s", otpCode)
@@ -1244,11 +1247,14 @@ func accountClientTenantID(client *Client) int64 {
 	if client == nil {
 		return 0
 	}
-	if client.TenantID > 0 {
-		return client.TenantID
+	return client.TenantID
+}
+
+func (s *accountService) Profiles(ctx context.Context, userID int64) []Profile {
+	result, err := s.profileRepo.FindAllByUserID(ctx, ProfileRepositoryGetFilter{UserID: userID})
+	if err != nil {
+		slog.WarnContext(ctx, "account summary without profiles", "user_id", userID, "error", err)
+		return nil
 	}
-	if client.IdentityProvider != nil {
-		return client.IdentityProvider.TenantID
-	}
-	return 0
+	return result.Data
 }

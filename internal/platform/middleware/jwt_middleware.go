@@ -254,23 +254,27 @@ func StringSliceClaim(raw any) []string {
 const DefaultStepUpTTLSeconds = 300
 
 // StepUpTTLReader resolves the tenant-specific step-up TTL in seconds.
-// When set via SetStepUpTTLReader, RequireStepUp uses the tenant's
-// mfa_config.step_up_ttl_minutes instead of the hardcoded default.
+// With StepUpTTLMiddleware mounted, RequireStepUp uses the tenant's
+// mfa_config.step_up_ttl_minutes instead of the default.
 type StepUpTTLReader interface {
 	StepUpTTLSecondsByTenant(ctx context.Context, tenantID int64) int64
 }
 
-var stepUpTTLReader StepUpTTLReader
+type stepUpTTLReaderKey struct{}
 
-// SetStepUpTTLReader installs a tenant-aware step-up TTL provider.
-// Call once during app startup before serving requests.
-func SetStepUpTTLReader(reader StepUpTTLReader) {
-	stepUpTTLReader = reader
+// StepUpTTLMiddleware puts the tenant-aware step-up window on every request.
+// The routers mount it at their root (ARC-003).
+func StepUpTTLMiddleware(reader StepUpTTLReader) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), stepUpTTLReaderKey{}, reader)))
+		})
+	}
 }
 
 // RequireStepUp requires an elevated token with acr=2 issued within the
 // tenant's configured step-up freshness window (mfa_config.step_up_ttl_minutes).
-// Falls back to 300 seconds when no reader is set or tenant is unavailable.
+// Falls back to 300 seconds when the request carries no reader or no tenant.
 // It must run after JWTAuthMiddleware so JWTClaims are already present in
 // the request context.
 func RequireStepUp(next http.Handler) http.Handler {
@@ -302,9 +306,9 @@ func RequireStepUpAt(clk clock.Clock) func(http.Handler) http.Handler {
 // StepUpTTLSeconds is the tenant's step-up freshness window in seconds.
 func StepUpTTLSeconds(r *http.Request) int64 {
 	ttl := int64(DefaultStepUpTTLSeconds)
-	if stepUpTTLReader != nil {
+	if reader, _ := r.Context().Value(stepUpTTLReaderKey{}).(StepUpTTLReader); reader != nil {
 		if auth := AuthFromRequest(r); auth != nil && auth.Tenant != nil {
-			if tenantTTL := stepUpTTLReader.StepUpTTLSecondsByTenant(r.Context(), auth.Tenant.TenantID); tenantTTL > 0 {
+			if tenantTTL := reader.StepUpTTLSecondsByTenant(r.Context(), auth.Tenant.TenantID); tenantTTL > 0 {
 				ttl = tenantTTL
 			}
 		}

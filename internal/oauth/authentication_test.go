@@ -463,9 +463,9 @@ func TestFindClientJWK(t *testing.T) {
 }
 
 func TestPtrOrEmpty(t *testing.T) {
-	assert.Equal(t, "", ptrOrEmpty(nil))
+	assert.Equal(t, "", ptr.Deref(nil))
 	value := "client"
-	assert.Equal(t, "client", ptrOrEmpty(&value))
+	assert.Equal(t, "client", ptr.Deref(&value))
 }
 
 func TestAuthenticateOAuthClient_EmptyClientID(t *testing.T) {
@@ -891,7 +891,7 @@ func TestAuthenticateOAuthClient_UnsupportedAuthMethod(t *testing.T) {
 		"require_consent", "created_at", "updated_at",
 	}).AddRow(
 		10, testResourceUUID, 1, int64(100), "test-client", "Test Client",
-		"spa", nil, clientID, ptrOrEmpty(&clientID), "active",
+		"spa", nil, clientID, ptr.Deref(&clientID), "active",
 		false, false, "custom_unsupported_method",
 		pq.StringArray{}, pq.StringArray{}, nil, nil,
 		false, time.Now(), time.Now(),

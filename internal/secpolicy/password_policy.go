@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
 
@@ -38,7 +39,7 @@ func LoadPasswordPolicy(ctx context.Context, repo SecuritySettingRepository, ten
 		// A tenant with no row yet is expected during provisioning.
 		return defaultPasswordPolicy()
 	}
-	cfg, err := NormalizeSecuritySettingConfig(settingKeyPassword, canonicalPasswordConfigAliases(mapFromJSON(ss.PasswordConfig)), nil)
+	cfg, err := NormalizeSecuritySettingConfig(settingKeyPassword, jsonutil.JSONToMap(ss.PasswordConfig), nil)
 	if err != nil {
 		return passwordPolicyFallback(tenantID, "stored password config is not valid", err)
 	}
@@ -95,51 +96,4 @@ func defaultPasswordPolicy() security.PasswordPolicy {
 		return security.MergePasswordPolicy(nil)
 	}
 	return security.MergePasswordPolicy(b)
-}
-
-func mapFromJSON(raw []byte) map[string]any {
-	out := map[string]any{}
-	if len(raw) == 0 {
-		return out
-	}
-	_ = json.Unmarshal(raw, &out)
-	return out
-}
-
-// passwordConfigAliases maps each legacy/short key to the canonical key used by
-// the settings schema.
-//
-// These aliases exist in FOUR places — the defaults map, the DTO json tags, this
-// function, and security.MergePasswordPolicy — and two of them used to disagree
-// about precedence. Keeping the pairs in one table here at least makes this
-// file's behaviour auditable at a glance: canonical wins, always.
-var passwordConfigAliases = map[string]string{
-	"require_upper":     "require_uppercase",
-	"require_lower":     "require_lowercase",
-	"require_digit":     "require_number",
-	"require_special":   "require_symbol",
-	"blocklist_enabled": "reject_common_passwords",
-	"history_count":     "password_history_count",
-	"expiry_days":       "max_age_days",
-}
-
-// canonicalPasswordConfigAliases rewrites short-form keys onto their canonical
-// names. When BOTH spellings are present the canonical one wins — the previous
-// implementation let the alias overwrite it, so a config carrying both
-// require_uppercase:true and require_upper:false silently enforced neither.
-func canonicalPasswordConfigAliases(cfg map[string]any) map[string]any {
-	if cfg == nil {
-		return nil
-	}
-	for alias, canonical := range passwordConfigAliases {
-		aliasValue, hasAlias := cfg[alias]
-		if !hasAlias {
-			continue
-		}
-		if _, hasCanonical := cfg[canonical]; hasCanonical {
-			continue
-		}
-		cfg[canonical] = aliasValue
-	}
-	return cfg
 }

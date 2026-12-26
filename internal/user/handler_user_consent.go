@@ -15,15 +15,13 @@ import (
 
 type UserConsentHandler struct {
 	consentService UserConsentService
-	userService    UserService
-	userRepo       UserRepository
+	targets        AdminTargets
 }
 
-func NewUserConsentHandler(consentService UserConsentService, userService UserService, userRepo UserRepository) *UserConsentHandler {
+func NewUserConsentHandler(consentService UserConsentService, targets AdminTargets) *UserConsentHandler {
 	return &UserConsentHandler{
 		consentService: consentService,
-		userService:    userService,
-		userRepo:       userRepo,
+		targets:        targets,
 	}
 }
 
@@ -128,27 +126,14 @@ func (h *UserConsentHandler) RecordConsent(w http.ResponseWriter, r *http.Reques
 //
 // GET /users/{user_uuid}/consents
 func (h *UserConsentHandler) GetUserConsents(w http.ResponseWriter, r *http.Request) {
-	userUUID := chi.URLParam(r, "user_uuid")
-	if userUUID == "" {
-		resp.Error(w, http.StatusBadRequest, "Missing user_uuid")
-		return
-	}
-
-	if _, err := uuid.Parse(userUUID); err != nil {
+	userUUID, err := uuid.Parse(chi.URLParam(r, "user_uuid"))
+	if err != nil {
 		resp.Error(w, http.StatusBadRequest, "Invalid user_uuid format")
 		return
 	}
 
-	tenant := tenancy.FromContext(r.Context())
-	if tenant == nil {
-		resp.TenantNotInContext(w)
-		return
-	}
-
-	// Tenant isolation: another tenant's user reads as not found.
-	u, ok := findTenantUser(r.Context(), h.userRepo, userUUID, tenant.TenantID)
-	if !ok {
-		resp.Error(w, http.StatusNotFound, "User not found")
+	u := readTarget(w, r, h.targets, userUUID)
+	if u == nil {
 		return
 	}
 
@@ -171,8 +156,8 @@ type WithdrawConsentRequestDTO struct {
 //
 // POST /users/{user_uuid}/consents/withdraw
 func (h *UserConsentHandler) WithdrawUserConsent(w http.ResponseWriter, r *http.Request) {
-	userUUID := chi.URLParam(r, "user_uuid")
-	if _, err := uuid.Parse(userUUID); err != nil {
+	userUUID, err := uuid.Parse(chi.URLParam(r, "user_uuid"))
+	if err != nil {
 		resp.Error(w, http.StatusBadRequest, "Invalid user_uuid format")
 		return
 	}
@@ -197,19 +182,14 @@ func (h *UserConsentHandler) WithdrawUserConsent(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// Tenant isolation: another tenant's user reads as not found.
-	u, ok := findTenantUser(r.Context(), h.userRepo, userUUID, tenant.TenantID)
-	if !ok {
-		resp.Error(w, http.StatusNotFound, "User not found")
+	u := changeTarget(w, r, h.targets, userUUID)
+	if u == nil {
 		return
 	}
 
 	clientIP := middleware.ClientIPFromContext(r.Context())
 	userAgent := r.UserAgent()
-	var actorUserID *int64
-	if authUser := middleware.AuthFromRequest(r).User; authUser != nil {
-		actorUserID = &authUser.UserID
-	}
+	actorUserID := &middleware.AuthFromRequest(r).User.UserID
 	// The admin is recorded as the actor, so the ledger shows who withdrew.
 	if err := h.consentService.Withdraw(r.Context(), ConsentWithdrawal{
 		UserID: u.UserID, UserUUID: u.UserUUID, TenantID: tenant.TenantID, ActorUserID: actorUserID,

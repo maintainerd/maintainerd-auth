@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
@@ -34,7 +35,7 @@ func LoadRegistrationPolicy(ctx context.Context, repo SecuritySettingRepository,
 	cfg, _ := DefaultSecuritySettingConfig(settingKeyRegistration)
 	if repo != nil {
 		if ss, err := repo.FindByTenantID(ctx, tenantID); err == nil && ss != nil {
-			if merged, err := NormalizeSecuritySettingConfig(settingKeyRegistration, mapFromJSON(ss.RegistrationConfig), nil); err == nil {
+			if merged, err := NormalizeSecuritySettingConfig(settingKeyRegistration, jsonutil.JSONToMap(ss.RegistrationConfig), nil); err == nil {
 				cfg = merged
 			}
 		}
@@ -52,40 +53,40 @@ func mapToRegistrationPolicy(cfg map[string]any) *RegistrationPolicy {
 		AccountDeletionGraceDays:          14,
 	}
 	if v, ok := cfg["self_registration_enabled"]; ok {
-		p.SelfRegistrationEnabled = boolValue(v)
+		p.SelfRegistrationEnabled = jsonutil.Bool(v)
 	}
 	if v, ok := cfg["require_email_verification"]; ok {
-		p.RequireEmailVerification = boolValue(v)
+		p.RequireEmailVerification = jsonutil.Bool(v)
 	}
 	if v, ok := cfg["require_phone_verification"]; ok {
-		p.RequirePhoneVerification = boolValue(v)
+		p.RequirePhoneVerification = jsonutil.Bool(v)
 	}
 	if v, ok := cfg["allowed_email_domains"]; ok {
-		p.AllowedEmailDomains = stringSliceValue(v)
+		p.AllowedEmailDomains = jsonutil.Strings(v)
 	}
 	if v, ok := cfg["blocked_email_domains"]; ok {
-		p.BlockedEmailDomains = stringSliceValue(v)
+		p.BlockedEmailDomains = jsonutil.Strings(v)
 	}
 	if v, ok := cfg["auto_confirm_enabled"]; ok {
-		p.AutoConfirmEnabled = boolValue(v)
+		p.AutoConfirmEnabled = jsonutil.Bool(v)
 	}
 	if v, ok := cfg["verification_token_ttl_hours"]; ok {
-		p.VerificationTokenTTLHours = intValue(v)
+		p.VerificationTokenTTLHours = jsonutil.Int(v)
 	}
 	if p.VerificationTokenTTLHours <= 0 {
 		p.VerificationTokenTTLHours = 24
 	}
 	if v, ok := cfg["captcha_on_signup"]; ok {
-		p.CaptchaOnSignup = boolValue(v)
+		p.CaptchaOnSignup = jsonutil.Bool(v)
 	}
 	if v, ok := cfg["registration_rate_limit_per_ip_per_hour"]; ok {
-		p.RegistrationRateLimitPerIPPerHour = intValue(v)
+		p.RegistrationRateLimitPerIPPerHour = jsonutil.Int(v)
 	}
 	if p.RegistrationRateLimitPerIPPerHour <= 0 {
 		p.RegistrationRateLimitPerIPPerHour = 10
 	}
 	if v, ok := cfg["account_deletion_grace_days"]; ok {
-		p.AccountDeletionGraceDays = intValue(v)
+		p.AccountDeletionGraceDays = jsonutil.Int(v)
 	}
 	if p.AccountDeletionGraceDays < 0 || p.AccountDeletionGraceDays > MaxAccountDeletionGraceDays {
 		p.AccountDeletionGraceDays = 14

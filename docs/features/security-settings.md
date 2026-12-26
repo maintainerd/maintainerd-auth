@@ -101,7 +101,7 @@ No environment variables configure the store; every value is a per-tenant JSONB 
 | `hash_algorithm` | `argon2id` | one of `argon2id, bcrypt, scrypt, pbkdf2` |
 | `min_strength_score` | 2 | 0–4 |
 
-Loader tolerates legacy short keys (`require_upper`, `history_count`, `expiry_days`, …) via `canonicalPasswordConfigAliases`; **the canonical key always wins** when both are present. `password_policy.go:128`
+These are the only key names: the API refuses any other, and the enforced policy reads the same ones.
 
 ### `lockout_config`
 

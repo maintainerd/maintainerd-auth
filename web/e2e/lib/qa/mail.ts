@@ -16,7 +16,7 @@ export interface Mail {
   subject: string
   /** The decoded text and HTML parts joined (quoted-printable resolved). */
   body: string
-  /** Every http(s) link in the body, HTML entities resolved. */
+  /** Every http(s) link in the body, the plain-text part first. HTML entities are resolved in the HTML part only, as a mail client does (PLT-024). */
   links: string[]
 }
 
@@ -62,10 +62,13 @@ function parse(file: string): Mail {
   const decoded = (parts.length ? parts : [raw]).map((part) => {
     const [head, ...rest] = part.split(/\r?\n\r?\n/)
     const body = rest.join('\n\n')
-    return /quoted-printable/i.test(head) ? decodeQuotedPrintable(body) : /base64/i.test(head) ? Buffer.from(body, 'base64').toString('utf8') : body
+    const text = /quoted-printable/i.test(head) ? decodeQuotedPrintable(body) : /base64/i.test(head) ? Buffer.from(body, 'base64').toString('utf8') : body
+    return { text, html: /text\/html/i.test(head) }
   })
-  const body = decoded.join('\n')
-  const links = [...body.matchAll(/https?:\/\/[^\s"'<>)]+/g)].map((m) => m[0].replace(/&amp;/g, '&').replace(/[.,;]+$/, ''))
+  const body = decoded.map((part) => part.text).join('\n')
+  const links = decoded.flatMap(({ text, html }) =>
+    [...text.matchAll(/https?:\/\/[^\s"'<>)]+/g)].map((m) => (html ? m[0].replace(/&amp;/g, '&') : m[0]).replace(/[.,;]+$/, '')),
+  )
   return { file, to: stored.to.map((t) => t.toLowerCase()), subject, body, links }
 }
 

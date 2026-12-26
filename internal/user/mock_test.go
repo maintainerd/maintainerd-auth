@@ -1029,7 +1029,7 @@ func (m *mockProfileService) GetAll(_ context.Context, userUUID uuid.UUID, first
 	}
 	return &ProfileServiceListResult{}, nil
 }
-func (m *mockProfileService) SetDefault(_ context.Context, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error) {
+func (m *mockProfileService) SetDefault(_ context.Context, op ProfileOp, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error) {
 	if m.setDefaultFn != nil {
 		return m.setDefaultFn(profileUUID, userUUID)
 	}
@@ -1359,3 +1359,17 @@ func (m *mockUserService) CountByStatus(context.Context, int64, string) (int64, 
 
 func (m *mockUserService) HoldsRole(context.Context, int64, int64) (bool, error)   { return false, nil }
 func (m *mockUserService) EmailTaken(context.Context, int64, string) (bool, error) { return false, nil }
+
+func (m *mockUserService) FindInTenant(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*TenantUser, error) {
+	if _, err := m.GetByUUID(ctx, userUUID, tenantID); err != nil {
+		return nil, err
+	}
+	return &TenantUser{UserUUID: userUUID}, nil
+}
+
+func (m *mockUserService) FindManageable(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*TenantUser, error) {
+	if err := m.AssertCanManage(ctx, userUUID, tenantID, actorUserUUID); err != nil {
+		return nil, err
+	}
+	return m.FindInTenant(ctx, userUUID, tenantID)
+}

@@ -151,21 +151,28 @@ func TestUserProfileGRPCHandler_RPCS(t *testing.T) {
 		}
 	})
 
-	t.Run("set default returns profile directly (single-profile model)", func(t *testing.T) {
+	// It used to read the profile and answer success with nothing changed.
+	t.Run("set default changes the default", func(t *testing.T) {
+		called := false
 		svc := &mockProfileService{
-			getByUUIDFn: func(gotProfileUUID, gotUserUUID uuid.UUID) (*ProfileServiceDataResult, error) {
-				if gotProfileUUID != profileUUID || gotUserUUID != userUUID {
-					t.Fatalf("unexpected set default args: profile=%s user=%s", gotProfileUUID, gotUserUUID)
-				}
-				return result, nil
+			setDefaultFn: func(gotProfileUUID, gotUserUUID uuid.UUID) (*ProfileServiceDataResult, error) {
+				called = gotProfileUUID == profileUUID && gotUserUUID == userUUID
+				return &ProfileServiceDataResult{ProfileUUID: profileUUID, IsDefault: true}, nil
 			},
 		}
 		h := NewUserProfileGRPCHandler(resolver, svc, &mockUserService{})
-
-		_, err := h.SetDefaultUserProfile(ctx, &authv1.SetDefaultUserProfileRequest{TenantId: tenantUUID.String(), UserId: userUUID.String(), ProfileId: profileUUID.String()})
-
+		got, err := h.SetDefaultUserProfile(ctx, &authv1.SetDefaultUserProfileRequest{TenantId: tenantUUID.String(), UserId: userUUID.String(), ProfileId: profileUUID.String()})
 		if err != nil {
 			t.Fatal(err)
+		}
+		if !called || !got.GetProfile().GetIsDefault() {
+			t.Fatalf("the default was not set: called=%v profile=%v", called, got.GetProfile())
+		}
+	})
+
+	t.Run("only the default profile is reported as the default", func(t *testing.T) {
+		if toUserProfileProto(&ProfileServiceDataResult{}).GetIsDefault() {
+			t.Fatal("a non-default profile is marked default")
 		}
 	})
 

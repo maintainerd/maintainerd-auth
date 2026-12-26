@@ -20,6 +20,7 @@ import (
 )
 
 type mockAccountService struct {
+	profiles              []Profile
 	initiateEmailChangeFn func(userID int64, newEmail, currentPassword string) error
 	verifyEmailChangeFn   func(userID int64, otp string) error
 	changeUsernameFn      func(userID int64, newUsername, currentPassword string) error
@@ -162,21 +163,21 @@ func TestAccountHandler_InitiateEmailChange(t *testing.T) {
 	t.Run("no user returns 401", func(t *testing.T) {
 		r := jsonReq(t, http.MethodPost, "/account/email/change", map[string]string{"new_email": "new@example.com", "current_password": "pass"})
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).InitiateEmailChange(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).InitiateEmailChange(w, r)
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
 
 	t.Run("invalid JSON returns 400", func(t *testing.T) {
 		r := withAuthUser(badJSONReq(t, http.MethodPost, "/account/email/change"))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).InitiateEmailChange(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).InitiateEmailChange(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
 	t.Run("validation error returns 400", func(t *testing.T) {
 		r := withAuthUser(jsonReq(t, http.MethodPost, "/account/email/change", map[string]string{"new_email": "", "current_password": ""}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).InitiateEmailChange(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).InitiateEmailChange(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
@@ -186,14 +187,14 @@ func TestAccountHandler_InitiateEmailChange(t *testing.T) {
 		}
 		r := withAuthUser(jsonReq(t, http.MethodPost, "/account/email/change", map[string]string{"new_email": "new@example.com", "current_password": "pass"}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).InitiateEmailChange(w, r)
+		NewAccountHandler(svc, &mockSessionService{}).InitiateEmailChange(w, r)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 
 	t.Run("success returns 200", func(t *testing.T) {
 		r := withAuthUser(jsonReq(t, http.MethodPost, "/account/email/change", map[string]string{"new_email": "new@example.com", "current_password": "pass"}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).InitiateEmailChange(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).InitiateEmailChange(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }
@@ -202,21 +203,21 @@ func TestAccountHandler_VerifyEmailChange(t *testing.T) {
 	t.Run("no user returns 401", func(t *testing.T) {
 		r := jsonReq(t, http.MethodPost, "/account/email/verify", map[string]string{"otp": "123456"})
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).VerifyEmailChange(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).VerifyEmailChange(w, r)
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
 
 	t.Run("invalid JSON returns 400", func(t *testing.T) {
 		r := withAuthUser(badJSONReq(t, http.MethodPost, "/account/email/verify"))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).VerifyEmailChange(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).VerifyEmailChange(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
 	t.Run("validation error returns 400", func(t *testing.T) {
 		r := withAuthUser(jsonReq(t, http.MethodPost, "/account/email/verify", map[string]string{"otp": ""}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).VerifyEmailChange(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).VerifyEmailChange(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
@@ -226,14 +227,14 @@ func TestAccountHandler_VerifyEmailChange(t *testing.T) {
 		}
 		r := withAuthUser(jsonReq(t, http.MethodPost, "/account/email/verify", map[string]string{"otp": "123456"}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).VerifyEmailChange(w, r)
+		NewAccountHandler(svc, &mockSessionService{}).VerifyEmailChange(w, r)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 
 	t.Run("success returns 200", func(t *testing.T) {
 		r := withAuthUser(jsonReq(t, http.MethodPost, "/account/email/verify", map[string]string{"otp": "123456"}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).VerifyEmailChange(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).VerifyEmailChange(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }
@@ -242,21 +243,21 @@ func TestAccountHandler_ChangeUsername(t *testing.T) {
 	t.Run("no user returns 401", func(t *testing.T) {
 		r := jsonReq(t, http.MethodPost, "/account/username", map[string]string{"new_username": "newuser", "current_password": "pass"})
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).ChangeUsername(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).ChangeUsername(w, r)
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
 
 	t.Run("invalid JSON returns 400", func(t *testing.T) {
 		r := withAuthUser(badJSONReq(t, http.MethodPut, "/account/username"))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).ChangeUsername(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).ChangeUsername(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
 	t.Run("validation error returns 400", func(t *testing.T) {
 		r := withAuthUser(jsonReq(t, http.MethodPut, "/account/username", map[string]string{"new_username": "", "current_password": ""}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).ChangeUsername(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).ChangeUsername(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
@@ -266,14 +267,14 @@ func TestAccountHandler_ChangeUsername(t *testing.T) {
 		}
 		r := withAuthUser(jsonReq(t, http.MethodPut, "/account/username", map[string]string{"new_username": "newuser", "current_password": "pass"}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).ChangeUsername(w, r)
+		NewAccountHandler(svc, &mockSessionService{}).ChangeUsername(w, r)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 
 	t.Run("success returns 200", func(t *testing.T) {
 		r := withAuthUser(jsonReq(t, http.MethodPut, "/account/username", map[string]string{"new_username": "newuser", "current_password": "pass"}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).ChangeUsername(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).ChangeUsername(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }
@@ -282,21 +283,21 @@ func TestAccountHandler_DeleteAccount(t *testing.T) {
 	t.Run("no user returns 401", func(t *testing.T) {
 		r := jsonReq(t, http.MethodPost, "/account", map[string]string{"current_password": "pass"})
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).DeleteAccount(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).DeleteAccount(w, r)
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
 
 	t.Run("invalid JSON returns 400", func(t *testing.T) {
 		r := withAuthUser(badJSONReq(t, http.MethodDelete, "/account"))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).DeleteAccount(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).DeleteAccount(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
 	t.Run("validation error returns 400", func(t *testing.T) {
 		r := withAuthUser(jsonReq(t, http.MethodDelete, "/account", map[string]string{"current_password": strings.Repeat("a", 1025)}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).DeleteAccount(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).DeleteAccount(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
@@ -306,14 +307,14 @@ func TestAccountHandler_DeleteAccount(t *testing.T) {
 		}
 		r := withAuthUser(jsonReq(t, http.MethodDelete, "/account", map[string]string{"current_password": "pass"}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).DeleteAccount(w, r)
+		NewAccountHandler(svc, &mockSessionService{}).DeleteAccount(w, r)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 
 	t.Run("success returns 200", func(t *testing.T) {
 		r := withAuthUser(jsonReq(t, http.MethodDelete, "/account", map[string]string{"current_password": "pass"}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).DeleteAccount(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).DeleteAccount(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }
@@ -322,7 +323,7 @@ func TestAccountHandler_ExportAccountData(t *testing.T) {
 	t.Run("no user returns 401", func(t *testing.T) {
 		r := httptest.NewRequest(http.MethodGet, "/account/export", nil)
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).ExportAccountData(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).ExportAccountData(w, r)
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
 
@@ -332,7 +333,7 @@ func TestAccountHandler_ExportAccountData(t *testing.T) {
 		}
 		r := withAuthUser(httptest.NewRequest(http.MethodGet, "/account/export", nil))
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).ExportAccountData(w, r)
+		NewAccountHandler(svc, &mockSessionService{}).ExportAccountData(w, r)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 
@@ -344,7 +345,7 @@ func TestAccountHandler_ExportAccountData(t *testing.T) {
 		}
 		r := withAuthUser(httptest.NewRequest(http.MethodGet, "/account/export", nil))
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).ExportAccountData(w, r)
+		NewAccountHandler(svc, &mockSessionService{}).ExportAccountData(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }
@@ -361,7 +362,7 @@ func TestAccountHandler_ExportAccountData(t *testing.T) {
 // that policy. The route must therefore be gone, not merely unused.
 func TestAccountRoute_NoBackupCodeGeneration(t *testing.T) {
 	r := chi.NewRouter()
-	AccountRoute(r, NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil), nil, nil, nil, nil)
+	AccountRoute(r, NewAccountHandler(&mockAccountService{}, &mockSessionService{}), nil, nil, nil, nil)
 
 	// Walked rather than requested: the subrouter's auth middleware answers 401
 	// before routing, so a request cannot distinguish "gone" from "gated".
@@ -372,14 +373,14 @@ func TestAccountHandler_VerifyBackupCode(t *testing.T) {
 	t.Run("invalid JSON returns 400", func(t *testing.T) {
 		r := badJSONReq(t, http.MethodPost, "/recovery/backup-code")
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).VerifyBackupCode(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).VerifyBackupCode(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
 	t.Run("validation error returns 400", func(t *testing.T) {
 		r := jsonReq(t, http.MethodPost, "/recovery/backup-code", map[string]string{})
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).VerifyBackupCode(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).VerifyBackupCode(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
@@ -395,7 +396,7 @@ func TestAccountHandler_VerifyBackupCode(t *testing.T) {
 			"email": "user@example.com", "password": "pw", "code": "abc12345", "client_id": "app", "provider_id": "idp",
 		})
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).VerifyBackupCode(w, r)
+		NewAccountHandler(svc, &mockSessionService{}).VerifyBackupCode(w, r)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 
@@ -411,7 +412,7 @@ func TestAccountHandler_VerifyBackupCode(t *testing.T) {
 			"email": "user@example.com", "password": "pw", "code": "abc12345", "client_id": "app", "provider_id": "idp",
 		})
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).VerifyBackupCode(w, r)
+		NewAccountHandler(svc, &mockSessionService{}).VerifyBackupCode(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 
@@ -428,7 +429,7 @@ func TestAccountHandler_VerifyBackupCode(t *testing.T) {
 		})
 		r.Header.Set("X-Token-Delivery", "cookie")
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).VerifyBackupCode(w, r)
+		NewAccountHandler(svc, &mockSessionService{}).VerifyBackupCode(w, r)
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.NotEmpty(t, w.Result().Cookies())
 		assert.NotContains(t, w.Body.String(), "secret")
@@ -439,7 +440,7 @@ func TestAccountHandler_ListSessions(t *testing.T) {
 	t.Run("no user returns 401", func(t *testing.T) {
 		r := httptest.NewRequest(http.MethodGet, "/account/sessions", nil)
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).ListSessions(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).ListSessions(w, r)
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
 
@@ -451,7 +452,7 @@ func TestAccountHandler_ListSessions(t *testing.T) {
 		}
 		r := withAuthUser(httptest.NewRequest(http.MethodGet, "/account/sessions", nil))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, sessSvc, nil).ListSessions(w, r)
+		NewAccountHandler(&mockAccountService{}, sessSvc).ListSessions(w, r)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 
@@ -466,7 +467,7 @@ func TestAccountHandler_ListSessions(t *testing.T) {
 		}
 		r := withAuthUser(httptest.NewRequest(http.MethodGet, "/account/sessions", nil))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, sessSvc, nil).ListSessions(w, r)
+		NewAccountHandler(&mockAccountService{}, sessSvc).ListSessions(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }
@@ -477,14 +478,14 @@ func TestAccountHandler_RevokeSession(t *testing.T) {
 	t.Run("no user returns 401", func(t *testing.T) {
 		r := withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "session_uuid", sessionUUID.String())
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).RevokeSession(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).RevokeSession(w, r)
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
 
 	t.Run("invalid UUID returns 400", func(t *testing.T) {
 		r := withAuthUser(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "session_uuid", "bad"))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).RevokeSession(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).RevokeSession(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
@@ -494,14 +495,14 @@ func TestAccountHandler_RevokeSession(t *testing.T) {
 		}
 		r := withAuthUser(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "session_uuid", sessionUUID.String()))
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).RevokeSession(w, r)
+		NewAccountHandler(svc, &mockSessionService{}).RevokeSession(w, r)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 
 	t.Run("success returns 200", func(t *testing.T) {
 		r := withAuthUser(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "session_uuid", sessionUUID.String()))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).RevokeSession(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).RevokeSession(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }
@@ -510,7 +511,7 @@ func TestAccountHandler_RevokeAllSessions(t *testing.T) {
 	t.Run("no user returns 401", func(t *testing.T) {
 		r := httptest.NewRequest(http.MethodDelete, "/account/sessions", nil)
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).RevokeAllSessions(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).RevokeAllSessions(w, r)
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
 
@@ -520,14 +521,14 @@ func TestAccountHandler_RevokeAllSessions(t *testing.T) {
 		}
 		r := withAuthUser(httptest.NewRequest(http.MethodDelete, "/account/sessions", nil))
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).RevokeAllSessions(w, r)
+		NewAccountHandler(svc, &mockSessionService{}).RevokeAllSessions(w, r)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 
 	t.Run("success returns 200", func(t *testing.T) {
 		r := withAuthUser(httptest.NewRequest(http.MethodDelete, "/account/sessions", nil))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).RevokeAllSessions(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).RevokeAllSessions(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }
@@ -538,28 +539,28 @@ func TestAccountHandler_SendPhoneVerification(t *testing.T) {
 	t.Run("no user returns 401", func(t *testing.T) {
 		r := jsonReq(t, http.MethodPost, "/account/phone/send-verification", map[string]string{"phone": validPhone})
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).SendPhoneVerification(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).SendPhoneVerification(w, r)
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
 
 	t.Run("invalid JSON returns 400", func(t *testing.T) {
 		r := withAuthUser(badJSONReq(t, http.MethodPost, "/account/phone/send-verification"))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).SendPhoneVerification(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).SendPhoneVerification(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
 	t.Run("validation error returns 400 (missing phone)", func(t *testing.T) {
 		r := withAuthUser(jsonReq(t, http.MethodPost, "/account/phone/send-verification", map[string]string{"phone": ""}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).SendPhoneVerification(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).SendPhoneVerification(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
 	t.Run("validation error returns 400 (bad phone format)", func(t *testing.T) {
 		r := withAuthUser(jsonReq(t, http.MethodPost, "/account/phone/send-verification", map[string]string{"phone": "abc"}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).SendPhoneVerification(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).SendPhoneVerification(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
@@ -569,7 +570,7 @@ func TestAccountHandler_SendPhoneVerification(t *testing.T) {
 		}
 		r := withAuthUser(jsonReq(t, http.MethodPost, "/account/phone/send-verification", map[string]string{"phone": validPhone}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).SendPhoneVerification(w, r)
+		NewAccountHandler(svc, &mockSessionService{}).SendPhoneVerification(w, r)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 
@@ -585,7 +586,7 @@ func TestAccountHandler_SendPhoneVerification(t *testing.T) {
 		}
 		r := withAuthUser(jsonReq(t, http.MethodPost, "/account/phone/send-verification", map[string]string{"phone": validPhone}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).SendPhoneVerification(w, r)
+		NewAccountHandler(svc, &mockSessionService{}).SendPhoneVerification(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, int64(42), gotUserID)
 		assert.Equal(t, validPhone, gotPhone)
@@ -598,21 +599,21 @@ func TestAccountHandler_VerifyPhone(t *testing.T) {
 	t.Run("no user returns 401", func(t *testing.T) {
 		r := jsonReq(t, http.MethodPost, "/account/phone/verify", map[string]string{"phone": validPhone, "code": "123456"})
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).VerifyPhone(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).VerifyPhone(w, r)
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
 
 	t.Run("invalid JSON returns 400", func(t *testing.T) {
 		r := withAuthUser(badJSONReq(t, http.MethodPost, "/account/phone/verify"))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).VerifyPhone(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).VerifyPhone(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
 	t.Run("validation error returns 400 (missing code)", func(t *testing.T) {
 		r := withAuthUser(jsonReq(t, http.MethodPost, "/account/phone/verify", map[string]string{"phone": validPhone, "code": ""}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).VerifyPhone(w, r)
+		NewAccountHandler(&mockAccountService{}, &mockSessionService{}).VerifyPhone(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
@@ -622,7 +623,7 @@ func TestAccountHandler_VerifyPhone(t *testing.T) {
 		}
 		r := withAuthUser(jsonReq(t, http.MethodPost, "/account/phone/verify", map[string]string{"phone": validPhone, "code": "123456"}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).VerifyPhone(w, r)
+		NewAccountHandler(svc, &mockSessionService{}).VerifyPhone(w, r)
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
 
@@ -639,7 +640,7 @@ func TestAccountHandler_VerifyPhone(t *testing.T) {
 		}
 		r := withAuthUser(jsonReq(t, http.MethodPost, "/account/phone/verify", map[string]string{"phone": validPhone, "code": "123456"}))
 		w := httptest.NewRecorder()
-		NewAccountHandler(svc, &mockSessionService{}, nil).VerifyPhone(w, r)
+		NewAccountHandler(svc, &mockSessionService{}).VerifyPhone(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, int64(42), gotUserID)
 		assert.Equal(t, validPhone, gotPhone)
@@ -659,3 +660,5 @@ func routePatterns(t *testing.T, r chi.Routes) []string {
 	}))
 	return out
 }
+
+func (m *mockAccountService) Profiles(context.Context, int64) []Profile { return m.profiles }

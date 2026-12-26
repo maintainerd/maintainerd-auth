@@ -94,7 +94,7 @@ type ProfileService interface {
 	GetByUUID(ctx context.Context, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error)
 	GetByUserUUID(ctx context.Context, userUUID uuid.UUID) (*ProfileServiceDataResult, error)
 	GetAll(ctx context.Context, userUUID uuid.UUID, firstName, lastName, email *string, page, limit int, sortBy, sortOrder string) (*ProfileServiceListResult, error)
-	SetDefault(ctx context.Context, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error)
+	SetDefault(ctx context.Context, op ProfileOp, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error)
 	DeleteByUUID(ctx context.Context, op ProfileOp, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error)
 }
 
@@ -110,6 +110,9 @@ const (
 	ProfileOpAdminCreate ProfileOp = "profile.admin_create"
 	ProfileOpAdminUpdate ProfileOp = "profile.admin_update"
 	ProfileOpAdminDelete ProfileOp = "profile.admin_delete"
+
+	ProfileOpSetDefault      ProfileOp = "profile.set_default"
+	ProfileOpAdminSetDefault ProfileOp = "profile.admin_set_default"
 )
 
 type profileService struct {
@@ -638,7 +641,7 @@ func toProfileServiceDataResult(profile *Profile) *ProfileServiceDataResult {
 	return result
 }
 
-func (s *profileService) SetDefault(ctx context.Context, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error) {
+func (s *profileService) SetDefault(ctx context.Context, op ProfileOp, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "profile.set_default")
 	defer span.End()
 	span.SetAttributes(attribute.String("profile.uuid", profileUUID.String()), attribute.String("user.uuid", userUUID.String()))
@@ -662,7 +665,11 @@ func (s *profileService) SetDefault(ctx context.Context, profileUUID uuid.UUID, 
 		if err := s.profileRepo.UnsetDefaultProfiles(txCtx, user.UserID); err != nil {
 			return err
 		}
-		return tx.Model(&Profile{}).Where("profile_id = ?", profileID).Update("is_default", true).Error
+		if err := tx.Model(&Profile{}).Where("profile_id = ?", profileID).Update("is_default", true).Error; err != nil {
+			return err
+		}
+		s.record(txCtx, string(op), profileUUID, auditlog.Change{After: map[string]any{"is_default": true}})
+		return nil
 	})
 	if err != nil {
 		span.RecordError(err)

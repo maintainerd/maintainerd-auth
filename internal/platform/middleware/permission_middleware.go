@@ -9,13 +9,25 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/telemetry"
 )
 
-// OnAccessDenied, when set at startup, records a durable AUTHZ/failure auth event
-// for an authenticated-but-unauthorized request. It is a package-level hook (like
-// security.OnNewDeviceLogin) so the boundary check does not have to thread the
-// auth-event service through every route's PermissionMiddleware call. Nil is safe
-// (no-op). Denials are also always metered via telemetry.RecordSecurityDenial so
-// alerting works even when the durable hook is not wired.
-var OnAccessDenied func(ctx context.Context, tenantID, actorUserID int64, ip string, requiredPermissions []string)
+// AccessDenied is one authenticated request refused for want of a permission.
+type AccessDenied struct {
+	TenantID, ActorUserID int64
+	IP                    string
+	RequiredPermissions   []string
+}
+
+type accessDeniedKey struct{}
+
+// AccessDeniedMiddleware puts record on every request; PermissionMiddleware
+// calls it when it refuses one, so a durable AUTHZ/failure event exists for
+// each denial. The routers mount it at their root (ARC-003).
+func AccessDeniedMiddleware(record func(ctx context.Context, d AccessDenied)) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), accessDeniedKey{}, record)))
+		})
+	}
+}
 
 // PermissionMiddleware ensures the user has at least one of the required permissions
 func PermissionMiddleware(requiredPermissions []string) func(http.Handler) http.Handler {
@@ -33,12 +45,12 @@ func PermissionMiddleware(requiredPermissions []string) func(http.Handler) http.
 				// PCI 10.2.4): meter it for alerting on privilege probing, and record
 				// a durable AUTHZ/failure auth event with the actor + required perms.
 				telemetry.RecordSecurityDenial(r.Context(), telemetry.DenialPermission)
-				if OnAccessDenied != nil {
-					var tenantID int64
+				if record, _ := r.Context().Value(accessDeniedKey{}).(func(context.Context, AccessDenied)); record != nil {
+					denied := AccessDenied{ActorUserID: auth.User.UserID, IP: ClientIPFromContext(r.Context()), RequiredPermissions: requiredPermissions}
 					if auth.Tenant != nil {
-						tenantID = auth.Tenant.TenantID
+						denied.TenantID = auth.Tenant.TenantID
 					}
-					OnAccessDenied(r.Context(), tenantID, auth.User.UserID, ClientIPFromContext(r.Context()), requiredPermissions)
+					record(r.Context(), denied)
 				}
 				resp.Error(w, http.StatusForbidden, "Insufficient permissions")
 				return

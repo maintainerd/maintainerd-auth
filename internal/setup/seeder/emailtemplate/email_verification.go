@@ -4,7 +4,7 @@ const EmailVerificationEmailHTML = `<!DOCTYPE html>
 <html>
 <body style="font-family: Arial, sans-serif; text-align: center;">
   <div style="max-width: 480px; margin: auto; background: #fff; padding: 30px; border-radius: 8px; border: 1px solid #e0e0e0;">
-    <img src="{{.LogoURL}}" alt="Logo" style="max-width: 150px; margin-bottom: 20px;" />
+    {{if .LogoURL}}<img src="{{.LogoURL}}" alt="Logo" style="max-width: 150px; margin-bottom: 20px;" />{{end}}
     <h2>Verify Your Email Address</h2>
     <div style="font-size: 15px; line-height: 1.6; margin-bottom: 20px;">
       Use the verification code below to confirm your email address. If you didn't create an account, you can safely ignore this email.

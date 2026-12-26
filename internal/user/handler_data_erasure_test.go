@@ -13,6 +13,7 @@ import (
 
 // mockDataErasureService is a function-field mock of DataErasureService.
 type mockDataErasureService struct {
+	users     UserRepository
 	requestFn func(RequestErasureInput) (*DataErasureRequestResult, error)
 	processFn func() error
 }
@@ -22,6 +23,15 @@ func (m *mockDataErasureService) RequestErasure(_ context.Context, in RequestEra
 		return m.requestFn(in)
 	}
 	return &DataErasureRequestResult{UUID: testResourceUUID, Status: "pending", ScheduledAt: time.Now(), CreatedAt: time.Now()}, nil
+}
+
+// RequestErasureByAdmin runs the service's own checks over users.
+func (m *mockDataErasureService) RequestErasureByAdmin(ctx context.Context, in AdminErasureInput) (*DataErasureRequestResult, error) {
+	request, err := adminErasureRequest(ctx, m.users, in)
+	if err != nil {
+		return nil, err
+	}
+	return m.RequestErasure(ctx, request)
 }
 
 func (m *mockDataErasureService) ProcessPendingErasureRequests(_ context.Context) error {
@@ -46,14 +56,14 @@ func erasureResult() *DataErasureRequestResult {
 // ──────────────────────────────────────────────────────────────────────────────
 
 func TestDataErasureHandler_RequestAdmin_NoTenant(t *testing.T) {
-	h := NewDataErasureHandler(&mockDataErasureService{}, &mockUserRepo{})
+	h := NewDataErasureHandler(&mockDataErasureService{})
 	w := httptest.NewRecorder()
 	h.RequestAdmin(w, httptest.NewRequest(http.MethodPost, "/users/abc/erasure-requests", nil))
 	assert.Equal(t, http.StatusUnauthorized, w.Code)
 }
 
 func TestDataErasureHandler_RequestAdmin_InvalidUUID(t *testing.T) {
-	h := NewDataErasureHandler(&mockDataErasureService{}, &mockUserRepo{})
+	h := NewDataErasureHandler(&mockDataErasureService{})
 	r := withTenantAndActor(httptest.NewRequest(http.MethodPost, "/users/bad/erasure-requests", nil), 5)
 	r = withChiParam(r, "user_uuid", "not-a-uuid")
 	w := httptest.NewRecorder()
@@ -63,7 +73,7 @@ func TestDataErasureHandler_RequestAdmin_InvalidUUID(t *testing.T) {
 
 func TestDataErasureHandler_RequestAdmin_UserNotFound(t *testing.T) {
 	repo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return nil, nil }}
-	h := NewDataErasureHandler(&mockDataErasureService{}, repo)
+	h := NewDataErasureHandler(&mockDataErasureService{users: repo})
 	r := withTenantAndActor(httptest.NewRequest(http.MethodPost, "/users/"+testUserUUID.String()+"/erasure-requests", nil), 5)
 	r = withChiParam(r, "user_uuid", testUserUUID.String())
 	w := httptest.NewRecorder()
@@ -75,7 +85,7 @@ func TestDataErasureHandler_RequestAdmin_CrossTenantRejected(t *testing.T) {
 	repo := &mockUserRepo{findByIDFn: erasureActor, findByUUIDFn: func(any, ...string) (*User, error) {
 		return &User{UserID: 99, TenantID: 999}, nil // different tenant
 	}}
-	h := NewDataErasureHandler(&mockDataErasureService{}, repo)
+	h := NewDataErasureHandler(&mockDataErasureService{users: repo})
 	r := withTenantAndActor(httptest.NewRequest(http.MethodPost, "/users/"+testUserUUID.String()+"/erasure-requests", nil), 5)
 	r = withChiParam(r, "user_uuid", testUserUUID.String())
 	w := httptest.NewRecorder()
@@ -87,7 +97,7 @@ func TestDataErasureHandler_RequestAdmin_BadJSON(t *testing.T) {
 	repo := &mockUserRepo{findByIDFn: erasureActor, findByUUIDFn: func(any, ...string) (*User, error) {
 		return &User{UserID: 99, TenantID: tenantID}, nil
 	}}
-	h := NewDataErasureHandler(&mockDataErasureService{}, repo)
+	h := NewDataErasureHandler(&mockDataErasureService{users: repo})
 	r := withTenantAndActor(badJSONReq(t, http.MethodPost, "/users/"+testUserUUID.String()+"/erasure-requests"), 5)
 	r = withChiParam(r, "user_uuid", testUserUUID.String())
 	w := httptest.NewRecorder()
@@ -102,7 +112,8 @@ func TestDataErasureHandler_RequestAdmin_ServiceError(t *testing.T) {
 	svc := &mockDataErasureService{requestFn: func(RequestErasureInput) (*DataErasureRequestResult, error) {
 		return nil, assert.AnError
 	}}
-	h := NewDataErasureHandler(svc, repo)
+	svc.users = repo
+	h := NewDataErasureHandler(svc)
 	r := withTenantAndActor(jsonReq(t, http.MethodPost, "/users/"+testUserUUID.String()+"/erasure-requests", map[string]any{"reason": "gdpr"}), 5)
 	r = withChiParam(r, "user_uuid", testUserUUID.String())
 	w := httptest.NewRecorder()
@@ -124,7 +135,8 @@ func TestDataErasureHandler_RequestAdmin_Success(t *testing.T) {
 		assert.Equal(t, "gdpr", in.Reason)
 		return erasureResult(), nil
 	}}
-	h := NewDataErasureHandler(svc, repo)
+	svc.users = repo
+	h := NewDataErasureHandler(svc)
 	r := withTenantAndActor(jsonReq(t, http.MethodPost, "/users/"+testUserUUID.String()+"/erasure-requests", map[string]any{"reason": "gdpr"}), 5)
 	r = withChiParam(r, "user_uuid", testUserUUID.String())
 	w := httptest.NewRecorder()
@@ -148,7 +160,8 @@ func TestDataErasureHandler_RequestAdmin_SoftDeletedUser(t *testing.T) {
 		got = in
 		return erasureResult(), nil
 	}}
-	h := NewDataErasureHandler(svc, repo)
+	svc.users = repo
+	h := NewDataErasureHandler(svc)
 	r := withTenantAndActor(jsonReq(t, http.MethodPost, "/users/"+testUserUUID.String()+"/erasure-requests", map[string]any{}), 5)
 	r = withChiParam(r, "user_uuid", testUserUUID.String())
 	w := httptest.NewRecorder()
@@ -166,7 +179,8 @@ func TestDataErasureHandler_RequestAdmin_EmptyBodyOK(t *testing.T) {
 		assert.Equal(t, "", in.Reason)
 		return erasureResult(), nil
 	}}
-	h := NewDataErasureHandler(svc, repo)
+	svc.users = repo
+	h := NewDataErasureHandler(svc)
 	r := withTenantAndActor(httptest.NewRequest(http.MethodPost, "/users/"+testUserUUID.String()+"/erasure-requests", nil), 5)
 	r = withChiParam(r, "user_uuid", testUserUUID.String())
 	w := httptest.NewRecorder()
@@ -195,7 +209,8 @@ func TestDataErasureHandler_RequestAdmin_RefusesTheOwner(t *testing.T) {
 	r := withTenantAndActor(jsonReq(t, http.MethodPost, "/users/"+testUserUUID.String()+"/erasure-requests", map[string]any{}), 5)
 	r = withChiParam(r, "user_uuid", testUserUUID.String())
 	w := httptest.NewRecorder()
-	NewDataErasureHandler(svc, repo).RequestAdmin(w, r)
+	svc.users = repo
+	NewDataErasureHandler(svc).RequestAdmin(w, r)
 	assert.Equal(t, http.StatusForbidden, w.Code)
 	assert.False(t, called)
 }

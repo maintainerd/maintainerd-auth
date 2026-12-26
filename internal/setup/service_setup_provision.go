@@ -144,13 +144,13 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 		if existing != nil {
 			out = EnsureControlClientResponseDTO{
 				ClientUUID:              existing.ClientUUID.String(),
-				ClientID:                derefStr(existing.Identifier),
+				ClientID:                ptr.Deref(existing.Identifier),
 				TokenEndpointAuthMethod: existing.TokenEndpointAuthMethod,
 				ServiceUUID:             boundSvc.ServiceUUID.String(),
 				AlreadyExisted:          true,
 				// The binding is never rewritten here: bootstrap credentials must
 				// not be a way to move core's control token to another certificate.
-				BoundCertThumbprint: derefStr(existing.MTLSBoundCertThumbprint),
+				BoundCertThumbprint: ptr.Deref(existing.MTLSBoundCertThumbprint),
 			}
 			return nil
 		}
@@ -639,7 +639,7 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 			return err
 		}
 		out.ClientUUID = record.ClientUUID.String()
-		out.ClientID = derefStr(record.Identifier)
+		out.ClientID = ptr.Deref(record.Identifier)
 
 		// The browser origins this console calls the API from, registered as
 		// cors_origin_uri.
@@ -934,13 +934,6 @@ func (s *setupService) requireProvisioningDeps() error {
 		return apperror.NewInternal("orchestrator provisioning dependencies are not configured", nil)
 	}
 	return nil
-}
-
-func derefStr(v *string) string {
-	if v == nil {
-		return ""
-	}
-	return *v
 }
 
 func boolPtr(v bool) *bool { return &v }

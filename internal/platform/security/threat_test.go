@@ -145,3 +145,18 @@ func TestRecordLoginThreatSuccess_DoesNotClearVelocityCounter(t *testing.T) {
 	require.NoError(t, err, "velocity counter key must still exist after a success")
 	assert.Equal(t, 4, got)
 }
+
+// The caller turns these into auth events, so a login must report each signal
+// exactly when it is raised and its toggle is on.
+func TestRecordLoginThreatSuccess_ReportsSignals(t *testing.T) {
+	saveAndRestoreRateLimiter(t)
+	_, cli := newMiniredisClient(t)
+	InitRateLimiter(cli)
+	ctx := context.Background()
+	on := &ThreatConfig{NewDeviceNotificationEnabled: true, ImpossibleTravelDetectionEnabled: true}
+
+	assert.Equal(t, LoginSignals{NewDevice: true}, RecordLoginThreatSuccess(ctx, 1, 9, "198.51.100.1", "agent", on), "first login from a device")
+	assert.Equal(t, LoginSignals{}, RecordLoginThreatSuccess(ctx, 1, 9, "198.51.100.1", "agent", on), "the same device again")
+	assert.True(t, RecordLoginThreatSuccess(ctx, 1, 9, "203.0.113.7", "agent", on).ImpossibleTravel, "another address minutes later")
+	assert.Equal(t, LoginSignals{}, RecordLoginThreatSuccess(ctx, 1, 9, "192.0.2.1", "agent", &ThreatConfig{}), "both toggles off")
+}

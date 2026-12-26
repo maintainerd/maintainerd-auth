@@ -135,6 +135,7 @@ type UserService interface {
 	// unheld elevated permission) for admin actions that live outside this
 	// service: identity unlink, session revocation and erasure requests.
 	AssertCanManage(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) error
+	AdminTargets
 	// FindBySubAndClientID resolves a user from a JWT sub claim and client ID.
 	// Used by UserContextMiddleware to populate the request context.
 	FindBySubAndClientID(ctx context.Context, sub string, clientID string) (*User, error)

@@ -118,7 +118,7 @@ func TestUserConsentHandler_SelfService(t *testing.T) {
 			return nil
 		}}
 		w := httptest.NewRecorder()
-		NewUserConsentHandler(svc, nil, nil).WithdrawMyConsent(w, selfReq(http.MethodPost, "/account/consents/withdraw", `{"consent_type":"privacy_policy"}`))
+		NewUserConsentHandler(svc, nil).WithdrawMyConsent(w, selfReq(http.MethodPost, "/account/consents/withdraw", `{"consent_type":"privacy_policy"}`))
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, int64(42), gotUser)
 		assert.Equal(t, int64(3), gotTenant)
@@ -126,12 +126,12 @@ func TestUserConsentHandler_SelfService(t *testing.T) {
 	})
 	t.Run("withdraw rejects an unknown type", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		NewUserConsentHandler(&mockUserConsentService{}, nil, nil).WithdrawMyConsent(w, selfReq(http.MethodPost, "/account/consents/withdraw", `{"consent_type":"marketing"}`))
+		NewUserConsentHandler(&mockUserConsentService{}, nil).WithdrawMyConsent(w, selfReq(http.MethodPost, "/account/consents/withdraw", `{"consent_type":"marketing"}`))
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 	t.Run("withdraw without a user is 401", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		NewUserConsentHandler(&mockUserConsentService{}, nil, nil).WithdrawMyConsent(w, httptest.NewRequest(http.MethodPost, "/account/consents/withdraw", strings.NewReader(`{}`)))
+		NewUserConsentHandler(&mockUserConsentService{}, nil).WithdrawMyConsent(w, httptest.NewRequest(http.MethodPost, "/account/consents/withdraw", strings.NewReader(`{}`)))
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
 	t.Run("list own consents", func(t *testing.T) {
@@ -140,14 +140,14 @@ func TestUserConsentHandler_SelfService(t *testing.T) {
 			return []UserConsent{{ConsentType: "privacy_policy", PolicyVersion: "v2", Accepted: true}}, nil
 		}}
 		w := httptest.NewRecorder()
-		NewUserConsentHandler(svc, nil, nil).GetMyConsents(w, selfReq(http.MethodGet, "/account/consents", ""))
+		NewUserConsentHandler(svc, nil).GetMyConsents(w, selfReq(http.MethodGet, "/account/consents", ""))
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Contains(t, w.Body.String(), `"policy_version":"v2"`)
 	})
 	t.Run("record rejects an over-long policy_version", func(t *testing.T) {
 		w := httptest.NewRecorder()
 		body := `{"consent_type":"privacy_policy","policy_version":"` + strings.Repeat("x", 51) + `"}`
-		NewUserConsentHandler(&mockUserConsentService{}, nil, nil).RecordConsent(w, selfReq(http.MethodPost, "/account/consent", body))
+		NewUserConsentHandler(&mockUserConsentService{}, nil).RecordConsent(w, selfReq(http.MethodPost, "/account/consent", body))
 		assert.NotEqual(t, http.StatusOK, w.Code)
 	})
 }

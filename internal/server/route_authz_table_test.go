@@ -277,10 +277,8 @@ func TestRouteAuthz_PrivilegeMutationsNeedStepUp(t *testing.T) {
 		if e.router != "internal" || e.method == http.MethodGet || !privileged.MatchString(e.path) {
 			continue
 		}
-		stepUp := false
-		for _, m := range e.mws {
-			stepUp = stepUp || strings.Contains(m, "StepUp")
-		}
+		// The exact gate: StepUpTTLMiddleware is on every route and guards nothing.
+		stepUp := e.has("RequireStepUp")
 		key := e.method + " " + e.path
 		switch {
 		case !stepUp && !pendingReview[key]:

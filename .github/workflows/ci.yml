@@ -272,6 +272,11 @@ jobs:
           go install golang.org/x/tools/cmd/deadcode@v0.53.0
           go test -count=1 ./tests/arch/...
 
+      # The nightly mutants name their guard by its source line; a reworded line
+      # would leave the guard unchecked until the next night.
+      - name: Security-guard mutants still match the code
+        run: python3 scripts/mutation_guards.py --check
+
       - name: Run go vet
         run: go vet ./...
 

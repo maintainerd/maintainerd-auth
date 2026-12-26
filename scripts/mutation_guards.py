@@ -9,6 +9,7 @@ or if a snippet no longer exists (the guard moved: update the table).
 
     python3 scripts/mutation_guards.py            # all mutants
     python3 scripts/mutation_guards.py M08 M12    # some
+    python3 scripts/mutation_guards.py --check    # only that each snippet still exists (CI, every push)
 
 Add a row whenever a guard gets its first killing test.
 """
@@ -25,8 +26,8 @@ MUTANTS = [
      'if false && authCode.CodeChallenge == "" && req.CodeVerifier != "" {',
      "PKCE downgrade: a verifier for a challenge-less code"),
     ("M12", "./internal/oauth", "internal/oauth/service_token.go",
-     "_, _ = s.refreshTokenRepo.RevokeByFamily(ctx, storedToken.FamilyID)",
-     "_ = storedToken.FamilyID",
+     "if _, err := s.refreshTokenRepo.RevokeByFamily(ctx, token.FamilyID); err != nil {",
+     "if err := error(nil); err != nil {",
      "refresh reuse revokes the family"),
     ("M-ps", "./internal/platform/jwt", "internal/platform/jwt/jwt.go",
      "if method != jwtlib.SigningMethodPS256 {",
@@ -92,6 +93,11 @@ def run(mutant, workdir):
 
 
 def main():
+    if sys.argv[1:] == ["--check"]:
+        stale = [m for m in MUTANTS if m[3] not in open(m[2]).read()]
+        for m in stale:
+            print(f"{m[0]} STALE: snippet not found in {m[2]}; update it to the guard's current code ({m[5]})")
+        sys.exit(1 if stale else 0)
     want = set(sys.argv[1:])
     failed = False
     with tempfile.TemporaryDirectory() as workdir:

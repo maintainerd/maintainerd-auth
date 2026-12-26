@@ -27,10 +27,11 @@ func OnMiss(err, miss error) error {
 	if errors.As(err, &pg) && pg.SQLState() == sqlStateInvalidText {
 		return miss
 	}
-	switch Classify(err).Kind {
-	case KindInternal:
+	kind := Classify(err).Kind
+	if kind == KindInternal {
 		return NewInternal("lookup failed", err)
-	case KindUnavailable, KindTooManyRequests:
+	}
+	if kind == KindUnavailable || kind == KindTooManyRequests {
 		return err
 	}
 	return miss

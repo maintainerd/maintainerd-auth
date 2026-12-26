@@ -692,7 +692,11 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 		if err := assertCanManageUser(txCtx, s.userRepo, updaterUser, user, tenantID); err != nil {
 			return err
 		}
-		if err := refuseActivationWhileDeletionPending(user, status); err != nil {
+		newStatus := status
+		if newStatus == "" {
+			newStatus = user.Status
+		}
+		if err := refuseActivationWhileDeletionPending(user, newStatus); err != nil {
 			return err
 		}
 		capturedActorID = updaterUser.UserID
@@ -742,11 +746,16 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 		// nil `email_verified_at` — the whole point of the reset below — would have
 		// been silently dropped from the statement.
 		var changed []string
-		updates := map[string]any{"username": username, "status": status}
+		updates := map[string]any{"username": username}
 		if username != user.Username {
 			changed = append(changed, "username")
 		}
-		if status != user.Status {
+		// Written only when the caller names it: writing back the status read above
+		// would undo a concurrent suspension.
+		if status != "" {
+			updates["status"] = status
+		}
+		if newStatus != user.Status {
 			changed = append(changed, "status")
 		}
 		emailChanged := email != nil && emailStr != user.Email
@@ -799,7 +808,7 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 		//                  sign-in identity the account no longer has, so the
 		//                  rewrite cannot hand an account over with its existing
 		//                  tokens still working.
-		deactivated := status != user.Status && status != shared.StatusActive
+		deactivated := newStatus != user.Status && newStatus != shared.StatusActive
 		if deactivated || emailChanged || username != user.Username {
 			s.notifyLogout(txCtx, user.UserID)
 			if e := s.revokeLiveCredentials(txCtx, user.UserID, shared.SessionRevokeAdmin); e != nil {

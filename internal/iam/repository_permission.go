@@ -157,7 +157,7 @@ func (r *permissionRepository) DeleteByUUIDAndTenantID(ctx context.Context, perm
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return gorm.ErrRecordNotFound
+		return apperror.ErrGone
 	}
 	return nil
 }

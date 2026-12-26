@@ -42,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   header. An `htu` that spells out the default port is accepted.
 
 ### Fixed
+- **Editing a user no longer undoes a suspension (IAM-046).** `PUT /users/{id}` leaves the
+  status alone when it is not sent, and the console sends it only when it was changed.
+- **Requests at the same moment.** One invitation is sent, not several (IDP-050); deleting a
+  record that is already gone answers 404, not 500; two themes cannot share a name (PLT-060).
 - **Personal data in logs (PLT-057).** Failed and slow database statements go to the
   server's JSON log with placeholders; they were printed as plain text with their values.
 - **An application's own branding (PLT-058)** shows on the hosted pages, through every step.

@@ -59,6 +59,9 @@ CREATE INDEX IF NOT EXISTS idx_branding_created_at ON branding (created_at);
 -- At most one active branding per tenant (ignoring soft-deleted rows).
 CREATE UNIQUE INDEX IF NOT EXISTS uq_branding_active_per_tenant
     ON branding (tenant_id) WHERE is_active AND deleted_at IS NULL;
+-- One theme per name, spelled in any case, as the service checks (PLT-060).
+CREATE UNIQUE INDEX IF NOT EXISTS uq_branding_tenant_name
+    ON branding (tenant_id, lower(btrim(name))) WHERE deleted_at IS NULL;
 -- DAT-001: target of the composite (tenant_id, branding_id) foreign keys that keep
 -- every row referencing this table inside the same tenant.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_branding_tenant_pk ON branding (tenant_id, branding_id);

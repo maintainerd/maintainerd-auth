@@ -74,4 +74,5 @@
 | ✅ Done | [PLT-045](PLT-045-event-route-update-without-enabled-turns-the-route-on.md) | ⚪ Low | Bug | PUT /event-routes/{id} without `enabled` answers 200 and turns the route on | Confirmed |
 | ✅ Done | [PLT-051](PLT-051-token-settings-cannot-be-saved-with-no-additional-claims.md) | ⚪ Low | Bug | The Token settings cannot be saved with no additional claims | Confirmed |
 | ✅ Done | [PLT-052](PLT-052-security-settings-without-a-maximum-accept-any-number.md) | ⚪ Low | Bug | Security settings with no maximum accept any number, however large | Confirmed |
+| ✅ Done | [PLT-060](PLT-060-deleting-a-record-twice-at-once-answers-500.md) | ⚪ Low | Bug | Deleting a record twice at once answers 500; two themes can share a name | Confirmed |
 <!-- index:end -->

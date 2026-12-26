@@ -166,9 +166,9 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 8 | 17 | 13 | 40 | 40/40 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 15 | 5 | 29 | 29/29 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
-| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 20 | 11 | 45 | 44/45 | 0 |
-| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 20 | 14 | 41 | 41/41 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 9 | 27 | 20 | 56 | 55/56 | 2 |
+| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 21 | 11 | 46 | 45/46 | 0 |
+| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 20 | 15 | 42 | 42/42 | 8 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 9 | 27 | 21 | 57 | 56/57 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 8/22 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 11 | 87 | 66 | 164 | 163/164 | 0 |
-| **Total** | **17** | **101** | **274** | **177** | **569** | **532/569** | **27** |
+| **Total** | **17** | **101** | **275** | **179** | **572** | **535/572** | **27** |
 
 ### All tickets (most severe first)
 
@@ -393,6 +393,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IAM-035](05-iam-pdp-grpc-federation/IAM-035-inactive-role-can-still-be-assigned-to-users.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Bug | A deactivated role can still be assigned to users, although the console says it cannot | Confirmed |
 | ✅ Done | [IAM-037](05-iam-pdp-grpc-federation/IAM-037-policy-document-accepts-empty-action-and-resource-strings.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Bug | The server stores a policy statement whose action or resource is an empty string | Confirmed |
 | ✅ Done | [IAM-039](05-iam-pdp-grpc-federation/IAM-039-policy-whitespace-version-returns-500.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Bug | A whitespace-only policy version passes validation and the API answers 500 | Confirmed |
+| ✅ Done | [IAM-046](05-iam-pdp-grpc-federation/IAM-046-saving-a-user-undoes-another-admins-suspension.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Bug | Saving a user undoes another admin's suspension | Confirmed |
 | ✅ Done | [IDP-010](06-idp-users-privacy/IDP-010-saml-email-domain-allowlist-is-dead-code.md) | 06-idp-users-privacy | 🟡 Medium | Bug | SAML "email-domain allow-list" never takes effect — every SAML-asserted email is stored and asserted as verified, for any domain | Confirmed |
 | ✅ Done | [IDP-011](06-idp-users-privacy/IDP-011-federation-endpoints-skip-tenant-gates.md) | 06-idp-users-privacy | 🟡 Medium | Security | Token-minting federation endpoints are mounted outside every pre-auth tenant gate (suspended tenant, maintenance window, IP allow-list) and the credential rate limit | Confirmed |
 | ✅ Done | [IDP-012](06-idp-users-privacy/IDP-012-federated-logins-claim-mfa-and-skip-mfa-policy.md) | 06-idp-users-privacy | 🟡 Medium | Security | Direct federation credentials are stamped `amr=["mfa"]` for single-factor upstream logins, and no federated path applies the tenant's MFA policy | Confirmed |
@@ -656,6 +657,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IDP-044](06-idp-users-privacy/IDP-044-another-user-s-profile-answers-403-profile-does-not-belong-to-user-whi.md) | 06-idp-users-privacy | ⚪ Low | Bug | Another user's profile answers 403 "profile does not belong to user" while a missing one answers 404 | Confirmed |
 | ✅ Done | [IDP-045](06-idp-users-privacy/IDP-045-self-service-settings-and-consent-accept-whitespace-only-values-timezo.md) | 06-idp-users-privacy | ⚪ Low | Bug | Self-service settings and consent accept whitespace-only values (timezone, language, locale, policy_version) | Confirmed |
 | ✅ Done | [IDP-047](06-idp-users-privacy/IDP-047-post-account-consent-measures-policy-version-in-bytes-26-accented-lett.md) | 06-idp-users-privacy | ⚪ Low | Bug | POST /account/consent measures policy_version in bytes: 26 accented letters are refused | Confirmed |
+| ✅ Done | [IDP-050](06-idp-users-privacy/IDP-050-sending-one-invitation-twice-at-once-sends-two.md) | 06-idp-users-privacy | ⚪ Low | Bug | Sending one invitation several times at once sends several | Confirmed |
 | ✅ Done | [MTN-016](13-multi-tenancy/MTN-016-public-branding-endpoint-enumerates-tenants-by-internal-id.md) | 13-multi-tenancy | ⚪ Low | Security | The public branding endpoint takes the internal tenant id, so anyone can enumerate every tenant's branding (company name, URLs, metadata) by counting from 1 | Confirmed |
 | ✅ Done | [MTN-017](13-multi-tenancy/MTN-017-authorize-trusts-forwarded-host-and-skips-session-tenant-check.md) | 13-multi-tenancy | ⚪ Low | Security | Authorize binds the client to the tenant named by untrusted Origin/X-Forwarded-Host, and once the host is recognised it no longer checks the client against the session's tenant | Confirmed |
 | ✅ Done | [MTN-018](13-multi-tenancy/MTN-018-slugs-freed-at-once-on-rename-or-delete-and-create-skips-pending.md) | 13-multi-tenancy | ⚪ Low | Security | A renamed or deleted tenant's slug can be taken at once by a new tenant, and a tenant can be created already `active` (or `suspended`) with no owner | Confirmed |
@@ -696,6 +698,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-045](07-platform-infra/PLT-045-event-route-update-without-enabled-turns-the-route-on.md) | 07-platform-infra | ⚪ Low | Bug | PUT /event-routes/{id} without `enabled` answers 200 and turns the route on | Confirmed |
 | ✅ Done | [PLT-051](07-platform-infra/PLT-051-token-settings-cannot-be-saved-with-no-additional-claims.md) | 07-platform-infra | ⚪ Low | Bug | The Token settings cannot be saved with no additional claims | Confirmed |
 | ✅ Done | [PLT-052](07-platform-infra/PLT-052-security-settings-without-a-maximum-accept-any-number.md) | 07-platform-infra | ⚪ Low | Bug | Security settings with no maximum accept any number, however large | Confirmed |
+| ✅ Done | [PLT-060](07-platform-infra/PLT-060-deleting-a-record-twice-at-once-answers-500.md) | 07-platform-infra | ⚪ Low | Bug | Deleting a record twice at once answers 500; two themes can share a name | Confirmed |
 | ✅ Done | [TEN-018](04-tenancy-clients-setup/TEN-018-profile-picture-readable-across-tenants.md) | 04-tenancy-clients-setup | ⚪ Low | Security | An admin with `user:read` in any tenant can fetch any other tenant's profile pictures by profile UUID | Confirmed |
 | ✅ Done | [TEN-019](04-tenancy-clients-setup/TEN-019-removing-a-member-leaves-their-tenant-account-active.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | Removing a tenant member deletes only the membership row; the person's copied account in that tenant (password, identity, any roles granted there) keeps working | Confirmed |
 | ✅ Done | [TEN-020](04-tenancy-clients-setup/TEN-020-grpc-setup-skips-request-validation.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | gRPC SetupService `CreateTenant`, `CreateAdmin` and `RegisterControlService` skip the request validation the REST wizard applies, and neither path rejects reserved tenant slugs | Confirmed |

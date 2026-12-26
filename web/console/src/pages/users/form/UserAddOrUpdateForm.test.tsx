@@ -241,6 +241,19 @@ describe("UserAddOrUpdateForm", () => {
     expect(navigateMock).toHaveBeenCalledWith("/users")
   })
 
+  it("does not send the status it loaded back, so another admin's suspension stands (IAM-046)", async () => {
+    setEditMode()
+    useUserMock.mockReturnValue({ data: makeUser(), isLoading: false })
+    updateMutateAsync.mockResolvedValueOnce(undefined)
+    renderWithProviders(<UserAddOrUpdateForm />)
+    await waitFor(() => expect(screen.getByDisplayValue("jdoe")).toBeInTheDocument())
+    await u().type(screen.getByLabelText(/username/i), "2")
+    await u().click(screen.getByRole("button", { name: /update user/i }))
+
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalled())
+    expect(updateMutateAsync.mock.calls[0][0].data.status).toBeUndefined()
+  })
+
   it("clears the phone on edit by sending an empty string (UIX-222)", async () => {
     setEditMode()
     useUserMock.mockReturnValue({ data: makeUser({ phone: "+15551234567" }), isLoading: false })

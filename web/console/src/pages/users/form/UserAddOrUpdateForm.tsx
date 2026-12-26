@@ -91,7 +91,7 @@ export default function UserAddOrUpdateForm() {
     control,
     reset,
     setError,
-    formState: { errors, isSubmitting, isDirty }
+    formState: { errors, isSubmitting, isDirty, dirtyFields }
   } = useForm({
     resolver: yupResolver(schema),
     context: { isCreating },
@@ -156,7 +156,9 @@ export default function UserAddOrUpdateForm() {
             email: data.email,
             // "" clears the phone; omitting the field would leave it unchanged (UIX-222).
             phone: data.phone ?? "",
-            status: data.status as UserStatus,
+            // Only when changed here: the loaded value may be out of date, and
+            // sending it back would undo another admin's suspension (IAM-046).
+            status: dirtyFields.status ? (data.status as UserStatus) : undefined,
             metadata: metadataPayload,
           },
         })

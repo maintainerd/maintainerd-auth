@@ -171,12 +171,12 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 7 | 25 | 20 | 52 | 51/52 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
-| [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 6/22 | 0 |
-| [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 24/30 | 0 |
+| [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 7/22 | 0 |
+| [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 11 | 86 | 66 | 163 | 162/163 | 0 |
-| **Total** | **17** | **99** | **271** | **177** | **564** | **524/564** | **27** |
+| **Total** | **17** | **99** | **271** | **177** | **564** | **526/564** | **27** |
 
 ### All tickets (most severe first)
 
@@ -500,7 +500,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [TOK-022](01-tok-cross-domain/TOK-022-roles-access-claim-offered-and-default-but-never-stamped.md) | 01-tok-cross-domain | 🟡 Medium | Bug | The `roles` access-token claim is offered in the console and on by default, but no access token ever carries it | Confirmed |
 | ✅ Done | [TST-018](11-testing/TST-018-iam-property-and-escalation-sql.md) | 11-testing | 🟡 Medium | Test gap | IAM evaluator lacks property tests; the privilege-escalation guard's SQL and the client-role handler are at 0 % | — |
 | ✅ Done | [TST-019](11-testing/TST-019-fuzz-target-suite.md) | 11-testing | 🟡 Medium | Test gap | No fuzz targets on the security parsers (MRN, redirect URI, JWT, SAML, scopes, DPoP proof, CORS origin, signed URL) | — |
-| 🟨 Partial | [TST-020](11-testing/TST-020-mutation-testing-security-packages.md) | 11-testing | 🟡 Medium | CI gate | No mutation testing; coverage % hides that 15 of 25 sampled security guards can be deleted without a failing test | — |
+| ✅ Done | [TST-020](11-testing/TST-020-mutation-testing-security-packages.md) | 11-testing | 🟡 Medium | CI gate | No mutation testing; coverage % hides that 15 of 25 sampled security guards can be deleted without a failing test | — |
 | 🟨 Partial | [TST-021](11-testing/TST-021-contract-core-auth-and-sdk.md) | 11-testing | 🟡 Medium | Test gap | No contract tests between core and auth (the proto copies have drifted) or between the SDKs and the server | — |
 | ✅ Done | [TST-022](11-testing/TST-022-frontend-oauth-and-csrf-tests.md) | 11-testing | 🟡 Medium | Test gap | Frontend OAuth pages, the SPA state check and the CSRF wiring are untested; no coverage thresholds | — |
 | 🟨 Partial | [TST-023](11-testing/TST-023-ci-gates-and-honest-tiers.md) | 11-testing | 🟡 Medium | CI gate | CI does not run integration or e2e, has no per-package coverage gate, and Codecov ignores the router authz wiring | — |
@@ -594,7 +594,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-318](14-frontend/UIX-318-a-withdrawn-consent-renders-an-icon-only-button-with-no-accessible-nam.md) | 14-frontend | 🟡 Medium | Bug | A withdrawn consent renders an icon-only button with no accessible name | Confirmed |
 | ✅ Done | [UIX-323](14-frontend/UIX-323-service-policy-and-provider-tab-rows-nest-a-button-inside-a-button.md) | 14-frontend | 🟡 Medium | Bug | Service, policy and identity-provider tab rows nest the "Open menu" button inside a role=button row | Confirmed |
 | ✅ Done | [UIX-324](14-frontend/UIX-324-select-all-takes-rows-the-search-has-filtered-out.md) | 14-frontend | 🟡 Medium | Bug | Select All picks the rows of the previous search while the new results are loading | Confirmed |
-| 🟨 Partial | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
+| ✅ Done | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |
 | 🟨 Partial | [ARC-021](10-architecture-consistency/ARC-021-narrative-history-comments-instead-of-adrs.md) | 10-architecture-consistency | ⚪ Low | Maintainability | Decisions and incident history are written as long narrative comments in code, with no ADRs — some have already gone stale | Confirmed |

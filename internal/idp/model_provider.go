@@ -54,24 +54,10 @@ func (IdentityProvider) TableName() string {
 	return "identity_providers"
 }
 
-// DecryptedProviderClientSecret returns the upstream OAuth2 client secret in
-// plaintext, decrypting the stored ProviderClientSecretEncrypted column. It
-// returns "" when no secret is configured. Only federation/broker flows that
-// actually call the upstream provider should use this; read/list endpoints must
-// never load it.
-func (ip *IdentityProvider) DecryptedProviderClientSecret() string {
-	if ip == nil || ip.ProviderClientSecretEncrypted == nil || *ip.ProviderClientSecretEncrypted == "" {
-		return ""
-	}
-	return crypto.SafeDecryptAtRest(*ip.ProviderClientSecretEncrypted, crypto.AtRestContext(crypto.PurposeIdPClientSecret, ip.TenantID))
-}
-
 // DecryptedProviderClientSecretStrict returns the upstream OAuth2 client secret in
-// plaintext, failing closed on any decrypt error. Unlike DecryptedProviderClientSecret
-// (which falls open via SafeDecryptAtRest and returns the raw ciphertext on failure),
-// this variant surfaces the error so security-critical federation/broker exchange
-// paths never POST an undecryptable ciphertext blob upstream. It returns ("", nil)
-// when no secret is configured.
+// plaintext, failing closed on any decrypt error, so a federation or broker
+// exchange never POSTs an undecryptable ciphertext blob upstream. It returns
+// ("", nil) when no secret is configured. Read and list endpoints never load it.
 func (ip *IdentityProvider) DecryptedProviderClientSecretStrict() (string, error) {
 	if ip == nil || ip.ProviderClientSecretEncrypted == nil || *ip.ProviderClientSecretEncrypted == "" {
 		return "", nil

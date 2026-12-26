@@ -94,10 +94,6 @@ func NewTransport() *http.Transport {
 	}
 }
 
-// IsDisallowedOutboundIP is IsDisallowedOutbound for a destination known only
-// by address (an IP-literal URL, or a check with no host at hand).
-func IsDisallowedOutboundIP(ip net.IP) bool { return IsDisallowedOutbound("", ip) }
-
 // IsDisallowedOutbound reports whether a server-side fetch (webhook delivery,
 // federation discovery/JWKS, client jwks_uri, IdP calls, SMTP, SMS) must refuse
 // to connect to ip, reached as host: loopback, private, link-local (cloud

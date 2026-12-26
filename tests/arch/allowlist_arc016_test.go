@@ -72,7 +72,6 @@ var wiringComplexityAllowList = []string{
 // R22: functions unreachable from cmd/server (ARC-018).
 var deadcodeAllowList = []string{
 	"internal/idp/deps.go: Branding.TableName",                                           // ARC-018
-	"internal/oauth/service_authorize.go: oauthAuthorizeService.findClientByIdentifier",  // ARC-018
 	"internal/oauth/service_token.go: buildIDTokenParams",                                // ARC-018
 	"internal/platform/cache/cache.go: FormatKey",                                        // ARC-018
 	"internal/platform/cache/cache.go: NopJTIDenylister.DenyJTI",                         // ARC-018
@@ -99,7 +98,6 @@ var deadcodeAllowList = []string{
 	"internal/platform/middleware/cross_tenant.go: FixedCrossTenantPolicy.RootTenantID",  // ARC-018
 	"internal/platform/middleware/jwt_middleware.go: WithJWTClaims",                      // ARC-018
 	"internal/platform/middleware/request_tenant.go: ResolveRequestTenant",               // ARC-018
-	"internal/platform/security/outbound.go: IsDisallowedOutboundIP",                     // ARC-018
 	"internal/platform/security/password_policy.go: ValidatePasswordPolicy",              // ARC-018
 	"internal/platform/security/security.go: ResetSMSDailyBudgetCounters",                // ARC-018
 	"internal/platform/signedurl/signedurl.go: computeSignature",                         // ARC-018

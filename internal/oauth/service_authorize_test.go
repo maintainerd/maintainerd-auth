@@ -985,7 +985,7 @@ func TestOAuthAuthorizeService_Authorize(t *testing.T) {
 		assert.Equal(t, "server_error", oerr.Code)
 	})
 
-	t.Run("fallback to findClientByIdentifier", func(t *testing.T) {
+	t.Run("fallback lookup", func(t *testing.T) {
 		db, _ := newMockDB(t)
 
 		svc := newOAuthAuthorizeSvc(db,
@@ -1009,7 +1009,7 @@ func TestOAuthAuthorizeService_Authorize(t *testing.T) {
 		assert.Equal(t, "invalid_request", oerr.Code)
 	})
 
-	t.Run("fallback to findClientByIdentifier db error", func(t *testing.T) {
+	t.Run("fallback lookup db error", func(t *testing.T) {
 		db, _ := newMockDB(t)
 
 		svc := newOAuthAuthorizeSvc(db,
@@ -2077,35 +2077,6 @@ func TestSplitScopes(t *testing.T) {
 }
 
 // ── TestOAuthAuthorizeService_findClientByIdentifier ────────────────────────
-
-func TestOAuthAuthorizeService_findClientByIdentifier(t *testing.T) {
-	t.Run("successful lookup", func(t *testing.T) {
-		db, mock := newMockDB(t)
-		rows := sqlmock.NewRows([]string{
-			"client_id", "client_uuid", "tenant_id", "identity_provider_id", "name", "display_name",
-			"client_type", "domain", "identifier", "secret", "status",
-			"is_default", "is_system", "token_endpoint_auth_method",
-			"grant_types", "response_types", "access_token_ttl", "refresh_token_ttl",
-			"require_consent", "created_at", "updated_at",
-		}).AddRow(
-			10, uuid.New(), 1, int64(100), "test-client", "Test Client",
-			"spa", nil, "my-client", nil, "active",
-			false, false, "none",
-			pq.StringArray{GrantTypeAuthorizationCode}, pq.StringArray{ResponseTypeCode}, nil, nil,
-			false, time.Now(), time.Now(),
-		)
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WillReturnRows(rows)
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WillReturnRows(sqlmock.NewRows(nil))
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WillReturnRows(sqlmock.NewRows(nil))
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WillReturnRows(sqlmock.NewRows(nil))
-
-		svc := &oauthAuthorizeService{db: db}
-		client, err := svc.findClientByIdentifier("my-client")
-		require.NoError(t, err)
-		require.NotNil(t, client)
-		assert.Equal(t, int64(10), client.ClientID)
-	})
-}
 
 // ── TestOAuthAuthorizeService_validateRedirectURI ────────────────────────────
 

@@ -28,15 +28,6 @@ func (s *federationService) ResolvePrincipal(
 	return s.resolveFederatedPrincipal(ctx, rawToken, idp, audAllowed, 0)
 }
 
-func (s *federationService) ResolveFederatedPrincipal(
-	ctx context.Context,
-	rawToken string,
-	idp *IdentityProvider,
-	audAllowed func(aud string) bool,
-) (*FederatedPrincipal, error) {
-	return s.resolveFederatedPrincipal(ctx, rawToken, idp, audAllowed, 0)
-}
-
 func (s *federationService) resolveFederatedPrincipal(
 	ctx context.Context,
 	rawToken string,

@@ -41,7 +41,7 @@ func TestResolveFederatedPrincipal_Refusals(t *testing.T) {
 				createFn: func(u *User) (*User, error) { w.users++; return u, nil },
 			},
 		}
-		p, err := svc.ResolveFederatedPrincipal(context.Background(), "raw", idp, audAllowed)
+		p, err := svc.ResolvePrincipal(context.Background(), "raw", idp, audAllowed)
 		return p, w, err
 	}
 	unauthorized := func(t *testing.T, err error, msg string) {

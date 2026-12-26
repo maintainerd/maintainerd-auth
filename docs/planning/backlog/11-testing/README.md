@@ -51,7 +51,7 @@ Unit suite re-run once: all packages pass; per-package coverage unchanged. Guard
 | ✅ Done | [TST-028](TST-028-minted-claims-and-external-client-round-trip-untested.md) | 🟠 High | Test gap | No test checks the claims a grant actually mints, or that an external-host client's access credential is accepted by a protected route | Confirmed |
 | ✅ Done | [TST-018](TST-018-iam-property-and-escalation-sql.md) | 🟡 Medium | Test gap | IAM evaluator lacks property tests; the privilege-escalation guard's SQL and the client-role handler are at 0 % | — |
 | ✅ Done | [TST-019](TST-019-fuzz-target-suite.md) | 🟡 Medium | Test gap | No fuzz targets on the security parsers (MRN, redirect URI, JWT, SAML, scopes, DPoP proof, CORS origin, signed URL) | — |
-| 🟨 Partial | [TST-020](TST-020-mutation-testing-security-packages.md) | 🟡 Medium | CI gate | No mutation testing; coverage % hides that 15 of 25 sampled security guards can be deleted without a failing test | — |
+| ✅ Done | [TST-020](TST-020-mutation-testing-security-packages.md) | 🟡 Medium | CI gate | No mutation testing; coverage % hides that 15 of 25 sampled security guards can be deleted without a failing test | — |
 | 🟨 Partial | [TST-021](TST-021-contract-core-auth-and-sdk.md) | 🟡 Medium | Test gap | No contract tests between core and auth (the proto copies have drifted) or between the SDKs and the server | — |
 | ✅ Done | [TST-022](TST-022-frontend-oauth-and-csrf-tests.md) | 🟡 Medium | Test gap | Frontend OAuth pages, the SPA state check and the CSRF wiring are untested; no coverage thresholds | — |
 | 🟨 Partial | [TST-023](TST-023-ci-gates-and-honest-tiers.md) | 🟡 Medium | CI gate | CI does not run integration or e2e, has no per-package coverage gate, and Codecov ignores the router authz wiring | — |

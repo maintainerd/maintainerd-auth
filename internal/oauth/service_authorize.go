@@ -899,24 +899,6 @@ func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAut
 // Helpers
 // ──────────────────────────────────────────────────────────────────────────────
 
-// findClientByIdentifier looks up a client by its OAuth identifier (the string
-// stored in the clients.identifier column).
-func (s *oauthAuthorizeService) findClientByIdentifier(identifier string) (*Client, error) {
-	var client Client
-	err := s.db.
-		Preload("Tenant").
-		Preload("ClientURIs").
-		Where("identifier = ? AND status = ?", identifier, shared.StatusActive).
-		First(&client).Error
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	return &client, nil
-}
-
 // clientSupportsResponseType checks whether the client has the given
 // response_type in its configuration.
 func clientSupportsResponseType(client *Client, responseType string) bool {

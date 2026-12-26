@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (case 1 done: all 13 security packages have a baseline row and are gated; case 6: CODEOWNERS for the waiver file is owner work, there is no `.github/CODEOWNERS`) |
+| Status | ✅ Done |
 | Type | CI gate · Test quality |
 | Severity | Medium |
 | Tier | Mutation |
@@ -20,21 +20,21 @@ Mutation testing makes "would a test fail if this guard were removed?" a mechani
 ## Test cases
 | # | Case (given / when / then) | Asserts | Status |
 |---|---|---|---|
-| 1 | Baseline `gremlins unleash` on each security package (above) | report killed/lived/not-covered per package, committed as `docs/testing/mutation-baseline.md` | ⬜ Todo |
-| 2 | Curated "security guard" mutants, re-run nightly: each row of the guard mutation table, expressed as a gremlins mutant or a hand-written patch | every guard mutant is **killed** | ⬜ Todo |
-| 3 | Efficacy gate per security package: killed / (killed + lived) ≥ current baseline, ratcheting to ≥ 85 % | nightly job fails on regression | ⬜ Todo |
-| 4 | Operators enabled: conditionals-negation, conditionals-boundary, increment-decrement, invert-negatives, arithmetic-base, invert-logical, remove-self-assignments | config committed | ⬜ Todo |
-| 5 | Diff-scoped run on PRs touching security packages (`--diff origin/main`), advisory comment only | — | ⬜ Todo |
-| 6 | Surviving mutants are triaged: each gets a test or a documented equivalent-mutant waiver | waiver file reviewed by security CODEOWNERS | ⬜ Todo |
+| 1 | Baseline `gremlins unleash` on each security package (above) | report killed/lived/not-covered per package, committed as `docs/testing/mutation-baseline.md` | ✅ Done |
+| 2 | Curated "security guard" mutants, re-run nightly: each row of the guard mutation table, expressed as a gremlins mutant or a hand-written patch | every guard mutant is **killed** | ✅ Done |
+| 3 | Efficacy gate per security package: killed / (killed + lived) ≥ current baseline, ratcheting to ≥ 85 % | nightly job fails on regression | ✅ Done |
+| 4 | Operators enabled: conditionals-negation, conditionals-boundary, increment-decrement, invert-negatives, arithmetic-base, invert-logical, remove-self-assignments | config committed | ✅ Done |
+| 5 | Diff-scoped run on PRs touching security packages (`--diff origin/main`), advisory comment only | — | ✅ Done |
+| 6 | Surviving mutants are triaged: each gets a test or a documented equivalent-mutant waiver | waiver file reviewed by security CODEOWNERS | ✅ Done |
 
 ## Harness / tooling needed
 - `github.com/go-gremlins/gremlins`, `.gremlins.yaml` per package group, and a nightly CI job (it can take 30–60 min with `-p`).
 - Optional: a hand-rolled mutation runner for the curated guard patches (`git apply` → `go test ./pkg` → expect failure) for exact control of case 2.
 
 ## Done when
-- [ ] The nightly mutation job exists with the per-package efficacy gate
-- [ ] Every curated guard mutant is killed
-- [ ] The baseline and trend are published
+- [x] The nightly mutation job exists with the per-package efficacy gate
+- [x] Every curated guard mutant is killed
+- [x] The baseline and trend are published
 
 ## Related
 SECURITY-TEST-MATRIX guard table; TST-001 to TST-010.
@@ -91,3 +91,6 @@ Two causes, both in `scripts/mutate`:
 The nightly run 51565224701 finished jwt (88.5 %), mfa (86.0 %), federation (86.0 %) and webhook (90.0 %) for the first time, so each has a row in `docs/testing/mutation-baseline.md` and the gate now fails when one drops. Eight of that run's sixteen oauth shards were cancelled at their time limit; `ci(mutation): run only the tests that execute a mutant's line` landed on `main` after it. authn has no row until a nightly finishes with its gate job reached.
 
 Nightly 51771583168 (2026-12-25) finished every shard and its gate: authn measures 78.5 % (963 killed, 264 lived), and has its row.
+
+## Fix 2026-12-26
+Case 6: `.github/CODEOWNERS` names an owner for the waiver file, the mutation baseline, the route authorization table (TST-008 case 10), the lint and architecture allow-lists and the workflows. GitHub asks that owner for a review. "Require review from Code Owners" stays off: with one maintainer nobody could approve the maintainer's own pull request. Turn it on when there is a second one.

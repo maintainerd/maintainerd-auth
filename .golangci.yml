@@ -144,8 +144,6 @@ linters:
       # ARC-016 allow-list: today's findings. Entries may only be deleted.
       - {linters: [contextcheck], path: '^cmd/server/bootstrap\.go$', text: '^Function `(?:Init->initSecretManager->newSecretManager->newAWSSecretsManager|RunMigrations|StartRESTServer|shutdownWithTimeout)` should pass the context'} # ARC-008
       - {linters: [contextcheck], path: '^cmd/server/telemetry\.go$', text: '^Function `(?:initTelemetry\$1->shutdownWithTimeout|shutdownWithTimeout)` should pass the context'} # ARC-008
-      - {linters: [contextcheck], path: '^internal/app/adapters_authn_account_link\.go$', text: '^Non-inherited new context'} # ARC-008
-      - {linters: [contextcheck], path: '^internal/app/adapters_refresh_revoker\.go$', text: '^Non-inherited new context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/authn/handler_email_verification\.go$', text: '^Function `(?:CheckRateLimit|RecordFailedAttempt|ResetFailedAttempts)` should pass the context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/authn/handler_forgot_password\.go$', text: '^Function `(?:CheckRateLimit|RecordFailedAttempt)` should pass the context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/authn/handler_magic_link\.go$', text: '^Function `(?:CheckRateLimit|RecordFailedAttempt)` should pass the context'} # ARC-008
@@ -158,7 +156,6 @@ linters:
       - {linters: [contextcheck], path: '^internal/authn/token_helper\.go$', text: '^Non-inherited new context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/mfa/service_mfa\.go$', text: '^Function `(?:RecordFailedAttempt)` should pass the context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/mfa/service_mfa_totp\.go$', text: '^Function `(?:RecordFailedAttempt|ResetFailedAttempts)` should pass the context'} # ARC-008
-      - {linters: [contextcheck], path: '^internal/oauth/service_backchannel_logout\.go$', text: '^Function `(?:deliverWithRetry->deliver)` should pass the context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/platform/jwt/jwt\.go$', text: '^Non-inherited new context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/platform/middleware/first_party_middleware\.go$', text: '^Non-inherited new context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/platform/middleware/ip_restriction\.go$', text: '^Non-inherited new context'} # ARC-008

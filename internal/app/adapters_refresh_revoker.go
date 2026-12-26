@@ -20,11 +20,11 @@ type logoutNotifyingRefreshRepo struct {
 }
 
 func (r logoutNotifyingRefreshRepo) RevokeBySession(ctx context.Context, sessionUUID uuid.UUID) (int64, error) {
-	r.notifier.SessionEnded(context.Background(), sessionUUID)
+	r.notifier.SessionEnded(ctx, sessionUUID)
 	return r.OAuthRefreshTokenRepository.RevokeBySession(ctx, sessionUUID)
 }
 
 func (r logoutNotifyingRefreshRepo) RevokeByUserID(ctx context.Context, userID int64) (int64, error) {
-	r.notifier.UserSessionsEnded(context.Background(), userID)
+	r.notifier.UserSessionsEnded(ctx, userID)
 	return r.OAuthRefreshTokenRepository.RevokeByUserID(ctx, userID)
 }

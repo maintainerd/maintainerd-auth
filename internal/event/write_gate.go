@@ -2,11 +2,11 @@ package event
 
 import (
 	"context"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"log/slog"
 	"sync"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -24,6 +24,7 @@ type WriteGate struct {
 	tenantDisabledKeys map[int64]map[string]bool
 	tenantHasListener  map[int64]bool
 	lastRefresh        time.Time
+	generation         uint64 // counts invalidations of the tenant state
 
 	eventTypeRepo       EventTypeRepository
 	tenantEventTypeRepo TenantEventTypeRepository
@@ -112,78 +113,75 @@ func (wg *WriteGate) listenInvalidation(ctx context.Context, ch <-chan *redis.Me
 
 // ShouldEmit checks whether an event of the given type for the given tenant
 // should be written to the outbox.
+//
+// What is not cached is read on the caller's own connection. A second one,
+// asked for while the caller's transaction holds the first, never comes once
+// every pooled connection waits like that (PLT-056). The caller's transaction
+// may roll back, so what it read is cached only when it commits.
 func (wg *WriteGate) ShouldEmit(ctx context.Context, eventType string, tenantID int64) bool {
-	// The cache fill is process-wide: it must not join, or abort, the emitting
-	// mutation's transaction.
-	ctx = database.WithoutTx(ctx)
 	if wg.needsRefresh() {
 		wg.refreshActiveTypes(ctx)
 	}
-	// The operator's global switch still applies to the feed; a tenant's do not.
-	if wg.platformFeed.Carries(eventType) {
-		wg.mu.RLock()
-		defer wg.mu.RUnlock()
-		return wg.activeTypes[eventType]
-	}
-
-	wg.ensureTenantState(ctx, tenantID)
-
 	wg.mu.RLock()
-	defer wg.mu.RUnlock()
-
-	if !wg.activeTypes[eventType] {
+	active := wg.activeTypes[eventType]
+	wg.mu.RUnlock()
+	if !active {
 		return false
 	}
-
-	if disabled, ok := wg.tenantDisabledKeys[tenantID]; ok {
-		if disabled[eventType] {
-			return false
-		}
-	}
-
-	has, ok := wg.tenantHasListener[tenantID]
-	if !ok {
+	// The operator's global switch still applies to the feed; a tenant's do not.
+	if wg.platformFeed.Carries(eventType) {
 		return true
 	}
-	return has
+	disabled, listening := wg.tenantState(ctx, tenantID)
+	return listening && !disabled[eventType]
 }
 
-func (wg *WriteGate) ensureTenantState(ctx context.Context, tenantID int64) {
+// tenantState returns the tenant's disabled event types and whether anything
+// listens to its events. An unknown answer emits, and is not cached: a cached
+// guess outlived the DB error (DAT-009).
+func (wg *WriteGate) tenantState(ctx context.Context, tenantID int64) (map[string]bool, bool) {
 	wg.mu.RLock()
-	_, hasListener := wg.tenantHasListener[tenantID]
-	_, hasDisabled := wg.tenantDisabledKeys[tenantID]
+	listening, knownListener := wg.tenantHasListener[tenantID]
+	disabled, knownDisabled := wg.tenantDisabledKeys[tenantID]
+	generation := wg.generation
 	wg.mu.RUnlock()
 
-	if hasListener && hasDisabled {
-		return
-	}
-
-	wg.mu.Lock()
-	defer wg.mu.Unlock()
-
-	if _, ok := wg.tenantHasListener[tenantID]; !ok {
+	if !knownListener {
 		has, err := wg.listenerChecker.HasAnyActiveListener(ctx, tenantID)
 		if err != nil {
-			// Not cached: ShouldEmit already emits when the state is unknown, and
-			// a cached guess outlived the DB error (DAT-009).
 			slog.ErrorContext(ctx, "write gate: check tenant listeners failed", "tenant_id", tenantID, "error", err)
+			has = true
 		} else {
-			wg.tenantHasListener[tenantID] = has
+			wg.cacheAfterCommit(ctx, generation, func() { wg.tenantHasListener[tenantID] = has })
 		}
+		listening = has
 	}
-
-	if _, ok := wg.tenantDisabledKeys[tenantID]; !ok {
-		disabledKeys, err := wg.tenantEventTypeRepo.FindDisabledKeysByTenantID(ctx, tenantID)
+	if !knownDisabled {
+		keys, err := wg.tenantEventTypeRepo.FindDisabledKeysByTenantID(ctx, tenantID)
 		if err != nil {
 			slog.ErrorContext(ctx, "write gate: load disabled keys failed", "tenant_id", tenantID, "error", err)
-		} else {
-			disabledMap := make(map[string]bool, len(disabledKeys))
-			for _, k := range disabledKeys {
-				disabledMap[k] = true
-			}
-			wg.tenantDisabledKeys[tenantID] = disabledMap
+			return nil, listening
 		}
+		loaded := make(map[string]bool, len(keys))
+		for _, k := range keys {
+			loaded[k] = true
+		}
+		wg.cacheAfterCommit(ctx, generation, func() { wg.tenantDisabledKeys[tenantID] = loaded })
+		disabled = loaded
 	}
+	return disabled, listening
+}
+
+// cacheAfterCommit runs store under the lock once ctx's transaction commits,
+// unless the tenant state was invalidated after generation was read.
+func (wg *WriteGate) cacheAfterCommit(ctx context.Context, generation uint64, store func()) {
+	database.AfterCommit(ctx, func() {
+		wg.mu.Lock()
+		defer wg.mu.Unlock()
+		if wg.generation == generation {
+			store()
+		}
+	})
 }
 
 // needsRefresh reports whether the TTL-only cache is stale. Reads lastRefresh
@@ -225,6 +223,7 @@ func (wg *WriteGate) resetTenantState() {
 	wg.mu.Lock()
 	wg.tenantDisabledKeys = make(map[int64]map[string]bool)
 	wg.tenantHasListener = make(map[int64]bool)
+	wg.generation++
 	wg.mu.Unlock()
 }
 
@@ -241,6 +240,7 @@ func (wg *WriteGate) InvalidateTenant(ctx context.Context, tenantID int64) {
 	wg.mu.Lock()
 	delete(wg.tenantDisabledKeys, tenantID)
 	delete(wg.tenantHasListener, tenantID)
+	wg.generation++
 	wg.mu.Unlock()
 
 	if wg.rdb != nil {

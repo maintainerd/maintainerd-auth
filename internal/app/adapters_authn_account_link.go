@@ -65,6 +65,6 @@ func (a *accountLinkIdentityLinker) noticeOwner(ctx context.Context, tenantID, u
 		return
 	}
 	if account, err := a.accounts.FindByID(ctx, userID); err == nil && account != nil {
-		email.SendSecurityNotice(context.Background(), a.mailer, tenantID, account.Email, email.NoticeIdentityLinked)
+		email.SendSecurityNotice(context.WithoutCancel(ctx), a.mailer, tenantID, account.Email, email.NoticeIdentityLinked)
 	}
 }

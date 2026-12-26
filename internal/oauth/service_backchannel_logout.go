@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -87,6 +86,7 @@ type backchannelTarget struct {
 	SessionUUID          uuid.UUID `gorm:"column:user_session_uuid"`
 	Identifier           string    `gorm:"column:identifier"`
 	BackchannelLogoutURI string    `gorm:"column:backchannel_logout_uri"`
+	Sub                  string    `gorm:"-"` // the subject this client knows the user by
 }
 
 func (n *backchannelLogoutNotifier) SessionEnded(ctx context.Context, sessionUUID uuid.UUID) {
@@ -151,58 +151,61 @@ func (n *backchannelLogoutNotifier) notify(ctx context.Context, find func(contex
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "backchannel target lookup failed")
+		slog.ErrorContext(ctx, "backchannel logout: relying parties could not be read; they are not told", "error", err)
 		return
 	}
 	if len(targets) == 0 {
 		return
 	}
 
-	issuer := strings.TrimRight(config.AppPublicHostname, "/")
-
-	// Detached from the request context on purpose: the user's logout response
-	// should not wait on third-party endpoints, and cancelling it when the
-	// response is written would abort deliveries mid-flight. The subject lookup
-	// below keeps the trace parent but not the request's cancellation.
-	// A caller's transaction is gone by then too, so it is dropped as well.
-	ctx = database.WithoutTx(context.WithoutCancel(ctx))
-	go func() {
-		var wg sync.WaitGroup
-		for _, target := range targets {
-			if !isDeliverableLogoutURI(target.BackchannelLogoutURI) {
-				slog.WarnContext(ctx, "backchannel logout: skipping non-deliverable uri",
-					"client_id", target.Identifier, "uri", target.BackchannelLogoutURI)
-				continue
-			}
-
-			wg.Add(1)
-			go func(t backchannelTarget) {
-				defer wg.Done()
-
-				token, err := n.logoutToken(ctx, issuer, t)
-				if err != nil {
-					slog.ErrorContext(ctx, "backchannel logout: token minting failed",
-						"client_id", t.Identifier, "error", err)
-					return
-				}
-				n.deliverWithRetry(t, token)
-			}(target)
+	// The lookups run in the caller's transaction, on its connection (PLT-056),
+	// and before the caller can delete the identities the subject comes from.
+	deliverable := targets[:0]
+	for _, t := range targets {
+		if !isDeliverableLogoutURI(t.BackchannelLogoutURI) {
+			slog.WarnContext(ctx, "backchannel logout: skipping non-deliverable uri",
+				"client_id", t.Identifier, "uri", t.BackchannelLogoutURI)
+			continue
 		}
-		wg.Wait()
-	}()
+		if t.Sub, err = n.subject(ctx, t); err != nil {
+			slog.ErrorContext(ctx, "backchannel logout: subject lookup failed",
+				"client_id", t.Identifier, "error", err)
+			continue
+		}
+		deliverable = append(deliverable, t)
+	}
+
+	// Detached from the request on purpose: the user's logout response should not
+	// wait on third-party endpoints, and cancelling it when the response is
+	// written would abort deliveries mid-flight. The trace parent is kept. Nobody
+	// is told before the caller's transaction commits.
+	issuer := strings.TrimRight(config.AppPublicHostname, "/")
+	detached := database.WithoutTx(context.WithoutCancel(ctx))
+	database.AfterCommit(ctx, func() {
+		for _, t := range deliverable {
+			go n.tell(detached, issuer, t)
+		}
+	})
 }
 
-// logoutToken mints one token per RP: `aud` is that client and `sub` is the
-// per-client subject it knows the user by, so tokens are not interchangeable
-// between relying parties and match the sub in their ID tokens.
-func (n *backchannelLogoutNotifier) logoutToken(ctx context.Context, issuer string, t backchannelTarget) (string, error) {
+// subject is the per-client subject the client knows the user by.
+func (n *backchannelLogoutNotifier) subject(ctx context.Context, t backchannelTarget) (string, error) {
 	if n.identities == nil {
 		return "", errors.New("no identity repository to resolve the subject")
 	}
-	sub, err := resolveUserSub(ctx, n.identities, t.UserID, t.ClientID)
+	return resolveUserSub(ctx, n.identities, t.UserID, t.ClientID)
+}
+
+// tell mints one token per RP and delivers it: `aud` is that client and `sub`
+// is the subject it knows the user by, so tokens are not interchangeable
+// between relying parties and match the sub in their ID tokens.
+func (n *backchannelLogoutNotifier) tell(ctx context.Context, issuer string, t backchannelTarget) {
+	token, err := jwt.GenerateLogoutToken(issuer, t.Identifier, t.Sub, t.SessionUUID.String())
 	if err != nil {
-		return "", err
+		slog.ErrorContext(ctx, "backchannel logout: token minting failed", "client_id", t.Identifier, "error", err)
+		return
 	}
-	return jwt.GenerateLogoutToken(issuer, t.Identifier, sub, t.SessionUUID.String())
+	n.deliverWithRetry(ctx, t, token)
 }
 
 // backchannelRetryDelays is the wait before each retry of a delivery that
@@ -216,13 +219,13 @@ var backchannelRetryDelays = []time.Duration{2 * time.Second, 10 * time.Second, 
 //
 // shortcut: retries live in this goroutine, so a process restart drops a
 // pending retry; move to a durable outbox if RPs need delivery across restarts.
-func (n *backchannelLogoutNotifier) deliverWithRetry(target backchannelTarget, token string) {
+func (n *backchannelLogoutNotifier) deliverWithRetry(ctx context.Context, target backchannelTarget, token string) {
 	for attempt := 0; ; attempt++ {
-		if !n.deliver(target, token) {
+		if !n.deliver(ctx, target, token) {
 			return
 		}
 		if attempt >= len(backchannelRetryDelays) {
-			slog.Error("backchannel logout: giving up after retries", "client_id", target.Identifier)
+			slog.ErrorContext(ctx, "backchannel logout: giving up after retries", "client_id", target.Identifier)
 			return
 		}
 		time.Sleep(backchannelRetryDelays[attempt])
@@ -231,8 +234,8 @@ func (n *backchannelLogoutNotifier) deliverWithRetry(target backchannelTarget, t
 
 // deliver POSTs the logout token as application/x-www-form-urlencoded, per
 // §2.5, and reports whether the failure is worth a retry.
-func (n *backchannelLogoutNotifier) deliver(target backchannelTarget, token string) (retry bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+func (n *backchannelLogoutNotifier) deliver(ctx context.Context, target backchannelTarget, token string) (retry bool) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
 	form := url.Values{}
@@ -241,7 +244,7 @@ func (n *backchannelLogoutNotifier) deliver(target backchannelTarget, token stri
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target.BackchannelLogoutURI,
 		strings.NewReader(form.Encode()))
 	if err != nil {
-		slog.Error("backchannel logout: request build failed",
+		slog.ErrorContext(ctx, "backchannel logout: request build failed",
 			"client_id", target.Identifier, "error", err)
 		return false
 	}
@@ -250,18 +253,18 @@ func (n *backchannelLogoutNotifier) deliver(target backchannelTarget, token stri
 
 	resp, err := n.client.Do(req)
 	if err != nil {
-		slog.Warn("backchannel logout: delivery failed",
+		slog.WarnContext(ctx, "backchannel logout: delivery failed",
 			"client_id", target.Identifier, "error", err)
 		return true
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		slog.Warn("backchannel logout: relying party rejected the token",
+		slog.WarnContext(ctx, "backchannel logout: relying party rejected the token",
 			"client_id", target.Identifier, "status", resp.StatusCode)
 		return resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests
 	}
-	slog.Info("backchannel logout delivered", "client_id", target.Identifier)
+	slog.InfoContext(ctx, "backchannel logout delivered", "client_id", target.Identifier)
 	return false
 }
 

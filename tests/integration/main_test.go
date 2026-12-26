@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -30,6 +31,16 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "integration harness:", err)
 		os.Exit(1)
 	}
+	// Every request runs on one connection. A handler that asks for a second one
+	// while its transaction holds the first hangs here, as it would in production
+	// once every pooled connection waits like that (PLT-056).
+	sqlDB, err := env.DB.DB()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "integration harness:", err)
+		os.Exit(1)
+	}
+	sqlDB.SetMaxOpenConns(1)
+	http.DefaultClient.Timeout = 20 * time.Second
 	code := m.Run()
 	env.Close()
 	os.Exit(code)

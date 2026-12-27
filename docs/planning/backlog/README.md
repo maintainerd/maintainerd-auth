@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 12 | 87 | 70 | 169 | 166/169 | 0 |
-| **Total** | **17** | **103** | **276** | **183** | **579** | **541/579** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 12 | 87 | 70 | 169 | 167/169 | 0 |
+| **Total** | **17** | **103** | **276** | **183** | **579** | **542/579** | **27** |
 
 ### All tickets (most severe first)
 
@@ -787,5 +787,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-327](14-frontend/UIX-327-borders-of-inputs-and-outlined-buttons-look-too-heavy.md) | 14-frontend | ⚪ Low | Design | Borders of inputs and outlined buttons look too heavy | Confirmed |
 | ✅ Done | [UIX-329](14-frontend/UIX-329-search-shortcut-hint-is-a-white-chip-and-shows-a-mac-key.md) | 14-frontend | ⚪ Low | Design | The search shortcut hint is a white chip and shows a Mac key to everyone | Confirmed |
 | ⬜ Todo | [UIX-330](14-frontend/UIX-330-identity-app-entry-chunk-over-budget.md) | 14-frontend | ⚪ Low | Performance | The hosted login app's entry chunk is over its 500 KB budget | Confirmed |
-| ⬜ Todo | [UIX-331](14-frontend/UIX-331-error-message-covers-the-submit-button.md) | 14-frontend | ⚪ Low | Usability | An error message covers the form's submit button | Confirmed |
+| ✅ Done | [UIX-331](14-frontend/UIX-331-error-message-covers-the-submit-button.md) | 14-frontend | ⚪ Low | Usability | An error message covers the form's submit button | Confirmed |
 <!-- index:end -->

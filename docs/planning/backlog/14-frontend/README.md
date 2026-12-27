@@ -183,5 +183,5 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-327](UIX-327-borders-of-inputs-and-outlined-buttons-look-too-heavy.md) | ⚪ Low | Design | Borders of inputs and outlined buttons look too heavy | Confirmed |
 | ✅ Done | [UIX-329](UIX-329-search-shortcut-hint-is-a-white-chip-and-shows-a-mac-key.md) | ⚪ Low | Design | The search shortcut hint is a white chip and shows a Mac key to everyone | Confirmed |
 | ⬜ Todo | [UIX-330](UIX-330-identity-app-entry-chunk-over-budget.md) | ⚪ Low | Performance | The hosted login app's entry chunk is over its 500 KB budget | Confirmed |
-| ⬜ Todo | [UIX-331](UIX-331-error-message-covers-the-submit-button.md) | ⚪ Low | Usability | An error message covers the form's submit button | Confirmed |
+| ✅ Done | [UIX-331](UIX-331-error-message-covers-the-submit-button.md) | ⚪ Low | Usability | An error message covers the form's submit button | Confirmed |
 <!-- index:end -->

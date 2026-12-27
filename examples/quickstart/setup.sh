@@ -110,7 +110,7 @@ fi
 
 # 5) Pull the released image and start.
 docker compose pull
-docker compose up -d
+docker compose up -d || fail "Could not start, see the message above. If port 80 or 443 is in use, stop the program that uses it, then run this again."
 printf "Waiting for maintainerd-auth"
 for _ in $(seq 1 60); do
   if curl -fsSk --max-time 5 --resolve identity-api.auth.maintainerd.local:443:127.0.0.1 \

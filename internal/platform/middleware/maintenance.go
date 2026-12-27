@@ -63,21 +63,15 @@ func TenantMaintenanceMiddleware(reader TenantMaintenanceReader) func(http.Handl
 }
 
 // AuthEndpointMaintenanceMiddleware applies a tenant's maintenance window to the
-// PRE-AUTH credential surface (login, register, password reset, SMS, magic
-// link, recovery, OAuth token/PAR/device/CIBA/authorize). Without this, a tenant
-// in maintenance could still authenticate and would only hit the 503 wall on the
-// first authenticated call; during a DB migration the login writes themselves
-// (sessions, lockout, refresh tokens) are exactly what the window means to
-// freeze.
+// PRE-AUTH credential surface (login, register, password reset, SMS, magic link,
+// recovery, OAuth). Without it a tenant in maintenance could still authenticate,
+// and the login writes themselves are what the window means to freeze.
 //
 // The tenants checked are the ones the request authenticates against (every
-// client it names) and its trusted request host (see gateTenants), so a caller
-// off the tenant's subdomain is gated too (TEN-001). The operator path — the
-// tenant's console client or console host — is never blocked, so an operator
-// can always sign in to the console to lift maintenance. The sign-in page itself
-// is on the identity host, so a request there that names the console client and
-// no other is the operator path too (TEN-033). A failure to resolve
-// the request's tenants fails closed.
+// client it names) and its trusted request host (gateTenants, TEN-001). The
+// operator path is never blocked: the console host, and a request to the identity
+// host, where the sign-in page lives, that names the console client and no other
+// (TEN-033). A failure to resolve the request's tenants fails closed.
 func AuthEndpointMaintenanceMiddleware(reader TenantMaintenanceReader, resolver TenantGateResolver) func(http.Handler) http.Handler {
 	configCache := newTenantMaintenanceConfigCache(tenantMaintenanceConfigCacheTTL)
 	return func(next http.Handler) http.Handler {

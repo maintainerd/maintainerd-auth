@@ -275,7 +275,7 @@ test.describe('tenant members', () => {
     await page.keyboard.press('Escape')
     await memberAction(page, user.email, 'Remove Member')
     const dialog = page.getByRole('dialog', { name: 'Remove Member' })
-    await expect(dialog).toContainText('from the tenant?')
+    await expect(dialog).toContainText(`remove "${user.username}" from this tenant?`)
     await expect(dialog).toContainText('every session it holds is signed out')
     const confirm = dialog.getByRole('button', { name: 'Remove Member', exact: true })
     await expect(confirm).toBeDisabled()

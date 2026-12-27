@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 11 | 87 | 67 | 165 | 164/165 | 0 |
-| **Total** | **17** | **102** | **276** | **180** | **575** | **538/575** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 12 | 87 | 68 | 167 | 166/167 | 0 |
+| **Total** | **17** | **103** | **276** | **181** | **577** | **540/577** | **27** |
 
 ### All tickets (most severe first)
 
@@ -312,6 +312,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-292](14-frontend/UIX-292-replay-on-one-endpoint-replays-to-every-active-endpoint.md) | 14-frontend | 🟠 High | Bug | Replay on a webhook's Deliveries tab replays the event to every active endpoint of the tenant | Confirmed |
 | ✅ Done | [UIX-295](14-frontend/UIX-295-a-failed-write-is-sent-twice-mutations-retry-on-5xx.md) | 14-frontend | 🟠 High | Bug | A failed write is sent twice: the console retries every mutation once on a 5xx | Confirmed |
 | ✅ Done | [UIX-325](14-frontend/UIX-325-log-out-signs-the-user-back-in-when-a-request-is-running.md) | 14-frontend | 🟠 High | Bug | The console's "Log out" signs the user back in when a request is still running | Confirmed |
+| ✅ Done | [UIX-328](14-frontend/UIX-328-solid-destructive-buttons-have-an-invisible-label.md) | 14-frontend | 🟠 High | Bug | Solid destructive buttons have an invisible label | Confirmed |
 | ✅ Done | [ARC-007](10-architecture-consistency/ARC-007-error-contract-differs-per-transport-and-leaks-internals.md) | 10-architecture-consistency | 🟡 Medium | Consistency | The error contract is applied unevenly — raw errors from services, handlers deciding HTTP status from `err.Error()`, internals echoed to clients | Confirmed |
 | ✅ Done | [ARC-008](10-architecture-consistency/ARC-008-context-tracing-logging-and-transactions-drop-the-request-context.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Context, tracing, logging and transactions drop the request context by convention | Confirmed |
 | 🟨 Partial | [ARC-009](10-architecture-consistency/ARC-009-layer-responsibilities-leak-across-handler-service-repository.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Layer responsibilities leak — handlers call repositories and enforce isolation, services hold HTTP handlers, transport builds services | Confirmed |
@@ -784,4 +785,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-321](14-frontend/UIX-321-service-api-policy-and-permission-pages-offer-actions-the-role-cannot-perform.md) | 14-frontend | ⚪ Low | Bug | Service, API, policy and permission menus, headers and tabs offer actions the caller's role cannot perform | Confirmed |
 | ✅ Done | [UIX-322](14-frontend/UIX-322-assign-policies-dialog-accepts-a-second-click.md) | 14-frontend | ⚪ Low | Bug | The Assign Policies dialog accepts a second click while the request is in flight | Confirmed |
 | ✅ Done | [UIX-327](14-frontend/UIX-327-borders-of-inputs-and-outlined-buttons-look-too-heavy.md) | 14-frontend | ⚪ Low | Design | Borders of inputs and outlined buttons look too heavy | Confirmed |
+| ✅ Done | [UIX-329](14-frontend/UIX-329-search-shortcut-hint-is-a-white-chip-and-shows-a-mac-key.md) | 14-frontend | ⚪ Low | Design | The search shortcut hint is a white chip and shows a Mac key to everyone | Confirmed |
 <!-- index:end -->

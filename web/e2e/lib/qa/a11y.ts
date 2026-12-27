@@ -51,5 +51,12 @@ export async function expectAccessible(page: Page, label: string, opts: A11yOpti
   const lines = result.violations.map(
     (v) => `${v.id} (${v.impact}): ${v.help} — ${v.nodes.length} node(s): ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`,
   )
+  // Text in exactly the colour of its background: axe files it as "incomplete",
+  // so a scan passed on buttons nobody could read (UIX-328).
+  for (const node of result.incomplete.filter((v) => v.id === 'color-contrast').flatMap((v) => v.nodes)) {
+    if (node.any.some((c) => (c.data as { messageKey?: string } | null)?.messageKey === 'equalRatio')) {
+      lines.push(`color-contrast: text in the colour of its background: ${node.target.join(' ')}`)
+    }
+  }
   expect(lines, `axe violations on ${label}`).toEqual([])
 }

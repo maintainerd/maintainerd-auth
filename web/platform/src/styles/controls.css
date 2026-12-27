@@ -16,3 +16,12 @@
     --md-outline-button-border: #838b98 !important;
   }
 }
+
+/* The label of a solid destructive button (UIX-328). maintainerd-ui 0.3.0 keeps
+   text-destructive buttons red with [class*="text-destructive"], which also
+   matches the text-destructive-foreground of the solid ones: red on red. Same
+   specificity as that rule and later, hover included. */
+:is(html[data-md-theme="active"], html[data-console-theme="active"]) [data-slot="button"][data-variant="destructive"],
+:is(html[data-md-theme="active"], html[data-console-theme="active"]) [data-slot="button"][data-variant="destructive"]:hover {
+  color: var(--md-button-destructive-text, var(--destructive-foreground)) !important;
+}

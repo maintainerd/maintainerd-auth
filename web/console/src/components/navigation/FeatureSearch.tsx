@@ -18,6 +18,7 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import featureIndex from "@/data/features.json"
 import { useCanAccess } from "@/hooks/useAccess"
+import { SEARCH_SHORTCUT_KEY } from "./searchShortcut"
 
 interface ScoredFeature {
   label: string
@@ -120,8 +121,8 @@ export function FeatureSearch({ className }: { className?: string }) {
             <span className="hidden min-w-0 flex-1 truncate text-left font-medium md:inline">
               {t("components.featureSearch.label")}
             </span>
-            <kbd className="hidden h-5 items-center gap-0.5 rounded border border-border bg-background px-1.5 font-sans text-[10px] text-foreground md:inline-flex">
-              {t("components.featureSearch.shortcut")}
+            <kbd className="hidden h-5 items-center gap-0.5 rounded border border-current/25 bg-transparent px-1.5 font-sans text-[10px] text-inherit md:inline-flex">
+              {t(SEARCH_SHORTCUT_KEY)}
             </kbd>
           </Button>
         </PopoverTrigger>

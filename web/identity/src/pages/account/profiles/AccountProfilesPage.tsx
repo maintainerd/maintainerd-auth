@@ -25,6 +25,7 @@ import { useToast } from '@/hooks/useToast'
 import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
 import { useDeleteProfile, useProfiles, useSetDefaultProfile } from '@/hooks/useAccount'
 import type { UserProfile } from '@/services/api/account'
+import { genderOptions, languageOptions, optionLabel } from '@/lib/constants/dropdownOptions'
 import { EMPTY_VALUE, formatDateTime } from '@/lib/format'
 
 function profileName(p: UserProfile): string {
@@ -174,10 +175,10 @@ export default function AccountProfilesPage() {
               <ViewField label={t('account.profiles.fields.middleName')} value={defaultProfile.middle_name} />
               <ViewField label={t('account.profiles.fields.lastName')} value={defaultProfile.last_name} />
               <ViewField label={t('account.profiles.fields.email')} value={defaultProfile.email} />
-              <ViewField label={t('account.profiles.fields.gender')} value={defaultProfile.gender} />
+              <ViewField label={t('account.profiles.fields.gender')} value={optionLabel(genderOptions, defaultProfile.gender)} />
               <ViewField label={t('account.profiles.fields.birthdate')} value={fmtDate(defaultProfile.birthdate, { timeZone: 'UTC' })} />
               <ViewField label={t('account.profiles.fields.timezone')} value={defaultProfile.timezone} />
-              <ViewField label={t('account.profiles.fields.language')} value={defaultProfile.language} />
+              <ViewField label={t('account.profiles.fields.language')} value={optionLabel(languageOptions, defaultProfile.language)} />
               <ViewField label={t('account.profiles.fields.added')} value={fmtDate(defaultProfile.created_at)} />
             </div>
           </SettingsCard>

@@ -253,7 +253,10 @@ const LoginForm = () => {
       const firstDetail = details && typeof details === 'object'
         ? Object.values(details).find((v): v is string => typeof v === 'string' && v !== '')
         : undefined
-      const errorMessage = firstDetail || failure.message || t('login.form.invalidCredentials')
+      const errorMessage = firstDetail
+        || (failure.code === 'invalid_credentials' ? errorCopy(failure.code) : undefined)
+        || failure.message
+        || t('login.form.failed')
 
       if (failure.code === 'email_not_verified') {
         // Only an address can be verified; a username says nothing about it.

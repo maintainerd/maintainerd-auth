@@ -92,7 +92,7 @@ describe('ChangeUsernamePage conflict handling', () => {
 
     await submitUsername(user)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('account has no password set')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Account has no password set')
     expect(showErrorMock).not.toHaveBeenCalled()
     expect(screen.queryByText('That username is already taken.')).not.toBeInTheDocument()
   })

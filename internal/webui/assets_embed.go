@@ -27,6 +27,7 @@ const Enabled = true
 // so the router sees its normal /api/v1 path).
 func Console(control, data http.Handler, identityURL string, sec Security) http.Handler {
 	static, _ := fs.Sub(consoleAssets, "console")
+	sec.frameSrc = sameDeploymentFrames(identityURL)
 	return buildSPA(static, consoleConfigJS(identityURL), []mount{
 		{pattern: "/api/", handler: control},
 		{pattern: "/public-api/", strip: "/public-api", handler: data},
@@ -39,5 +40,5 @@ func Console(control, data http.Handler, identityURL string, sec Security) http.
 // SPA for silent renew.
 func Identity(data http.Handler, consoleHost string, sec Security) http.Handler {
 	static, _ := fs.Sub(identityAssets, "identity")
-	return buildFramedSPA(static, identityConfigJS(), identityMounts(data), identityFrameAncestors(consoleHost), sec)
+	return buildFramedSPA(static, identityConfigJS(), identityMounts(data), sameDeploymentFrames(consoleHost), sec)
 }

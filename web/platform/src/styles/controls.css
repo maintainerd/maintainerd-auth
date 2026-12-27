@@ -25,3 +25,16 @@
 :is(html[data-md-theme="active"], html[data-console-theme="active"]) [data-slot="button"][data-variant="destructive"]:hover {
   color: var(--md-button-destructive-text, var(--destructive-foreground)) !important;
 }
+
+/* An error message keeps its colour under a tenant theme (UIX-334). The theme
+   rule of maintainerd-ui gives every bordered alert the colours of a plain card,
+   so "wrong password" looked like a note. A theme that sets alert colours wins. */
+:is(html[data-md-theme="active"], html[data-console-theme="active"]) [role="alert"].border.text-destructive {
+  color: var(--md-alert-text, var(--destructive-text, var(--destructive))) !important;
+  background-color: var(--md-alert-bg, color-mix(in oklab, var(--destructive) 7%, var(--card))) !important;
+  border-color: var(--md-alert-border, color-mix(in oklab, var(--destructive) 35%, transparent)) !important;
+}
+:is(html[data-md-theme="active"], html[data-console-theme="active"]) [role="alert"].border.border-warning\/30 {
+  background-color: var(--md-alert-bg, var(--warning-subtle)) !important;
+  border-color: var(--md-alert-border, color-mix(in oklab, var(--warning) 30%, transparent)) !important;
+}

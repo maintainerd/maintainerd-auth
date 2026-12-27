@@ -46,7 +46,7 @@ describe('API error model', () => {
   it('app envelope: the sentence and the typed code', async () => {
     const err = await failure(401, { success: false, error: 'email is not verified', code: 'email_not_verified' })
     expect(err.code).toBe('email_not_verified')
-    expect(err.message).toBe('email is not verified')
+    expect(err.message).toBe('Email is not verified')
   })
 
   it('empty body: a status sentence', async () => {

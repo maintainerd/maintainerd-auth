@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Badge, Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { User, Calendar, Mail, Globe, Clock, Languages, Check, Plus, type LucideIcon } from "lucide-react"
+import { genderOptions } from "@/lib/constants/dropdownOptions"
 import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
 import { EmptyState } from "@/components/details"
@@ -145,7 +146,7 @@ export function UserProfiles({ userId }: UserProfilesProps) {
                 const legal = legalName(profile)
                 const subParts = [
                   profile.display_name?.trim() && legal && legal !== name ? legal : null,
-                  profile.gender ? profile.gender.charAt(0).toUpperCase() + profile.gender.slice(1) : null,
+                  genderOptions.find((o) => o.value === profile.gender)?.label ?? profile.gender,
                 ].filter(Boolean)
 
                 const attributes: { icon: LucideIcon; value: string }[] = []

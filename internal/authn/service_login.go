@@ -373,7 +373,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	if !passwordValid || user == nil || user.Password == nil {
 		s.recordFailedLogin(ctx, rateLimitIdentifier, clientIDStr, client, startTime, lockoutPolicy)
 		s.recordLockoutFailure(ctx, tenantIDForRL, usernameOrEmail, lockoutPolicy, accountLockoutKeys...)
-		return nil, apperror.NewUnauthorized("invalid credentials")
+		return nil, apperror.NewUnauthorizedWithCode("invalid_credentials", "invalid credentials")
 	}
 
 	// Check if user account is active

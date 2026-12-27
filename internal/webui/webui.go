@@ -27,6 +27,9 @@ import (
 type Security struct {
 	HSTS          bool
 	ImgSrcOrigins string
+	// frameSrc is the CSP frame-src list of a page that frames another origin;
+	// empty falls back to default-src 'self'.
+	frameSrc string
 }
 
 // mount attaches an in-process API handler under a URL prefix on an SPA server.
@@ -89,12 +92,14 @@ func withForwardedPrefix(prefix string, next http.Handler) http.Handler {
 	})
 }
 
-// identityFrameAncestors lets the identity SPA be framed by itself and by the
-// admin console (system host and tenant subdomains): the console renews its
-// session with prompt=none in a hidden identity iframe (OAU-013). Third-party
-// apps renew with refresh tokens or a top-level prompt=none, as with Cognito.
-func identityFrameAncestors(consoleHost string) string {
-	host := strings.TrimRight(strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(consoleHost), "https://"), "http://"), "/")
+// sameDeploymentFrames is the source list that lets the console and the identity
+// SPA (system host and tenant subdomains) be framed by themselves and the other
+// one: the console renews its session with prompt=none in a hidden identity
+// iframe (OAU-013), which needs the identity page's frame-ancestors AND the
+// console page's frame-src (OAU-048). Third-party apps renew with refresh tokens
+// or a top-level prompt=none, as with Cognito.
+func sameDeploymentFrames(otherHost string) string {
+	host := strings.TrimRight(strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(otherHost), "https://"), "http://"), "/")
 	if host == "" || strings.ContainsAny(host, " ;'\"") {
 		return "'self'"
 	}
@@ -194,7 +199,11 @@ func setStaticSecurityHeaders(w http.ResponseWriter, frameAncestors string, sec 
 	}
 	// style-src keeps 'unsafe-inline': the shell's loading screen and the UI
 	// libraries set inline styles at runtime (PLT-040).
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src "+img+"; font-src 'self' data:; connect-src 'self'; frame-ancestors "+frameAncestors+"; base-uri 'self'; form-action 'self'")
+	frame := ""
+	if sec.frameSrc != "" {
+		frame = "frame-src " + sec.frameSrc + "; "
+	}
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; "+frame+"script-src 'self'; style-src 'self' 'unsafe-inline'; img-src "+img+"; font-src 'self' data:; connect-src 'self'; frame-ancestors "+frameAncestors+"; base-uri 'self'; form-action 'self'")
 	// X-Frame-Options has no allow-list; CSP frame-ancestors governs when framing
 	// is allowed at all.
 	if frameAncestors == "'none'" {

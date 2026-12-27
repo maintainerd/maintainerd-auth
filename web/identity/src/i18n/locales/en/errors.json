@@ -16,6 +16,7 @@
     "step_up_required": "This application requires two-step verification.",
     "tenant_unavailable": "Sign-in for this organization is unavailable. Contact your administrator.",
     "rate_limited": "Too many attempts. Wait a short while and try again.",
+    "invalid_credentials": "The email, username or password is incorrect.",
     "account_locked": "Your account is temporarily locked after too many attempts.",
     "email_not_verified": "Verify your email address to continue.",
     "phone_not_verified": "Verify your phone number to continue.",

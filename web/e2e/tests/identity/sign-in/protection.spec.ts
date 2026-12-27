@@ -20,7 +20,7 @@ test.describe('lockout', () => {
     for (let attempt = 1; attempt <= 5; attempt++) {
       await form.fill(username, WRONG)
       await form.submit.click()
-      await expect(form.alert).toHaveText(/invalid credentials/)
+      await expect(form.alert).toHaveText(/email, username or password is incorrect/)
     }
     await form.fill(username, WRONG)
     await form.submit.click()

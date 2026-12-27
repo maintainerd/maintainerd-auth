@@ -195,6 +195,18 @@ describe('LoginForm passwordless sign-in', () => {
   })
 
   // UIX-104: routing follows the typed code, not the backend sentence.
+  it('words a wrong email or password for the person, not in the API terms (UIX-334)', async () => {
+    const user = userEvent.setup()
+    loginMock.mockRejectedValueOnce({ message: 'Invalid credentials', code: 'invalid_credentials' })
+    renderWithProviders(<LoginForm />, { route: '/login', path: '/login' })
+
+    await user.type(screen.getByRole('textbox', { name: /email/i }), 'user@example.com')
+    await user.type(screen.getByLabelText(/password/i), 'Password123!')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The email, username or password is incorrect.')
+  })
+
   it('routes email_not_verified by code whatever the wording', async () => {
     const user = userEvent.setup()
     loginMock.mockRejectedValueOnce({ message: 'Please confirm your address first', code: 'email_not_verified' })

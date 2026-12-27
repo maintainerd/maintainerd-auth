@@ -25,6 +25,11 @@ function timezone(value: TimezoneId): SelectOption {
   return translated(value, `components.timezones.${value}`)
 }
 
+/** What the form called a stored value; the value itself when it has no option. */
+export function optionLabel(options: SelectOption[], value: string | null | undefined): string | undefined {
+  return options.find((o) => o.value === value)?.label ?? (value || undefined)
+}
+
 // Gender options for profile forms
 export const genderOptions: SelectOption[] = [
   translated("male", "components.dropdownOptions.gender.male"),

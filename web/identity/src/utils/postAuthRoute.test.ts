@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { matchRoutes } from 'react-router-dom'
 import { routes } from '@/app/routes'
 import { needsSession, resolveGuardRedirect as resolveWithAccess, routeHandleOf, type GuardContext } from './postAuthRoute'
+import { hasPendingOAuthReturnTo } from './oauthRedirect'
 
 // The handle the real route table declares for a path (UIX-110).
 const handleAt = (pathname: string) => routeHandleOf((matchRoutes(routes, pathname) ?? []).map((m) => ({ handle: m.route.handle })))
@@ -272,6 +273,15 @@ describe('resolveGuardRedirect OAuth broker routing', () => {
         pendingContinuation: false,
       })).toBe('/account/profile')
     })
+  })
+
+  it('remembers the app when its request meets an unfinished registration (OAU-049)', () => {
+    sessionStorage.clear()
+    const unfinished = { ...authenticated, account: { ...authenticated.account, profiles: [] } }
+    expect(resolveGuardRedirect({ ...unfinished, pathname: '/account/security', search: '' })).toBe('/register/profile')
+    expect(hasPendingOAuthReturnTo()).toBe(false)
+    expect(resolveGuardRedirect({ ...unfinished, pathname: '/oauth/authorize', search: '?client_id=app' })).toBe('/register/profile')
+    expect(hasPendingOAuthReturnTo()).toBe(true)
   })
 
   describe('threads the request_id handle through guard redirects', () => {

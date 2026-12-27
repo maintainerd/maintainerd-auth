@@ -14,7 +14,7 @@
 
 import type { AccountEntity } from '@/services/api/auth/types'
 import type { TenantEntity } from '@/services/api/tenants/types'
-import { getRequestId, oauthLoginRoute, safeAccountReturnTo, withRequestId } from '@/utils/oauthRedirect'
+import { getRequestId, oauthLoginRoute, rememberOAuthReturnTo, safeAccountReturnTo, withRequestId } from '@/utils/oauthRedirect'
 
 export const VERIFY_EMAIL_ROUTE = '/email-verification'
 export const REGISTER_PROFILE_ROUTE = '/register/profile'
@@ -233,8 +233,13 @@ export function resolveGuardRedirect(ctx: GuardContext): string | null {
   }
 
   // Authenticated but mid-registration (verify email / create profile) — the
-  // detour takes precedence over whatever route was requested.
-  if (home !== LOGIN_SUCCESS_ROUTE) return home
+  // detour takes precedence over whatever route was requested. An app's request
+  // is remembered, or finishing the detour ends on the account page instead of
+  // in the app (OAU-049).
+  if (home !== LOGIN_SUCCESS_ROUTE) {
+    if (access === 'authorize' || access === 'oauth') rememberOAuthReturnTo(`${pathname}${search}`)
+    return home
+  }
 
   if (pathname === '/account') {
     return ACCOUNT_ROUTE

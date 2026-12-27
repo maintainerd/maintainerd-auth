@@ -77,7 +77,7 @@ describe('ChangeEmailPage conflict handling', () => {
 
     await submitEmail(user)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('account has no password set')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Account has no password set')
     expect(showErrorMock).not.toHaveBeenCalled()
     expect(screen.queryByText('That email address is already in use.')).not.toBeInTheDocument()
   })

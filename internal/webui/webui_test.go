@@ -168,14 +168,14 @@ func TestIdentitySPA_EndSessionPostBecomesGet(t *testing.T) {
 
 // OAU-013: the identity SPA may be framed by the console (silent renew);
 // the console itself, and an unset host, keep framing locked down.
-func TestIdentityFrameAncestors(t *testing.T) {
-	if got := identityFrameAncestors("https://console.example.com/"); got != "'self' https://console.example.com https://*.console.example.com" {
+func TestSameDeploymentFrames(t *testing.T) {
+	if got := sameDeploymentFrames("https://console.example.com/"); got != "'self' https://console.example.com https://*.console.example.com" {
 		t.Errorf("frame-ancestors = %q", got)
 	}
-	if got := identityFrameAncestors(""); got != "'self'" {
+	if got := sameDeploymentFrames(""); got != "'self'" {
 		t.Errorf("empty host = %q", got)
 	}
-	res := do(t, buildFramedSPA(newTestFS(), nil, nil, identityFrameAncestors("console.example.com"), Security{}), http.MethodGet, "/")
+	res := do(t, buildFramedSPA(newTestFS(), nil, nil, sameDeploymentFrames("console.example.com"), Security{}), http.MethodGet, "/")
 	if csp := res.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "frame-ancestors 'self' https://console.example.com") {
 		t.Errorf("CSP = %q", csp)
 	}
@@ -184,6 +184,20 @@ func TestIdentityFrameAncestors(t *testing.T) {
 	}
 	if res := do(t, buildSPA(newTestFS(), nil, nil, Security{}), http.MethodGet, "/"); res.Header.Get("X-Frame-Options") != "DENY" {
 		t.Error("the console keeps X-Frame-Options DENY")
+	}
+}
+
+// OAU-048: without frame-src the browser blocked the console's silent sign-in
+// under default-src 'self', and every one waited for its timeout.
+func TestSPA_CSPFrameSrc(t *testing.T) {
+	csp := func(sec Security) string {
+		return do(t, buildSPA(newTestFS(), nil, nil, sec), http.MethodGet, "/").Header.Get("Content-Security-Policy")
+	}
+	if got := csp(Security{frameSrc: sameDeploymentFrames("identity.example.com")}); !strings.Contains(got, "; frame-src 'self' https://identity.example.com https://*.identity.example.com; ") {
+		t.Errorf("CSP = %q", got)
+	}
+	if got := csp(Security{}); strings.Contains(got, "frame-src") {
+		t.Errorf("a page that frames nothing needs no frame-src: %q", got)
 	}
 }
 

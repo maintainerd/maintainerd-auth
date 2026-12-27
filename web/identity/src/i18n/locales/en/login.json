@@ -4,7 +4,7 @@
     "connectionsLoadFailed": "Failed to load sign-in methods.",
     "loginSuccess": "Login successful!",
     "passwordChangeRequired": "You must change your password before signing in. Use \"Forgot password?\" to set a new one.",
-    "invalidCredentials": "Invalid email or password",
+    "failed": "Sign in failed. Please try again.",
     "magicLinkEmailRequired": "Enter an email address to receive a sign-in link.",
     "magicLinkSendFailed": "Failed to send sign-in link. Please try again.",
     "providerUnavailable": "Sign-in with this provider is unavailable right now. Please use your email and password.",

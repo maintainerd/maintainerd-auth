@@ -57,8 +57,9 @@ export class UserForm {
 
 /** The Users listing at /users, narrowed to one user by search. */
 export async function openListingFor(page: Page, username: string) {
-  await page.goto('/users')
-  await page.getByRole('textbox', { name: /Search users/ }).fill(username)
+  // In the address, not typed: a new user is on the first page already, and the
+  // search arriving later replaces the row under an open menu or dialog.
+  await page.goto(`/users?search=${encodeURIComponent(username)}`)
   const row = page.getByRole('row').filter({ hasText: username })
   await expect(row).toHaveCount(1)
   return row

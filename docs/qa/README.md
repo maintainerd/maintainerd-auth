@@ -1169,7 +1169,7 @@ Scope: The Invite User form, resend, revoke, the listing and details, and the in
 | C-INV-20 | A | Search finds an invitation by address | A miss shows the empty state | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
 | C-INV-21 | J | Reload and Back | The status filter narrows the list and survives a reload | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
 | C-INV-22 | L | Translation keys | The empty list says "No invitations yet" | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
-| C-INV-23 | L | Translation keys | Every status is a translated label and only a pending invitation offers Resend and Revoke | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-23 | L | Translation keys | Every status is a translated label and only a pending invitation offers Revoke, an expired one Resend too | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
 | C-INV-24 | J | A row opens the details page | Back returns to the same filtered list | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
 | C-INV-25 | K | Keyboard only | Tab reaches search, then Invite User; Enter opens /invites/create | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
 | C-INV-30 | A | Happy path or action | A pending invitation shows its address, status, flow, dates and the Resend action | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |

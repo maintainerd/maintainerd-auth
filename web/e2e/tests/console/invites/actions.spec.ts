@@ -56,7 +56,7 @@ test.describe('invitations listing', () => {
     await expectNoRawTranslationKeys(page, '/invites empty')
   })
 
-  test('C-INV-23 every status is a translated label and only a pending invitation offers Resend and Revoke', async ({ page }) => {
+  test('C-INV-23 every status is a translated label and only a pending invitation offers Revoke, an expired one Resend too', async ({ page }) => {
     const base = {
       expires_at: '2027-01-01T00:00:00Z',
       created_at: '2026-12-01T00:00:00Z',
@@ -75,7 +75,7 @@ test.describe('invitations listing', () => {
     const expected: Record<string, [string, string[]]> = {
       pending: ['Pending', ['View Details', 'Resend Invitation', 'Revoke Invitation']],
       accepted: ['Accepted', ['View Details']],
-      expired: ['Expired', ['View Details']],
+      expired: ['Expired', ['View Details', 'Resend Invitation']],
       revoked: ['Revoked', ['View Details']],
     }
     for (const [status, [label, items]] of Object.entries(expected)) {

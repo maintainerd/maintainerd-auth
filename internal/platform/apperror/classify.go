@@ -52,7 +52,7 @@ func Classify(err error) Classified {
 	case errors.As(err, &conflict):
 		return Classified{Kind: KindConflict, Message: conflict.Error(), Code: conflict.Code}
 	case errors.As(err, &forbidden):
-		return Classified{Kind: KindForbidden, Message: forbidden.Error()}
+		return Classified{Kind: KindForbidden, Message: forbidden.Error(), Code: forbidden.Code}
 	case errors.As(err, &unauthorized):
 		return Classified{Kind: KindUnauthorized, Message: unauthorized.Error(), Code: unauthorized.Code}
 	case errors.As(err, &validation):

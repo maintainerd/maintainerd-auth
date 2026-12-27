@@ -55,7 +55,14 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
       setMethods(allowed)
       setMethod(allowed[0] ?? "")
     },
-    onError: (e) => { showError(e); onOpenChange(false) },
+    // handleOpenChange, not the raw prop, so the gated request settles instead of
+    // leaving its form busy for good.
+    // An account without a second factor gets the way to set one up (UIX-335).
+    onError: (e) => {
+      if ((e as { code?: string }).code === "no_second_factor") return
+      showError(e)
+      handleOpenChange(false)
+    },
   })
 
   const smsMutation = useSendStepUpSms({
@@ -86,6 +93,16 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
+
+  // Back from setting up a factor in the other tab: look again.
+  const waitingForFactor = open && challengeMutation.isError
+  useEffect(() => {
+    if (!waitingForFactor) return
+    const again = () => challengeMutation.mutate()
+    window.addEventListener("focus", again)
+    return () => window.removeEventListener("focus", again)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waitingForFactor])
 
   // Treat any close-without-verify as a cancellation so callers (and the global
   // step-up bridge) can settle their pending promise.

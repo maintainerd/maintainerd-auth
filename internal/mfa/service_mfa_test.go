@@ -712,6 +712,16 @@ func TestMFAService_StepUp(t *testing.T) {
 		assert.Equal(t, []string{"webauthn", "totp"}, got.AllowedMethods)
 	})
 
+	t.Run("issue challenge names an account without a second factor", func(t *testing.T) {
+		svc := &mfaService{users: &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}}, secSettingRepo: &mockSecuritySettingRepo{}}
+
+		_, err := svc.IssueStepUpChallenge(t.Context(), mfaTestUserUUID.String(), nil)
+
+		classified := apperror.Classify(err)
+		assert.Equal(t, apperror.KindForbidden, classified.Kind)
+		assert.Equal(t, "no_second_factor", classified.Code)
+	})
+
 	t.Run("issue challenge rejects when policy disables every requested method", func(t *testing.T) {
 		svc := &mfaService{
 			users: &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}},

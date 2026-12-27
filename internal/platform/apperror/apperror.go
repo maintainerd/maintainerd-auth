@@ -82,6 +82,8 @@ func (e *ConflictError) Error() string {
 // permission to perform the requested operation.
 type ForbiddenError struct {
 	Reason string
+	// Code is an optional stable machine-readable code.
+	Code string
 }
 
 func (e *ForbiddenError) Error() string {
@@ -219,6 +221,12 @@ func NewConflictWithCode(code, reason string) *ConflictError {
 //	apperror.NewForbidden("profile does not belong to user")
 func NewForbidden(reason string) *ForbiddenError {
 	return &ForbiddenError{Reason: reason}
+}
+
+// NewForbiddenWithCode creates a [ForbiddenError] that also carries a stable
+// code, for refusals a client must act on.
+func NewForbiddenWithCode(code, reason string) *ForbiddenError {
+	return &ForbiddenError{Reason: reason, Code: code}
 }
 
 // NewUnauthorized creates an [UnauthorizedError] with the given reason.

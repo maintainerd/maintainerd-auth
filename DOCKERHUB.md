@@ -16,7 +16,7 @@ One image bundles the Go backend, the admin console, and the hosted login UI (co
 | Tag | Meaning |
 |-----|---------|
 | `latest` | The newest release — used by the quick start |
-| `0.2.1` | Current release; pin this in production |
+| `0.2.0` | Current release; pin this in production |
 | `0.1.0` | Earlier pre-release; its database cannot be upgraded to 0.2 |
 | `edge` | Current `main` after CI passes, for development only; not a release |
 | `sha-<short>` | One `main` commit, for pinning a development environment |
@@ -95,7 +95,7 @@ The script downloads the Compose file, creates your keys and a local TLS certifi
 ## Production notes
 
 - Terminate TLS in front of the container; set real HTTPS hostnames, `COOKIE_SECURE=true`, and `DB_SSLMODE=verify-full`.
-- Pin a version (`xreyc/maintainerd-auth:0.2.1`) instead of `latest`.
+- Pin a version (`xreyc/maintainerd-auth:0.2.0`) instead of `latest`.
 - Keep `8080` (control plane) and `8082` (metrics) on an internal network.
 - Use a managed secret provider rather than plaintext env in production.
 - Health endpoints: `GET /readyz` and `/livez` on `8081`/`8080`/`8082`.

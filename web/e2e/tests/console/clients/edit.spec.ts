@@ -80,11 +80,11 @@ test.describe('edit client', () => {
     await expect(form.error('Name')).toHaveText('Client name is required')
     await expect(form.error('Display Name')).toHaveText('Display name is required')
     await form.name.fill('a'.repeat(51))
-    await form.displayName.fill('short')
+    await form.displayName.fill('s')
     await form.domain.fill('bad host!')
     await expectNoWrite(page, update(client.id), () => form.update.click(), () => expect(form.error('Domain')).toBeVisible())
     await expect(form.error('Name')).toHaveText('Client name must not exceed 50 characters')
-    await expect(form.error('Display Name')).toHaveText('Display name must be at least 8 characters')
+    await expect(form.error('Display Name')).toHaveText('Display name must be at least 2 characters')
     expect((await getClient(operator, client.id)).name).toBe(client.name)
   })
 

@@ -170,8 +170,8 @@ export const clientSchema = yup.object({
     // Trim first: a display name of blanks is empty (TEN-028).
     .trim()
     .required(lazyT('validation.client.displayNameRequired'))
-    // Mirrors validation_client.go Length(8, 200).
-    .test(minChars(8, lazyT('validation.client.displayNameMin', { min: 8 })))
+    // Mirrors validation_client.go Length(2, 200).
+    .test(minChars(2, lazyT('validation.client.displayNameMin', { min: 2 })))
     .test(maxChars(200, lazyT('validation.client.displayNameMax', { max: 200 }))),
   clientType: yup
     .string()
@@ -260,8 +260,6 @@ export const clientSchema = yup.object({
       return ttl >= this.parent.accessTokenLifetime
     })
     .moreThan(0, lazyT('validation.client.refreshTokenTtlPositive')),
-  refreshTokenRotation: yup.boolean().defined(),
-  multiResourceRefreshToken: yup.boolean().defined(),
 
   // ── Keys (validateAdvancedClientConfig, the private_key_jwt arm of the matrix) ──
   jwks: yup

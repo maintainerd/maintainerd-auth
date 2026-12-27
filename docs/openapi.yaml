@@ -9260,7 +9260,7 @@ components:
           pattern: '^[a-z0-9_-]+$'
         display_name:
           type: string
-          minLength: 8
+          minLength: 2
           maxLength: 200
         client_type:
           type: string
@@ -9290,7 +9290,7 @@ components:
           pattern: '^[a-z0-9_-]+$'
         display_name:
           type: string
-          minLength: 8
+          minLength: 2
           maxLength: 200
         client_type:
           type: string
@@ -9378,8 +9378,8 @@ components:
           maxLength: 50
         display_name:
           type: string
-          minLength: 8
-          maxLength: 200
+          minLength: 2
+          maxLength: 100
         provider:
           type: string
           enum: [internal, cognito, auth0, google, facebook, github, microsoft, apple, linkedin, twitter]
@@ -9406,8 +9406,8 @@ components:
           maxLength: 50
         display_name:
           type: string
-          minLength: 8
-          maxLength: 200
+          minLength: 2
+          maxLength: 100
         provider:
           type: string
           enum: [internal, cognito, auth0, google, facebook, github, microsoft, apple, linkedin, twitter]

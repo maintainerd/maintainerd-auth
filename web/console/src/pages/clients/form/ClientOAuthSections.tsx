@@ -83,8 +83,6 @@ export function ClientOAuthSections({
     allowRegistration,
     allowMagicLink,
     brandingId,
-    refreshTokenRotation,
-    multiResourceRefreshToken,
     serviceId,
     dpopRequired,
     backchannelLogoutUri,
@@ -258,7 +256,7 @@ export function ClientOAuthSections({
               onChange={(e) => set("accessTokenLifetime", parseInt(e.target.value) || 3600)}
               error={errors.accessTokenLifetime?.message}
               disabled={isLoading}
-              description={t("clients.form.tokens.accessLifetimeCurrent", { hours: String(accessTokenLifetime / 3600) })}
+              description={t("clients.form.tokens.accessLifetimeCurrent", { hours: accessTokenLifetime / 3600 })}
             />
 
             <FormInputField
@@ -269,27 +267,9 @@ export function ClientOAuthSections({
               onChange={(e) => set("refreshTokenLifetime", parseInt(e.target.value) || 604800)}
               error={errors.refreshTokenLifetime?.message}
               disabled={isLoading}
-              description={t("clients.form.tokens.refreshLifetimeCurrent", { days: String(refreshTokenLifetime / 86400) })}
+              description={t("clients.form.tokens.refreshLifetimeCurrent", { days: refreshTokenLifetime / 86400 })}
             />
           </div>
-
-          <FormSwitchSubContainer
-            id="refreshTokenRotation"
-            label={t("clients.form.tokens.rotation")}
-            description={t("clients.form.tokens.rotationDescription")}
-            checked={refreshTokenRotation}
-            onCheckedChange={(checked) => set("refreshTokenRotation", checked)}
-            disabled={isLoading}
-          />
-
-          <FormSwitchSubContainer
-            id="multiResourceRefreshToken"
-            label={t("clients.form.tokens.mrrt")}
-            description={t("clients.form.tokens.mrrtDescription")}
-            checked={multiResourceRefreshToken}
-            onCheckedChange={(checked) => set("multiResourceRefreshToken", checked)}
-            disabled={isLoading}
-          />
         </CardContent>
       </Card>
 

@@ -465,13 +465,9 @@
       "title": "Token Configuration",
       "description": "Configure token lifetimes and security settings.",
       "accessLifetime": "Access Token Lifetime (seconds)",
-      "accessLifetimeCurrent": "Current: {hours} hours (300-86400 seconds)",
+      "accessLifetimeCurrent": "{hours, plural, one {# hour} other {# hours}}. Between 300 and 86400 seconds.",
       "refreshLifetime": "Refresh Token Lifetime (seconds)",
-      "refreshLifetimeCurrent": "Current: {days} days",
-      "rotation": "Refresh Token Rotation",
-      "rotationDescription": "Issue a new refresh token with each access token refresh",
-      "mrrt": "Multi-Resource Refresh Token (MRRT)",
-      "mrrtDescription": "Allow one refresh token to receive access tokens for multiple APIs"
+      "refreshLifetimeCurrent": "{days, plural, one {# day} other {# days}}. Whether refreshing replaces the token is set for the whole tenant in Security > Sessions."
     },
     "keys": {
       "title": "Client Keys",

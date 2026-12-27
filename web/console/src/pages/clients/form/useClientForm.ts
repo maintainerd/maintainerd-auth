@@ -58,8 +58,6 @@ const CREATE_DEFAULTS: ClientFormData = {
   brandingId: NO_BRANDING,
   accessTokenLifetime: DEFAULT_ACCESS_TOKEN_LIFETIME,
   refreshTokenLifetime: DEFAULT_REFRESH_TOKEN_LIFETIME,
-  refreshTokenRotation: false,
-  multiResourceRefreshToken: false,
   jwks: "",
   jwksUri: "",
   serviceId: NO_SERVICE,
@@ -133,8 +131,6 @@ function valuesFromConfig(config: ClientConfig, clientType: ClientType): Partial
     refreshTokenLifetime: config.refresh_token_lifetime
       ? parseNumberConfigValue(config.refresh_token_lifetime, DEFAULT_REFRESH_TOKEN_LIFETIME)
       : DEFAULT_REFRESH_TOKEN_LIFETIME,
-    refreshTokenRotation: parseBooleanConfigValue(config.refresh_token_rotation),
-    multiResourceRefreshToken: parseBooleanConfigValue(config.multi_resource_refresh_token),
     // Security overrides — absent keys fall back to the inherit sentinel / blank.
     requiredAcr: loadedAcr === "1" || loadedAcr === "2" ? loadedAcr : REQUIRED_ACR_INHERIT,
     idTokenAlg: loadedAlg === "RS256" || loadedAlg === "PS256" ? loadedAlg : ID_TOKEN_ALG_INHERIT,
@@ -239,8 +235,6 @@ export function useClientForm({
 
     config.access_token_lifetime = values.accessTokenLifetime
     config.refresh_token_lifetime = values.refreshTokenLifetime
-    config.refresh_token_rotation = values.refreshTokenRotation
-    config.multi_resource_refresh_token = values.multiResourceRefreshToken
 
     // Security overrides — only persisted when set; absent = inherit tenant policy.
     if (values.requiredAcr !== REQUIRED_ACR_INHERIT) {

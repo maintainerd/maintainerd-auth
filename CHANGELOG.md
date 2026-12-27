@@ -5,11 +5,6 @@ All notable changes to maintainerd-auth will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Fixed
-- Correcting a form closes the error message on screen, which could cover the submit button (UIX-331).
-
 ## [0.2.0] — 2026-12-27
 
 The summary by area of everything since 0.1.0 is in the
@@ -65,6 +60,7 @@ The summary by area of everything since 0.1.0 is in the
   header. An `htu` that spells out the default port is accepted.
 
 ### Fixed
+- Correcting a form closes the error message on screen, which could cover the submit button (UIX-331).
 - **Your own email works as your username (IDP-051).** Somebody else's email is refused, also
   by the database (migration 083), and an identifier with an `@` always signs in the owner of
   that email. Usernames may also contain `+ ! # $ ^ ~`.

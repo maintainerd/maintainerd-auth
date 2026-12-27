@@ -183,6 +183,15 @@ raise `OAUTH_TOKEN_CLIENT_RATE_PER_MINUTE`. The limit covers every client of the
 instance; there is no per-client setting. Raise `OAUTH_TOKEN_FAIL_RATE_PER_MINUTE`
 only for many users behind one IP, because it slows secret guessing.
 
+### Sign-in budgets per address
+
+The public API counts per IP address, and a company or a school is one address.
+Successful sign-ins are not limited. Failed ones are, at 20 a minute, and so are
+sign-ups and requests that send a message, at 10 a minute. When many people start
+at the same time from one place, raise `AUTH_RATE_PER_MINUTE` for sign-ups and
+`PUBLIC_RATE_PER_MINUTE` (600) for everything together. Behind a proxy, set
+`TRUSTED_PROXY_CIDRS` first: without it everybody has the proxy's address.
+
 ### Session stickiness
 
 Cookie-based sessions (`__Host-access_token`) don't require stickiness — the JWT is self-contained. If using reference tokens, all instances share the same Redis denylist.

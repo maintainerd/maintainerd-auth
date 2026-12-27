@@ -40,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `setup.sh` recovers when it is run again after port 80 or 443 was in use (PLT-063).
 - The console's lists fit a tablet, where the menu now starts closed, and phones have the page search
   (UIX-345).
+- People behind one internet address no longer lock each other out of signing in: only failed attempts
+  count per address. New settings `PUBLIC_RATE_PER_MINUTE`, `AUTH_FAIL_RATE_PER_MINUTE` and
+  `AUTH_RATE_PER_MINUTE` (PLT-064).
 
 ### Added
 - The session list marks the browser you are using (AUN-032).

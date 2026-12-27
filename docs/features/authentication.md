@@ -25,7 +25,7 @@ Email is delivered **over SMTP only**. Any relay (Amazon SES, Mailgun, SendGrid,
 ### Password login (`LoginService.LoginPublic`, `service_login.go`)
 
 1. **Resolve client** for rate-limit scope and tenant (`resolvePublicClient`); load the tenant's lockout policy.
-2. **Rate limit** by `tenantID:usernameOrEmail` against the tenant lockout policy (`security.CheckRateLimitWithConfig`). Router additionally caps credential endpoints at **10 req/min per IP** (`router.go`).
+2. **Rate limit** by `tenantID:usernameOrEmail` against the tenant lockout policy (`security.CheckRateLimitWithConfig`). The router also limits **failed** attempts to 20 a minute per IP (`AUTH_FAIL_RATE_PER_MINUTE`).
 3. **Threat detection** — pre-auth velocity / brute-force / impossible-travel risk (`security.AssessLoginThreat`); a `Blocked` decision rejects, a step-up decision may force MFA later.
 4. **Lockout check** before any password comparison (`s.checkLockout`).
 5. In a read transaction, re-resolve the client (must be active and resolve a tenant) and **find the user** within that tenant — by email first when the input contains `@`, then by username (`findLoginUser`, `service_login.go`). The owner of an email always wins, so a username that looks like an email can never capture that address's sign-in (IDP-051).
@@ -112,7 +112,7 @@ Fixed token lifetimes in code: magic-link **15 min**, email-verification OTP **1
 - **Tenant isolation**: every credential lookup is tenant-scoped; email-verification and password-reset resolve the user from the token to avoid cross-tenant OTP/token collisions and verify the token's tenant matches the resolved client.
 - **Single-use, hashed tokens**: magic-link, email-verification, and reset tokens are stored only as hashes and revoked on use (plus siblings); reset tokens are never written to logs (only the user UUID is).
 - **Credential-change blast radius**: a password reset revokes all sessions *and* all OAuth refresh tokens (opt-out via tenant policy); plain logout revokes only the one bound session; email verification busts the cached user context.
-- **Rate limiting & lockout**: per-IP (10 req/min) at the router, per-identifier rate limit + tenant lockout policy + threat detection before password verification.
+- **Rate limiting & lockout**: per IP at the router (20 failed attempts a minute; 10 requests a minute where an account is created or a message sent), per-identifier rate limit + tenant lockout policy + threat detection before password verification.
 - **Password storage**: SHA-256 prehash + argon2id by default (bcrypt cost 12, scrypt or pbkdf2 per tenant policy); constant-time comparison; format-detection avoids algorithm-disclosure timing.
 - **Session-bound tokens**: issued tokens carry a `sid`; a token without one is rejected by session middleware, so no unrevocable credential is ever handed out (magic-link fails closed without a session coordinator; registration and SMS login create sessions like login).
 - **First-party guard**: self-service account mutations (including account-link confirm) sit behind `RequireFirstPartyClient` + CSRF, so a third-party OAuth token for `openid profile` cannot drive them.

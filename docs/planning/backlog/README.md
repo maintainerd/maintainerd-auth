@@ -168,7 +168,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 21 | 11 | 46 | 45/46 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 21 | 15 | 43 | 43/43 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 10 | 28 | 22 | 60 | 59/60 | 2 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 11 | 28 | 22 | 61 | 60/61 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 9/22 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 16 | 94 | 73 | 183 | 181/183 | 0 |
-| **Total** | **17** | **109** | **288** | **187** | **601** | **564/601** | **27** |
+| **Total** | **17** | **110** | **288** | **187** | **602** | **565/602** | **27** |
 
 ### All tickets (most severe first)
 
@@ -284,6 +284,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-056](07-platform-infra/PLT-056-a-burst-of-admin-writes-freezes-the-server.md) | 07-platform-infra | 🟠 High | Bug | A burst of admin writes freezes the server: a transaction waits for a second database connection | Confirmed |
 | ✅ Done | [PLT-057](07-platform-infra/PLT-057-database-errors-are-logged-with-the-bound-values.md) | 07-platform-infra | 🟠 High | Bug | The database library logs statements with their values, outside the server's logger | Confirmed |
 | ✅ Done | [PLT-061](07-platform-infra/PLT-061-the-image-does-not-read-the-mounted-env-file.md) | 07-platform-infra | 🟠 High | Bug | The image does not read the `.env` mounted at `/.env`, so the quickstart does not start | Confirmed |
+| ✅ Done | [PLT-064](07-platform-infra/PLT-064-an-office-locks-itself-out.md) | 07-platform-infra | 🟠 High | Availability | People behind one internet address lock each other out of signing in | Confirmed |
 | ✅ Done | [TEN-001](04-tenancy-clients-setup/TEN-001-tenant-gates-keyed-on-request-host-are-bypassable.md) | 04-tenancy-clients-setup | 🟠 High | Security | Tenant IP allow-list, suspension and maintenance gates are keyed on the request host, so any caller not on the tenant's subdomain (and the whole token endpoint) bypasses them | Confirmed |
 | ✅ Done | [TEN-002](04-tenancy-clients-setup/TEN-002-any-tenant-admin-can-list-and-copy-system-tenant-users.md) | 04-tenancy-clients-setup | 🟠 High | Design change | Any tenant's admin can list every system-tenant user (email, username, name) and copy any of them, including their password hash and profile, into their own tenant | Confirmed |
 | ✅ Done | [TEN-003](04-tenancy-clients-setup/TEN-003-tenant-admins-can-lift-platform-suspension-and-rename-slug.md) | 04-tenancy-clients-setup | 🟠 High | Security | A tenant's own admins can lift a platform suspension and rename the tenant's DNS slug | Confirmed |

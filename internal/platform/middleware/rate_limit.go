@@ -100,25 +100,29 @@ func ipRateLimit(rdb *redis.Client, limit int, window time.Duration, perRoute bo
 			}
 
 			if count > limit {
-				retryAfter := int(window.Seconds())
-				security.LogSecurityEvent(r.Context(), security.SecurityEvent{
-					EventType: "ip_rate_limited",
-					ClientIP:  ip,
-					Endpoint:  r.URL.Path,
-					Method:    r.Method,
-					Timestamp: time.Now(),
-					Details:   fmt.Sprintf("IP exceeded %d req/%v limit", limit, window),
-					Severity:  "HIGH",
-				})
-				telemetry.RecordSecurityDenial(r.Context(), telemetry.DenialRateLimit)
-				w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
-				writeRateLimited(w, r)
+				refuseAddress(w, r, ip, "ip_rate_limited", fmt.Sprintf("IP exceeded %d req/%v limit", limit, window), int(window.Seconds()))
 				return
 			}
 
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// refuseAddress records a refusal for one address and answers 429.
+func refuseAddress(w http.ResponseWriter, r *http.Request, ip, event, details string, retryAfter int) {
+	security.LogSecurityEvent(r.Context(), security.SecurityEvent{
+		EventType: event,
+		ClientIP:  ip,
+		Endpoint:  r.URL.Path,
+		Method:    r.Method,
+		Timestamp: time.Now(),
+		Details:   details,
+		Severity:  "HIGH",
+	})
+	telemetry.RecordSecurityDenial(r.Context(), telemetry.DenialRateLimit)
+	w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+	writeRateLimited(w, r)
 }
 
 // oauthProtocolPaths are the endpoints OAuth client libraries call directly;

@@ -32,7 +32,7 @@ There are four entry paths into federation. All converge on the shared provision
 
 ### 1. Direct OIDC token exchange — `POST /federation/token`
 
-For frontends that already hold an upstream `id_token` and want a maintainerd session. Off by default: the provider must have `allow_token_exchange = true` (console: "Allow token exchange"), otherwise `403`. The route sits behind the credential chain (10 req/min/IP, tenant IP/maintenance/status gates), like `/login`.
+For frontends that already hold an upstream `id_token` and want a maintainerd session. Off by default: the provider must have `allow_token_exchange = true` (console: "Allow token exchange"), otherwise `403`. The route sits behind the credential chain (20 failed attempts/min/IP, tenant IP/maintenance/status gates), like `/login`.
 
 1. Look up the active `IdentityProvider` by `provider_identifier`; require `status = active` and `allow_token_exchange`.
 2. Verify the `external_token` via OIDC discovery against the provider's `issuer` + `provider_client_id` (`validateOIDCToken`). The token is single-use: its SHA-256 is recorded until `exp`, and a second exchange returns `401`.

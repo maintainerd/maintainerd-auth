@@ -103,7 +103,7 @@ test.describe('rate limit', () => {
   test('I-LGN-40 G: past the credential limit the form shows a throttle message, not a raw error', async ({ page, seed }) => {
     const form = new LoginForm(page)
     await form.open()
-    // The page's own boot calls count too, so go on until the server answers 429 (it must within the 10-a-minute budget).
+    // Go on until the server answers 429: the lockout after five, or the address's budget of failed attempts.
     const statuses: number[] = []
     while (!statuses.includes(429) && statuses.length < 12) {
       const res = await pageFetch(page, 'POST', `/api/v1/login?client_id=${seed.identityClientId}`, { username: 'nobody-here', password: WRONG })

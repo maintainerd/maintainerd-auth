@@ -141,17 +141,23 @@ func LoginMFAPublicRoute(r chi.Router, loginHandler *LoginHandler) {
 }
 
 // MagicLinkPublicRoute mounts public magic-link routes.
-// `send` requires client_id or tenant_id; `verify` extracts the context from the signed link.
-// Mounted on the public surface (port 8081).
+// `send` requires client_id or tenant_id. Mounted on the public surface (port 8081).
 func MagicLinkPublicRoute(r chi.Router, magicLinkHandler *MagicLinkHandler) {
-	r.Group(func(r chi.Router) {
-		r.Use(middleware.RequestSizeLimitMiddleware(1024 * 1024))
-		r.Use(middleware.TimeoutMiddleware(30 * time.Second))
-		r.Use(publicAuthSurface)
+	magicLinkRoute(r, "/magic-link/send", magicLinkHandler.SendMagicLinkPublic)
+}
 
-		r.Post("/magic-link/send", magicLinkHandler.SendMagicLinkPublic)
-		r.Post("/magic-link/verify", magicLinkHandler.VerifyMagicLink)
-	})
+// MagicLinkVerifyPublicRoute mounts the sign-in with a link, which takes its
+// context from the signed link and is a credential check.
+func MagicLinkVerifyPublicRoute(r chi.Router, magicLinkHandler *MagicLinkHandler) {
+	magicLinkRoute(r, "/magic-link/verify", magicLinkHandler.VerifyMagicLink)
+}
+
+func magicLinkRoute(r chi.Router, path string, handler http.HandlerFunc) {
+	r.With(
+		middleware.RequestSizeLimitMiddleware(1024*1024),
+		middleware.TimeoutMiddleware(30*time.Second),
+		publicAuthSurface,
+	).Post(path, handler)
 }
 
 // RegisterPublicRoute handles public register routes (requires client_id or tenant_id)

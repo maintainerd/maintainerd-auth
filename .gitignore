@@ -24,6 +24,9 @@ Thumbs.db
 .env*
 !.env.example
 
+# scripts/generate-jwt-keys.sh writes private keys here.
+/keys/
+
 # Go modules and cache
 /go.work
 /go.work.sum

@@ -44,9 +44,9 @@ export default defineConfig({
     },
     proxy: {
       // Proxy API requests to the public API via nginx during development.
-      // nginx routes public-api.auth.maintainerd.local → auth:8081 (public surface).
+      // nginx routes identity-api.auth.maintainerd.local → auth:8081 (public surface).
       '/api': {
-        target: 'https://public-api.auth.maintainerd.local',
+        target: 'https://identity-api.auth.maintainerd.local',
         changeOrigin: true,
         secure: false,
         configure: (proxy) => {

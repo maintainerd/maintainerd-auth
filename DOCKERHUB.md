@@ -31,7 +31,7 @@ A single process serves four surfaces, each on its own port:
 
 | Port | Surface | Expose publicly? |
 |------|---------|------------------|
-| `3000` | Admin console | ✅ operators |
+| `3000` | Admin console | ✅ operators only (private network or VPN) |
 | `3001` | Hosted login / identity UI | ✅ end users |
 | `8081` | Data plane — OAuth2/OIDC issuer + public API | ✅ where your issuer must resolve |
 | `8080` | Control plane — management API | ❌ keep internal |
@@ -43,20 +43,15 @@ You provide PostgreSQL and Redis; they are **not** in this image.
 
 ## Quick start
 
-Run locally behind nginx with clean HTTPS hostnames (no ports), using this image + PostgreSQL + Redis. Full walkthrough: the [repo README](https://github.com/maintainerd/maintainerd-auth#quick-start).
-
-Download these into one folder — [`docker-compose.yml`](https://raw.githubusercontent.com/maintainerd/maintainerd-auth/main/examples/quickstart/docker-compose.yml), [`.env.example`](https://raw.githubusercontent.com/maintainerd/maintainerd-auth/main/examples/quickstart/.env.example), [`nginx.conf`](https://raw.githubusercontent.com/maintainerd/maintainerd-auth/main/examples/quickstart/nginx.conf), [`setup.sh`](https://raw.githubusercontent.com/maintainerd/maintainerd-auth/main/examples/quickstart/setup.sh) — then:
+Run this image on your machine with PostgreSQL, Redis and nginx, on clean HTTPS hostnames. You need Docker with Compose v2, `curl` and `openssl`. Nothing to clone, nothing to build:
 
 ```bash
-cp .env.example .env
-chmod +x setup.sh && ./setup.sh          # generates your keys + a local TLS cert
-
-sudo tee -a /etc/hosts >/dev/null <<'EOF'
-127.0.0.1 console.auth.maintainerd.local identity.auth.maintainerd.local console-api.auth.maintainerd.local identity-api.auth.maintainerd.local
-EOF
-
-docker compose up -d
+mkdir maintainerd-auth && cd maintainerd-auth
+curl -fsSLO https://raw.githubusercontent.com/maintainerd/maintainerd-auth/main/examples/quickstart/setup.sh
+bash setup.sh
 ```
+
+The script downloads the Compose file, creates your keys and a local TLS certificate, adds four `.local` hostnames to `/etc/hosts` (it asks for your password), then pulls this image and starts everything. Details: the [quick-start guide](https://github.com/maintainerd/maintainerd-auth/blob/main/examples/quickstart/README.md).
 
 **First run 👉** open **https://console.auth.maintainerd.local/setup/tenant** and create your first **tenant** and **admin** (accept the one-time self-signed-cert warning).
 
@@ -81,10 +76,10 @@ docker compose up -d
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `APP_ENV` | `development` | Set `production` for stricter runtime checks. |
+| `APP_ENV` | `production` | `development` relaxes the TLS checks, for local use only. |
 | `REDIS_ADDR` | `redis-db:6379` | Redis `host:port` (Redis is required infrastructure). |
 | `REDIS_PASSWORD` / `REDIS_TLS` | — / `false` | Redis auth / TLS. |
-| `DB_SSLMODE` | `disable` | Set `require` in production (`disable` is rejected when `APP_ENV=production`). |
+| `DB_SSLMODE` | `disable` | Set `verify-full` in production (`disable` is rejected when `APP_ENV=production`). |
 | `COOKIE_SECURE` | `true` | Set `false` only for local HTTP. |
 | `COOKIE_SAMESITE` | `lax` | Keep `lax` — needed for federated SSO redirects. |
 | `CORS_ALLOWED_ORIGINS` | — | Extra allowed origins (comma-separated). |
@@ -99,7 +94,8 @@ docker compose up -d
 
 ## Production notes
 
-- Terminate TLS in front of the container; set real HTTPS hostnames, `COOKIE_SECURE=true`, and `DB_SSLMODE=require`.
+- Terminate TLS in front of the container; set real HTTPS hostnames, `COOKIE_SECURE=true`, and `DB_SSLMODE=verify-full`.
+- Pin a version (`xreyc/maintainerd-auth:0.2.0`) instead of `latest`.
 - Keep `8080` (control plane) and `8082` (metrics) on an internal network.
 - Use a managed secret provider rather than plaintext env in production.
 - Health endpoints: `GET /readyz` and `/livez` on `8081`/`8080`/`8082`.

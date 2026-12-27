@@ -39,7 +39,7 @@ Each client belongs to exactly one tenant (`tenant_id`, `ON DELETE CASCADE`). It
 4. If `serviceUUID` is set, resolve the service binding — same tenant, `active`, `m2m` only (`resolveServiceBinding`, `internal/client/service_binding.go:40`).
 5. **Confidential clients only**: generate a 64-symbol secret, bcrypt-hash it into `secret_hash`, keep the plaintext for the one-time response. Public clients get no secret and default `token_endpoint_auth_method` to `none`.
 6. Register the client `domain` as a valid token issuer before any token can be minted (`registerIssuer`, `service_client.go:646`).
-7. `applyConfigToClientColumns` mirrors the OAuth/security settings from the `config` blob into first-class columns (see [Config mapping](#config-mapping)).
+7. `applyConfigToClientColumns` mirrors the OAuth/security settings from the `config` blob into first-class columns (see [Config mapping](#config-mapping-internalclientconfig_mappinggo)).
 8. If the resolved method is `client_secret_jwt`, additionally store an AES-encrypted (reversible) copy of the secret in `secret_encrypted` — that method HMACs the client assertion with the plaintext, so the server must hold it. No other method stores `secret_encrypted`.
 9. `ValidateClientOAuthMatrix` enforces the cross-field rules (see [Security considerations](#security-considerations)).
 10. Persist, attach the built-in identity-provider connection (default + enabled), emit `client.created`, write an audit event.
@@ -151,7 +151,7 @@ There is **deliberately no** `GET /{uuid}/secret`: secrets are bcrypt-hashed at 
 
 Client behavior is per-client and stored in the DB, not env vars. Governing inputs:
 
-- **Per-client columns** (via the `config` blob, [table above](#config-mapping)): `token_endpoint_auth_method`, `grant_types`, `response_types`, `allowed_scopes`, `require_consent`, `require_pkce`, `access_token_ttl`, `refresh_token_ttl`, `required_acr`, `session_idle_timeout`, `session_absolute_timeout`, `jwks`/`jwks_uri`, `mtls_bound_cert_thumbprint`, `scope_claim_mappings`, `claim_mappers`. Nullable override columns mean "inherit the tenant `security_settings`/`token_config` default".
+- **Per-client columns** (via the `config` blob, [table above](#config-mapping-internalclientconfig_mappinggo)): `token_endpoint_auth_method`, `grant_types`, `response_types`, `allowed_scopes`, `require_consent`, `require_pkce`, `access_token_ttl`, `refresh_token_ttl`, `required_acr`, `session_idle_timeout`, `session_absolute_timeout`, `jwks`/`jwks_uri`, `mtls_bound_cert_thumbprint`, `scope_claim_mappings`, `claim_mappers`. Nullable override columns mean "inherit the tenant `security_settings`/`token_config` default".
 - **Per-client toggles**: `allow_registration` (default true), `allow_magic_link` (default **false**, opt-in passwordless email sign-in), `dpop_required`, back/front-channel logout URIs, `branding_id`, `service_id`.
 - **`config` blob cap**: 16 KB (`maxClientConfigBytes`, `validation_client.go:14`).
 - **Deployment-level**: `AppPublicHostname` (first-party same-site boundary, below) and `CORS_ALLOWED_ORIGINS` (operator-owned origins, separate from per-client `cors_origin_uri` rows).

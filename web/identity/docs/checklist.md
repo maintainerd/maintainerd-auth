@@ -1,5 +1,7 @@
 # maintainerd-auth-identity — Architecture & Code-Quality Checklist
 
+> **Historical.** Written when this app had its own repository. Open work is now in the [backlog](../../../docs/planning/backlog/README.md).
+
 A complete, opinionated checklist to take the console from its current "ship-fast" state to a production-grade, well-tested, secure admin app aligned with the standards of the [`maintainerd-auth`](https://github.com/maintainerd/auth) backend. Items already in place are pre-checked; unchecked items are concrete refactors or additions to plan into upcoming milestones.
 
 This document is the *how* counterpart to [`feature-list.md`](./feature-list.md) (which is the *what*) and [`architecture.md`](./architecture.md) (which is the *current shape*).

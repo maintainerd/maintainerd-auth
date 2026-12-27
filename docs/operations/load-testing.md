@@ -29,8 +29,8 @@ The test log ends with each plan's outline, execution time and shared buffers. `
 
 ```bash
 k6 run \
-  -e BASE_PUBLIC=https://public-api.auth.maintainerd.local \
-  -e BASE_PRIVATE=https://private-api.auth.maintainerd.local \
+  -e BASE_PUBLIC=https://identity-api.auth.maintainerd.local \
+  -e BASE_PRIVATE=https://console-api.auth.maintainerd.local \
   -e CLIENT_ID=<client_id> -e ADMIN_TOKEN=<bearer> \
   -e TEST_EMAIL=<login-user-email> -e TEST_PASSWORD=<password> \
   tests/load/auth_load.js

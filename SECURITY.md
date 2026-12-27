@@ -4,10 +4,10 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.1.x (pre-release) | ✅ Supported — fixes land on the latest `0.1.x` |
-| older builds | ❌ Not supported — upgrade to the latest `0.1.x` |
+| 0.2.x | ✅ Supported: fixes land on the latest `0.2.x` |
+| 0.1.x and older | ❌ Not supported: move to the latest `0.2.x` (it needs a new database) |
 
-There is no 1.0 release yet. Until there is, only the newest `0.1.x` build gets security fixes.
+There is no 1.0 release yet. Until there is, only the newest `0.2.x` release gets security fixes.
 
 ## Reporting a Vulnerability
 

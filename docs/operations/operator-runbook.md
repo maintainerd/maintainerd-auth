@@ -18,14 +18,20 @@ the **private** ports (`:8080`, `:3000`, `:8082`) internal/VPN-only.
 
 ### Docker
 
+Run the released image from [Docker Hub](https://hub.docker.com/r/xreyc/maintainerd-auth),
+pinned to a version. The private ports are bound to the host's loopback here; publish them only
+on an internal network.
+
 ```bash
-docker build -t maintainerd-auth .
 docker run -d \
   --name auth \
-  -p 8080:8080 -p 8081:8081 -p 3000:3000 -p 3001:3001 -p 8082:8082 \
+  -p 8081:8081 -p 3001:3001 \
+  -p 127.0.0.1:8080:8080 -p 127.0.0.1:3000:3000 -p 127.0.0.1:8082:8082 \
   --env-file .env \
-  maintainerd-auth
+  xreyc/maintainerd-auth:0.2.0
 ```
+
+To try it on your own machine, use the [quick start](../../examples/quickstart/README.md) instead.
 
 The image runs as non-root (uid 65532); any bind-mounted secret/cert must be
 readable by that uid — prefer `--env-file` / a secret manager over bind mounts.
@@ -33,16 +39,15 @@ readable by that uid — prefer `--env-file` / a secret manager over bind mounts
 ### Docker Compose
 
 ```yaml
-version: "3.9"
 services:
   auth:
-    build: .
+    image: xreyc/maintainerd-auth:0.2.0
     ports:
-      - "8080:8080"
       - "8081:8081"
-      - "3000:3000"
       - "3001:3001"
-      - "8082:8082"
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:8082:8082"
     env_file: .env
     depends_on:
       postgres:
@@ -50,7 +55,7 @@ services:
       redis:
         condition: service_healthy
   postgres:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     environment:
       POSTGRES_USER: maintainerd
       POSTGRES_PASSWORD: changeme
@@ -68,6 +73,9 @@ services:
 volumes:
   pgdata:
 ```
+
+This PostgreSQL has no TLS, and `APP_ENV=production` refuses to start without it. Point `DB_*` at a
+database with TLS in production.
 
 ### Kubernetes
 
@@ -270,7 +278,7 @@ Maintainerd Auth follows semantic versioning; images are published to Docker Hub
 
 1. **Read the release notes** in [`CHANGELOG.md`](../../CHANGELOG.md) for the target version and note any `BREAKING` entries.
 2. **Back up the database** (see Backups above) before any upgrade.
-3. **Pull the new image** by its immutable version tag (never rely on `:latest` in production), e.g. `docker pull <org>/maintainerd-auth:<version>`.
+3. **Pull the new image** by its immutable version tag (never rely on `:latest` in production), e.g. `docker pull xreyc/maintainerd-auth:<version>`.
 4. **Apply migrations.** By default (`MIGRATE_ON_BOOT=true`) they run when the server starts (ordered registry in `internal/platform/runner/migration.go`, guarded by a Postgres advisory lock and the `schema_migrations` table, so concurrent replicas are safe). For a rolling or ecosystem deployment, run **`auth migrate`** once as a pre-upgrade job with the deployment's environment (for example a Kubernetes Job or Helm `pre-upgrade` hook: `command: ["/usr/local/bin/auth", "migrate"]`), and run the replicas with `MIGRATE_ON_BOOT=false`: they then only check the schema and never queue on the lock, and the old release keeps serving on the expanded schema. `auth migrate` exits non-zero on any failure, which stops the rollout. Before applying anything, boot and `auth migrate` check every applied migration's checksum against the code (see [Migration checksums](#migration-checksums)). From v0.2.0, migrations are forward-only and expand/contract ([database migrations](../contributing/database-migrations.md#from-the-v020-tag-expandcontract)).
 5. **Roll instances** one at a time behind the load balancer; readiness is gated by `/readyz`, and graceful shutdown drains in-flight requests, so rolling restarts drop no traffic.
 6. **Verify** `/livez`, `/readyz`, and the reported version (`APP_VERSION` or the build-injected value) after the roll.

@@ -1,8 +1,8 @@
 # maintainerd-auth-console — Feature List
 
-A complete inventory of management capabilities exposed (or expected to be exposed) by the **Maintainerd Auth Console**, mapped against the corresponding capabilities of the [`maintainerd-auth`](https://github.com/maintainerd/auth) backend.
+A complete inventory of management capabilities exposed (or expected to be exposed) by the **Maintainerd Auth Console**, mapped against the corresponding capabilities of the [`maintainerd-auth`](https://github.com/maintainerd/maintainerd-auth) backend.
 
-This file is the frontend counterpart to [`maintainerd-auth/docs/feature-list.md`](https://github.com/maintainerd/auth/blob/main/docs/feature-list.md). The backend file is the source of truth for what the platform *can* do; this file tracks what the console actually *exposes*.
+This file is the frontend counterpart to [`maintainerd-auth/docs/feature-list.md`](https://github.com/maintainerd/maintainerd-auth/blob/main/docs/features.md). The backend file is the source of truth for what the platform *can* do; this file tracks what the console actually *exposes*.
 
 Legend:
 

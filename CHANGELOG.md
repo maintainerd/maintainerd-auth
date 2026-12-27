@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Your own email works as your username (IDP-051).** Somebody else's email is refused, also
   by the database (migration 083), and an identifier with an `@` always signs in the owner of
   that email. Usernames may also contain `+ ! # $ ^ ~`.
+- **Readable delete buttons (UIX-328).** Solid red buttons in both apps showed their label in the
+  same red as the button.
+- **Search shortcut hint (UIX-329).** It blends into the search box and reads `Ctrl K` outside
+  Apple devices.
 - **Lighter borders (UIX-327).** Inputs and outlined buttons have their light border back; the
   darker one stays for people who ask their system for more contrast. The top navigation no
   longer shows the tenant's name.

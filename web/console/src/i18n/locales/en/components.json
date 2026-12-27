@@ -178,7 +178,8 @@
     "placeholder": "Search features…",
     "hint": "Type to search features.",
     "empty": "No feature found.",
-    "shortcut": "⌘K"
+    "shortcut": "Ctrl K",
+    "shortcutMac": "⌘K"
   },
   "loginLayout": {
     "support": "Support",

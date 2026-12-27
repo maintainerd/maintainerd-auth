@@ -13,7 +13,7 @@ This is the running record of the hands-on test of the console and the identity 
 |---|---|---|
 | 1 | Every main feature once, as a normal user would | Partly done, see [Tested](#tested) and [Not tested yet](#not-tested-yet) |
 | 2 | Look and accessibility of every page | Done: console at 1440, 820 and 390 pixels and in the dark theme, identity app at 1280, 820 and 390 pixels in the dark theme |
-| 3 | Break every form | To do |
+| 3 | Break every form | In progress: 26 console forms with bad input done; long but valid values, duplicates, double clicks and the identity app to do |
 | 4 | Odd situations: two tabs, back, refresh, expired session, no connection | To do |
 | 5 | Permissions and other tenants' data | To do |
 | 6 | Release v0.2.1, check it, update the demo | To do |
@@ -52,7 +52,10 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 22 | UIX-345 | Medium | On a tablet (820 pixels) the "Columns" and "New" buttons of 20 lists are past the right edge, up to 152 pixels. The name in the top bar is cut off. A phone has no page search. | The menu starts closed on a tablet, the buttons wrap, the search is an icon on a phone. | The check of 74 pages at 820 pixels again: none too wide | 35321461 |
 | 23 | PLT-064 | High | People behind one internet address (an office, a school) lock each other out: the 11th sign-in or session renewal of a minute is refused, even when every password is right. Seen when the test opened login pages quickly. | Only failed attempts count per address (20 a minute, also when sent at once). Sign-ups and requests that send a message keep the strict limit. All limits can be set. | `rate_limit_failures_test.go`: 100 good sign-ins pass, the failed burst of 40 is cut at the limit | 9a0acf46 |
 | 24 | UIX-346 | Medium | Dark theme: small grey text in list cards ("RS256", "Added: Dec 27, 2026") is too faint to read. | It takes the theme's own muted colour. | `consoleTheme.test.ts`; the check of these pages again | 72a64806 |
-| 25 | UIX-347 | Medium | Login and account app: on a phone the sign-out button has no name, the menu hides six entries, text beside buttons is one word wide, the data page is too wide. Enter does nothing when adding a second factor or a phone, or in the console's confirmation dialogs. No page links to the phone number page. After signing out the page says "Signing out" for ever. | Layouts stack; the forms are real forms; the security page shows username and phone; "You're signed out". | The check of 47 pages in three widths again: no critical finding, none too wide; 20 account pages looked at | see `git log --grep UIX-347` |
+| 25 | UIX-347 | Medium | Login and account app: on a phone the sign-out button has no name, the menu hides six entries, text beside buttons is one word wide, the data page is too wide. Enter does nothing when adding a second factor or a phone, or in the console's confirmation dialogs. No page links to the phone number page. After signing out the page says "Signing out" for ever. | Layouts stack; the forms are real forms; the security page shows username and phone; "You're signed out". | The check of 47 pages in three widths again: no critical finding, none too wide; 20 account pages looked at | 20baa2a0 |
+| 26 | PLT-065 | High | Text messages through Vonage or Amazon SNS can never be sent: the keys that were saved do not reach the service. A setup without a number or a key is saved and shown as active. "Test mode" does nothing, messages go to real people. | Each service gets its own settings, incomplete setups are refused on the field, the switch is gone. | `provider_config_test.go` (stand-ins for both services), C-MSG-47; the form tried again. **Not proven with a real account** | af4a6b70 |
+| 27 | PLT-066 | Low | Text with an invisible NUL character: "server error" (500) on the SMS form. | A clear refusal (400). | `classify_test.go` | af4a6b70 |
+| 28 | UIX-348 | Low | "1.5" in the session, token, lockout, threat and MFA settings: "Invalid request body". "totp_issuer is a required field". The focus stays on the last field instead of the first error. | Whole numbers are asked for on the field, the focus goes to the first error. | Form robot, 7 settings forms again: every value refused on its field, focus on the first | af4a6b70 |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -65,6 +68,8 @@ By hand, and working after the fixes above.
 **Identity app:** sign-in with a right, wrong and unknown account; active, inactive and suspended accounts; forced password change; email verification; forgotten password with a used link and an unknown address; profile step; sign-up (empty, weak, not matching, existing email, new); authenticator app (add, sign in, wrong code); trusted device; backup codes (use, use again, new ones); passkey (add, sign in); email code; adding a phone; magic link and its second use; consent allow, deny and withdraw; sign-in for an app on another domain; profile edit and second profile; change of password, username and email; ending sessions; preferences; data export.
 
 **Console:** email and SMS delivery, roles, users, role and profile assignment, services, APIs, permissions, four client types, a token for a machine client, every security settings page, an IP rule, the signing keys page.
+
+**Bad input:** a robot (`tools/fz.mjs`) opened 26 console forms and sent each one empty, only spaces, 5,000 letters, emoji with Arabic, Hebrew and Japanese, code (`<img onerror>`, SQL, templates), zero, and a NUL character with 1e5. 182 tries: no crash, no page wider than the screen, code never ran, one server error (bug 27).
 
 **Look and accessibility:** 74 console pages at 1440, 820 and 390 pixels, and at 1280 in the dark theme. 47 pages of the identity app at 1280, 820 and 390 pixels.
 
@@ -92,5 +97,6 @@ By hand, and working after the fixes above.
 | 23:36 | 74 console pages at 820 pixels | Bug 22 |
 | 23:44 | 74 console pages in the dark theme | Small grey text too faint on three pages (signing keys, settings, tenant details), being fixed |
 | 23:50 | Identity app, 47 addresses, first run | Stopped by the server's rate limit. Looking into it gave bug 23 |
-| 00:35 | Dark theme: the faint text | Bug 24 |
-| 01:05 | Identity app, 47 addresses in three widths, twice | Bug 25. No request was refused by the rate limit this time (bug 23 confirmed fixed) |
+| 00:05 | Dark theme: the faint text | Bug 24 |
+| 00:20 | Identity app, 47 addresses in three widths, twice | Bug 25. No request was refused by the rate limit this time (bug 23 confirmed fixed) |
+| 00:40 | 26 console forms, 7 kinds of bad input each | Bugs 26 to 28 |

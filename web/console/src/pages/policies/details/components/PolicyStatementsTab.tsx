@@ -113,7 +113,7 @@ function PolicyStatementItem({ statement, index, isExpanded, onToggle }: PolicyS
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <StatusBadge status="inactive" label={t("policies.statementsTab.patterns", { count: statement.action.length + statement.resource.length })} />
+          <StatusBadge status="inactive" className="hidden sm:inline-flex" label={t("policies.statementsTab.patterns", { count: statement.action.length + statement.resource.length })} />
           <Button
             variant="ghost"
             size="sm"
@@ -130,7 +130,7 @@ function PolicyStatementItem({ statement, index, isExpanded, onToggle }: PolicyS
       {isExpanded && (
         <div className="mt-4 border-t pt-4">
           <div className="mb-3">
-            <h4 className="text-sm font-semibold">{t("policies.statementsTab.matchedPatterns")}</h4>
+            <h3 className="text-sm font-semibold">{t("policies.statementsTab.matchedPatterns")}</h3>
             <p className="text-sm text-muted-foreground">
               {t("policies.statementsTab.matchedPatternsDescription")}
             </p>
@@ -176,7 +176,7 @@ function PatternGroup({
       <div>
         <div className="flex items-center gap-2">
           <Icon className="size-4 text-muted-foreground" />
-          <h5 className="text-sm font-semibold">{title}</h5>
+          <h4 className="text-sm font-semibold">{title}</h4>
           <StatusBadge status="inactive" label={`${tokens.length}`} />
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{description}</p>

@@ -69,7 +69,7 @@ export function ProviderConfigSection({ provider, controller, disabled }: Provid
             <div key={group.title} className="space-y-4">
               {groupIndex > 0 && <div className="border-t" />}
               <div className="space-y-0.5">
-                <h4 className="text-sm font-semibold">{group.title}</h4>
+                <h3 className="text-sm font-semibold">{group.title}</h3>
                 {group.description && (
                   <p className="text-sm text-muted-foreground">{group.description}</p>
                 )}

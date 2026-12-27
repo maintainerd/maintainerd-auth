@@ -82,6 +82,7 @@ export function ListingToolbar<TRow>({
       <div className="flex flex-1 items-center gap-2">
         <Input
           placeholder={searchPlaceholder}
+          aria-label={searchPlaceholder}
           value={searchInput}
           onChange={(e) => handleSearchChange(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -92,8 +93,8 @@ export function ListingToolbar<TRow>({
           <Popover open={isFilterOpen} onOpenChange={setIsFilterOpen}>
             <PopoverTrigger asChild>
               <Button data-md-filter-button variant="outline" className="relative bg-background">
-                <Filter className="mr-2 h-4 w-4" />
-                <span className="hidden sm:inline">{t("components.dataTable.filters")}</span>
+                <Filter className="h-4 w-4 sm:mr-2" />
+                <span className="sr-only sm:not-sr-only">{t("components.dataTable.filters")}</span>
                 {activeFilterCount > 0 && (
                   <Badge variant="destructive" className="ml-2 h-5 w-5 rounded-full p-0 text-xs">
                     {activeFilterCount}
@@ -142,8 +143,8 @@ export function ListingToolbar<TRow>({
         {extraActions}
         {onCreate && (
           <Button onClick={onCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            <span className="hidden sm:inline">{createLabel ?? t("components.dataTable.new")}</span>
+            <Plus className="h-4 w-4 sm:mr-2" />
+            <span className="sr-only sm:not-sr-only">{createLabel ?? t("components.dataTable.new")}</span>
           </Button>
         )}
       </div>

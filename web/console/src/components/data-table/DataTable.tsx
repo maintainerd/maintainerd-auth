@@ -42,7 +42,11 @@ export function DataTable<TData>({
 }: DataTableProps<TData>) {
   const { t } = useTranslation()
   return (
-    <Table className="border-b border-border text-sm [&_tr]:border-border" onMouseOver={nameCutText}>
+    <Table
+      // Mobile: the table parts are plain blocks, or the browser wraps the cards in
+      // a table of its own that is as narrow, or as wide, as their text (UIX-342).
+      className="block border-b border-border text-sm md:table [&_tr]:border-border max-md:[&_tbody]:block max-md:[&_td]:block max-md:[&_tr]:block"
+      onMouseOver={nameCutText}>
       <colgroup>
         {table.getAllLeafColumns().map((col) => (
           <col key={col.id} style={col.id === "actions" ? { width: 56 } : undefined} />

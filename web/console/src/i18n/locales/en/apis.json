@@ -130,7 +130,7 @@
     "statusActive": "Active",
     "statusInactive": "Inactive",
     "includePermissionsLabel": "Add permissions in the access token",
-    "includePermissionsDescription": "User access tokens addressed to this API carry the user's permissions on it in a `permissions` claim.",
+    "includePermissionsDescription": "User access tokens addressed to this API carry the user's permissions on it in a \"permissions\" claim.",
     "discard": {
       "title": "Discard changes?",
       "description": "You have unsaved changes. If you leave now, they will be lost.",

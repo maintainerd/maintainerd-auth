@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 16 | 91 | 72 | 179 | 177/179 | 0 |
-| **Total** | **17** | **109** | **284** | **186** | **596** | **559/596** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 16 | 92 | 72 | 180 | 178/180 | 0 |
+| **Total** | **17** | **109** | **285** | **186** | **597** | **560/597** | **27** |
 
 ### All tickets (most severe first)
 
@@ -617,6 +617,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-338](14-frontend/UIX-338-first-click-on-save-is-lost.md) | 14-frontend | 🟡 Medium | Bug | The first click on Save does nothing when the last field is wrong | Confirmed |
 | ✅ Done | [UIX-339](14-frontend/UIX-339-client-form-limits-and-dead-switches.md) | 14-frontend | 🟡 Medium | Bug | The client form refuses short names and has two switches that do nothing | Confirmed |
 | ✅ Done | [UIX-341](14-frontend/UIX-341-console-page-structure.md) | 14-frontend | 🟡 Medium | Accessibility | Tabs without names, dead help links and a page structure screen readers trip over | Confirmed |
+| ✅ Done | [UIX-342](14-frontend/UIX-342-console-on-a-phone.md) | 14-frontend | 🟡 Medium | Usability | The console breaks in places on a phone | Confirmed |
 | ✅ Done | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |

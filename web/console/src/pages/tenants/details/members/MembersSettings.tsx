@@ -126,11 +126,12 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
       >
         <div className="space-y-4">
           {/* Search filter and Add button */}
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div className="relative w-full max-w-sm">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder={t("tenants.members.settings.searchPlaceholder")}
+                aria-label={t("tenants.members.settings.searchPlaceholder")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-8"

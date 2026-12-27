@@ -41,17 +41,18 @@ export function BrandingLogoFields({ disabled }: { disabled: boolean }) {
   return (
     <>
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <div>
             <span className="text-sm font-medium leading-none">{t("branding.themes.form.logo")}</span>
             <p className="mt-1 text-xs text-muted-foreground">
               {t("branding.themes.form.logoDescription")}
             </p>
           </div>
-          <div className="flex rounded-md border text-xs overflow-hidden">
+          <div className="flex shrink-0 rounded-md border text-xs overflow-hidden" role="group" aria-label={t("branding.themes.form.logo")}>
             <button
               type="button"
               className={`px-3 py-1.5 transition-colors ${logoMode === 'url' ? 'bg-primary text-primary-foreground' : 'bg-background text-muted-foreground hover:text-foreground'}`}
+              aria-pressed={logoMode === 'url'}
               onClick={() => setLogoMode('url')}
               disabled={disabled}
             >
@@ -60,6 +61,7 @@ export function BrandingLogoFields({ disabled }: { disabled: boolean }) {
             <button
               type="button"
               className={`px-3 py-1.5 transition-colors ${logoMode === 'file' ? 'bg-primary text-primary-foreground' : 'bg-background text-muted-foreground hover:text-foreground'}`}
+              aria-pressed={logoMode === 'file'}
               onClick={() => setLogoMode('file')}
               disabled={disabled}
             >
@@ -101,7 +103,7 @@ export function BrandingLogoFields({ disabled }: { disabled: boolean }) {
 
       <div className="space-y-4">
         <div>
-          <h4 className="text-sm font-semibold">{t("branding.themes.form.consoleTitle")}</h4>
+          <h3 className="text-sm font-semibold">{t("branding.themes.form.consoleTitle")}</h3>
           <p className="text-xs text-muted-foreground">
             {t("branding.themes.form.consoleDescription")}
           </p>
@@ -145,7 +147,7 @@ export function BrandingLogoFields({ disabled }: { disabled: boolean }) {
 
       <div className="space-y-4">
         <div>
-          <h4 className="text-sm font-semibold">{t("branding.themes.form.identityTitle")}</h4>
+          <h3 className="text-sm font-semibold">{t("branding.themes.form.identityTitle")}</h3>
           <p className="text-xs text-muted-foreground">
             {t("branding.themes.form.identityDescription")}
           </p>

@@ -98,7 +98,7 @@ export function ThemeSectionEditor({
                 <div key={group.component} className="space-y-4">
                   <div className="flex items-baseline justify-between gap-4">
                     <div>
-                      <h4 className="text-sm font-semibold">{t(group.titleKey)}</h4>
+                      <h3 className="text-sm font-semibold">{t(group.titleKey)}</h3>
                       <p className="text-xs text-muted-foreground">{t(group.descriptionKey)}</p>
                     </div>
                     <span className="shrink-0 text-xs font-medium text-muted-foreground">
@@ -203,7 +203,7 @@ function ThemeTokenRow({
   if (token.kind === "heading") {
     return (
       <div className="py-2 first:pt-0">
-        <h4 className="text-sm font-semibold">{label}</h4>
+        <h3 className="text-sm font-semibold">{label}</h3>
       </div>
     )
   }

@@ -118,7 +118,7 @@ export function IdentityProviderConfigurationTab({ provider }: IdentityProviderC
           <div key={group.title} className="space-y-4">
             {groupIndex > 0 && <div className="border-t" />}
             <div className="space-y-0.5">
-              <h4 className="text-sm font-semibold">{group.title}</h4>
+              <h3 className="text-sm font-semibold">{group.title}</h3>
               {group.description && (
                 <p className="text-sm text-muted-foreground">{group.description}</p>
               )}
@@ -147,7 +147,7 @@ export function IdentityProviderConfigurationTab({ provider }: IdentityProviderC
           <div className="space-y-4">
             {hasConfigGroups && <div className="border-t" />}
             <div className="space-y-0.5">
-              <h4 className="text-sm font-semibold">{t("identityProviders.configuration.additionalTitle")}</h4>
+              <h3 className="text-sm font-semibold">{t("identityProviders.configuration.additionalTitle")}</h3>
               <p className="text-sm text-muted-foreground">
                 {t("identityProviders.configuration.additionalDescription")}
               </p>

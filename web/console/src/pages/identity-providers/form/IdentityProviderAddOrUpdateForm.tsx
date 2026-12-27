@@ -648,7 +648,8 @@ export default function IdentityProviderAddOrUpdateForm() {
           )}
 
           {/* Actions */}
-          <div className="flex items-center justify-between gap-3">
+          <FormErrorSummary errors={errors} />
+          <div className="flex flex-wrap items-center justify-between gap-3">
             {canTestConnection ? (
               <Button
                 type="button"
@@ -663,7 +664,6 @@ export default function IdentityProviderAddOrUpdateForm() {
               // discovery-based connection to test (OAuth2-only / SAML / built-in).
               <span />
             )}
-            <FormErrorSummary errors={errors} />
             <div className="flex items-center gap-3">
               <Button
                 type="button"

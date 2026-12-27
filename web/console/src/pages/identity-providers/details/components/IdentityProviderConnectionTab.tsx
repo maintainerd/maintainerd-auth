@@ -77,7 +77,7 @@ export function IdentityProviderConnectionTab({ provider }: IdentityProviderConn
           {connectionSchema && provider.callback_url && (
             <div className="space-y-2">
               <div className="space-y-0.5">
-                <h4 className="text-sm font-semibold">{t("identityProviders.connection.callbackTitle")}</h4>
+                <h3 className="text-sm font-semibold">{t("identityProviders.connection.callbackTitle")}</h3>
                 <p className="text-sm text-muted-foreground">
                   {t("identityProviders.connection.callbackDescription", { provider: providerLabel })}
                 </p>
@@ -89,7 +89,7 @@ export function IdentityProviderConnectionTab({ provider }: IdentityProviderConn
           {connectionSchema && (
             <div className="space-y-4">
               <div className="space-y-0.5">
-                <h4 className="text-sm font-semibold">{t("identityProviders.connection.brokerTitle")}</h4>
+                <h3 className="text-sm font-semibold">{t("identityProviders.connection.brokerTitle")}</h3>
                 <p className="text-sm text-muted-foreground">{connectionSchema.summary}</p>
               </div>
               <div className="grid gap-4 md:grid-cols-2">

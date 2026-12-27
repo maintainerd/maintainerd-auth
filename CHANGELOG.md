@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The open tab is always in view on narrow windows (UIX-340).
 - Browser tabs are named after their page, the help links work, and screen readers get a cleaner
   page structure (UIX-341).
+- The console's lists and forms fit a phone (UIX-342).
 
 ### Added
 - The session list marks the browser you are using (AUN-032).

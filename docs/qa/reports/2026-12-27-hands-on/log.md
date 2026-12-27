@@ -61,7 +61,8 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 31 | PLT-067 | Medium | The quickstart's web server knows only the first company's addresses; the second one's console and sign-in page do not open. | It serves every company's addresses. | Second tenant opened in the browser | 64dd8387 |
 | 32 | TEN-031 | High | A new company's first owner cannot be invited from the console ("Member" and "Admin" only), and the invitation link says "Sign-in is unavailable". | "Owner" is offered first, the link opens the sign-up form, the company becomes active. | Invited, accepted, signed in as olga@globex.test | c329f27a, dd34bc91 |
 | 33 | UIX-351 | Low | The invitation does not name the company; the profile step insists on a gender. | The company is named, gender is optional. | Seen in the mail and on the form | dd34bc91 |
-| 34 | AUN-034 | High | The invited owner cannot do anything important: a second factor is demanded, and setting one up demands a second factor. | Only second factors that the company allows count. | Olga set up an authenticator app and confirmed with it; tests for each combination | see `git log --grep AUN-034` |
+| 34 | AUN-034 | High | The invited owner cannot do anything important: a second factor is demanded, and setting one up demands a second factor. | Only second factors that the company allows count. | Olga set up an authenticator app and confirmed with it; tests for each combination | 1d7914ae |
+| 35 | UIX-352 | Low | After a refused save the cursor jumps to the first error a tenth of a second later, even when the person is already correcting another field, so letters land in the wrong one. Found by a failing browser test in CI (52146023028). | It jumps at once, and never after the person has gone on. | `submitClicks.test.ts`; four quick corrections by hand, each saved on the first click | see `git log --grep UIX-352` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -118,3 +119,4 @@ By hand, and working after the fixes above.
 | 01:25 | Longest values, duplicates, double clicks, deletes | Bugs 29 and 30 |
 | 01:37 | Second company: created, owner invited and signed in | Bugs 31 to 33 |
 | 01:58 | One company against another, a person without rights | Isolation held everywhere. Bug 34 found on the way |
+| 02:28 | CI run 52146023028 read: 4 lint findings (fixed in 1d7914ae), 3 browser tests | Two tests expected the invite dialog before TEN-031, one showed bug 35 |

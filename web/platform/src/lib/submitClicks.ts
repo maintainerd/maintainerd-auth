@@ -12,18 +12,41 @@ export function keepSubmitClicks(): void {
   })
 }
 
+/** What a person does first when they start to correct a form themselves. */
+const CORRECTING = ["input", "keydown", "mousedown"] as const
+
+/** How many frames a refused submit gets to show its errors, about 200 ms. */
+const ERROR_FRAMES = 12
+
 /**
  * After a submit that was refused, puts the focus on the first field with an
  * error (UIX-348). Forms whose fields react-hook-form does not hold a reference
  * to left it on the last field typed in, often far below the first error.
+ *
+ * It moves the focus as soon as an error shows, and not at all once the person
+ * has gone on: moved later, the next letters would land in another field.
  */
 export function focusFirstError(): void {
   document.addEventListener("submit", (event) => {
     const form = event.target as HTMLFormElement
-    window.setTimeout(() => {
+    let frame = 0
+    let request = 0
+    const stop = () => {
+      window.cancelAnimationFrame(request)
+      CORRECTING.forEach((type) => document.removeEventListener(type, stop, true))
+    }
+    const look = () => {
       const invalid = form.querySelector<HTMLElement>('[aria-invalid="true"]')
       const field = invalid?.matches("input,textarea,button,select") ? invalid : invalid?.querySelector<HTMLElement>("input,textarea,button,select")
+      frame += 1
+      if (!field && frame < ERROR_FRAMES) {
+        request = window.requestAnimationFrame(look)
+        return
+      }
+      stop()
       if (field && field !== document.activeElement) field.focus()
-    }, 100)
+    }
+    CORRECTING.forEach((type) => document.addEventListener(type, stop, true))
+    request = window.requestAnimationFrame(look)
   })
 }

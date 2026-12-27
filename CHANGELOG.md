@@ -63,6 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   setting up one that it does. Invited owners of new tenants could not do any
   important action. A factor that cannot be read now refuses the sign-in instead
   of skipping the second step (AUN-034).
+- After a refused save the cursor moves to the first error at once, and never while somebody is already
+  correcting another field (UIX-352).
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

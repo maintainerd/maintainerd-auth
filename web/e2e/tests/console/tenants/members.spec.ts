@@ -32,7 +32,7 @@ test.describe('tenant members', () => {
     const tenant = await operator.tenant('qa-mem')
     const user = await seedUser({ label: 'qa-mem' })
     await openMembers(page, tenant)
-    await expect(page.getByText('No members yet')).toBeVisible()
+    await expect(page.getByText('This tenant has no owner yet')).toBeVisible()
     const dialog = await openAddMember(page, user.username)
     await expect(dialog.getByText(user.email)).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Add Member', exact: true })).toBeDisabled()
@@ -170,7 +170,7 @@ test.describe('tenant members', () => {
     expect((await listMembers(operator, tenant.id)).filter((m) => m.role === 'owner')).toHaveLength(1)
   })
 
-  test('C-TEN-69 invite a member (the send is stubbed, the stack has no email provider): Send invitation waits for a valid email; toast names the address; one POST', async ({ page, operator }) => {
+  test('C-TEN-69 invite the first owner (the send is stubbed, the stack has no email provider): Send invitation waits for a valid email; toast names the address; one POST', async ({ page, operator }) => {
     const tenant = await operator.tenant('qa-inv')
     await openMembers(page, tenant)
     await page.getByRole('button', { name: 'Invite', exact: true }).click()
@@ -188,7 +188,7 @@ test.describe('tenant members', () => {
     await page.route(`**/api/v1/tenants/${tenant.id}/members/invites`, (route) => route.fulfill({ status: 201, json: { success: true, data: {}, message: 'Invitation sent' } }))
     const res = await expectExactlyOneWrite(page, invite(tenant.id), () => send.click(), () => expect(toast(page, `Invitation sent to ${email}`)).toBeVisible())
     expect(res.status()).toBe(201)
-    expect(JSON.parse(res.request().postData() ?? '{}')).toMatchObject({ email, role: 'member' })
+    expect(JSON.parse(res.request().postData() ?? '{}')).toMatchObject({ email, role: 'owner' })
     await expect(dialog).toBeHidden()
   })
 

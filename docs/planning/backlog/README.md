@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 16 | 96 | 77 | 189 | 187/189 | 0 |
-| **Total** | **17** | **113** | **291** | **192** | **613** | **576/613** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 16 | 96 | 78 | 190 | 188/190 | 0 |
+| **Total** | **17** | **113** | **291** | **193** | **614** | **577/614** | **27** |
 
 ### All tickets (most severe first)
 
@@ -822,4 +822,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-349](14-frontend/UIX-349-duplicates-order-and-emails-in-lists.md) | 14-frontend | ⚪ Low | Usability | A new record is on the last page, users are listed without their email, and duplicate names are worded oddly | Confirmed |
 | ✅ Done | [UIX-350](14-frontend/UIX-350-long-names-widen-the-page.md) | 14-frontend | ⚪ Low | Usability | A long name makes the page wider than the screen | Confirmed |
 | ✅ Done | [UIX-351](14-frontend/UIX-351-invitation-names-nobody-gender-required.md) | 14-frontend | ⚪ Low | Usability | An invitation does not say who invites, and signing up demands a gender | Confirmed |
+| ✅ Done | [UIX-352](14-frontend/UIX-352-late-focus-jump.md) | 14-frontend | ⚪ Low | Bug | The jump to the first error interrupts somebody already correcting the form | Confirmed |
 <!-- index:end -->

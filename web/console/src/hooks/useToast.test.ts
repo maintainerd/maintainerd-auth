@@ -6,7 +6,7 @@ import { describeFieldErrors, useToast } from './useToast'
 describe('describeFieldErrors (UIX-004)', () => {
   it('labels field errors for a person, never by raw backend key', () => {
     const text = describeFieldErrors({ display_name: 'cannot be blank', redirect_uris: { 0: 'must be a valid URL' } })
-    expect(text).toBe('Display name cannot be blank; Redirect uris must be a valid URL')
+    expect(text).toBe('Display name cannot be blank; Redirect URIs must be a valid URL')
     expect(text).not.toMatch(/display_name|redirect_uris/)
   })
 
@@ -37,6 +37,13 @@ describe('useToast object details', () => {
     const { result } = renderHook(() => useToast())
     result.current.showError(apiError({ display_name: 'cannot be blank' }))
     expect(toast.error).toHaveBeenCalledWith('Validation failed: Display name cannot be blank', expect.anything())
+  })
+
+  it('does not name the field twice, nor by its raw key', () => {
+    const { result } = renderHook(() => useToast())
+    result.current.showError(apiError({ issuer_url: 'issuer_url must be https' }))
+    expect(toast.error).toHaveBeenCalledWith('Validation failed: Issuer URL must be https', expect.anything())
+    expect(result.current.parseError(apiError({ issuer_url: 'issuer_url must be https' })).fieldErrors).toEqual({ issuer_url: 'Issuer URL must be https' })
   })
 
   it('parses them as a validation error', () => {

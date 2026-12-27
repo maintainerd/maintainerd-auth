@@ -135,6 +135,7 @@ export function ClientApis({ clientId }: ClientApisProps) {
                     confirm: {
                       title: t("clients.apis.removeApiTitle"),
                       description: t("clients.apis.removeApiDescription"),
+                      confirmText: t("common.actions.remove"),
                       destructive: true,
                       itemName: item.api.display_name,
                     },

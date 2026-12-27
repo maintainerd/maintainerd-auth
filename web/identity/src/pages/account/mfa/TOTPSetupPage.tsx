@@ -103,6 +103,8 @@ export default function TOTPSetupPage() {
   })
 
   const finish = () => {
+    // Back can return before this page has gone: it must not find the codes again.
+    setBackupCodes([])
     showSuccess(t("mfa.totp.enabled"))
     navigate(MFA_HUB_ROUTE)
   }

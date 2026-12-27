@@ -48,7 +48,8 @@
     }
   },
   "header": {
-    "edit": "Edit"
+    "edit": "Edit",
+    "client": "Acts as client"
   },
   "trust": {
     "description": "Which external tokens this federation accepts. These fields together are the entire trust boundary.",
@@ -59,9 +60,9 @@
   },
   "issuedToken": {
     "title": "Issued token",
-    "description": "What a matching workload receives once its token is accepted.",
+    "description": "What a matching workload receives once its token is accepted. It always carries the permissions the client has on this API.",
     "allowedScopes": "Allowed scopes",
-    "noScopes": "None — the issued token carries no scopes.",
+    "noScopes": "None. The issued token carries no scopes, only the permissions the client has on this API.",
     "noMapping": "No claims are copied from the workload's token."
   },
   "form": {
@@ -93,11 +94,11 @@
       "issuerUrl": "Issuer URL",
       "issuerUrlHint": "The OIDC issuer of the workload's token. Verified by live discovery when you save, so it must be reachable.",
       "audienceHint": "The API the issued token is for: the identifier of an active API linked to the selected client.",
-      "noLinkedApi": "This client has no linked API. Link one on the client's APIs tab first.",
+      "noLinkedApi": "This client has no linked API. Link one on the client's API Permissions tab first.",
       "linkedApis": "Linked APIs:",
       "subjectClaimHint": "Which claim identifies the workload. Defaults to sub.",
       "subjectPatternHint": "Which workloads are trusted. * and ? are wildcards. This is the only thing separating your workloads from everyone else's on a shared issuer, so it must be anchored on your organisation or namespace.",
-      "allowedScopesHint": "The most this federation may ever grant. A request for anything outside this list is rejected."
+      "allowedScopesHint": "The scopes a workload may ask for; anything else is rejected. The token also carries every permission the client has on this API, so use a client with only what this workload needs."
     },
     "errors": {
       "audienceNotLinked": "Must be the identifier of an active API linked to the selected client"

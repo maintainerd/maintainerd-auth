@@ -8,6 +8,7 @@ vi.mock("@/hooks/useWorkloadIdentity", () => ({
   useUpdateWorkloadIdentity: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeleteWorkloadIdentity: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
+vi.mock("@/hooks/useClients", () => ({ useClient: (id: string) => ({ data: id === "c1" ? { client_id: "c1", name: "nightly", display_name: "Nightly job" } : undefined }) }))
 vi.mock("@/hooks/useToast", () => ({ useToast: () => ({ showSuccess: vi.fn(), showError: vi.fn() }) }))
 
 const federation = {
@@ -16,6 +17,11 @@ const federation = {
 } as WorkloadIdentityFederation
 
 describe("WorkloadIdentityHeader", () => {
+  it("links to the client its tokens act as", () => {
+    renderWithProviders(<WorkloadIdentityHeader federation={{ ...federation, client_id: "c1" }} federationId="fed-1" />)
+    expect(screen.getByRole("link", { name: "Nightly job" })).toHaveAttribute("href", expect.stringContaining("/clients/c1"))
+  })
+
   it("shows Edit with :update", () => {
     renderWithProviders(<WorkloadIdentityHeader federation={federation} federationId="fed-1" />)
     expect(screen.getByRole("button", { name: /edit/i })).toBeInTheDocument()

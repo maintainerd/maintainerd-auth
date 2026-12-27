@@ -4,16 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
+	"fmt"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 // auditWIFRepo holds one federation and records the writes made to it.
@@ -113,6 +115,7 @@ func TestWorkloadFederation_ServiceRecordsAudit(t *testing.T) {
 			want string
 		}{
 			"database error": {errors.New("db down"), "db down"},
+			"trust taken":    {fmt.Errorf("%w: %w", gorm.ErrDuplicatedKey, &pgconn.PgError{ConstraintName: "uq_workload_identity_federations_trust_key"}), "another federation already trusts this subject pattern"},
 			"name taken":     {gorm.ErrDuplicatedKey, "a workload identity federation with this name already exists"},
 		} {
 			rec, audit := testRecorder(t)

@@ -126,6 +126,16 @@ describe('resolveGuardRedirect OAuth broker routing', () => {
     })).toBe('/account/delete')
   })
 
+  it.each([false, true])('sends a signed-in user on /login back to the page that links accounts (IDP-056), pending app %s', (pendingContinuation) => {
+    const link = '/account-link?token=t1&broker_session=b1'
+    expect(resolveGuardRedirect({
+      ...authenticated,
+      pathname: '/login',
+      search: `?return_to=${encodeURIComponent(link)}`,
+      pendingContinuation,
+    })).toBe(link)
+  })
+
   it('ignores a re-auth return path that is not allowlisted', () => {
     for (const value of ['//evil.example/account/delete', '/account/sessions', 'https://evil.example/']) {
       expect(resolveGuardRedirect({

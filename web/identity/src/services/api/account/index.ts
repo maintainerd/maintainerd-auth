@@ -314,12 +314,12 @@ export const cancelAccountDeletion = (token: string): Promise<void> =>
 // Linked identities (external sign-in providers)
 // ---------------------------------------------------------------------------
 
-// Mirrors idp.IdentityDTO (internal/idp/types.go). `identity_provider_name` does
-// not exist on the wire — the friendly name is resolved from the connections
-// list.
+// Mirrors idp.IdentityDTO (internal/idp/types.go).
 export interface LinkedIdentity {
   identity_id: string
   provider: string
+  /** The configured provider, as its sign-in button names it. */
+  provider_name?: string
   sub?: string
   is_default?: boolean
   created_at?: string
@@ -333,13 +333,6 @@ interface StartLinkResult {
   state: string
 }
 
-/** Where the provider sends the user back. Must be a registered redirect URI. */
-const LINK_RETURN_PATH = '/account/identities'
-
-function linkRedirectURI(): string {
-  return `${window.location.origin}${LINK_RETURN_PATH}`
-}
-
 export const fetchLinkedIdentities = (): Promise<LinkedIdentity[]> =>
   get<ApiResponse<LinkedIdentity[]>>(API_ENDPOINTS.AUTH.ACCOUNT_IDENTITIES).then(r => r.data ?? [])
 
@@ -347,7 +340,6 @@ export const fetchLinkedIdentities = (): Promise<LinkedIdentity[]> =>
 export const startIdentityLink = (providerIdentifier: string): Promise<StartLinkResult> =>
   post<ApiResponse<StartLinkResult>>(API_ENDPOINTS.AUTH.ACCOUNT_IDENTITIES_LINK_START, {
     provider_identifier: providerIdentifier,
-    redirect_uri: linkRedirectURI(),
   }).then(r => {
     const link = unwrap(r, 'mfa.identities.startFailed')
     if (!link.authorization_url) {
@@ -360,7 +352,6 @@ export const completeIdentityLink = (state: string, code: string): Promise<void>
   post<ApiResponse<unknown>>(API_ENDPOINTS.AUTH.ACCOUNT_IDENTITIES_LINK_CALLBACK, {
     state,
     code,
-    redirect_uri: linkRedirectURI(),
   }).then(r => assertSuccess(r, 'mfa.identities.connectFailed'))
 
 export const unlinkIdentity = (uuid: string): Promise<void> =>

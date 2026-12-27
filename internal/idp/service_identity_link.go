@@ -90,10 +90,8 @@ func (s *federationService) StartIdentityLink(
 		return nil, apperror.NewValidation("identity provider is not active")
 	}
 
-	// The provider will redirect back here with an authorization code, so an
-	// unregistered URI would be an open redirect that leaks that code. Reuses
-	// the same exact-match validator the SAML and OIDC broker paths use.
-	if err := s.validateSAMLRedirectURI(ctx, clientID, redirectURI); err != nil {
+	redirectURI, err = s.linkRedirectURI(ctx, clientID, providerIdentifier, redirectURI)
+	if err != nil {
 		return nil, err
 	}
 
@@ -144,6 +142,18 @@ func (s *federationService) StartIdentityLink(
 	return &StartIdentityLinkResult{AuthorizationURL: authorizeURL, State: state}, nil
 }
 
+// linkRedirectURI is where the provider sends the browser back. By default the
+// broker callback, which passes a link on to the account page: it is the address
+// that sign-in needs at the provider anyway, so linking needs no second one
+// (IDP-057). A client may name its own page instead. The provider sends a code
+// there, so it has to be registered, or it would be an open redirect.
+func (s *federationService) linkRedirectURI(ctx context.Context, clientID int64, providerIdentifier, requested string) (string, error) {
+	if requested == "" {
+		return brokerCallbackURL(providerIdentifier), nil
+	}
+	return requested, s.validateSAMLRedirectURI(ctx, clientID, requested)
+}
+
 // CompleteIdentityLink finishes the flow: verify the state belongs to this
 // caller, consume it, exchange the code with the provider server-side, and
 // attach the resulting identity to the caller's account.
@@ -183,7 +193,8 @@ func (s *federationService) CompleteIdentityLink(
 		return nil, apperror.NewValidation("this link request is no longer valid")
 	}
 
-	if err := s.validateSAMLRedirectURI(ctx, req.ClientID, redirectURI); err != nil {
+	redirectURI, err = s.linkRedirectURI(ctx, req.ClientID, req.ProviderIdentifier, redirectURI)
+	if err != nil {
 		return nil, err
 	}
 

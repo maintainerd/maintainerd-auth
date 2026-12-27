@@ -22,6 +22,12 @@ func (h *OAuthAuthorizeHandler) HandleBrokerCallback(w http.ResponseWriter, r *h
 	code := q.Get("code")
 	state := q.Get("state")
 
+	if target := h.authorizeService.LinkReturnURL(r.Context(), idpIdentifier, state, code, q.Get("error")); target != "" {
+		// nosemgrep: go.lang.security.injection.open-redirect.open-redirect -- target is the server-built account page (shared.FrontendURL).
+		http.Redirect(w, r, target, http.StatusFound)
+		return
+	}
+
 	// This endpoint is only ever reached by a browser redirect from the upstream
 	// IdP, so on ANY failure send the user back to the identity login UI with the
 	// error — never a bare JSON/API dead-end. Three failure cases:

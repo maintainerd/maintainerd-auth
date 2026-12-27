@@ -167,7 +167,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 9 | 20 | 6 | 36 | 36/36 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 15 | 11 | 33 | 33/33 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 22 | 11 | 47 | 46/47 | 0 |
-| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 7 | 23 | 16 | 47 | 47/47 | 8 |
+| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 9 | 23 | 16 | 49 | 49/49 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 12 | 29 | 23 | 64 | 63/64 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 14 | 7 | 24 | 24/24 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 16 | 97 | 82 | 195 | 193/195 | 0 |
-| **Total** | **17** | **116** | **299** | **199** | **631** | **594/631** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 16 | 97 | 83 | 196 | 194/196 | 0 |
+| **Total** | **17** | **118** | **299** | **200** | **634** | **597/634** | **27** |
 
 ### All tickets (most severe first)
 
@@ -259,6 +259,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | 🔁 Duplicate | [IDP-009](06-idp-users-privacy/IDP-009-membership-candidates-exposes-system-tenant-directory.md) | 06-idp-users-privacy | 🟠 High | Security | `GET /users/membership-candidates` exposes the whole system-tenant user directory (UUID, username, email, full name) to every tenant's admins (→ TEN-002) | Confirmed |
 | ✅ Done | [IDP-046](06-idp-users-privacy/IDP-046-request-export-discards-the-exported-data-and-promises-an-email-that-i.md) | 06-idp-users-privacy | 🟠 High | Bug | "Request export" discards the exported data and promises an email that is never sent | Confirmed |
 | ✅ Done | [IDP-054](06-idp-users-privacy/IDP-054-owner-deletes-own-account.md) | 06-idp-users-privacy | 🟠 High | Bug | The owner of a tenant can delete the own account and leave nobody in charge | Confirmed |
+| ✅ Done | [IDP-056](06-idp-users-privacy/IDP-056-link-page-lost-after-sign-in.md) | 06-idp-users-privacy | 🟠 High | Bug | Signing in to confirm an account link ends on the account page, and nothing is linked | Confirmed |
+| ✅ Done | [IDP-057](06-idp-users-privacy/IDP-057-connecting-an-account-never-works.md) | 06-idp-users-privacy | 🟠 High | Bug | "Add account" never works: the return address is registered nowhere | Confirmed |
 | ✅ Done | [MTN-001](13-multi-tenancy/MTN-001-owner-requirements-for-the-multi-tenancy-model.md) | 13-multi-tenancy | 🟠 High | Requirement | Owner requirements for the multi-tenancy model | Confirmed |
 | ✅ Done | [MTN-002](13-multi-tenancy/MTN-002-shared-issuer-lets-a-tenant-mint-another-tenants-api-audience.md) | 13-multi-tenancy | 🟠 High | Security | Every tenant shares one issuer and key set, and API audiences are unique only per tenant, so a tenant admin can mint access credentials that another tenant's resource server accepts | Confirmed |
 | ✅ Done | [MTN-003](13-multi-tenancy/MTN-003-suspended-tenant-admins-keep-console-and-management-access.md) | 13-multi-tenancy | 🟠 High | Security | A suspended tenant's own admins can still sign in to its console and use the whole management API, and session-less credentials of a suspended tenant keep working | Confirmed |
@@ -840,4 +842,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-354](14-frontend/UIX-354-sign-in-returns-empty-form.md) | 14-frontend | ⚪ Low | Bug | A sign-in that hits a limit brings the empty form back without a word | Confirmed |
 | ✅ Done | [UIX-355](14-frontend/UIX-355-try-again-in-1799-seconds.md) | 14-frontend | ⚪ Low | Bug | "You can try again in 1,799 seconds", and nobody else can sign in meanwhile | Confirmed |
 | ✅ Done | [UIX-357](14-frontend/UIX-357-device-codes-and-approval-wording.md) | 14-frontend | ⚪ Low | Bug | A device code must be typed with its dash; the approval and sign-out pages speak protocol | Confirmed |
+| ✅ Done | [UIX-358](14-frontend/UIX-358-provider-names-and-first-sign-in.md) | 14-frontend | ⚪ Low | Bug | Providers are named after their type, and a first sign-in asks for the name again | Confirmed |
 <!-- index:end -->

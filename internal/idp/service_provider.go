@@ -142,6 +142,9 @@ type IdentityProviderService interface {
 	// BuiltInProviderID returns the tenant's active built-in maintainerd
 	// provider, 0 when it has none.
 	BuiltInProviderID(ctx context.Context, tenantID int64) (int64, error)
+	// ProviderDisplayName returns the name people see for provider id of
+	// tenantID, or "" when there is none.
+	ProviderDisplayName(ctx context.Context, tenantID, id int64) (string, error)
 	// ProviderIsSystem reports whether provider id of tenantID is the built-in
 	// one; found is false when the tenant has no such provider.
 	ProviderIsSystem(ctx context.Context, tenantID, id int64) (isSystem, found bool, err error)

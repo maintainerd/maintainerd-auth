@@ -1118,6 +1118,16 @@ func TestFederationService_GetUserIdentities(t *testing.T) {
 		assert.True(t, idents[0].IsDefault)
 		assert.False(t, idents[1].IsDefault)
 		assert.Equal(t, "google", idents[1].Provider)
+
+		svc.idpRepo = &mockIdentityProviderRepo{findByIDFn: func(any, ...string) (*IdentityProvider, error) {
+			return &IdentityProvider{DisplayName: "Acme staff"}, nil
+		}}
+		idents, err = svc.GetUserIdentities(context.Background(), 1)
+		require.NoError(t, err)
+		assert.Equal(t, "Acme staff", idents[0].ProviderName)
+		svc.idpRepo = &mockIdentityProviderRepo{findByIDFn: func(any, ...string) (*IdentityProvider, error) { return nil, assert.AnError }}
+		_, err = svc.GetUserIdentities(context.Background(), 1)
+		require.Error(t, err)
 	})
 }
 
@@ -1674,7 +1684,7 @@ func TestFederationPureHelpers(t *testing.T) {
 		Sub:              "sub",
 		Metadata:         datatypes.JSON(metadata),
 		CreatedAt:        time.Unix(1, 0).UTC(),
-	})
+	}, nil)
 	require.NotNil(t, dto)
 	assert.True(t, dto.IsDefault)
 	assert.Equal(t, "user@example.com", *dto.Email)
@@ -1771,6 +1781,15 @@ func TestMicrosoftMultiTenantIssuer(t *testing.T) {
 		"https://login.evil.test/"+tid+"/v2.0", good))
 }
 
+// An external Maintainerd is of the same type as the built-in provider.
+func TestFederationIdentityToDTO_NamesTheProvider(t *testing.T) {
+	ui := &UserIdentity{Provider: shared.ProviderMaintainerd}
+	dto := identityToDTO(ui, &IdentityProvider{DisplayName: "Acme staff"})
+	assert.Equal(t, "Acme staff", dto.ProviderName)
+	assert.False(t, dto.IsDefault)
+	assert.True(t, identityToDTO(ui, &IdentityProvider{IsSystem: true}).IsDefault)
+}
+
 func TestFederationIdentityToDTO_EmptyMetadata(t *testing.T) {
 	now := time.Unix(1, 0).UTC()
 	dto := identityToDTO(&UserIdentity{
@@ -1779,7 +1798,7 @@ func TestFederationIdentityToDTO_EmptyMetadata(t *testing.T) {
 		Sub:              "sub-1",
 		Metadata:         nil,
 		CreatedAt:        now,
-	})
+	}, nil)
 	require.NotNil(t, dto)
 	assert.False(t, dto.IsDefault)
 	assert.Nil(t, dto.Email)

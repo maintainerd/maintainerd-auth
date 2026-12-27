@@ -59,8 +59,8 @@ export default function AccountLinkPage() {
     )
   }
 
-  const providerLabel = provider
-    ? provider.charAt(0).toUpperCase() + provider.slice(1)
+  const providerLabel = link?.provider_name || provider
+    ? link?.provider_name || provider.charAt(0).toUpperCase() + provider.slice(1)
     : t('login.accountLink.genericProvider')
 
   if (done) {
@@ -73,7 +73,7 @@ export default function AccountLinkPage() {
 
   return (
     <LoginLayout>
-      <div className="max-w-md mx-auto pt-12 px-4">
+      <div>
         <div className="flex justify-center mb-6">
           <div className="flex size-14 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Link2 className="h-7 w-7" />

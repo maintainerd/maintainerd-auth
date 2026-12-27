@@ -135,6 +135,9 @@ type OAuthAuthorizeService interface {
 	// maintainerd authorization code back to the downstream app.
 	HandleCallback(ctx context.Context, idpIdentifier, code, state string) (redirectURL string, accessToken string, oerr *apperror.OAuthError)
 
+	// LinkReturnURL returns the account page that finishes a link when state
+	// belongs to one, with the provider's code or error, or "" for a sign-in.
+	LinkReturnURL(ctx context.Context, idpIdentifier, state, code, errCode string) string
 	// ResolveBrokerErrorRedirect maps a failed brokered login — an `error` from
 	// the upstream IdP, a missing authorization code, or a failed exchange — to a
 	// URL back into the identity login UI, so the browser is never left stranded

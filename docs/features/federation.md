@@ -93,7 +93,7 @@ An authenticated user can attach or remove additional provider identities (`user
 
 - `GET /account/identities` — list built-in + external identities.
 - `POST /account/identities/link` — attach from a pasted upstream `id_token` (OIDC).
-- `POST /account/identities/link/start` + `/link/callback` — OAuth2 redirect linking; the start request is bound to the caller's `user_id` (CSRF defense), stored single-use with PKCE + nonce (10-min TTL), and the callback exchanges the code server-side.
+- `POST /account/identities/link/start` + `/link/callback` — OAuth2 redirect linking; the start request is bound to the caller's `user_id` (CSRF defense), stored single-use with PKCE + nonce (10-min TTL), and the callback exchanges the code server-side. The provider sends the browser to the sign-in callback, `/api/v1/oauth/callback/{identifier}`, which passes a link on to `/account/identities`; so one address at the provider serves both (IDP-057). A client may name a registered `redirect_uri` of its own instead.
 - `DELETE /account/identities/{identity_uuid}` — unlink (the built-in system identity can never be unlinked).
 - `AdminUnlinkIdentity` — a tenant admin unlinks another user's identity, strictly tenant-scoped (cross-tenant target reported as `NotFound`).
 

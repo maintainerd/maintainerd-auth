@@ -234,7 +234,7 @@
       "jitDescription": "Create a local user automatically on first successful broker sign-in.",
       "emailDomains": "Email Domains",
       "emailDomainsDescription": "Domains routed to this provider during home-realm discovery.",
-      "summary": "Connection details are stored as dedicated provider fields. Provider-specific options below are saved into config JSON.",
+      "summary": "The values that the provider shows for the app you registered there.",
       "appClientId": "App Client ID",
       "applicationClientId": "Application Client ID",
       "appClientSecret": "App Client Secret"

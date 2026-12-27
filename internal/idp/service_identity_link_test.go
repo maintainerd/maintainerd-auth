@@ -3,12 +3,17 @@ package idp
 import (
 	"context"
 	"errors"
+	"net/url"
 	"testing"
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/datatypes"
 )
 
 // fakeLinkStore records what the service does with in-flight link requests and
@@ -208,4 +213,39 @@ func TestRandomURLToken(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEqual(t, a, b, "state and nonce must be unpredictable")
 	assert.NotContains(t, a, "=", "must be URL-safe and unpadded")
+}
+
+// IDP-057: the provider knows one address, the broker callback, unless the
+// client names a page of its own.
+func TestStartIdentityLink_ReturnAddress(t *testing.T) {
+	config.AppPublicHostname = "https://auth.example.test"
+	provider := &IdentityProvider{
+		IdentityProviderID: 5, TenantID: 1, Provider: shared.IDPProviderGitHub, Identifier: "idp-gh", Status: shared.StatusActive,
+		ProviderClientID: ptr.Ptr("cid"),
+		Config:           datatypes.JSON(`{"authorization_endpoint":"https://up.example.test/authorize","token_endpoint":"https://up.example.test/token","userinfo_endpoint":"https://up.example.test/me"}`),
+	}
+	start := func(status, requested string, tenantID int64) (*StartIdentityLinkResult, error) {
+		p := *provider
+		p.Status = status
+		svc := &federationService{
+			audit: noopAudit(t), linkStore: newFakeLinkStore(),
+			idpRepo:    &mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return &p, nil }},
+			clientRepo: &mockClientRepo{},
+		}
+		return svc.StartIdentityLink(context.Background(), 1, tenantID, 9, "idp-gh", requested)
+	}
+
+	res, err := start(shared.StatusActive, "", 1)
+	require.NoError(t, err)
+	u, err := url.Parse(res.AuthorizationURL)
+	require.NoError(t, err)
+	assert.Equal(t, "https://auth.example.test/api/v1/oauth/callback/idp-gh", u.Query().Get("redirect_uri"))
+	assert.Equal(t, res.State, u.Query().Get("state"))
+
+	_, err = start(shared.StatusActive, "https://elsewhere.example.test/", 1)
+	require.ErrorContains(t, err, "not registered", "an address of the client's own has to be registered")
+	_, err = start(shared.StatusInactive, "", 1)
+	require.ErrorContains(t, err, "not active")
+	_, err = start(shared.StatusActive, "", 2)
+	require.ErrorContains(t, err, "not found", "a provider of another tenant")
 }

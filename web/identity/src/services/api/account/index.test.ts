@@ -63,12 +63,11 @@ describe('linked identities', () => {
     expect(get).toHaveBeenCalledWith('/account/identities')
   })
 
-  it('starts a link with the provider and this page as the return address', async () => {
+  it('starts a link with the provider; the server knows the return address', async () => {
     vi.mocked(post).mockResolvedValue({ success: true, data: { authorization_url: 'https://idp', state: 's' } })
     await expect(startIdentityLink('google')).resolves.toEqual({ authorization_url: 'https://idp', state: 's' })
     expect(post).toHaveBeenCalledWith('/account/identities/link/start', {
       provider_identifier: 'google',
-      redirect_uri: `${window.location.origin}/account/identities`,
     })
   })
 
@@ -85,7 +84,6 @@ describe('linked identities', () => {
     expect(post).toHaveBeenCalledWith('/account/identities/link/callback', {
       state: 's',
       code: 'c',
-      redirect_uri: `${window.location.origin}/account/identities`,
     })
     expect(deleteRequest).toHaveBeenCalledWith('/account/identities/i1')
   })

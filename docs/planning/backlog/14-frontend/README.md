@@ -210,4 +210,5 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-354](UIX-354-sign-in-returns-empty-form.md) | ⚪ Low | Bug | A sign-in that hits a limit brings the empty form back without a word | Confirmed |
 | ✅ Done | [UIX-355](UIX-355-try-again-in-1799-seconds.md) | ⚪ Low | Bug | "You can try again in 1,799 seconds", and nobody else can sign in meanwhile | Confirmed |
 | ✅ Done | [UIX-357](UIX-357-device-codes-and-approval-wording.md) | ⚪ Low | Bug | A device code must be typed with its dash; the approval and sign-out pages speak protocol | Confirmed |
+| ✅ Done | [UIX-358](UIX-358-provider-names-and-first-sign-in.md) | ⚪ Low | Bug | Providers are named after their type, and a first sign-in asks for the name again | Confirmed |
 <!-- index:end -->

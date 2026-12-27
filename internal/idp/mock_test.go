@@ -830,6 +830,9 @@ func (m *mockIdentityProviderService) BuiltInProviderID(context.Context, int64) 
 	return 0, nil
 }
 
+func (m *mockIdentityProviderService) ProviderDisplayName(context.Context, int64, int64) (string, error) {
+	return "", nil
+}
 func (m *mockIdentityProviderService) ProviderIsSystem(context.Context, int64, int64) (bool, bool, error) {
 	return false, false, nil
 }

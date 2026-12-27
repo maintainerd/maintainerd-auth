@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from 'yup'
@@ -9,6 +9,7 @@ import { FieldGroup } from "@maintainerd/maintainerd-ui"
 import { FormInputField, FormSelectField, FormSubmitButton, applyServerErrors } from "@/components/form"
 import { useProfile } from "@/hooks/useProfile"
 import { useAuth } from "@/hooks/useAuth"
+import { useLinkedIdentities } from "@/hooks/useLinkedIdentities"
 import { useToast } from "@/hooks/useToast"
 import { genderOptions } from "@/lib/constants"
 import type { CreateProfileRequest } from "@/services/api/auth/types"
@@ -28,20 +29,13 @@ const profileSchema = yup.object({
 
 type ProfileFormData = yup.InferType<typeof profileSchema>
 
-// The signup form may already have collected a full name (when the registration
-// flow required it). Split it on the first space purely as a starting point —
-// both fields stay editable, so mononyms and non-Western name orders are not
-// corrupted by the guess.
-function prefillFromSignup(): { first_name: string; last_name: string; gender: string } {
-  const stored = sessionStorage.getItem("register_fullname")?.trim() || ""
-  if (!stored) return { first_name: "", last_name: "", gender: "" }
-  const space = stored.indexOf(" ")
-  if (space === -1) return { first_name: stored, last_name: "", gender: "" }
-  return {
-    first_name: stored.slice(0, space),
-    last_name: stored.slice(space + 1).trim(),
-    gender: "",
-  }
+// A full name that is already known: from the sign-up form, when the registration
+// flow asked for it, or from the provider the person signed in with (UIX-358).
+// Split on the first space purely as a starting point: both fields stay
+// editable, so mononyms and other name orders are not corrupted by the guess.
+function splitName(fullName = ""): { first_name: string; last_name: string; gender: string } {
+  const [first = "", ...rest] = fullName.trim().split(/\s+/)
+  return { first_name: first, last_name: rest.join(" "), gender: "" }
 }
 
 const RegisterProfileForm = () => {
@@ -59,15 +53,24 @@ const RegisterProfileForm = () => {
     handleSubmit,
     watch,
     setValue,
+    getValues,
+    reset,
     setError: setFieldError,
     formState: { errors, isSubmitting }
   } = useForm<ProfileFormData>({
     resolver: yupResolver(profileSchema),
-    defaultValues: prefillFromSignup(),
+    defaultValues: splitName(sessionStorage.getItem('register_fullname') ?? ''),
     mode: 'onSubmit',
   })
 
   const watchedValues = watch()
+
+  // Never over something that is already in the form.
+  const providerName = useLinkedIdentities().data?.find((identity) => identity.name)?.name
+  useEffect(() => {
+    const { first_name, last_name } = getValues()
+    if (providerName && !first_name && !last_name) reset({ ...splitName(providerName), gender: getValues('gender') })
+  }, [providerName, getValues, reset])
 
   const onSubmit = async (data: ProfileFormData) => {
     setError(null)

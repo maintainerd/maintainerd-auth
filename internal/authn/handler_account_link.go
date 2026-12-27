@@ -64,10 +64,11 @@ func (h *AccountLinkHandler) Confirm(w http.ResponseWriter, r *http.Request) {
 // AccountLinkDescriptionDTO is what the confirmation page shows about the
 // upstream identity.
 type AccountLinkDescriptionDTO struct {
-	Provider    string `json:"provider"`
-	Email       string `json:"email,omitempty"`
-	DisplayName string `json:"display_name,omitempty"`
-	ExpiresAt   string `json:"expires_at"`
+	Provider     string `json:"provider"`
+	ProviderName string `json:"provider_name,omitempty"`
+	Email        string `json:"email,omitempty"`
+	DisplayName  string `json:"display_name,omitempty"`
+	ExpiresAt    string `json:"expires_at"`
 }
 
 // Describe returns the pending link's upstream identity to the browser that
@@ -88,9 +89,10 @@ func (h *AccountLinkHandler) Describe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp.Success(w, AccountLinkDescriptionDTO{
-		Provider:    d.Provider,
-		Email:       d.Email,
-		DisplayName: d.DisplayName,
-		ExpiresAt:   d.ExpiresAt.UTC().Format(time.RFC3339),
+		Provider:     d.Provider,
+		ProviderName: d.ProviderName,
+		Email:        d.Email,
+		DisplayName:  d.DisplayName,
+		ExpiresAt:    d.ExpiresAt.UTC().Format(time.RFC3339),
 	}, "")
 }

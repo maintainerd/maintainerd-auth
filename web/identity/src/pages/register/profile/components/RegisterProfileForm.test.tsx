@@ -8,7 +8,12 @@ import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
 import RegisterProfileForm from './RegisterProfileForm'
 
-const { createMock } = vi.hoisted(() => ({ createMock: vi.fn() }))
+const { createMock, identitiesMock } = vi.hoisted(() => ({ createMock: vi.fn(), identitiesMock: vi.fn() }))
+
+vi.mock('@/services/api/account', async () => ({
+  ...(await vi.importActual<typeof import('@/services/api/account')>('@/services/api/account')),
+  fetchLinkedIdentities: identitiesMock,
+}))
 
 vi.mock('@/hooks/useProfile', () => ({ useProfile: () => ({ isLoading: false, createProfileForRegister: createMock }) }))
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ refreshAccount: vi.fn() }) }))
@@ -42,9 +47,25 @@ describe('RegisterProfileForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     sessionStorage.clear()
+    identitiesMock.mockResolvedValue([{ identity_id: 'i1', provider: 'maintainerd' }])
   })
 
   const render = () => renderWithProviders(<RegisterProfileForm />, { route: '/register/profile', path: '/register/profile' })
+
+  it('starts with the name the sign-in provider gave (UIX-358)', async () => {
+    identitiesMock.mockResolvedValue([{ identity_id: 'i1', provider: 'maintainerd' }, { identity_id: 'i2', provider: 'google', name: 'Petra  van Dijk' }])
+    render()
+    await waitFor(() => expect(screen.getByLabelText(/first name/i)).toHaveValue('Petra'))
+    expect(screen.getByLabelText(/last name/i)).toHaveValue('van Dijk')
+  })
+
+  it('does not replace the name of the sign-up with it', async () => {
+    sessionStorage.setItem('register_fullname', 'Ada Lovelace')
+    identitiesMock.mockResolvedValue([{ identity_id: 'i2', provider: 'google', name: 'Someone Else' }])
+    render()
+    await waitFor(() => expect(identitiesMock).toHaveBeenCalled())
+    expect(screen.getByLabelText(/first name/i)).toHaveValue('Ada')
+  })
 
   it('refuses a whitespace-only first name', async () => {
     const user = userEvent.setup()

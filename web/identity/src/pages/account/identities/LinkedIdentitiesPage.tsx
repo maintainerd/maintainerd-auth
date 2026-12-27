@@ -13,6 +13,7 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import { SettingsCard } from "@/components/card"
 import { ListingItemCard } from "@/components/details"
+import { ConfirmRemoveDialog } from "../mfa/MfaShell"
 import AccountLayout from "@/components/layout/AccountLayout"
 import { useToast } from "@/hooks/useToast"
 import { useMutateOnce } from "@maintainerd/auth-platform/hooks/useSubmitOnce"
@@ -30,19 +31,16 @@ import type { OAuthConnection } from "@/services/api/oauth/types"
 /**
  * The built-in provider: the user's username/password identity ON this app.
  * It is created at registration, it is what the account logs in with, and the
- * API refuses to unlink it — so the list must not offer to either.
+ * API refuses to unlink it, so the list must not offer to either. Its key is no
+ * sign of it: an external Maintainerd has the same one (UIX-358).
  */
-const BUILTIN_PROVIDER = "maintainerd"
-
 function isBuiltinIdentity(identity: LinkedIdentity): boolean {
-  return identity.provider === BUILTIN_PROVIDER || identity.is_default === true
+  return identity.is_default === true
 }
 
 /** The operator-configured display name, falling back to the provider key. */
-function providerName(identity: LinkedIdentity, connections?: OAuthConnection[]): string {
-  const configured = connections?.find((c) => c.provider === identity.provider)?.display_name
-  if (configured) return configured
-  return identity.provider.charAt(0).toUpperCase() + identity.provider.slice(1)
+function providerName(identity: LinkedIdentity): string {
+  return identity.provider_name || identity.provider.charAt(0).toUpperCase() + identity.provider.slice(1)
 }
 
 export default function LinkedIdentitiesPage() {
@@ -51,6 +49,7 @@ export default function LinkedIdentitiesPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const completedRef = useRef(false)
   const [addOpen, setAddOpen] = useState(false)
+  const [pendingUnlink, setPendingUnlink] = useState<LinkedIdentity | null>(null)
 
   // Same resolver the login page uses, so the provider list shown here is the
   // one this surface actually offers.
@@ -75,8 +74,8 @@ export default function LinkedIdentitiesPage() {
   })
 
   const unlinkMut = useUnlinkIdentity({
-    onSuccess: () => showSuccess(t("mfa.identities.disconnected")),
-    onError: (err) => showError(err, t("mfa.identities.disconnectFailed")),
+    onSuccess: () => { showSuccess(t("mfa.identities.disconnected")); setPendingUnlink(null) },
+    onError: (err) => { showError(err, t("mfa.identities.disconnectFailed")); setPendingUnlink(null) },
   })
 
   // A second click while a request is in flight is ignored (UIX-306).
@@ -94,7 +93,8 @@ export default function LinkedIdentitiesPage() {
     if (completedRef.current) return
     if (providerError) {
       completedRef.current = true
-      showError(new Error(searchParams.get("error_description") || providerError))
+      // Never text from the URL: anybody can write one.
+      showError(new Error(t("mfa.identities.notConnected")))
       setSearchParams({}, { replace: true })
       return
     }
@@ -109,9 +109,10 @@ export default function LinkedIdentitiesPage() {
   // no password (it would lock them out), so say so before they try.
   const externalCount = identities.filter((i: LinkedIdentity) => !isBuiltinIdentity(i)).length
 
-  const linkedProviders = new Set(identities.map((i: LinkedIdentity) => i.provider))
+  // By name: a tenant can have two providers of one type.
+  const linked = new Set(identities.map(providerName))
   const available = (connections?.connections ?? []).filter(
-    (c: OAuthConnection) => !linkedProviders.has(c.provider),
+    (c: OAuthConnection) => !linked.has(c.display_name),
   )
 
   return (
@@ -141,7 +142,7 @@ export default function LinkedIdentitiesPage() {
         )}
         {identities.map((identity: LinkedIdentity) => {
           const builtin = isBuiltinIdentity(identity)
-          const name = providerName(identity, connections?.connections)
+          const name = builtin ? t("mfa.identities.builtinName") : providerName(identity)
           const detail = identity.email || identity.name || (builtin ? t("mfa.identities.builtinDetail") : identity.sub)
           return (
             <ListingItemCard
@@ -159,7 +160,7 @@ export default function LinkedIdentitiesPage() {
                     className="size-10 text-destructive hover:text-destructive sm:size-8"
                     aria-label={t("mfa.identities.disconnect", { name })}
                     disabled={unlinkMut.isPending}
-                    onClick={() => void unlink(identity.identity_id)}
+                    onClick={() => setPendingUnlink(identity)}
                   >
                     <Trash2 className="size-4" />
                   </Button>
@@ -217,6 +218,16 @@ export default function LinkedIdentitiesPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ConfirmRemoveDialog
+        open={pendingUnlink !== null}
+        onOpenChange={(open) => { if (!open) setPendingUnlink(null) }}
+        onConfirm={() => { if (pendingUnlink) void unlink(pendingUnlink.identity_id) }}
+        title={t("mfa.identities.disconnect", { name: pendingUnlink ? providerName(pendingUnlink) : "" })}
+        description={t("mfa.identities.disconnectDescription")}
+        confirmText={t("mfa.identities.disconnectAction")}
+        isLoading={unlinkMut.isPending}
+      />
     </AccountLayout>
   )
 }

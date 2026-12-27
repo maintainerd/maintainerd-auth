@@ -369,8 +369,8 @@ export async function fetchInviteContext(inviteToken: string): Promise<InviteCon
 // the existing account. Returns the confirmed provider name and status.
 // The pending link's upstream identity. Only the browser that started the
 // social sign-in can read it (broker binding cookie, IDP-003).
-export async function fetchAccountLink(token: string): Promise<{ provider: string; email?: string; display_name?: string }> {
-  const r = await get<ApiResponse<{ provider: string; email?: string; display_name?: string }>>(
+export async function fetchAccountLink(token: string): Promise<{ provider: string; provider_name?: string; email?: string; display_name?: string }> {
+  const r = await get<ApiResponse<{ provider: string; provider_name?: string; email?: string; display_name?: string }>>(
     `/account-link/${encodeURIComponent(token)}`,
   )
   return unwrap(r, 'components.api.failedTo.readAccountLink')

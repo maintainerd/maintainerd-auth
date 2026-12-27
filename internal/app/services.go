@@ -825,7 +825,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		wifService:             wifService,
 		// The erasure service emails the subject of an admin-requested erasure (IDP-019).
 		dataErasureService: dataErasureSvc,
-		accountLinkService: authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, signInAccounts, newAccountLinkIdentityLinker(r.userIdentityRepo, signInAccounts, mailer)),
+		accountLinkService: authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, signInAccounts, newAccountLinkIdentityLinker(r.userIdentityRepo, signInAccounts, mailer), idpService),
 	}
 	// Inject the account-link service so the federation provisioning path can
 	// create a confirmation request on email collision instead of silently merging.

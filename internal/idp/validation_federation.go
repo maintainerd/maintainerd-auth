@@ -38,7 +38,7 @@ func (r TestConnectionRequestDTO) Validate() error {
 func (r startIdentityLinkRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.ProviderIdentifier, validation.Required.Error("provider_identifier is required"), validation.RuneLength(1, 255)),
-		validation.Field(&r.RedirectURI, validation.Required.Error("redirect_uri is required"), validation.RuneLength(1, 2048)),
+		validation.Field(&r.RedirectURI, validation.RuneLength(0, 2048)),
 	)
 }
 
@@ -47,6 +47,6 @@ func (r completeIdentityLinkRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.State, validation.Required.Error("state is required"), validation.RuneLength(1, 512)),
 		validation.Field(&r.Code, validation.Required.Error("code is required"), validation.RuneLength(1, 2048)),
-		validation.Field(&r.RedirectURI, validation.Required.Error("redirect_uri is required"), validation.RuneLength(1, 2048)),
+		validation.Field(&r.RedirectURI, validation.RuneLength(0, 2048)),
 	)
 }

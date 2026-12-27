@@ -93,6 +93,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   author does not hold, also for the owner (IAM-047).
 - **The phone number that a sign-up requires is kept** once the email is verified, and numbers are stored in one
   form, so the spelling with spaces is the same number. Migration 086 rewrites existing ones (IDP-055).
+- **Connecting a sign-in provider to an existing account works**, from the account page (IDP-057) and when the
+  address is found to be taken during sign-in (IDP-056). The first never worked on any installation. No second
+  callback address is needed at the provider.
+- Providers go by the name you gave them, the first sign-in with one fills in the person's name, and disconnecting
+  an account asks first (UIX-358).
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

@@ -27,10 +27,14 @@ const UNLINK = /\/api\/v1\/account\/identities\/[0-9a-f-]+$/
 interface Linked {
   identity_id: string
   provider: string
+  provider_name?: string
   sub: string
   email?: string
   is_default?: boolean
 }
+
+/** Disconnecting asks first. */
+const confirmDisconnect = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Disconnect', exact: true })
 
 /** The provider list this tenant offers. */
 async function offerProviders(page: Page, connections = [PROVIDER]): Promise<void> {
@@ -52,7 +56,7 @@ async function withExternalIdentities(page: Page, extra: Linked[]): Promise<Link
 }
 
 function external(provider = 'google', email = `${provider}-user@e2e.test`): Linked {
-  return { identity_id: randomUUID(), provider, sub: randomUUID(), email }
+  return { identity_id: randomUUID(), provider, provider_name: provider === PROVIDER.provider ? PROVIDER.display_name : undefined, sub: randomUUID(), email }
 }
 
 test.describe('linked identities', () => {
@@ -95,8 +99,8 @@ test.describe('linked identities', () => {
 
     await expect(toast(page, 'Account connected')).toBeVisible()
     await expect(page).toHaveURL(`${IDENTITY}/account/identities`)
-    expect(seen.start).toEqual({ provider_identifier: 'e2e-google', redirect_uri: `${IDENTITY}/account/identities` })
-    expect(seen.callback).toEqual({ state: 'up-state', code: 'up-code', redirect_uri: `${IDENTITY}/account/identities` })
+    expect(seen.start).toEqual({ provider_identifier: 'e2e-google' })
+    expect(seen.callback).toEqual({ state: 'up-state', code: 'up-code' })
     await expect(page.getByText('linked@e2e.test')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Disconnect E2E Google' })).toBeVisible()
   })
@@ -116,6 +120,7 @@ test.describe('linked identities', () => {
     await page.goto('/account/identities')
     await expect(page.getByText('gone@e2e.test')).toBeVisible()
     await page.getByRole('button', { name: 'Disconnect E2E Google' }).click()
+    await confirmDisconnect(page).click()
     await expect(toast(page, 'Account disconnected')).toBeVisible()
     await expect(page.getByText('gone@e2e.test')).toBeHidden()
     expect(sent).toBe(`/api/v1/account/identities/${mine.identity_id}`)
@@ -127,7 +132,11 @@ test.describe('linked identities', () => {
       page,
       { method: 'POST', path: CALLBACK },
       () => page.goto('/account/identities?error=access_denied&error_description=The+user+said+no'),
-      () => expect(toast(page, 'The user said no')).toBeVisible(),
+      // Never the text of the URL, which anybody can write.
+      async () => {
+        await expect(toast(page, /The account was not connected/)).toBeVisible()
+        await expect(page.getByText('The user said no')).toHaveCount(0)
+      },
     )
     await expect(page).toHaveURL(`${IDENTITY}/account/identities`)
   })
@@ -165,10 +174,11 @@ test.describe('linked identities', () => {
       return json(route, { success: true, message: 'ok' })
     })
     await page.goto('/account/identities')
+    await page.getByRole('button', { name: 'Disconnect Github' }).click()
     await expectExactlyOneWrite(
       page,
       { method: 'DELETE', path: UNLINK },
-      () => rapidClick(page.getByRole('button', { name: 'Disconnect Github' })),
+      () => rapidClick(confirmDisconnect(page)),
       () => expect(toast(page, 'Account disconnected')).toBeVisible(),
     )
   })
@@ -197,6 +207,7 @@ test.describe('linked identities', () => {
     await expect(page).toHaveURL(`${IDENTITY}/account/identities`)
 
     await page.getByRole('button', { name: 'Disconnect Github' }).click()
+    await confirmDisconnect(page).click()
     await expect(toast(page, /Could not disconnect that account|Internal error/)).toBeVisible()
     await expect(toast(page, 'Account disconnected')).toHaveCount(0)
     await expect(page.getByText('err@e2e.test')).toBeVisible()
@@ -324,7 +335,7 @@ test.describe('linked identities', () => {
   })
 
   test('I-ACC-116 G: an unknown or used link state is a client error, not a 401', async ({ page }) => {
-    const res = await pageFetch(page, 'POST', '/api/v1/account/identities/link/callback', { state: 'never-started', code: 'x', redirect_uri: `${IDENTITY}/account/identities` })
+    const res = await pageFetch(page, 'POST', '/api/v1/account/identities/link/callback', { state: 'never-started', code: 'x' })
     expect([400, 404, 409, 410]).toContain(res.status)
   })
 })

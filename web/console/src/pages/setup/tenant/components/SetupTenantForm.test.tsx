@@ -15,7 +15,7 @@ vi.mock("@/services/api/client", () => ({
 }))
 
 import SetupTenantForm from "./SetupTenantForm"
-import { setSetupToken } from "@/services"
+import { getSetupToken, setSetupToken } from "@/services"
 
 async function fillTenant(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText(/^tenant name/i), "acme")
@@ -63,5 +63,18 @@ describe("SetupTenantForm setup token (D13)", () => {
 
     await waitFor(() => expect(postMock).toHaveBeenCalled())
     expect(postMock.mock.calls[0][2]).toEqual({ headers: { "X-Setup-Token": "s3cret-bootstrap" } })
+  })
+
+  it("puts a refused token on its field and forgets it (UIX-333)", async () => {
+    postMock.mockRejectedValue(Object.assign(new Error("a valid setup token is required"), { status: 401 }))
+    const user = userEvent.setup()
+    renderWithProviders(<SetupTenantForm tokenRequired />)
+
+    await user.type(screen.getByLabelText(/setup token/i), "nope")
+    await fillTenant(user)
+    await user.click(screen.getByRole("button", { name: /create tenant/i }))
+
+    expect(await screen.findByText("This is not the setup token of this instance")).toBeInTheDocument()
+    expect(getSetupToken()).toBe("")
   })
 })

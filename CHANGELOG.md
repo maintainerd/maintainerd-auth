@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was accepted and the user was sent back to the login page.
 - One steady loading screen during sign-in, the same in both apps, instead of up to eight
   different ones (UIX-332).
+- The console returns to the setup wizard when it was left before its last step, and a wrong setup
+  token is explained on its field (UIX-333).
 
 ## [0.2.0] — 2026-12-27
 

@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 12 | 88 | 70 | 170 | 168/170 | 0 |
-| **Total** | **17** | **104** | **277** | **183** | **581** | **544/581** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 13 | 88 | 70 | 171 | 169/171 | 0 |
+| **Total** | **17** | **105** | **277** | **183** | **582** | **545/582** | **27** |
 
 ### All tickets (most severe first)
 
@@ -314,6 +314,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-295](14-frontend/UIX-295-a-failed-write-is-sent-twice-mutations-retry-on-5xx.md) | 14-frontend | 🟠 High | Bug | A failed write is sent twice: the console retries every mutation once on a 5xx | Confirmed |
 | ✅ Done | [UIX-325](14-frontend/UIX-325-log-out-signs-the-user-back-in-when-a-request-is-running.md) | 14-frontend | 🟠 High | Bug | The console's "Log out" signs the user back in when a request is still running | Confirmed |
 | ✅ Done | [UIX-328](14-frontend/UIX-328-solid-destructive-buttons-have-an-invisible-label.md) | 14-frontend | 🟠 High | Bug | Solid destructive buttons have an invisible label | Confirmed |
+| ✅ Done | [UIX-333](14-frontend/UIX-333-unfinished-setup-and-refused-token.md) | 14-frontend | 🟠 High | Bug | A setup left half-way cannot be finished, and a wrong setup token is not explained | Confirmed |
 | ✅ Done | [ARC-007](10-architecture-consistency/ARC-007-error-contract-differs-per-transport-and-leaks-internals.md) | 10-architecture-consistency | 🟡 Medium | Consistency | The error contract is applied unevenly — raw errors from services, handlers deciding HTTP status from `err.Error()`, internals echoed to clients | Confirmed |
 | ✅ Done | [ARC-008](10-architecture-consistency/ARC-008-context-tracing-logging-and-transactions-drop-the-request-context.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Context, tracing, logging and transactions drop the request context by convention | Confirmed |
 | ✅ Done | [ARC-009](10-architecture-consistency/ARC-009-layer-responsibilities-leak-across-handler-service-repository.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Layer responsibilities leak — handlers call repositories and enforce isolation, services hold HTTP handlers, transport builds services | Confirmed |

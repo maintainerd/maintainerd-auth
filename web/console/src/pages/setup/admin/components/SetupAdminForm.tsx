@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { yupResolver } from "@hookform/resolvers/yup"
@@ -13,11 +14,13 @@ import { useSetupAdmin, getSetupToken, setSetupToken } from "@/hooks/useSetup"
 const SetupAdminForm = ({ tokenRequired = false }: { tokenRequired?: boolean }) => {
   const { t } = useTranslation()
   const { isLoading, createAdminAccount } = useSetupAdmin()
-  const askToken = tokenRequired && !getSetupToken()
+  // Decided once: a token refused later must not take its field away.
+  const [askToken, setAskToken] = useState(() => tokenRequired && !getSetupToken())
 
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors }
   } = useForm<SetupAdminFormData>({
     resolver: yupResolver(setupAdminSchema),
@@ -33,10 +36,14 @@ const SetupAdminForm = ({ tokenRequired = false }: { tokenRequired?: boolean }) 
 
   const onSubmit = async (data: SetupAdminFormData) => {
     if (askToken) setSetupToken(data.setup_token)
-    await createAdminAccount({
+    const result = await createAdminAccount({
       email: data.email,
       password: data.password
     })
+    if (result.tokenRefused) {
+      setAskToken(true)
+      setError("setup_token", { type: "server", message: t("setup.setupToken.refused") }, { shouldFocus: true })
+    }
   }
 
   return (

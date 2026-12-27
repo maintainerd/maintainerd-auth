@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 import type { TenantEntity } from '@/services/api/tenants/types'
 import { ApiError } from '@/services/api/client'
-import { authStatusOf, resolveBootState, sessionQuery, tenantQuery } from './boot'
+import { authStatusOf, resolveBootState, sessionQuery, tenantQuery, unfinishedSetupQuery } from './boot'
 
 const tenantEntity = { name: 'acme' } as TenantEntity
 const tenant = { currentTenant: tenantEntity, identityUrl: 'https://acme.identity.example', setupRoute: null, unavailableCode: null }
@@ -26,6 +26,12 @@ describe('resolveBootState', () => {
   it('a fresh install goes to the wizard step, without waiting for the session', () => {
     const fresh = { ...tenant, currentTenant: null, setupRoute: '/setup/tenant' }
     expect(resolve({ pathname: '/', tenant: fresh, auth: { status: 'unknown' } })).toEqual({ phase: 'setup-required', route: '/setup/tenant' })
+  })
+
+  it('a wizard left before its last step resumes there instead of offering a sign-in (UIX-333)', () => {
+    const left = { auth: { status: 'anonymous' as const }, unfinishedSetup: '/setup/admin' }
+    expect(resolve({ ...left, pathname: '/', isPublic: true })).toEqual({ phase: 'setup-required', route: '/setup/admin' })
+    expect(resolve({ ...left, unfinishedSetup: null })).toEqual({ phase: 'anonymous' })
   })
 
   it('the wizard renders on its own paths whatever the tenant', () => {
@@ -101,6 +107,17 @@ describe('tenantQuery', () => {
 
     expect(result.unavailableCode).toBe('tenant_unavailable')
     expect(getSetupStatus).not.toHaveBeenCalled()
+  })
+})
+
+describe('unfinishedSetupQuery', () => {
+  it('names the admin step when only the tenant exists, and nothing once setup is complete', async () => {
+    const { getSetupStatus } = await import('@/services/api/setup')
+    const data = { is_tenant_setup: true, is_admin_setup: false, is_profile_setup: false, is_setup_complete: false }
+    vi.mocked(getSetupStatus).mockResolvedValue({ success: true, data } as never)
+    expect(await client().fetchQuery(unfinishedSetupQuery)).toBe('/setup/admin')
+    vi.mocked(getSetupStatus).mockResolvedValue({ success: true, data: { ...data, is_setup_complete: true } } as never)
+    expect(await client().fetchQuery(unfinishedSetupQuery)).toBeNull()
   })
 })
 

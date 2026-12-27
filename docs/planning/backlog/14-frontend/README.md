@@ -27,6 +27,7 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-295](UIX-295-a-failed-write-is-sent-twice-mutations-retry-on-5xx.md) | 🟠 High | Bug | A failed write is sent twice: the console retries every mutation once on a 5xx | Confirmed |
 | ✅ Done | [UIX-325](UIX-325-log-out-signs-the-user-back-in-when-a-request-is-running.md) | 🟠 High | Bug | The console's "Log out" signs the user back in when a request is still running | Confirmed |
 | ✅ Done | [UIX-328](UIX-328-solid-destructive-buttons-have-an-invisible-label.md) | 🟠 High | Bug | Solid destructive buttons have an invisible label | Confirmed |
+| ✅ Done | [UIX-333](UIX-333-unfinished-setup-and-refused-token.md) | 🟠 High | Bug | A setup left half-way cannot be finished, and a wrong setup token is not explained | Confirmed |
 | ✅ Done | [UIX-004](UIX-004-one-error-model-codes-404-vs-403-and-limits.md) | 🟡 Medium | Bug | The console branches on one backend error code; 403, 5xx and the new codes all read as "not found" or a generic toast | Confirmed |
 | ✅ Done | [UIX-005](UIX-005-suspended-tenant-and-oauth-callback-errors-have-no-screen.md) | 🟡 Medium | Bug | A suspended or unavailable tenant and OAuth callback errors have no screen: admins bounce through SSO or land on "No access" | Confirmed |
 | ✅ Done | [UIX-006](UIX-006-signing-key-lifecycle-has-no-console-page.md) | 🟡 Medium | Feature gap | The signing-key lifecycle (list, rotate, retire, mark compromised) has no console page | Confirmed |

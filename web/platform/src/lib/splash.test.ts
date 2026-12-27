@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { holdSplash, rememberPageBackground } from "./splash"
 
 const settle = () => Promise.resolve()
@@ -43,5 +43,15 @@ describe("the loading screen (UIX-332)", () => {
     document.documentElement.style.setProperty("--md-auth-page-bg", "url(https://x.test/a.png)")
     rememberPageBackground()
     expect(localStorage.getItem("m9d_page_bg")).toBeNull()
+  })
+
+  it("carries on when storage is off or the page has no loading screen", async () => {
+    const off = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => { throw new Error("denied") })
+    expect(rememberPageBackground).not.toThrow()
+    off.mockRestore()
+    document.body.innerHTML = ""
+    holdSplash()()
+    await settle()
+    expect(document.getElementById("splash")).toBeNull()
   })
 })

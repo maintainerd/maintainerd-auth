@@ -426,7 +426,7 @@ func (h *AccountHandler) VerifyBackupCode(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	tokens, err := h.accountService.VerifyBackupCode(cookie.ContextWithDelivery(r), req)
+	tokens, err := h.accountService.VerifyBackupCode(cookie.ContextWithDelivery(r.Context(), r.Header), req)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Backup code verification failed", err)
 		return

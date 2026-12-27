@@ -17,9 +17,9 @@ import (
 // session in the browser; a token returned in the body stays the app's.
 func TestBrowserSession(t *testing.T) {
 	r := httptest.NewRequest("POST", "/login", nil)
-	api := cookie.ContextWithDelivery(r)
+	api := cookie.ContextWithDelivery(r.Context(), r.Header)
 	r.Header.Set(cookie.DeliveryHeader, cookie.DeliveryCookie)
-	browser := cookie.ContextWithDelivery(r)
+	browser := cookie.ContextWithDelivery(r.Context(), r.Header)
 
 	tenant := &Tenant{TenantID: 7, Name: "acme"}
 	app := &Client{ClientID: 1, TenantID: 7, Name: "rp", Status: shared.StatusActive, Tenant: tenant}

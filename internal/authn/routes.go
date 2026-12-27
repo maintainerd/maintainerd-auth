@@ -26,7 +26,7 @@ func csrfWhenCookieAuthenticated(next http.Handler) http.Handler {
 
 func publicAuthSurface(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(contextWithPublicAuthSurface(cookie.ContextWithDelivery(r))))
+		next.ServeHTTP(w, r.WithContext(contextWithPublicAuthSurface(cookie.ContextWithDelivery(r.Context(), r.Header))))
 	})
 }
 

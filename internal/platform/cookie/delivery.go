@@ -14,14 +14,14 @@ const (
 
 type deliveryContextKey struct{}
 
-// ContextWithDelivery returns r's context, marked when the caller asked for
-// cookie delivery, so a service can tell a browser sign-in at this server from
-// an API caller.
-func ContextWithDelivery(r *http.Request) context.Context {
-	if r.Header.Get(DeliveryHeader) != DeliveryCookie {
-		return r.Context()
+// ContextWithDelivery marks ctx when the request's headers ask for cookie
+// delivery, so a service can tell a browser sign-in at this server from an API
+// caller.
+func ContextWithDelivery(ctx context.Context, header http.Header) context.Context {
+	if header.Get(DeliveryHeader) != DeliveryCookie {
+		return ctx
 	}
-	return context.WithValue(r.Context(), deliveryContextKey{}, true)
+	return context.WithValue(ctx, deliveryContextKey{}, true)
 }
 
 // DeliveryFromContext reports whether the request's tokens leave as cookies.

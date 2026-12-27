@@ -5,7 +5,8 @@
   },
   "setupToken": {
     "label": "Setup token",
-    "description": "The SETUP_BOOTSTRAP_TOKEN this instance was started with."
+    "description": "The SETUP_BOOTSTRAP_TOKEN this instance was started with.",
+    "refused": "This is not the setup token of this instance"
   },
   "tenant": {
     "title": "Create your tenant",

@@ -396,7 +396,9 @@ jobs:
           export QUICKSTART_URL="file://$PWD/examples/quickstart"
           mkdir "$RUNNER_TEMP/quickstart" && cp examples/quickstart/setup.sh "$RUNNER_TEMP/quickstart/" && cd "$RUNNER_TEMP/quickstart"
           printf 'services:\n  auth:\n    pull_policy: never\n' > docker-compose.override.yml
-          bash setup.sh
+          # Now and then something on the runner holds port 443 for a moment. Show
+          # what it is and try once more; setup.sh is safe to run again.
+          bash setup.sh || { sudo ss -tanp '( sport = :80 or sport = :443 )'; sleep 20; bash setup.sh; }
           get() { curl -fsSk --max-time 5 --resolve "$1:443:127.0.0.1" "https://$1$2"; }
           get identity-api.auth.maintainerd.local /.well-known/openid-configuration | grep -q '"issuer":"https://identity-api.auth.maintainerd.local"'
           get console.auth.maintainerd.local /setup/tenant | grep -qi '<!doctype html>'

@@ -70,7 +70,7 @@ upgrade. **From v0.1.0 to v0.2 you have to start over:** v0.2 does not start on 
 
 | What you see | What to do |
 |---|---|
-| `port is already allocated` | Another program uses port 80 or 443. Stop it, then run `bash setup.sh` again |
+| `port is already allocated` or `address already in use` | Another program uses port 80 or 443. Stop it, then run `bash setup.sh` again |
 | The browser does not find the site | The hostnames are not in your hosts file; add the line above |
 | It did not become ready | `docker compose logs auth` names the reason. After an upgrade from v0.1.0, start over |
 | No email arrives | None is sent until you set up SMTP in the console. To test codes, set `MAINTAINERD_DEV_LOG_OTP=true` in `.env`, run `docker compose up -d --force-recreate auth` and read them in the log |

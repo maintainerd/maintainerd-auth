@@ -83,7 +83,7 @@ test.describe('email delivery form', () => {
       const put = await operator.raw('GET', EMAIL_API)
       const text = await put.text()
       expect(text).not.toContain(secret)
-      expect(Object.keys(JSON.parse(text).data).filter((k) => /pass|secret|token|credential/i.test(k)), 'no secret-looking field in the response').toEqual([])
+      expect(Object.keys(JSON.parse(text).data).filter((k) => /pass|secret|token|credential/i.test(k)), 'only whether one is stored').toEqual(['password_set'])
       expect(await pageText(page)).not.toContain(secret)
 
       await form.open()

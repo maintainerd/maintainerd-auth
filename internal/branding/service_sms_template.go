@@ -193,6 +193,11 @@ func (s *smsTemplateService) Update(ctx context.Context, smsTemplateUUID uuid.UU
 		return nil, apperror.NewValidation("cannot update system SMS template")
 	}
 
+	if err := checkTemplateParameters(template.Name, template.ParametersDoc, templatePart{field: "message", text: message}); err != nil {
+		span.SetStatus(codes.Error, "template parameters")
+		return nil, err
+	}
+
 	before := smsTemplateSnapshot(template)
 	template.Description = description
 	template.Message = message

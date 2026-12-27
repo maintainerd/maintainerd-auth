@@ -89,6 +89,7 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 59 | PLT-068 | High | A webhook receiver that redirects got an empty GET, and the delivery was marked Success: event lost | Redirects are not followed; shown as failed with the reason and retried | Go tests + real HTTPS receiver answering 302 | 2c501b35 |
 | 60 | UIX-360 | Medium | Failed deliveries gave no reason; Replay reached a switched-off webhook; quarantine and switched-off events were not explained; wrong hint in the form; /webhooks was a 404 | Plain reasons and states, replay refused with the reason, notices, right hint, addresses work | Go + web tests + by hand | 2c501b35 |
 | 61 | UIX-361 | Medium | Errors like "Issuer url issuer_url must not…"; a duplicate workload trust blamed on the name; the page did not say which client the token acts as, and understated what it carries | Plain field names, the real cause on the right field, client linked, honest text | Go + web tests + by hand | dc91f526 |
+| 62 | PLT-069 | High | Invitation, reset and code templates could be saved without the link or code, or with a variable that breaks sending; mail host accepted a URL or spaces; "password unchanged" shown with none stored | Refused with the reason on the field; honest password hint; switch-off window says what follows | Go tests + by hand | `git log --grep PLT-069` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -150,6 +151,9 @@ A local HTTPS receiver, real deliveries. Works: signature matches the documented
 ### Workload identity with a real token issuer (2026-12-28)
 A local OIDC issuer played the CI system. Accepted: a good token, one with several audiences, with and without `client_id`. Refused: other repository, other letter case, wrong audience, asking another audience or a scope that is not allowed, expired, no expiry, not valid yet, wrong key, `alg: none`, HS256 signed with the public key, unknown issuer, no subject, garbage, another client's id. Switching off the federation or the client, or removing the API from the client, stops it at once. Bad issuer addresses and too broad patterns are refused in the form.
 
+### Email and SMS templates, email settings (2026-12-28)
+Unclosed and unknown variables, empty parts, no link, script in the HTML (shown inert in the preview), long subject, line break in the subject, template switched off and on with a real password reset, SMS without its code, port and address limits, wrong host names.
+
 ## Not tested yet
 
 - [ ] Identity app: registration by an app.
@@ -190,3 +194,4 @@ A local OIDC issuer played the CI system. Accepted: a good token, one with sever
 | 07:20 | Text messages | Bugs 56 and 57 |
 | 07:20 | Policies form, webhooks end to end, event routes, event types | 3 bugs (58–60), one High; CI also caught that my AUN-038 change closed the backup codes window right after enrolment: fixed, with a test |
 | 08:00 | Workload identity end to end | 1 bug (61), no hole in the token exchange |
+| 09:00 | Templates and email settings | 1 bug (62, High) |

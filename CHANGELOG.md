@@ -104,6 +104,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The webhook delivery list says why a delivery failed, a switched-off webhook gets no replays, and quarantined webhooks explain themselves (UIX-360)
 - A policy resource with a space, which could never match, is refused (IAM-048)
 - Form errors no longer show internal field names, and workload identity names the real conflict, the client its tokens act as and the permissions they carry (UIX-361)
+- Email and SMS templates that lack their link or code, or use an unknown variable, are refused, and so is a mail host that is not a host name (PLT-069)
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

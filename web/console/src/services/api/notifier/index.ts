@@ -11,6 +11,8 @@ export interface EmailConfig {
   port: number
   username: string
   from_address: string
+  /** Whether a password is stored; the value is never sent. */
+  password_set?: boolean
   from_name: string
   reply_to: string
   encryption: string

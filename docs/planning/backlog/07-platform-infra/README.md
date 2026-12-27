@@ -30,6 +30,7 @@
 | ✅ Done | [PLT-064](PLT-064-an-office-locks-itself-out.md) | 🟠 High | Availability | People behind one internet address lock each other out of signing in | Confirmed |
 | ✅ Done | [PLT-065](PLT-065-vonage-and-sns-cannot-send.md) | 🟠 High | Bug | Text messages can never be sent through Vonage or Amazon SNS | Confirmed |
 | ✅ Done | [PLT-068](PLT-068-webhook-redirects-lose-the-event.md) | 🟠 High | Bug | A redirecting webhook receiver loses the event, and the delivery looks fine | Confirmed |
+| ✅ Done | [PLT-069](PLT-069-message-templates-that-cannot-work.md) | 🟠 High | Bug | An email or SMS template without its link or code could be saved, and so could a mail server that can never be reached | Confirmed |
 | ✅ Done | [PLT-004](PLT-004-login-bcrypt-double-compare-timing-oracle.md) | 🟡 Medium | Security | Wrong-credential logins for existing users cost two bcrypt operations, unknown users cost one: a timing oracle for user enumeration and a 2x CPU amplifier | Confirmed |
 | ✅ Done | [PLT-005](PLT-005-default-trusted-proxy-ranges-allow-x-forwarded-for-spoofing.md) | 🟡 Medium | Security | Default trusted-proxy set covers all RFC1918/ULA space, and the right-to-left XFF walk skips private client IPs, so private-network clients can spoof their IP | Confirmed |
 | ✅ Done | [PLT-006](PLT-006-sms-log-provider-writes-otp-codes-to-logs.md) | 🟡 Medium | Security | Tenant-selectable `log` SMS provider writes full SMS bodies (OTP codes) and phone numbers to INFO logs in any environment | Confirmed |

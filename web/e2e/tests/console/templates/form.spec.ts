@@ -16,7 +16,7 @@ const put = (kind: Kind, id: string) => ({ method: 'PUT', path: `${kind.api}/${i
 /** Values that satisfy every client and server rule. */
 const VALID: Record<Kind['key'], Record<string, string>> = {
   email: { subject: 'QA subject line', body_html: '<p>QA html body {{.LogoURL}}</p>', body_plain: 'QA plain body' },
-  sms: { description: 'QA description', message: 'QA message' },
+  sms: { description: 'QA description', message: 'QA message {{.OTP}}' },
 }
 
 /** The text field every kind has with a plain single-line input. */
@@ -99,7 +99,7 @@ for (const kind of [EMAIL, SMS]) {
         const form = new TemplateForm(page, kind)
         await form.open(idOf(kind, original))
         const short = SHORT[kind.key]
-        const text = 'Café ☕ 日本語 — 你好 😀 {{.OTP}}'
+        const text = 'Café ☕ 日本語 — 你好 😀'
         await form.set(short.label, text)
         await form.update.click()
         await expect(toast(page, kind.updated)).toBeVisible()
@@ -136,7 +136,7 @@ for (const kind of [EMAIL, SMS]) {
     test(`${idFor(kind, 9)} D the server saves a very large body and returns it unchanged`, async ({ page, operator }) => {
       const big = kind.fields[kind.fields.length - 1]
       // The largest body the server accepts: 100000 characters for an email body, 1600 for an SMS message (PLT-046).
-      const body = '0123456789'.repeat(kind.key === 'email' ? 10_000 : 160)
+      const body = kind.key === 'email' ? '0123456789'.repeat(10_000) : '{{.OTP}}'.padEnd(1600, '0123456789')
       await withTemplate(operator, kind, async (original) => {
         const form = new TemplateForm(page, kind)
         await form.open(idOf(kind, original))
@@ -392,13 +392,13 @@ test.describe('SMS template message', () => {
     await withTemplate(operator, SMS, async (original) => {
       const form = new TemplateForm(page, SMS)
       await form.open(idOf(SMS, original))
-      await form.set('Message', '日本語😀'.repeat(10))
+      await form.set('Message', `${'日本語😀'.repeat(10)}{{.OTP}}`)
       await form.update.click()
       await expect(toast(page, SMS.updated)).toBeVisible()
-      expect([...(await getTemplate(operator, SMS, original.name)).message]).toHaveLength(40)
+      expect([...(await getTemplate(operator, SMS, original.name)).message]).toHaveLength(48)
       // The counter is the UTF-16 length, which is what a carrier's UCS-2 segment limit counts.
       await page.goto(`/branding/sms-templates/${idOf(SMS, original)}`)
-      await expect(page.getByText(`${'日本語😀'.repeat(10).length} characters`)).toBeVisible()
+      await expect(page.getByText(`${`${'日本語😀'.repeat(10)}{{.OTP}}`.length} characters`)).toBeVisible()
     })
   })
 

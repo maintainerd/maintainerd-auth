@@ -1,6 +1,6 @@
 /** Backend keys as a person reads them: `issuer_url` → `issuer URL`. */
 export function fieldWords(key: string): string {
-  return key.replace(/[_.]+/g, " ").trim().replace(/\b(url|uri|id|api|ttl|mfa)(s?)\b/gi, (_, word: string, plural: string) => word.toUpperCase() + plural.toLowerCase())
+  return key.replace(/[_.]+/g, " ").trim().replace(/\b(url|uri|id|api|ttl|mfa|html)(s?)\b/gi, (_, word: string, plural: string) => word.toUpperCase() + plural.toLowerCase())
 }
 
 const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)

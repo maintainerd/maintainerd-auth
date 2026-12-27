@@ -205,6 +205,17 @@ func (s *emailTemplateService) Update(ctx context.Context, emailTemplateUUID uui
 		return nil, apperror.NewValidation("cannot update system email template")
 	}
 
+	plain := ""
+	if bodyPlain != nil {
+		plain = *bodyPlain
+	}
+	if err := checkTemplateParameters(template.Name, template.ParametersDoc,
+		templatePart{field: "body_html", text: bodyHTML, html: true},
+		templatePart{field: "body_plain", text: plain}); err != nil {
+		span.SetStatus(codes.Error, "template parameters")
+		return nil, err
+	}
+
 	before := emailTemplateSnapshot(template)
 	template.Subject = subject
 	template.BodyHTML = bodyHTML

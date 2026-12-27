@@ -9,6 +9,7 @@ type EmailConfigResponseDTO struct {
 	Host          string    `json:"host"`
 	Port          int       `json:"port"`
 	Username      string    `json:"username"`
+	PasswordSet   bool      `json:"password_set"`
 	FromAddress   string    `json:"from_address"`
 	FromName      string    `json:"from_name"`
 	ReplyTo       string    `json:"reply_to"`

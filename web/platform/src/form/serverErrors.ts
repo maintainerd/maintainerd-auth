@@ -1,4 +1,5 @@
 import type { FieldValues, Path, UseFormSetError } from "react-hook-form"
+import { fieldWords } from "./fieldWords"
 
 /** A failure read into copy and, for a 422, per-field messages (useToast's parseError). */
 export interface ParsedError {
@@ -42,7 +43,8 @@ export function applyServerErrors<T extends FieldValues>(
   // Without the typed name: "an API named billing-service already exists" is about
   // the name, not the service.
   const lower = parsed.message.toLowerCase().replace(/ named .* already exists/, " name already exists")
-  const hit = hints.find(([keyword]) => lower.includes(keyword.toLowerCase()))
+  // The key may have been spelled out for the reader already ("Body html must…").
+  const hit = hints.find(([keyword]) => [keyword, fieldWords(keyword)].some((word) => lower.includes(word.toLowerCase())))
   if (!hit) {
     if (!parsed.isConflict || !conflictField) return false
     setError(conflictField, { type: "server", message: parsed.message }, { shouldFocus: true })

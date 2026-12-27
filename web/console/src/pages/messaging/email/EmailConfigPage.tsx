@@ -132,7 +132,6 @@ export default function EmailConfigPage() {
 
   const encryptionOptions: SelectOption[] = ENCRYPTION_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))
 
-  const isConfigured = Boolean(data?.provider && data?.from_address)
 
   const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty)
 
@@ -161,7 +160,8 @@ export default function EmailConfigPage() {
     }
   }
 
-  const secretDescription = isConfigured
+  const hasPassword = Boolean(data?.password_set)
+  const secretDescription = hasPassword
     ? t("messaging.shared.secretKeep")
     : t("messaging.shared.secretNew")
 
@@ -251,7 +251,7 @@ export default function EmailConfigPage() {
                 />
                 <FormPasswordField
                   label={t("messaging.emailConfig.password")}
-                  placeholder={isConfigured ? t("messaging.shared.secretUnchanged") : t("messaging.emailConfig.passwordPlaceholder")}
+                  placeholder={hasPassword ? t("messaging.shared.secretUnchanged") : t("messaging.emailConfig.passwordPlaceholder")}
                   description={secretDescription}
                   disabled={isBusy}
                   error={errors.password?.message}

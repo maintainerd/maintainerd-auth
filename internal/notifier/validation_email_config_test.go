@@ -192,3 +192,14 @@ func TestEmailConfigUpdateRequestDTO_Trim(t *testing.T) {
 	assert.Equal(t, "https://x.example/l.png", d.LogoURL)
 	assert.NoError(t, d.Validate())
 }
+
+func TestEmailConfigHostShape(t *testing.T) {
+	for host, ok := range map[string]bool{
+		"smtp.example.com": true, "mail_server": true, "127.0.0.1": true, "::1": true, "": true, "smtp.example.com.": true,
+		"https://smtp.example.com": false, "smtp.example.com:587": false, "smtp example com": false, "smtp.example.com/x": false, "-smtp": false,
+	} {
+		d := validEmailConfigUpdate()
+		d.Host = host
+		assert.Equal(t, ok, d.Validate() == nil, host)
+	}
+}

@@ -67,7 +67,7 @@
       "activateTitle": "Activate Email Template",
       "activateDescription": "Are you sure you want to activate this email template? It will be used for email delivery.",
       "deactivateTitle": "Deactivate Email Template",
-      "deactivateDescription": "Are you sure you want to deactivate this email template? It will no longer be used for email delivery."
+      "deactivateDescription": "It will no longer be used for email delivery. The platform's own template takes its place; where that one is off too, this email is not sent at all and people who wait for its link or code cannot go on."
     },
     "columns": {
       "name": "Name",
@@ -141,7 +141,7 @@
       "activateTitle": "Activate SMS Template",
       "activateDescription": "Are you sure you want to activate this SMS template? It will be used for SMS delivery.",
       "deactivateTitle": "Deactivate SMS Template",
-      "deactivateDescription": "Are you sure you want to deactivate this SMS template? It will no longer be used for SMS delivery."
+      "deactivateDescription": "It will no longer be used for SMS delivery. The platform's own template takes its place; where that one is off too, this message is not sent at all and people who wait for its code cannot go on."
     },
     "columns": {
       "name": "Name",

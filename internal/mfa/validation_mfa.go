@@ -15,15 +15,17 @@ func (r TOTPVerifyRequestDTO) Validate() error {
 }
 
 // Validate validates the SMS enrolment destination before any code is sent.
-func (r SMSEnrollRequestDTO) Validate() error {
-	return validation.ValidateStruct(&r,
+func (r *SMSEnrollRequestDTO) Validate() error {
+	r.Phone = valid.StoredPhone(r.Phone)
+	return validation.ValidateStruct(r,
 		validation.Field(&r.Phone, validation.Required.Error("Phone is required"), valid.Phone),
 	)
 }
 
 // Validate validates the SMS enrolment confirmation.
-func (r SMSVerifyRequestDTO) Validate() error {
-	return validation.ValidateStruct(&r,
+func (r *SMSVerifyRequestDTO) Validate() error {
+	r.Phone = valid.StoredPhone(r.Phone)
+	return validation.ValidateStruct(r,
 		validation.Field(&r.Phone, validation.Required.Error("Phone is required"), valid.Phone),
 		validation.Field(&r.Code, validation.Required.Error("Code is required"), validation.RuneLength(4, 10)),
 	)

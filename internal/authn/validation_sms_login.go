@@ -7,14 +7,14 @@ import (
 )
 
 func (r *SMSLoginSendDTO) Validate() error {
-	r.Phone = security.SanitizeInput(r.Phone)
+	r.Phone = valid.StoredPhone(security.SanitizeInput(r.Phone))
 	return validation.ValidateStruct(r,
 		validation.Field(&r.Phone, validation.Required, validation.RuneLength(1, 20), valid.Phone),
 	)
 }
 
 func (r *SMSLoginVerifyDTO) Validate() error {
-	r.Phone = security.SanitizeInput(r.Phone)
+	r.Phone = valid.StoredPhone(security.SanitizeInput(r.Phone))
 	return validation.ValidateStruct(r,
 		validation.Field(&r.Phone, validation.Required, validation.RuneLength(1, 20), valid.Phone),
 		validation.Field(&r.OTP, validation.Required, validation.RuneLength(6, 6)),

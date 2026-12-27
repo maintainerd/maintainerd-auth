@@ -980,7 +980,7 @@ func TestRegistrationFlowHandler_AssignRoles(t *testing.T) {
 	t.Run("un-possessed role rejection returns 400", func(t *testing.T) {
 		svc := &mockRegistrationFlowService{
 			assignRolesFn: func(uuid.UUID, int64, uuid.UUID, []uuid.UUID) ([]RegistrationFlowRoleServiceDataResult, error) {
-				return nil, apperror.NewValidation("you cannot grant roles you do not possess")
+				return nil, apperror.NewValidation("you cannot grant a role that you could not assign to a user yourself")
 			},
 		}
 		r := withTenantAndUser(withChiParam(jsonReq(t, http.MethodPost, "/", validBody), "registration_flow_uuid", flowUUID.String()))

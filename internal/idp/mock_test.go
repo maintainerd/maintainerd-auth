@@ -613,34 +613,6 @@ func (m *mockClientRepo) FindByClientIDAndIdentityProvider(_ context.Context, cl
 	return nil, nil
 }
 
-// mockUserRoleRepo backs the grantable-role cap: assertRolesGrantable asks it
-// whether the acting user already possesses each role being attached to a flow.
-type mockUserRoleRepo struct {
-	mockBaseRepo[UserRole]
-	findByUserIDFn            func(int64) ([]UserRole, error)
-	findByUserIDAndRoleIDFn   func(int64, int64) (*UserRole, error)
-	deleteByUserIDAndRoleIDFn func(int64, int64) error
-}
-
-func (m *mockUserRoleRepo) FindByUserID(_ context.Context, userID int64) ([]UserRole, error) {
-	if m.findByUserIDFn != nil {
-		return m.findByUserIDFn(userID)
-	}
-	return nil, nil
-}
-func (m *mockUserRoleRepo) FindByUserIDAndRoleID(_ context.Context, userID, roleID int64) (*UserRole, error) {
-	if m.findByUserIDAndRoleIDFn != nil {
-		return m.findByUserIDAndRoleIDFn(userID, roleID)
-	}
-	return nil, nil
-}
-func (m *mockUserRoleRepo) DeleteByUserIDAndRoleID(_ context.Context, userID, roleID int64) error {
-	if m.deleteByUserIDAndRoleIDFn != nil {
-		return m.deleteByUserIDAndRoleIDFn(userID, roleID)
-	}
-	return nil
-}
-
 // mockRegistrationFlowInviteCounter stands in for the invite domain's pending
 // count so flow deletion can be tested without the invite tables.
 type mockRegistrationFlowInviteCounter struct {

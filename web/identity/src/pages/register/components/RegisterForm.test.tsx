@@ -184,8 +184,9 @@ describe('RegisterForm registration-flow wiring', () => {
   // An authoritative refusal must not render a form that cannot succeed, and must
   // not silently fall back to plain signup — that would create an account missing
   // the flow's roles while looking like success.
-  it('refuses signup outright when the link is no longer valid', async () => {
-    fetchRegistrationContextMock.mockRejectedValue(new ApiError({ message: 'not found', status: 404 }))
+  // 400 is a name that no flow can have.
+  it.each([404, 400])('refuses signup outright when the link is no longer valid (%i)', async (status) => {
+    fetchRegistrationContextMock.mockRejectedValue(new ApiError({ message: 'not found', status }))
     render(FLOW_ROUTE)
 
     expect(await screen.findByText(/no longer valid/i, undefined, { timeout: 4000 })).toBeInTheDocument()

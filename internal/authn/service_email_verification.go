@@ -30,7 +30,8 @@ const EmailVerificationTemplateName = "user:email:verification"
 
 type EmailVerificationService interface {
 	SendVerificationEmail(ctx context.Context, email string, clientID, providerID *string) (*SendEmailVerificationResponseDTO, error)
-	VerifyEmail(ctx context.Context, email, otp string, authContext ...*string) (*VerifyEmailResponseDTO, error)
+	// phone is the sign-up number as the verifying person repeats it, or "".
+	VerifyEmail(ctx context.Context, email, otp, phone string, authContext ...*string) (*VerifyEmailResponseDTO, error)
 }
 
 type emailVerificationService struct {
@@ -219,7 +220,7 @@ func emailVerificationHash(emailAddr, otp string) string {
 	return crypto.HashAuthorizationCode(strings.ToLower(strings.TrimSpace(emailAddr)) + "\n" + otp)
 }
 
-func (s *emailVerificationService) VerifyEmail(ctx context.Context, emailAddr, otp string, authContext ...*string) (*VerifyEmailResponseDTO, error) {
+func (s *emailVerificationService) VerifyEmail(ctx context.Context, emailAddr, otp, phone string, authContext ...*string) (*VerifyEmailResponseDTO, error) {
 	ctx, span := tracer.Start(ctx, "emailVerification.verify")
 	defer span.End()
 
@@ -304,13 +305,18 @@ func (s *emailVerificationService) VerifyEmail(ctx context.Context, emailAddr, o
 			return nil
 		}
 
-		// Mark email verified.
-		if txErr := s.userRepo.UpdateByID(txCtx, user.UserID, map[string]any{
+		// Mark email verified. Whoever proves the address and names the number
+		// given at sign-up is the person who signed up, so the number stays;
+		// otherwise it may be a stranger's (AUN-016).
+		updates := map[string]any{
 			"is_email_verified": true,
 			"status":            shared.StatusActive,
 			"email_verified_at": time.Now(),
-			"phone":             gorm.Expr(shared.ClearUnverifiedPhoneSQL),
-		}); txErr != nil {
+		}
+		if phone == "" || phone != user.Phone {
+			updates["phone"] = gorm.Expr(shared.ClearUnverifiedPhoneSQL)
+		}
+		if txErr := s.userRepo.UpdateByID(txCtx, user.UserID, updates); txErr != nil {
 			return apperror.NewInternal("failed to update user verification status", txErr)
 		}
 

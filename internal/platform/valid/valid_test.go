@@ -62,3 +62,17 @@ func TestNormalizePhone(t *testing.T) {
 		})
 	}
 }
+
+func TestStoredPhone(t *testing.T) {
+	for typed, want := range map[string]string{
+		"+63 917 555 0142": "+639175550142",
+		"+639175550142":    "+639175550142",
+		"123-456 7890":     "1234567890",
+		"call 1234567890":  "call 1234567890", // left for the validator to refuse
+		"":                 "",
+	} {
+		if got := StoredPhone(typed); got != want {
+			t.Errorf("StoredPhone(%q) = %q, want %q", typed, got, want)
+		}
+	}
+}

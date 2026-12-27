@@ -78,6 +78,8 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 48 | UIX-356 | Medium | Account pages open in two tabs, signed out in one. The other still shows name and email, and "No active sessions found". | It goes to the sign-in page. | The same steps again: "Welcome back" after the first click; `boot.test.ts`, `queryClient.test.ts`, `loadFailures.test.tsx` (10 pages) | 01845603 |
 | 49 | OAU-050 | High | An app asks Noah to approve a sign-in. The email names "the login portal" but has no link, and no page lists the request. | The email leads to the request. | Seen again: mail, link, "Confirm sign in to Intranet", Approve, the app gets its token; the same link again is refused | 3147f947 |
 | 50 | UIX-357 | Low | Device code typed as `vfsv 6z57`: "not valid". Approval page: "auth_req_id not found". | Accepted; plain words. | Typed again without the dash: accepted; `TestOAuthDeviceVerifyRequestDTO_AcceptsACodeAsTyped` | 3147f947 |
+| 51 | IAM-047 | Medium | As the owner: a registration flow with the role "editor", which I made: "You cannot grant roles you do not possess". The same for invitations. | Allowed for whoever could assign the role to a user. | Flow made, Nina signed up and Quinn was invited: both are editors; `TestUserService_MayGrantRole` | `git log --grep IAM-047` |
+| 52 | IDP-055 | Medium | Nina signs up, the phone number is required, she verifies her email: the number is gone. "+63 917 …" and "+63917…" count as two numbers. | Kept, and one number. | Petra with "+63 917 555-0177": stored as +639175550177 and still there after verifying; the same number again is refused | `git log --grep IDP-055` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -127,10 +129,12 @@ By hand, and working after the fixes above.
 
 **Approving on another device:** unknown person, too long a message, a scope the app does not have, markup in the message, approve, the link a second time, somebody else's link, a link without its id.
 
+**Registration flows:** names that are empty, too short, too long, with capitals, slashes or emoji, taken by another flow; every option on; the link copied and opened; switched off ("no longer valid") and on; edited; deleted by typing the name; an invitation through it. The sign-up with the link of another app, an unknown or an owner's flow, code in the link; every field empty, bad phone numbers, wrong and short codes, a double click, a name with accents, an address that exists.
+
 ## Not tested yet
 
 - [ ] Identity app: SMS sign-in, registration by an app.
-- [ ] Console: erase a user, deleting a company, registration flows, identity providers, policies, workload identity, themes and message templates, webhooks, event routes and types, monitoring, audit log and export, key rotation, search, Create menu, filters, columns, pages and sorting.
+- [ ] Console: erase a user, deleting a company, identity providers, policies, workload identity, themes and message templates, webhooks, event routes and types, monitoring, audit log and export, key rotation, search, Create menu, filters, columns, pages and sorting.
 - [ ] Accessibility: keyboard only, focus after dialogs, 200 % zoom.
 - [ ] Every form with bad and strange input: too long, emoji, right-to-left text, markup, negative and decimal numbers, only spaces, double click, Enter, server errors.
 - [ ] Two tabs, back in the middle, refresh, session that ends while typing, no connection, links used twice, records deleted while being edited.
@@ -162,3 +166,4 @@ By hand, and working after the fixes above.
 | 04:02 | Invitations and lockout | Bugs 43 to 45 |
 | 04:35 | Recovery with a backup code, deleting the own account, signing out with several tabs | Bugs 46 to 48. CI of 1afdcd42 (run 52166637745): one coverage limit in the identity app missed by half a percent, test added |
 | 05:15 | Signing out from an app, signing in on a device, approving on another device | Bugs 49 and 50. Security policy now names GitHub private reporting (own pull request #246, wanted on main at once) |
+| 06:00 | Registration flows, from the console to the finished account | Bugs 51 and 52. Pull request #246 merged: the security policy on `main` names GitHub private reporting |

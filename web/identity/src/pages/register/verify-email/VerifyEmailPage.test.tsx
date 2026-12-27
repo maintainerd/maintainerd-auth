@@ -55,6 +55,17 @@ describe('VerifyEmailPage code field', () => {
     await user.click(screen.getByRole('button', { name: 'Verify email' }))
     expect(verifyMock).toHaveBeenCalledWith({ email: 'a@example.com', otp: '654321' })
   })
+
+  // Without it the server drops the number that the sign-up asked for (IDP-055).
+  it('repeats the phone number of the sign-up, once', async () => {
+    sessionStorage.setItem('register_phone', '+639175550142')
+    verifyMock.mockResolvedValueOnce(undefined)
+    const { user, field } = setup()
+    await user.type(field, '654321')
+    await user.click(screen.getByRole('button', { name: 'Verify email' }))
+    expect(verifyMock).toHaveBeenCalledWith({ email: 'a@example.com', otp: '654321', phone: '+639175550142' })
+    await waitFor(() => expect(sessionStorage.getItem('register_phone')).toBeNull())
+  })
 })
 
 describe('VerifyEmailPage reached from the login page (UIX-336)', () => {

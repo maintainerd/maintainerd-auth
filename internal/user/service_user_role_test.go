@@ -543,27 +543,45 @@ func TestUserService_GrantRoleByName_PropagatesTheGrant(t *testing.T) {
 	})
 }
 
-// An inviter may only hand out a registration flow's roles they hold.
-func TestUserService_HoldsRole(t *testing.T) {
-	cases := []struct {
-		name string
-		row  *UserRole
-		err  error
-		want bool
+// An invitation or a registration flow confers no more than its author could
+// (IAM-047).
+func TestUserService_MayGrantRole(t *testing.T) {
+	orders := Permission{Name: "orders:refund"}
+	const update, refund = "user:update", "orders:refund"
+	cases := map[string]struct {
+		row                      *UserRole
+		held                     []string
+		role                     *Role
+		rowErr, heldErr, roleErr error
+		want                     bool
 	}{
-		{"held", &UserRole{UserID: 2, RoleID: 11}, nil, true},
-		{"not held", nil, nil, false},
-		{"read error", nil, assert.AnError, false},
+		"holds the role":                 {row: &UserRole{}, want: true},
+		"may assign it to a user":        {held: []string{update, refund}, role: &Role{RolePermissions: []RolePermission{{Permission: orders}}}, want: true},
+		"a role without permissions":     {held: []string{update}, role: &Role{}, want: true},
+		"lacks one of its permissions":   {held: []string{update}, role: &Role{RolePermissions: []RolePermission{{Permission: orders}}}},
+		"may not assign roles":           {held: []string{refund}, role: &Role{}},
+		"no such role":                   {held: []string{update}},
+		"the row cannot be read":         {rowErr: assert.AnError},
+		"own permissions cannot be read": {heldErr: assert.AnError},
+		"the role cannot be read":        {held: []string{update}, roleErr: assert.AnError},
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			repo := &mockUserRoleRepo{findByUserIDAndRoleIDFn: func(userID, roleID int64) (*UserRole, error) {
-				assert.Equal(t, []int64{2, 11}, []int64{userID, roleID})
-				return tc.row, tc.err
-			}}
-			held, err := (&userService{userRoleRepo: repo}).HoldsRole(context.Background(), 2, 11)
-			require.ErrorIs(t, err, tc.err)
-			assert.Equal(t, tc.want, held)
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			svc := &userService{
+				userRoleRepo: &mockUserRoleRepo{findByUserIDAndRoleIDFn: func(userID, roleID int64) (*UserRole, error) {
+					assert.Equal(t, []int64{2, 11}, []int64{userID, roleID})
+					return tc.row, tc.rowErr
+				}},
+				userRepo: &mockUserRepo{effectivePermissionNamesFn: func(int64, int64) ([]string, error) { return tc.held, tc.heldErr }},
+				roleRepo: &mockRoleRepo{findByIDFn: func(any, ...string) (*Role, error) { return tc.role, tc.roleErr }},
+			}
+			got, err := svc.MayGrantRole(context.Background(), 2, 1, 11)
+			if tc.rowErr != nil || tc.heldErr != nil || tc.roleErr != nil {
+				require.ErrorIs(t, err, assert.AnError)
+			} else {
+				require.NoError(t, err)
+			}
+			assert.Equal(t, tc.want, got)
 		})
 	}
 }

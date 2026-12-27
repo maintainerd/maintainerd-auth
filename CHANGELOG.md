@@ -89,6 +89,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Migration 085 adds it to existing templates (OAU-050).
 - A device code may be typed without its dash, and the approval and sign-out pages explain a refusal in plain words
   (UIX-357).
+- **A registration flow or an invitation can hand out the tenant's own roles.** It refused every role that its
+  author does not hold, also for the owner (IAM-047).
+- **The phone number that a sign-up requires is kept** once the email is verified, and numbers are stored in one
+  form, so the spelling with spaces is the same number. Migration 086 rewrites existing ones (IDP-055).
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

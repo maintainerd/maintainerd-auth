@@ -77,6 +77,7 @@ function clearAuthContinuationState() {
   try {
     window.sessionStorage.removeItem('register_email')
     window.sessionStorage.removeItem('register_fullname')
+    window.sessionStorage.removeItem('register_phone')
     window.sessionStorage.removeItem('phone_verification_required')
   } catch {
     // sessionStorage may be unavailable (privacy mode); nothing to clear then.

@@ -166,8 +166,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 11 | 18 | 13 | 44 | 44/44 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 9 | 20 | 6 | 36 | 36/36 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 15 | 11 | 33 | 33/33 | 0 |
-| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 21 | 11 | 46 | 45/46 | 0 |
-| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 7 | 22 | 16 | 46 | 46/46 | 8 |
+| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 22 | 11 | 47 | 46/47 | 0 |
+| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 7 | 23 | 16 | 47 | 47/47 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 12 | 29 | 23 | 64 | 63/64 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 14 | 7 | 24 | 24/24 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 16 | 97 | 82 | 195 | 193/195 | 0 |
-| **Total** | **17** | **116** | **297** | **199** | **629** | **592/629** | **27** |
+| **Total** | **17** | **116** | **299** | **199** | **631** | **594/631** | **27** |
 
 ### All tickets (most severe first)
 
@@ -414,6 +414,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IAM-037](05-iam-pdp-grpc-federation/IAM-037-policy-document-accepts-empty-action-and-resource-strings.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Bug | The server stores a policy statement whose action or resource is an empty string | Confirmed |
 | ✅ Done | [IAM-039](05-iam-pdp-grpc-federation/IAM-039-policy-whitespace-version-returns-500.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Bug | A whitespace-only policy version passes validation and the API answers 500 | Confirmed |
 | ✅ Done | [IAM-046](05-iam-pdp-grpc-federation/IAM-046-saving-a-user-undoes-another-admins-suspension.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Bug | Saving a user undoes another admin's suspension | Confirmed |
+| ✅ Done | [IAM-047](05-iam-pdp-grpc-federation/IAM-047-owner-cannot-hand-out-own-roles.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Bug | An administrator cannot put a role of the own tenant into a registration flow or an invitation | Confirmed |
 | ✅ Done | [IDP-010](06-idp-users-privacy/IDP-010-saml-email-domain-allowlist-is-dead-code.md) | 06-idp-users-privacy | 🟡 Medium | Bug | SAML "email-domain allow-list" never takes effect — every SAML-asserted email is stored and asserted as verified, for any domain | Confirmed |
 | ✅ Done | [IDP-011](06-idp-users-privacy/IDP-011-federation-endpoints-skip-tenant-gates.md) | 06-idp-users-privacy | 🟡 Medium | Security | Token-minting federation endpoints are mounted outside every pre-auth tenant gate (suspended tenant, maintenance window, IP allow-list) and the credential rate limit | Confirmed |
 | ✅ Done | [IDP-012](06-idp-users-privacy/IDP-012-federated-logins-claim-mfa-and-skip-mfa-policy.md) | 06-idp-users-privacy | 🟡 Medium | Security | Direct federation credentials are stamped `amr=["mfa"]` for single-factor upstream logins, and no federated path applies the tenant's MFA policy | Confirmed |
@@ -439,6 +440,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IDP-049](06-idp-users-privacy/IDP-049-admin-profile-device-and-consent-changes-skip-the-privilege-rule.md) | 06-idp-users-privacy | 🟡 Medium | Security | Admin changes to a user's profiles, trusted devices and consents skip the privilege rule, and gRPC SetDefaultUserProfile changes nothing | Confirmed |
 | ✅ Done | [IDP-051](06-idp-users-privacy/IDP-051-your-own-email-is-refused-as-a-username.md) | 06-idp-users-privacy | 🟡 Medium | Bug | Your own email address is refused as a username | Confirmed |
 | ✅ Done | [IDP-052](06-idp-users-privacy/IDP-052-ip-rule-blocks-its-author.md) | 06-idp-users-privacy | 🟡 Medium | Bug | One IP rule locks its author and the whole tenant out | Confirmed |
+| ✅ Done | [IDP-055](06-idp-users-privacy/IDP-055-sign-up-phone-number-is-lost.md) | 06-idp-users-privacy | 🟡 Medium | Bug | The phone number that a sign-up requires is thrown away when the email is verified | Confirmed |
 | ✅ Done | [MTN-004](13-multi-tenancy/MTN-004-one-cross-tenant-root-it-authorizer-for-rest-and-grpc.md) | 13-multi-tenancy | 🟡 Medium | Design change | Root-IT cross-tenant access is decided by three different rules, and REST and gRPC disagree on what root IT may do and how narrowly it can be granted | Confirmed |
 | ✅ Done | [MTN-005](13-multi-tenancy/MTN-005-one-tenant-resolution-and-scoping-mechanism-with-arch-test.md) | 13-multi-tenancy | 🟡 Medium | Design change | The request tenant is resolved five different ways and every repository scopes by hand, with no architecture test or real-Postgres test that fails on unscoped tenant access | Confirmed |
 | ✅ Done | [MTN-006](13-multi-tenancy/MTN-006-tenant-owners-and-members-are-copies-of-root-accounts.md) | 13-multi-tenancy | 🟡 Medium | Design change | Tenant owners and members can only be copies of root-tenant accounts (password hash included), the `admin` member role means nothing, and any member holding `tenant:update` can remove other members | Confirmed |

@@ -63,7 +63,8 @@ export default function VerifyEmailPage() {
   const onSubmit = async (data: CodeForm) => {
     setError(null)
     try {
-      await verifyEmail.mutateAsync({ email, otp: data.code })
+      await verifyEmail.mutateAsync({ email, otp: data.code, phone: sessionStorage.getItem('register_phone') ?? undefined })
+      sessionStorage.removeItem('register_phone')
 
       // Active sign-up session: apply the shared continuation rule — continue the
       // pending OAuth authorize (request_id) once fully registered, else route to

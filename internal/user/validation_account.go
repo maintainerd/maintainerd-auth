@@ -58,14 +58,14 @@ func (r *AccountDeletionCancelDTO) Validate() error {
 }
 
 func (r *SendPhoneVerificationDTO) Validate() error {
-	r.Phone = security.SanitizeInput(r.Phone)
+	r.Phone = valid.StoredPhone(security.SanitizeInput(r.Phone))
 	return validation.ValidateStruct(r,
 		validation.Field(&r.Phone, validation.Required, validation.By(validateAccountPhoneNumber)),
 	)
 }
 
 func (r *VerifyPhoneDTO) Validate() error {
-	r.Phone = security.SanitizeInput(r.Phone)
+	r.Phone = valid.StoredPhone(security.SanitizeInput(r.Phone))
 	r.Code = security.SanitizeInput(r.Code)
 	return validation.ValidateStruct(r,
 		validation.Field(&r.Phone, validation.Required, validation.By(validateAccountPhoneNumber)),

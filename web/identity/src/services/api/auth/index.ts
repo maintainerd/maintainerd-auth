@@ -398,8 +398,8 @@ export async function resumeBrokerSession(data: {
 }
 
 /** Confirm the emailed sign-up code. */
-export async function verifyEmail(email: string, otp: string): Promise<void> {
-  await post<ApiResponse<unknown>>(`/email-verification/verify?${publicAuthQuery()}`, { email, otp })
+export async function verifyEmail(email: string, otp: string, phone?: string): Promise<void> {
+  await post<ApiResponse<unknown>>(`/email-verification/verify?${publicAuthQuery()}`, { email, otp, ...(phone && { phone }) })
 }
 
 /** Send a fresh sign-up verification code. */

@@ -84,6 +84,9 @@ const RegisterForm = () => {
       sessionStorage.setItem('register_email', data.email)
       // Pre-fill the profile step from the name already collected here.
       if (data.fullname?.trim()) sessionStorage.setItem('register_fullname', data.fullname.trim())
+      // Repeated when the address is verified: the number is kept only then (IDP-055).
+      if (data.phone?.trim()) sessionStorage.setItem('register_phone', data.phone.trim())
+      else sessionStorage.removeItem('register_phone')
       showSuccess(t('register.form.accountCreated'))
 
       // The tenant requires a verified email: no session was issued, so verify

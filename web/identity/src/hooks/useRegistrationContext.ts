@@ -26,6 +26,10 @@ export type RegistrationContextState =
   | { status: 'invalid' }
   | { status: 'unavailable'; retry: () => void }
 
+// 404 and 400 (a name that no flow can have) are the server's verdict on the
+// link; asking again cannot change it.
+const isDeadLink = (error: unknown) => error instanceof ApiError && (error.status === 404 || error.status === 400)
+
 export function useRegistrationContext(): RegistrationContextState {
   const [searchParams] = useSearchParams()
   const registrationFlow = searchParams.get('registration_flow') || undefined
@@ -41,9 +45,7 @@ export function useRegistrationContext(): RegistrationContextState {
     queryFn: () => fetchRegistrationContext(clientId!, registrationFlow),
     enabled: Boolean(clientId) && Boolean(registrationFlow),
     staleTime: 0,
-    // A 404 is the server's verdict on the link; retrying cannot change it.
-    retry: (failureCount, error) =>
-      !(error instanceof ApiError && error.status === 404) && failureCount < 2,
+    retry: (failureCount, error) => !isDeadLink(error) && failureCount < 2,
   })
 
   // No flow in the link is the ordinary case: plain self-service signup, with the
@@ -53,7 +55,7 @@ export function useRegistrationContext(): RegistrationContextState {
   if (query.isPending) return { status: 'loading' }
 
   if (query.isError) {
-    if (query.error instanceof ApiError && query.error.status === 404) {
+    if (isDeadLink(query.error)) {
       return { status: 'invalid' }
     }
     return { status: 'unavailable', retry: () => void query.refetch() }

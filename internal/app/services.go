@@ -526,7 +526,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		RoleRepo:                 idpRoleRepo,
 		ClientRepo:               idpClientRepo,
 		Actors:                   actors,
-		UserRoleRepo:             idpUserRoleRepo,
+		Roles:                    userSvc,
 		InviteCounter:            r.inviteRepo,
 		RolePermissionReader:     roleSvc,
 		Audit:                    auditRecorder,

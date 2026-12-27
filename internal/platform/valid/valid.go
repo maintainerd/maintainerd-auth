@@ -36,6 +36,16 @@ func NormalizePhone(phone string) string {
 	return digits
 }
 
+// StoredPhone returns a valid number in the one form it is stored, compared and
+// sent in, and anything else unchanged for the validator to refuse. "+63 917 555
+// 0142" and "+639175550142" are one number (IDP-055).
+func StoredPhone(phone string) string {
+	if IsValidPhoneNumber(phone) {
+		return NormalizePhone(phone)
+	}
+	return phone
+}
+
 // IsValidPhoneNumber validates phone number format.
 //
 // The first character after an optional leading '+' must be 1-9, so a number

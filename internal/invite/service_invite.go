@@ -63,7 +63,7 @@ type inviteService struct {
 	clients           ClientReader
 	emailTemplateRepo branding.EmailTemplateRepository
 	registrationFlows RegistrationFlowReader
-	roles             RoleHolder
+	roles             RoleGranter
 	users             UserEmailReader
 	tenants           TenantSlugReader
 	ttl               time.Duration
@@ -80,7 +80,7 @@ type InviteServiceDeps struct {
 	Clients           ClientReader
 	EmailTemplateRepo branding.EmailTemplateRepository
 	RegistrationFlows RegistrationFlowReader
-	Roles             RoleHolder
+	Roles             RoleGranter
 	Users             UserEmailReader
 	Tenants           TenantSlugReader
 	TTL               time.Duration
@@ -245,12 +245,12 @@ func (s *inviteService) send(
 				return err
 			}
 			for _, roleID := range flowRoleIDs {
-				held, err := s.roles.HoldsRole(txCtx, userID, roleID)
+				ok, err := s.roles.MayGrantRole(txCtx, userID, tenantID, roleID)
 				if err != nil {
 					return err
 				}
-				if !held {
-					return apperror.NewValidation("you cannot grant roles you do not possess")
+				if !ok {
+					return apperror.NewValidation("you cannot grant a role that you could not assign to a user yourself")
 				}
 			}
 		}

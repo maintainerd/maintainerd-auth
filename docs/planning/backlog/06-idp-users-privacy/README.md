@@ -45,6 +45,7 @@
 | ✅ Done | [IDP-049](IDP-049-admin-profile-device-and-consent-changes-skip-the-privilege-rule.md) | 🟡 Medium | Security | Admin changes to a user's profiles, trusted devices and consents skip the privilege rule, and gRPC SetDefaultUserProfile changes nothing | Confirmed |
 | ✅ Done | [IDP-051](IDP-051-your-own-email-is-refused-as-a-username.md) | 🟡 Medium | Bug | Your own email address is refused as a username | Confirmed |
 | ✅ Done | [IDP-052](IDP-052-ip-rule-blocks-its-author.md) | 🟡 Medium | Bug | One IP rule locks its author and the whole tenant out | Confirmed |
+| ✅ Done | [IDP-055](IDP-055-sign-up-phone-number-is-lost.md) | 🟡 Medium | Bug | The phone number that a sign-up requires is thrown away when the email is verified | Confirmed |
 | ✅ Done | [IDP-027](IDP-027-saml-single-use-guards-are-not-atomic.md) | ⚪ Low | Bug | SAML single-use guards (RelayState nonce, IdP LogoutRequest ID, exchange code) are check-then-set, so concurrent replays both succeed | Confirmed |
 | ✅ Done | [IDP-028](IDP-028-saml-logout-hint-not-bound-to-client-or-tenant.md) | ⚪ Low | Security | SAML SP-initiated logout accepts an `id_token_hint` issued to any client (and any tenant) and then revokes *all* of the subject's sessions | Confirmed |
 | ✅ Done | [IDP-029](IDP-029-mode-b-uses-upstream-id-credentials-for-apis.md) | ⚪ Low | Design change | Mode B token federation authorizes API calls with upstream **ID tokens**, requires `aud` = the upstream client id (making "allowed audiences" redundant), skips `azp`, and does JIT + a DB write on every request | Confirmed |

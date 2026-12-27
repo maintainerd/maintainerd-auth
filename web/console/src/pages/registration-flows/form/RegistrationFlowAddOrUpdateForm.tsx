@@ -82,6 +82,9 @@ export default function RegistrationFlowAddOrUpdateForm() {
 
   const { data: clientsData } = useClients({
     name: clientSearchValue || undefined,
+    // Nobody signs up through a machine client, or an inactive one.
+    client_type: 'traditional,spa,mobile',
+    status: 'active',
     limit: 10,
     page: 1,
     sort_by: 'name',

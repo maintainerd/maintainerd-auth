@@ -11,9 +11,9 @@ There is no 1.0 release yet. Until there is, only the newest `0.2.x` release get
 
 ## Reporting a Vulnerability
 
-**Do not open a public issue.** Report security vulnerabilities privately to:
-
-**Email:** security@maintainerd.dev
+**Do not open a public issue.** Report it privately on GitHub with
+[**Report a vulnerability**](https://github.com/maintainerd/maintainerd-auth/security/advisories/new). Only you and
+the maintainers can see the report, and the conversation about it stays there.
 
 Include:
 - A detailed description of the vulnerability

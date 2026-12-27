@@ -69,6 +69,14 @@ describe("DashboardPage permissions", () => {
     expect(screen.queryByText("Sign-ins (24h)")).not.toBeInTheDocument()
   })
 
+  it("links only to pages the role can open (UIX-337)", () => {
+    renderWithProviders(<DashboardPage />, { session: { permissions: ["user:read"] } })
+    expect(screen.getByText("Users & Roles")).toBeInTheDocument()
+    for (const name of ["Security Policies", "Services & APIs", "Identity Providers", "Password Policy", "Create OAuth Client"]) {
+      expect(screen.queryByText(name)).not.toBeInTheDocument()
+    }
+  })
+
   it("hides the recent activity card without auth_event:read", () => {
     renderWithProviders(<DashboardPage />, { session: { permissions: ["tenant:read"] } })
     expect(screen.queryByText("recent activity feed")).not.toBeInTheDocument()

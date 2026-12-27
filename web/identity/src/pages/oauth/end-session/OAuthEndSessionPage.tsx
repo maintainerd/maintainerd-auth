@@ -68,5 +68,5 @@ export default function OAuthEndSessionPage() {
   }
 
   // The same splash every other transition uses — only the message changes.
-  return <AppLoadingScreen branding={currentTenant?.branding} message={t('loginPages.oauth-end-session.title')} />
+  return <AppLoadingScreen message={t('loginPages.oauth-end-session.title')} />
 }

@@ -7,6 +7,9 @@ export function focusPageHeading(siteName?: string): boolean {
   const heading = document.querySelector<HTMLElement>('main h1, h1')
   if (!heading) return false
   if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
+  // Focus is moved for whoever hears the page; a heading is no control, so it
+  // shows no focus ring (UIX-332).
+  heading.style.outline = 'none'
   heading.focus()
   const text = heading.textContent?.trim()
   if (text) document.title = siteName ? `${text} – ${siteName}` : text

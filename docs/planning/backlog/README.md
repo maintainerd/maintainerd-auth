@@ -163,7 +163,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | Area | 🔴 Critical | 🟠 High | 🟡 Medium | ⚪ Low | Open total | ✅ Done | 🔁 Merged dupes |
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
-| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 8 | 17 | 13 | 40 | 40/40 | 6 |
+| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 9 | 17 | 13 | 41 | 41/41 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 15 | 5 | 29 | 29/29 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 21 | 11 | 46 | 45/46 | 0 |
@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 12 | 87 | 70 | 169 | 167/169 | 0 |
-| **Total** | **17** | **103** | **276** | **183** | **579** | **542/579** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 12 | 88 | 70 | 170 | 168/170 | 0 |
+| **Total** | **17** | **104** | **277** | **183** | **581** | **544/581** | **27** |
 
 ### All tickets (most severe first)
 
@@ -271,6 +271,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [OAU-011](02-oauth-oidc-flows/OAU-011-refresh-grant-drops-authorized-audience.md) | 02-oauth-oidc-flows | 🟠 High | Bug | The refresh grant drops the audience authorized at /authorize, so refreshed access tokens are addressed to the client instead of the API | Confirmed |
 | 🔁 Duplicate | [OAU-012](02-oauth-oidc-flows/OAU-012-grpc-introspect-always-inactive.md) | 02-oauth-oidc-flows | 🟠 High | Bug | gRPC OAuthIntrospectionService.Introspect reports every token as inactive (→ TOK-007) | Confirmed |
 | ✅ Done | [OAU-041](02-oauth-oidc-flows/OAU-041-refresh-grant-deadlocks-the-connection-pool-under-load.md) | 02-oauth-oidc-flows | 🟠 High | Bug | The refresh grant reads through a second pool connection inside its own transaction, so as many concurrent refreshes as the pool has connections wedge the server | Confirmed |
+| ✅ Done | [OAU-047](02-oauth-oidc-flows/OAU-047-a-client-on-another-domain-cannot-finish-a-hosted-sign-in.md) | 02-oauth-oidc-flows | 🟠 High | Bug | A client on another domain cannot finish a hosted sign-in | Confirmed |
 | 🔁 Duplicate | [PLT-001](07-platform-infra/PLT-001-pre-auth-ip-restriction-keyed-on-request-host-not-authenticated-tenant.md) | 07-platform-infra | 🟠 High | Security | Pre-auth tenant IP allowlist is enforced for the tenant named by the request host/Origin, not the tenant being authenticated, so it is bypassable (→ TEN-001) | Confirmed |
 | ✅ Done | [PLT-002](07-platform-infra/PLT-002-gitleaks-config-disables-all-detection-rules.md) | 07-platform-infra | 🟠 High | Security | Repository `.gitleaks.toml` replaces the default ruleset with zero rules, so the CI and pre-commit leak scans can never fail | Confirmed |
 | ✅ Done | [PLT-003](07-platform-infra/PLT-003-sms-send-cost-controls-are-inert.md) | 07-platform-infra | 🟠 High | Security | SMS send cost/abuse controls are inert: the per-phone send throttle is never recorded and the daily SMS budget reads a non-existent tenant 0 | Confirmed |
@@ -603,6 +604,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-323](14-frontend/UIX-323-service-policy-and-provider-tab-rows-nest-a-button-inside-a-button.md) | 14-frontend | 🟡 Medium | Bug | Service, policy and identity-provider tab rows nest the "Open menu" button inside a role=button row | Confirmed |
 | ✅ Done | [UIX-324](14-frontend/UIX-324-select-all-takes-rows-the-search-has-filtered-out.md) | 14-frontend | 🟡 Medium | Bug | Select All picks the rows of the previous search while the new results are loading | Confirmed |
 | ✅ Done | [UIX-326](14-frontend/UIX-326-closed-sign-up-drops-the-applications-request.md) | 14-frontend | 🟡 Medium | Bug | A sign-up link to an app whose sign-up is closed loses the app's request | Confirmed |
+| ✅ Done | [UIX-332](14-frontend/UIX-332-a-sign-in-shows-up-to-eight-different-loading-screens.md) | 14-frontend | 🟡 Medium | Usability | A sign-in shows up to eight different loading screens | Confirmed |
 | ✅ Done | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |

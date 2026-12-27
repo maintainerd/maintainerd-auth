@@ -3,7 +3,7 @@ import { Trans, useTranslation } from "react-i18next"
 import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { AlertCircle, CheckCircle2, KeyRound, Mail } from "lucide-react"
-import { Skeleton, Button } from "@maintainerd/maintainerd-ui"
+import { Button } from "@maintainerd/maintainerd-ui"
 import { FormInputField, FormPasswordField, FormSubmitButton } from "@/components/form"
 import { buildLoginSchema, type LoginFormData } from "@/lib/validations"
 import { useToast } from "@/hooks/useToast"
@@ -24,6 +24,7 @@ import {
 import { finishAuthStep } from '@/utils/oauthContinuation'
 import type { OAuthConnection } from '@/services/api/oauth/types'
 import { buildFirstPartyBrokerAuthorizeUrl } from '@/utils/oauthFlow'
+import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import AuthDivider from '@/components/auth/AuthDivider'
 import AuthPageHeading from '@/components/auth/AuthPageHeading'
 import ProviderIcon from '@/components/icon/ProviderIcon'
@@ -415,6 +416,10 @@ const LoginForm = () => {
     )
   }
 
+  // The form appears once, complete: which fields and providers it has depends
+  // on the app (UIX-332).
+  if (isLoadingConnections) return <AppLoadingScreen message={t('login.form.loadingMethods')} />
+
   return (
     <div className="space-y-6">
       <AuthPageHeading title={pageCopy.title} subtitle={pageCopy.subtitle} />
@@ -451,13 +456,6 @@ const LoginForm = () => {
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <span>{connectionsError}</span>
-          </div>
-        )}
-
-        {isLoadingConnections && (
-          <div role="status">
-            <Skeleton className="h-10 w-full" />
-            <span className="sr-only">{t('login.form.loadingMethods')}</span>
           </div>
         )}
 
@@ -529,7 +527,7 @@ const LoginForm = () => {
               label={t('login.form.identifierLabel')}
               placeholder={t('login.form.identifierPlaceholder')}
               autoComplete="username"
-              disabled={isSubmitting || isLoadingConnections}
+              disabled={isSubmitting}
               error={errors.email?.message}
               required
               {...register("email")}
@@ -540,7 +538,7 @@ const LoginForm = () => {
               label={t('login.form.passwordLabel')}
               placeholder={t('login.form.passwordPlaceholder')}
               autoComplete="current-password"
-              disabled={isSubmitting || isLoadingConnections}
+              disabled={isSubmitting}
               error={errors.password?.message}
               required
               labelAction={
@@ -567,7 +565,7 @@ const LoginForm = () => {
                 type="button"
                 variant="outline"
                 className="w-full"
-                disabled={isSubmitting || isLoadingConnections}
+                disabled={isSubmitting}
                 loading={isSendingMagicLink}
                 loadingText={t('login.form.sendingMagicLink')}
                 onClick={handleMagicLink}
@@ -579,7 +577,7 @@ const LoginForm = () => {
           </form>
         )}
 
-        {!passwordEnabled && !isLoadingConnections && providerConnections.length === 0 && !connectionsError && (
+        {!passwordEnabled && providerConnections.length === 0 && !connectionsError && (
           <div className="rounded-md border p-3 text-center text-sm text-muted-foreground">
             {unavailableCopy.subtitle}
           </div>

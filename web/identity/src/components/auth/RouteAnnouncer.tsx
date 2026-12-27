@@ -20,10 +20,10 @@ export function RouteAnnouncer() {
       first.current = false
       return
     }
-    // Lazy routes render after a Suspense fallback; retry briefly.
+    // Lazy routes and a page's first data come after the loading screen; retry a while.
     let tries = 0
     const timer = window.setInterval(() => {
-      if (focusPageHeading(siteName) || ++tries >= 20) window.clearInterval(timer)
+      if (focusPageHeading(siteName) || ++tries >= 200) window.clearInterval(timer)
     }, 50)
     return () => window.clearInterval(timer)
   }, [pathname, siteName])

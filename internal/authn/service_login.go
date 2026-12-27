@@ -412,7 +412,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	if err := s.enforceLoginPhoneVerification(ctx, user, clientTenantID(client)); err != nil {
 		return nil, err
 	}
-	identity, err := s.ensureUserIdentityForClient(ctx, user, client)
+	identity, err := ensureUserIdentityForClient(ctx, s.userIdentityRepo, user, client)
 	if err != nil {
 		return nil, err
 	}
@@ -599,7 +599,7 @@ func (s *loginService) generateTokenResponse(ctx context.Context, sub string, us
 	return s.generateTokenResponseWithAuth(ctx, sub, user, Client, []string{platformjwt.AMRPassword}, platformjwt.ACRLevel1)
 }
 
-func (s *loginService) ensureUserIdentityForClient(ctx context.Context, user *User, client *Client) (*UserIdentity, error) {
+func ensureUserIdentityForClient(ctx context.Context, identities UserIdentityRepository, user *User, client *Client) (*UserIdentity, error) {
 	// A user is only ever given an identity inside their OWN tenant. Without the
 	// tenant check this provisioned a foothold in any tenant whose client the
 	// caller named (AUN-001).
@@ -607,7 +607,7 @@ func (s *loginService) ensureUserIdentityForClient(ctx context.Context, user *Us
 		user.TenantID != clientTenantID(client) {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
-	identity, err := s.userIdentityRepo.FindByUserIDAndClientReachable(ctx, user.UserID, client.ClientID)
+	identity, err := identities.FindByUserIDAndClientReachable(ctx, user.UserID, client.ClientID)
 	if err != nil {
 		return nil, apperror.NewInternal("failed to load user identity", err)
 	}
@@ -622,7 +622,7 @@ func (s *loginService) ensureUserIdentityForClient(ctx context.Context, user *Us
 	if idpID == nil {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
-	created, err := s.userIdentityRepo.Create(ctx, &UserIdentity{
+	created, err := identities.Create(ctx, &UserIdentity{
 		TenantID:           clientTenantID(client),
 		UserID:             user.UserID,
 		IdentityProviderID: *idpID,
@@ -709,6 +709,11 @@ func federatedSessionAttrs(primaryAMR string, claims map[string]any) *SessionAtt
 // generateTokenResponseForSession is generateTokenResponseWithAuth; federated,
 // when set, names the upstream provider and session the new session records.
 func (s *loginService) generateTokenResponseForSession(ctx context.Context, sub string, user *User, Client *Client, amr []string, acr string, federated *SessionAttributes) (*LoginResponseDTO, error) {
+	Client, sub, err := browserSession(ctx, s.clientRepo, s.userIdentityRepo, user, Client, sub)
+	if err != nil {
+		return nil, err
+	}
+
 	// Update last_login_at and atomically increment login_count.
 	s.updateLoginTimestamps(ctx, user)
 

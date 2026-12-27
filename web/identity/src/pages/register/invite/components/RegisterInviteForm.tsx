@@ -5,7 +5,8 @@ import { useNavigate, useSearchParams, Link } from "react-router-dom"
 import { AlertCircle, Mail } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
 import { FormSubmitButton, FormPasswordField, PasswordRequirements, FormConsentCheckbox, applyServerErrors } from "@/components/form"
-import { Field, FieldLabel, FieldGroup, Button, FormSkeleton } from "@maintainerd/maintainerd-ui"
+import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
+import { Field, FieldLabel, FieldGroup, Button } from "@maintainerd/maintainerd-ui"
 import { useAuth } from "@/hooks/useAuth"
 import { useTenant } from "@/hooks/useTenant"
 import { useToast } from "@/hooks/useToast"
@@ -149,12 +150,7 @@ const RegisterInviteForm = () => {
   }
 
   if (inviteCheck.state === 'checking') {
-    return (
-      <div role="status">
-        <FormSkeleton fields={3} />
-        <span className="sr-only">{t('register.invite.checking')}</span>
-      </div>
-    )
+    return <AppLoadingScreen message={t('register.invite.checking')} />
   }
 
   if (inviteCheck.state === 'invalid') {

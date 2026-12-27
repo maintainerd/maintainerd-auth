@@ -4,8 +4,19 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Pre-JS page colour (UIX-208); the active theme takes over once branding loads. -->
-    <style>html:not([data-console-theme]):not([data-identity-theme]){background:#f6f7f9}</style>
+    <script src="/boot.js"></script>
+    <!-- The page colour and the one loading screen (UIX-332), here before any
+         script: web/platform/src/lib/splash.ts shows and hides it, and React
+         never re-creates it. The spinner waits a moment, so a quick step shows
+         none. -->
+    <style>
+      html:not([data-md-theme]){background:var(--page-bg,#f6f7f9)}
+      #splash{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:var(--md-auth-page-bg,var(--page-bg,#f6f7f9))}
+      #splash[hidden]{display:none}
+      #splash::after{content:"";width:28px;height:28px;box-sizing:border-box;border:3px solid rgba(100,116,139,.25);border-top-color:#64748b;border-radius:50%;opacity:0;animation:splash-in .2s .5s forwards,splash-spin .8s linear infinite}
+      @keyframes splash-in{to{opacity:1}}
+      @keyframes splash-spin{to{transform:rotate(1turn)}}
+    </style>
     <title>Maintainerd IAM</title>
     <!-- Runtime config (window.__ENV__). Loaded before the app bundle so
          config.ts can read deploy-time API origins. Regenerated per container
@@ -13,9 +24,8 @@
     <script src="/config.js"></script>
   </head>
   <body>
-    <!-- Pre-JS boot splash (UIX-208): the page colour and the centred mark the
-         React AppSplash takes over, so there is no white flash. React replaces it. -->
-    <div id="root"><div style="display:flex;min-height:100svh;align-items:center;justify-content:center" aria-hidden="true"><img src="/logo.svg" alt="" width="48" height="48" /></div></div>
+    <div id="root"></div>
+    <div id="splash" aria-hidden="true"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -326,6 +326,10 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 }
 
 func (s *smsLoginService) generateSMSTokenResponse(ctx context.Context, sub string, user *User, client *Client) (*LoginResponseDTO, error) {
+	client, sub, err := browserSession(ctx, s.clientRepo, s.userIdentityRepo, user, client, sub)
+	if err != nil {
+		return nil, err
+	}
 	var sessionID string
 	policy := resolveEffectiveSessionPolicy(ctx, s.securitySettingRepo, client)
 	tokenPolicy := resolveEffectiveTokenPolicy(ctx, s.securitySettingRepo, client)

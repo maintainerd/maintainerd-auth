@@ -13,7 +13,7 @@
     "brokerError": "Sign-in with the identity provider could not be completed.",
     "accountLinkNotice": "Sign in with your email and password to confirm linking your {provider} account.",
     "accountLinkNoticeExternal": "Sign in with your email and password to confirm linking your external account.",
-    "loadingMethods": "Loading sign-in methods…",
+    "loadingMethods": "Loading sign-in methods",
     "redirecting": "Redirecting…",
     "orContinueWithEmail": "or continue with email",
     "lockedHelp": "<reset>Reset your password</reset> or <recovery>use a backup code</recovery>.",

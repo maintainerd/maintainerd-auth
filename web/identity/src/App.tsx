@@ -1,8 +1,10 @@
+import { useEffect } from 'react'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { toast, ToastContainer } from 'react-toastify'
 import { queryClient } from '@/lib/queryClient'
 import { routes } from '@/app/routes'
+import { holdSplash } from '@maintainerd/auth-platform/lib/splash'
 import { useDismissErrorsOnEdit } from '@maintainerd/auth-platform/hooks/useDismissErrorsOnEdit'
 import { toasterProps, useColorMode } from '@maintainerd/maintainerd-ui'
 
@@ -17,6 +19,8 @@ const router = createBrowserRouter(routes)
 function App() {
   const colorMode = useColorMode()
   useDismissErrorsOnEdit(toast)
+  // The splash is up since index.html; it goes unless something is waiting.
+  useEffect(() => holdSplash()(), [])
   return (
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

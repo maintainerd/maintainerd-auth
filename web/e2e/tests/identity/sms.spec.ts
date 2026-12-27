@@ -1,4 +1,5 @@
 import { RelyingParty } from '../../lib/rp'
+import { OTHER_RP, RP } from '../../lib/seed'
 import { smsCodeAfter, smsMark } from '../../lib/sms'
 import { IDENTITY } from '../../lib/stack'
 import { expect, test } from '../../lib/test'
@@ -9,9 +10,12 @@ import { expect, test } from '../../lib/test'
 test.describe.configure({ mode: 'serial' })
 
 test.describe('SMS sign-in', () => {
-  test('a wrong code is refused, the right one signs in to the relying party', async ({ page, seed }) => {
+  for (const [where, client, origin] of [
+    ['on this domain', 'rpClientId', RP],
+    ['on another domain (OAU-047)', 'otherRpClientId', OTHER_RP],
+  ] as const) test(`a wrong code is refused, the right one signs in to the relying party ${where}`, async ({ page, seed }) => {
     const user = seed.users.sms
-    const rp = new RelyingParty(page, seed.rpClientId)
+    const rp = new RelyingParty(page, seed[client], origin)
     await rp.authorize()
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
 

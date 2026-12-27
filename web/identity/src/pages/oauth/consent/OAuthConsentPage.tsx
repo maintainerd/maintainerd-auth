@@ -71,7 +71,7 @@ export default function OAuthConsentPage() {
 
   // The same splash every other transition uses — only the message changes.
   if (!challenge && !error) {
-    return <AppLoadingScreen branding={currentTenant?.branding} message={t('loginPages.oauth-consent-loading.title')} />
+    return <AppLoadingScreen message={t('loginPages.oauth-consent-loading.title')} />
   }
 
   return (

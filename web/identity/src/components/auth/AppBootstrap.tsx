@@ -5,6 +5,7 @@ import { authStatusOf, resolveBootState, routeLimitRedirects, sessionQuery, tena
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import ServiceUnavailablePage from '@/pages/service-unavailable/ServiceUnavailablePage'
 import { RouteGuard } from './RouteGuard'
+import { rememberPageBackground } from '@maintainerd/auth-platform/lib/splash'
 import { rememberPublicAuthContext } from '@/utils/clientContext'
 import { applyBranding } from '@/utils/branding'
 import { routeHandleOf } from '@/utils/postAuthRoute'
@@ -52,7 +53,9 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
   // same semantic CSS tokens, and cleanup prevents one tenant's theme leaking
   // into the next tenant after an in-app context switch.
   useLayoutEffect(() => {
-    return applyBranding(branding)
+    const restore = applyBranding(branding)
+    if (branding) rememberPageBackground()
+    return restore
   }, [branding])
 
   // Service-level states only (maintenance, suspended tenant): the module-level

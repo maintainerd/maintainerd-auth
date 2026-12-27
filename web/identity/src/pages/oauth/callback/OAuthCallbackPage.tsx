@@ -147,5 +147,5 @@ export default function OAuthCallbackPage() {
   }
 
   // The same splash every other transition uses — only the message changes.
-  return <AppLoadingScreen branding={currentTenant?.branding} message={loadingCopy.title} />
+  return <AppLoadingScreen message={loadingCopy.title} />
 }

@@ -494,7 +494,7 @@ func (s *loginService) CompleteMFALogin(ctx context.Context, challengeToken, met
 	if primaryAMR == "" && user.ForcePasswordChange {
 		return s.passwordChangeRequiredLoginResponse(ctx, user, client, amr)
 	}
-	identity, err := s.ensureUserIdentityForClient(ctx, user, client)
+	identity, err := ensureUserIdentityForClient(ctx, s.userIdentityRepo, user, client)
 	if err != nil {
 		return nil, err
 	}

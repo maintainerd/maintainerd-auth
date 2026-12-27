@@ -114,6 +114,7 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-323](UIX-323-service-policy-and-provider-tab-rows-nest-a-button-inside-a-button.md) | 🟡 Medium | Bug | Service, policy and identity-provider tab rows nest the "Open menu" button inside a role=button row | Confirmed |
 | ✅ Done | [UIX-324](UIX-324-select-all-takes-rows-the-search-has-filtered-out.md) | 🟡 Medium | Bug | Select All picks the rows of the previous search while the new results are loading | Confirmed |
 | ✅ Done | [UIX-326](UIX-326-closed-sign-up-drops-the-applications-request.md) | 🟡 Medium | Bug | A sign-up link to an app whose sign-up is closed loses the app's request | Confirmed |
+| ✅ Done | [UIX-332](UIX-332-a-sign-in-shows-up-to-eight-different-loading-screens.md) | 🟡 Medium | Usability | A sign-in shows up to eight different loading screens | Confirmed |
 | ✅ Done | [UIX-014](UIX-014-console-data-access-one-service-style-and-hooks-only.md) | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
 | ✅ Done | [UIX-015](UIX-015-console-dead-code-after-the-identity-split.md) | ⚪ Low | Tech debt | Dead console code left by the move of self-service and sign-in to the identity app | Confirmed |
 | ✅ Done | [UIX-016](UIX-016-oversized-forms-and-copied-server-error-mapping.md) | ⚪ Low | Maintainability | Two forms are thousands of lines of `useState`, and the server-field-error mapping is copied into ten forms | Confirmed |

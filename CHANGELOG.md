@@ -5,6 +5,14 @@ All notable changes to maintainerd-auth will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **Signing in works for an app on another domain than Maintainerd Auth (OAU-047).** The password
+  was accepted and the user was sent back to the login page.
+- One steady loading screen during sign-in, the same in both apps, instead of up to eight
+  different ones (UIX-332).
+
 ## [0.2.0] — 2026-12-27
 
 The summary by area of everything since 0.1.0 is in the

@@ -75,7 +75,7 @@ func (s *loginService) IssuePasswordChangeSession(ctx context.Context, userUUID 
 	if len(amr) == 0 {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
-	identity, err := s.ensureUserIdentityForClient(ctx, user, client)
+	identity, err := ensureUserIdentityForClient(ctx, s.userIdentityRepo, user, client)
 	if err != nil {
 		return nil, err
 	}

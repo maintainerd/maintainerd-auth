@@ -25,7 +25,7 @@ export function RouteGuard({ children }: { children: ReactNode }) {
   const connections = useOAuthConnections(registrationEntry)
 
   if (registrationEntry && connections.isPending && connections.fetchStatus !== 'idle') {
-    return <AppLoadingScreen branding={currentTenant?.branding} />
+    return <AppLoadingScreen />
   }
 
   // status === 'error' means we could NOT determine auth (a transient 429/5xx on

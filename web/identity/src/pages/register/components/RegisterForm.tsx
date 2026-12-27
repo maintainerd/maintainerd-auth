@@ -6,7 +6,8 @@ import { AlertCircle, TriangleAlert } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
 import { FormSubmitButton, FormInputField, FormPasswordField, FormConsentCheckbox, applyServerErrors } from "@/components/form"
 import { FormEmailField, FormPasswordFieldWithPolicy, FormPhoneField } from "@/components/inputs"
-import { FieldGroup, Button, Skeleton } from "@maintainerd/maintainerd-ui"
+import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
+import { FieldGroup, Button } from "@maintainerd/maintainerd-ui"
 import { buildRegisterSchema, type RegisterFormData } from "@/lib/validations"
 import { useAuth } from "@/hooks/useAuth"
 import { useTenant } from "@/hooks/useTenant"
@@ -142,14 +143,7 @@ const RegisterForm = () => {
   }
 
   if (registrationContext.status === "loading") {
-    return (
-      <div className="flex flex-col gap-4" aria-busy="true">
-        <Skeleton className="h-8" />
-        <Skeleton className="h-10" />
-        <Skeleton className="h-10" />
-        <Skeleton className="h-10" />
-      </div>
-    )
+    return <AppLoadingScreen />
   }
 
   const confirmPasswordField = register("confirmPassword")

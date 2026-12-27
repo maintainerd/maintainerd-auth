@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/cookie"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -425,7 +426,7 @@ func (h *AccountHandler) VerifyBackupCode(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	tokens, err := h.accountService.VerifyBackupCode(r.Context(), req)
+	tokens, err := h.accountService.VerifyBackupCode(cookie.ContextWithDelivery(r), req)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Backup code verification failed", err)
 		return

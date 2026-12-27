@@ -280,11 +280,10 @@ test.describe('SMS sign-in page', () => {
     await expectNoWrite(page, { method: 'POST', path: '/api/v1/sms-login/send' }, () => page.getByRole('textbox', { name: 'Phone number' }).press('Enter'), () => expect(page.getByRole('heading', { name: 'Sign in with SMS' })).toBeVisible())
   })
 
-  test('I-LGN-91 C: a number that is not a phone number is refused by the server, with a message', async ({ page, seed }) => {
+  test('I-LGN-91 C: a number that is not a phone number is refused on its field, and nothing is sent', async ({ page, seed }) => {
     await page.goto(`/sms-login?client_id=${seed.identityClientId}`)
     await page.getByRole('textbox', { name: 'Phone number' }).fill('12')
-    const response = await expectExactlyOneWrite(page, { method: 'POST', path: '/api/v1/sms-login/send' }, () => page.getByRole('button', { name: 'Send code' }).click(), () => expect(page.getByRole('alert').filter({ hasText: /\S/ }).first()).toBeVisible())
-    expect(response.status()).toBe(400)
+    await expectNoWrite(page, { method: 'POST', path: '/api/v1/sms-login/send' }, () => page.getByRole('button', { name: 'Send code' }).click(), () => expect(page.getByRole('textbox', { name: 'Phone number' })).toHaveAttribute('aria-invalid', 'true'))
     await expect(page.getByRole('textbox', { name: 'Verification code' })).toBeHidden()
   })
 

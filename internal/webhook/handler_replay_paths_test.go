@@ -12,6 +12,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 type replayCall struct {
@@ -102,7 +104,7 @@ func TestReplayHandler_ReplayDelivery_Paths(t *testing.T) {
 	t.Run("single endpoint replay error returns 500", func(t *testing.T) {
 		rec := &replayRecorder{errs: map[int64]error{3: errors.New("boom")}}
 		repo := &mockWebhookEndpointRepo{findByUUIDAndTenantFn: func(uuid.UUID, int64) (*WebhookEndpoint, error) {
-			return &WebhookEndpoint{WebhookEndpointID: 3}, nil
+			return &WebhookEndpoint{WebhookEndpointID: 3, Status: shared.StatusActive}, nil
 		}}
 		w, env := doReplay(t, newReplayHandler(repo, rec.fn), single)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
@@ -116,7 +118,7 @@ func TestReplayHandler_ReplayDelivery_Paths(t *testing.T) {
 		var gotTenant int64
 		repo := &mockWebhookEndpointRepo{findByUUIDAndTenantFn: func(id uuid.UUID, tid int64) (*WebhookEndpoint, error) {
 			gotUUID, gotTenant = id, tid
-			return &WebhookEndpoint{WebhookEndpointID: 3, WebhookEndpointUUID: id}, nil
+			return &WebhookEndpoint{WebhookEndpointID: 3, WebhookEndpointUUID: id, Status: shared.StatusActive}, nil
 		}}
 		w, env := doReplay(t, newReplayHandler(repo, rec.fn), single)
 		assert.Equal(t, http.StatusOK, w.Code)
@@ -160,4 +162,16 @@ func TestReplayHandler_ReplayDelivery_Paths(t *testing.T) {
 			assert.True(t, c.isReplay)
 		}
 	})
+}
+
+// A webhook that is switched off gets no events, a replay included.
+func TestReplayService_ToSwitchedOffEndpoint(t *testing.T) {
+	rec := &replayRecorder{}
+	repo := &mockWebhookEndpointRepo{findByUUIDAndTenantFn: func(id uuid.UUID, tenant int64) (*WebhookEndpoint, error) {
+		return &WebhookEndpoint{WebhookEndpointUUID: id, TenantID: tenant, Status: shared.StatusInactive}, nil
+	}}
+	w, env := doReplay(t, newReplayHandler(repo, rec.fn), `{"event_id":"`+uuid.NewString()+`","webhook_endpoint_id":"`+uuid.NewString()+`"}`)
+	assert.Equal(t, http.StatusConflict, w.Code)
+	assert.Contains(t, env.Error, "switched off")
+	assert.Empty(t, rec.calls)
 }

@@ -85,6 +85,9 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 55 | UIX-358 | Low | "Link your Maintainerd account" for the provider "Acme staff"; two entries "Maintainerd" in the list, neither can be removed. | The name of the provider; only the built-in one stays. | Seen again on both pages; `LinkedIdentitiesPage.test.tsx` | b739a5a3 |
 | 56 | AUN-038 | Medium | Petra uses text messages as second factor. There are no backup codes for her anywhere. | Two-Factor Auth → Backup codes. | Made ten with text messages only; `BackupCodesPage.test.tsx` | d36120d6 |
 | 57 | UIX-359 | Low | Sign in with SMS, number "0917": "Validation failed". After sending to a wrong number it cannot be changed. | "Enter a phone number with country code"; "Use a different number". | Typed again; `SMSLoginPage.test.tsx` | d36120d6 |
+| 58 | IAM-048 | Low | A policy resource with a space was saved and could never match; Description looked required | Refused on its field; no star | Go test + by hand | `git log --grep IAM-048` |
+| 59 | PLT-068 | High | A webhook receiver that redirects got an empty GET, and the delivery was marked Success: event lost | Redirects are not followed; shown as failed with the reason and retried | Go tests + real HTTPS receiver answering 302 | `git log --grep PLT-068` |
+| 60 | UIX-360 | Medium | Failed deliveries gave no reason; Replay reached a switched-off webhook; quarantine and switched-off events were not explained; wrong hint in the form; /webhooks was a 404 | Plain reasons and states, replay refused with the reason, notices, right hint, addresses work | Go + web tests + by hand | `git log --grep UIX-360` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -140,6 +143,9 @@ By hand, and working after the fixes above.
 
 **Text messages** (with the development log in the place of a phone): signing in with a number typed with spaces, with none, a short one, an unknown one (same answer, nothing sent), wrong, short and used codes; as second factor: setting up, signing in, confirming an action.
 
+### Webhooks with a real receiver (2026-12-28)
+A local HTTPS receiver, real deliveries. Works: signature matches the documented formula, secret rotation signs with the new secret, retries after 500 and after a server restart, untrusted certificate refused, private and metadata addresses refused, only chosen events arrive, turning an event off for the organization stops it and turning it on resumes it, double click on Replay sends one, off webhook gets nothing, limits for retries and timeout, delete asks for the address. Event routes: empty form, create, two routes.
+
 ## Not tested yet
 
 - [ ] Identity app: registration by an app.
@@ -178,3 +184,4 @@ By hand, and working after the fixes above.
 | 06:00 | Registration flows, from the console to the finished account | Bugs 51 and 52. Pull request #246 merged: the security policy on `main` names GitHub private reporting |
 | 07:00 | Sign-in providers, with Acme as the provider of Globex | Bugs 53 to 55 |
 | 07:20 | Text messages | Bugs 56 and 57 |
+| 07:20 | Policies form, webhooks end to end, event routes, event types | 3 bugs (58–60), one High; CI also caught that my AUN-038 change closed the backup codes window right after enrolment: fixed, with a test |

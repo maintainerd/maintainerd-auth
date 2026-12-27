@@ -166,17 +166,17 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 11 | 18 | 13 | 44 | 44/44 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 9 | 21 | 6 | 37 | 37/37 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 15 | 11 | 33 | 33/33 | 0 |
-| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 22 | 11 | 47 | 46/47 | 0 |
+| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 22 | 12 | 48 | 47/48 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 9 | 23 | 16 | 49 | 49/49 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 12 | 29 | 23 | 64 | 63/64 | 2 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 13 | 29 | 23 | 65 | 64/65 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 9/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 14 | 7 | 24 | 24/24 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 16 | 97 | 84 | 197 | 195/197 | 0 |
-| **Total** | **17** | **118** | **300** | **201** | **636** | **599/636** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 16 | 98 | 84 | 198 | 196/198 | 0 |
+| **Total** | **17** | **119** | **301** | **202** | **639** | **602/639** | **27** |
 
 ### All tickets (most severe first)
 
@@ -291,6 +291,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-061](07-platform-infra/PLT-061-the-image-does-not-read-the-mounted-env-file.md) | 07-platform-infra | 🟠 High | Bug | The image does not read the `.env` mounted at `/.env`, so the quickstart does not start | Confirmed |
 | ✅ Done | [PLT-064](07-platform-infra/PLT-064-an-office-locks-itself-out.md) | 07-platform-infra | 🟠 High | Availability | People behind one internet address lock each other out of signing in | Confirmed |
 | ✅ Done | [PLT-065](07-platform-infra/PLT-065-vonage-and-sns-cannot-send.md) | 07-platform-infra | 🟠 High | Bug | Text messages can never be sent through Vonage or Amazon SNS | Confirmed |
+| ✅ Done | [PLT-068](07-platform-infra/PLT-068-webhook-redirects-lose-the-event.md) | 07-platform-infra | 🟠 High | Bug | A redirecting webhook receiver loses the event, and the delivery looks fine | Confirmed |
 | ✅ Done | [TEN-001](04-tenancy-clients-setup/TEN-001-tenant-gates-keyed-on-request-host-are-bypassable.md) | 04-tenancy-clients-setup | 🟠 High | Security | Tenant IP allow-list, suspension and maintenance gates are keyed on the request host, so any caller not on the tenant's subdomain (and the whole token endpoint) bypasses them | Confirmed |
 | ✅ Done | [TEN-002](04-tenancy-clients-setup/TEN-002-any-tenant-admin-can-list-and-copy-system-tenant-users.md) | 04-tenancy-clients-setup | 🟠 High | Design change | Any tenant's admin can list every system-tenant user (email, username, name) and copy any of them, including their password hash and profile, into their own tenant | Confirmed |
 | ✅ Done | [TEN-003](04-tenancy-clients-setup/TEN-003-tenant-admins-can-lift-platform-suspension-and-rename-slug.md) | 04-tenancy-clients-setup | 🟠 High | Security | A tenant's own admins can lift a platform suspension and rename the tenant's DNS slug | Confirmed |
@@ -642,6 +643,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-346](14-frontend/UIX-346-dark-theme-faint-text.md) | 14-frontend | 🟡 Medium | Accessibility | Small text in list cards cannot be read on a dark theme | Confirmed |
 | ✅ Done | [UIX-347](14-frontend/UIX-347-account-pages-on-a-phone.md) | 14-frontend | 🟡 Medium | Usability / Accessibility | The account pages break on a phone, Enter does nothing in some forms, and the phone page cannot be found | Confirmed |
 | ✅ Done | [UIX-356](14-frontend/UIX-356-tab-left-open-after-sign-out.md) | 14-frontend | 🟡 Medium | Bug | A tab left open after signing out keeps showing the account | Confirmed |
+| ✅ Done | [UIX-360](14-frontend/UIX-360-delivery-list-says-why.md) | 14-frontend | 🟡 Medium | Bug | The delivery list does not say why a delivery failed; a switched-off webhook still got replays | Confirmed |
 | ✅ Done | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |
@@ -684,6 +686,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IAM-038](05-iam-pdp-grpc-federation/IAM-038-policy-name-unique-regardless-of-version.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Bug | A policy name is unique per tenant whatever the version, but the service checks name+version: a duplicate with another version gets a generic 409 no form can place | Confirmed |
 | ✅ Done | [IAM-040](05-iam-pdp-grpc-federation/IAM-040-server-length-limits-count-bytes-not-characters.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Bug | Request length limits count bytes, so a description under the limit in characters is refused | Confirmed |
 | ✅ Done | [IAM-041](05-iam-pdp-grpc-federation/IAM-041-service-name-rules-not-enforced-by-server.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Bug | The API accepts service names with spaces and capitals, a blank version, and treats "QA-X" and "qa-x" as two services | Confirmed |
+| ✅ Done | [IAM-048](05-iam-pdp-grpc-federation/IAM-048-policy-resource-with-space.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Bug | A policy resource with a space is accepted and can never match | Confirmed |
 | ✅ Done | [IDP-027](06-idp-users-privacy/IDP-027-saml-single-use-guards-are-not-atomic.md) | 06-idp-users-privacy | ⚪ Low | Bug | SAML single-use guards (RelayState nonce, IdP LogoutRequest ID, exchange code) are check-then-set, so concurrent replays both succeed | Confirmed |
 | ✅ Done | [IDP-028](06-idp-users-privacy/IDP-028-saml-logout-hint-not-bound-to-client-or-tenant.md) | 06-idp-users-privacy | ⚪ Low | Security | SAML SP-initiated logout accepts an `id_token_hint` issued to any client (and any tenant) and then revokes *all* of the subject's sessions | Confirmed |
 | ✅ Done | [IDP-029](06-idp-users-privacy/IDP-029-mode-b-uses-upstream-id-credentials-for-apis.md) | 06-idp-users-privacy | ⚪ Low | Design change | Mode B token federation authorizes API calls with upstream **ID tokens**, requires `aud` = the upstream client id (making "allowed audiences" redundant), skips `azp`, and does JIT + a DB write on every request | Confirmed |

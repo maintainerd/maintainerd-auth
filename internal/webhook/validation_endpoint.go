@@ -2,6 +2,7 @@ package webhook
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
@@ -19,7 +20,7 @@ var webhookURLRule = validation.By(func(value any) error {
 	}
 	// Structural checks always apply: https-only + literal-IP blocklist.
 	if err := validateWebhookURL(context.Background(), raw, false, nil); err != nil {
-		return validation.NewError("validation_webhook_url", err.Error())
+		return webhookURLError(err)
 	}
 	// Best-effort DNS check for early rejection of internal hostnames. Bounded so
 	// it cannot become a DoS vector, and non-blocking on DNS failure (the
@@ -27,10 +28,16 @@ var webhookURLRule = validation.By(func(value any) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	if err := ValidateResolvedHostSafe(ctx, raw); err != nil {
-		return validation.NewError("validation_webhook_url", err.Error())
+		return webhookURLError(err)
 	}
 	return nil
 })
+
+// webhookURLError is the sentence shown under the address field.
+func webhookURLError(err error) error {
+	msg := err.Error()
+	return validation.NewError("validation_webhook_url", strings.ToUpper(msg[:1])+msg[1:])
+}
 
 // Validate validates the webhook endpoint create request.
 func (r WebhookEndpointCreateRequestDTO) Validate() error {

@@ -61,6 +61,7 @@ Against the owner's expectation:
 | ✅ Done | [IAM-038](IAM-038-policy-name-unique-regardless-of-version.md) | ⚪ Low | Bug | A policy name is unique per tenant whatever the version, but the service checks name+version: a duplicate with another version gets a generic 409 no form can place | Confirmed |
 | ✅ Done | [IAM-040](IAM-040-server-length-limits-count-bytes-not-characters.md) | ⚪ Low | Bug | Request length limits count bytes, so a description under the limit in characters is refused | Confirmed |
 | ✅ Done | [IAM-041](IAM-041-service-name-rules-not-enforced-by-server.md) | ⚪ Low | Bug | The API accepts service names with spaces and capitals, a blank version, and treats "QA-X" and "qa-x" as two services | Confirmed |
+| ✅ Done | [IAM-048](IAM-048-policy-resource-with-space.md) | ⚪ Low | Bug | A policy resource with a space is accepted and can never match | Confirmed |
 <!-- index:end -->
 
 In-flight files touched by findings: IAM-003, IAM-010, IAM-011, IAM-012, IAM-015, IAM-016, IAM-023.

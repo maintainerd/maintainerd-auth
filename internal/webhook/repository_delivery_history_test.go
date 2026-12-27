@@ -71,8 +71,8 @@ func TestDeliveryHistoryRepository_MoveToDeadLetter(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			db, mock := newWebhookEndpointMockGormDB(t)
 			mock.ExpectBegin()
-			exp := mock.ExpectExec(`UPDATE "webhook_delivery_history" SET "error_reason"=\$1,"final_status"=\$2,"updated_at"=\$3 WHERE delivery_history_id = \$4`).
-				WithArgs("gone", "dead_letter", sqlmock.AnyArg(), int64(7))
+			exp := mock.ExpectExec(`UPDATE "webhook_delivery_history" SET "error_reason"=\$1,"final_status"=\$2,"response_summary"=\$3,"updated_at"=\$4 WHERE delivery_history_id = \$5`).
+				WithArgs("gone", "dead_letter", "gone", sqlmock.AnyArg(), int64(7))
 			if execErr != nil {
 				exp.WillReturnError(execErr)
 				mock.ExpectRollback()
@@ -93,8 +93,8 @@ func TestDeliveryHistoryRepository_DeadLetterPendingByEndpoint(t *testing.T) {
 	t.Run("success returns rows transitioned", func(t *testing.T) {
 		db, mock := newWebhookEndpointMockGormDB(t)
 		mock.ExpectBegin()
-		mock.ExpectExec(`UPDATE "webhook_delivery_history" SET "error_reason"=\$1,"final_status"=\$2,"updated_at"=\$3 WHERE webhook_endpoint_id = \$4 AND final_status = \$5`).
-			WithArgs("quarantined", "dead_letter", sqlmock.AnyArg(), int64(4), "pending").
+		mock.ExpectExec(`UPDATE "webhook_delivery_history" SET "error_reason"=\$1,"final_status"=\$2,"response_summary"=\$3,"updated_at"=\$4 WHERE webhook_endpoint_id = \$5 AND final_status = \$6`).
+			WithArgs("quarantined", "dead_letter", "quarantined", sqlmock.AnyArg(), int64(4), "pending").
 			WillReturnResult(sqlmock.NewResult(0, 3))
 		mock.ExpectCommit()
 

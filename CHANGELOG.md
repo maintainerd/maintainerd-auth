@@ -100,6 +100,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an account asks first (UIX-358).
 - Backup codes are there for every second factor, not only for the authenticator app (AUN-038).
 - Signing in by text message explains a wrong number and lets you correct it (UIX-359).
+- A webhook receiver that redirects no longer loses the event while the delivery looks fine: redirects are not followed and count as a failure (PLT-068)
+- The webhook delivery list says why a delivery failed, a switched-off webhook gets no replays, and quarantined webhooks explain themselves (UIX-360)
+- A policy resource with a space, which could never match, is refused (IAM-048)
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

@@ -71,6 +71,12 @@ describe("TOTPSetupPage — QR rendering", () => {
   // clipboard access (or who wanted a file) had no way to save them.
   it("gates backup codes behind a reveal, then offers copy and download", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 })
+    // As the server does: the app counts as enabled the moment the code is accepted.
+    const before = await statusMock()
+    finishMock.mockImplementation(async () => {
+      statusMock.mockResolvedValue({ ...before, is_totp_enabled: true, backup_codes_count: 2 })
+      return { codes: ["AAAA-1111", "BBBB-2222"] }
+    })
     renderWithProviders(<TOTPSetupPage />)
 
     await user.click(await screen.findByRole("button", { name: /begin setup/i }))
@@ -83,6 +89,7 @@ describe("TOTPSetupPage — QR rendering", () => {
     expect(await screen.findByRole("button", { name: /reveal codes/i })).toBeInTheDocument()
     expect(screen.queryByText("AAAA-1111")).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /download/i })).not.toBeInTheDocument()
+    await waitFor(() => expect(statusMock.mock.calls.length).toBeGreaterThan(2))
 
     await user.click(screen.getByRole("button", { name: /reveal codes/i }))
 

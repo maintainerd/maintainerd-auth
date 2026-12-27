@@ -1993,7 +1993,7 @@ Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs a
 | I-LGN-87 | J | reload mid-step goes back to the sign-in form; Back to sign in does too | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
 | I-LGN-88 | K | keyboard-only | axe with the errors shown, no raw keys | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
 | I-LGN-90 | B | no number | Send Code is not offered and Enter sends nothing | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
-| I-LGN-91 | C | a number that is not a phone number is refused by the server | with a message | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-91 | C | a number that is not a phone number is refused on its field | and nothing is sent | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
 | I-LGN-92 | A | a number nobody owns gets the same answer as a real one (no enumeration) | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
 | I-LGN-93 | B | the code needs six digits before Verify & Sign In is offered; wrong codes are refused | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
 | I-LGN-94 | K | axe and raw keys on both states of the page | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |

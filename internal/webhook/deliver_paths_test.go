@@ -307,7 +307,8 @@ func TestAttemptOnce_Outcomes(t *testing.T) {
 		got := hist.attempts[0]
 		assert.Equal(t, int64(8), got.id)
 		assert.Equal(t, 1, got.attemptCount)
-		assert.Nil(t, got.status, "no response status is stored for a failed attempt")
+		require.NotNil(t, got.status, "the list shows what the receiver answered")
+		assert.Equal(t, http.StatusInternalServerError, *got.status)
 		assert.Equal(t, "HTTP 500", got.summary)
 		assert.Equal(t, "unexpected status 500", got.errReason)
 		assert.Equal(t, "pending", got.finalStatus)
@@ -361,7 +362,7 @@ func TestAttemptOnce_Outcomes(t *testing.T) {
 				assert.Empty(t, calls.quarantines)
 			}
 			if tc.wantPendingDead {
-				assert.Equal(t, []deadLetterCall{{42, "endpoint quarantined after sustained delivery failures"}}, hist.pendingDLArgs)
+				assert.Equal(t, []deadLetterCall{{42, "Stopped: the webhook was quarantined after too many failed deliveries"}}, hist.pendingDLArgs)
 			} else {
 				assert.Empty(t, hist.pendingDLArgs)
 			}
@@ -577,7 +578,7 @@ func TestNewRetryDeliveryFn(t *testing.T) {
 		err := NewRetryDeliveryFn(outbox, &mockWebhookEndpointRepo{}, hist, testPublicIDs)(ctx, rec)
 
 		require.NoError(t, err)
-		assert.Equal(t, []deadLetterCall{{11, "invalid event id"}}, hist.deadLetters)
+		assert.Equal(t, []deadLetterCall{{11, "The event id is not valid"}}, hist.deadLetters)
 		assert.Zero(t, outbox.calls)
 	})
 
@@ -604,7 +605,7 @@ func TestNewRetryDeliveryFn(t *testing.T) {
 		err := NewRetryDeliveryFn(outbox, &mockWebhookEndpointRepo{}, hist, testPublicIDs)(ctx, baseRecord())
 
 		require.NoError(t, err)
-		assert.Equal(t, []deadLetterCall{{11, "outbox event no longer available"}}, hist.deadLetters)
+		assert.Equal(t, []deadLetterCall{{11, "The event is no longer stored"}}, hist.deadLetters)
 	})
 
 	t.Run("payload build error is dead-lettered", func(t *testing.T) {
@@ -614,7 +615,7 @@ func TestNewRetryDeliveryFn(t *testing.T) {
 		err := NewRetryDeliveryFn(outbox, &mockWebhookEndpointRepo{}, hist, nil)(ctx, baseRecord())
 
 		require.NoError(t, err)
-		assert.Equal(t, []deadLetterCall{{11, "payload marshal failed"}}, hist.deadLetters)
+		assert.Equal(t, []deadLetterCall{{11, "The event could not be prepared for sending"}}, hist.deadLetters)
 	})
 
 	t.Run("delivers with the record's endpoint and tenant-bound secret", func(t *testing.T) {

@@ -74,9 +74,10 @@ func (r *deliveryHistoryRepository) MoveToDeadLetter(ctx context.Context, delive
 	return r.Conn(ctx).Model(&DeliveryHistory{}).
 		Where("delivery_history_id = ?", deliveryHistoryID).
 		Updates(map[string]any{
-			"final_status": "dead_letter",
-			"error_reason": errorReason,
-			"updated_at":   time.Now().UTC(),
+			"final_status":     "dead_letter",
+			"error_reason":     errorReason,
+			"response_summary": errorReason,
+			"updated_at":       time.Now().UTC(),
 		}).Error
 }
 
@@ -84,9 +85,10 @@ func (r *deliveryHistoryRepository) DeadLetterPendingByEndpoint(ctx context.Cont
 	res := r.Conn(ctx).Model(&DeliveryHistory{}).
 		Where("webhook_endpoint_id = ? AND final_status = ?", endpointID, "pending").
 		Updates(map[string]any{
-			"final_status": "dead_letter",
-			"error_reason": errorReason,
-			"updated_at":   time.Now().UTC(),
+			"final_status":     "dead_letter",
+			"error_reason":     errorReason,
+			"response_summary": errorReason,
+			"updated_at":       time.Now().UTC(),
 		})
 	return res.RowsAffected, res.Error
 }

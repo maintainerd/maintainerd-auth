@@ -296,7 +296,6 @@ export default function PolicyAddOrUpdateForm() {
                 rows={3}
                 disabled={isLoading}
                 error={errors.description?.message}
-                required
                 {...register("description")}
               />
 

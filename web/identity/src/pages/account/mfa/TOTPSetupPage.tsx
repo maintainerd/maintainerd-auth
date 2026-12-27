@@ -140,7 +140,9 @@ export default function TOTPSetupPage() {
   }
 
   // ── Manage (already enabled) ──────────────────────────────────────────────
-  if (enabled) {
+  // Not while new codes are on screen: the status is read again right after
+  // enrolment, and swapping the view would close the only sight of them.
+  if (enabled && backupCodes.length === 0) {
     return (
       <MFASetupShell>
         <div className="space-y-6">

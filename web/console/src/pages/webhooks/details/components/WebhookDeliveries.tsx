@@ -21,6 +21,12 @@ function deliveryStatusVariant(
   return "secondary"
 }
 
+function deliveryStatusLabel(d: DeliveryHistoryItem) {
+  if (d.final_status === "success") return "webhooks.deliveries.delivered"
+  if (d.final_status === "dead_letter") return "webhooks.deliveries.deadLettered"
+  return d.attempt_count > 0 ? "webhooks.deliveries.retrying" : "webhooks.deliveries.waiting"
+}
+
 const formatDeliveredAt = (value: string) => formatDateTime(value, "dateTimeSeconds")
 
 function DeliveryStatusIcon({ status }: { status: DeliveryHistoryItem["final_status"] }) {
@@ -96,9 +102,9 @@ export function WebhookDeliveries({ webhookId }: Props) {
                       <span className="text-sm font-medium">{d.event_type}</span>
                       <Badge
                         variant={deliveryStatusVariant(d.final_status)}
-                        className="font-normal capitalize"
+                        className="font-normal"
                       >
-                        {d.final_status === "dead_letter" ? t("webhooks.deliveries.deadLettered") : d.final_status}
+                        {t(deliveryStatusLabel(d))}
                       </Badge>
                       {d.is_replay && (
                         <Badge variant="outline" className="font-normal">
@@ -111,7 +117,7 @@ export function WebhookDeliveries({ webhookId }: Props) {
                       <span>{t("webhooks.deliveries.attempt", { attempt: d.attempt_count })}</span>
                       <span>{formatDeliveredAt(d.created_at)}</span>
                     </div>
-                    {d.response_summary && (
+                    {d.response_summary && d.response_summary !== `HTTP ${d.response_status}` && (
                       <p className="break-words text-sm text-muted-foreground">
                         {d.response_summary}
                       </p>

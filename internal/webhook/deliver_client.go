@@ -21,8 +21,7 @@ import (
 // blocklist, and dialing the pinned IP literal — so the address validated is the
 // address connected to. TLS still verifies against the original hostname (the
 // Transport sets ServerName from the request host, not the dialed IP), so
-// certificate validation is unaffected. Redirects reuse this transport, so every
-// hop is pinned and validated; CheckRedirect additionally re-enforces https.
+// certificate validation is unaffected. Redirects are never followed.
 var SafeDeliveryClient = &http.Client{
 	Transport: &http.Transport{
 		DialContext:           pinnedSafeDialContext,
@@ -33,14 +32,10 @@ var SafeDeliveryClient = &http.Client{
 		TLSHandshakeTimeout:   10 * time.Second,
 		ExpectContinueTimeout: 1 * time.Second,
 	},
-	CheckRedirect: func(r *http.Request, via []*http.Request) error {
-		// A custom CheckRedirect replaces net/http's 10-hop default, so the limit
-		// is restated here or a redirect loop runs until the delivery timeout.
-		if len(via) >= 10 {
-			return fmt.Errorf("webhook delivery redirected too many times")
-		}
-		return ValidateDeliveryURL(r.Context(), r.URL.String())
-	},
+	// A 301/302/303 would be followed as a GET without the event, and the page
+	// behind it answers 200: the event is lost and the delivery looks fine. So the
+	// redirect itself is the answer, and it counts as a failure.
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
 var safeDialer = &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
@@ -75,7 +70,7 @@ func pinnedSafeDialContext(ctx context.Context, network, addr string) (net.Conn,
 	}
 	for _, ip := range ips {
 		if security.IsDisallowedOutbound(host, ip) {
-			return nil, fmt.Errorf("destination resolves to a disallowed address")
+			return nil, fmt.Errorf("%w: resolves to a disallowed address", errDestinationRejected)
 		}
 	}
 	// All resolved addresses passed; pin the first and dial the IP literal so no

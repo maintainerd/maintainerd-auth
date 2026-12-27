@@ -50,6 +50,10 @@
     }
   },
   "details": {
+    "quarantine": {
+      "title": "Switched off after too many failed deliveries",
+      "description": "10 events in a row could not be delivered. See the Deliveries tab for the reason, fix the receiver, then activate this webhook. Failed events can be replayed from there."
+    },
     "tabs": {
       "overview": "Overview",
       "events": "Events",
@@ -95,6 +99,7 @@
     }
   },
   "events": {
+    "offEverywhere": "Turned off for the whole organization under Event Types, so it is not sent.",
     "loadFailed": "Failed to load event types",
     "emptyTitle": "No event types",
     "emptyDescription": "No event types are available for this tenant.",
@@ -116,11 +121,14 @@
     "loadFailed": "Failed to load delivery history.",
     "emptyTitle": "No deliveries",
     "emptyDescription": "Delivery attempts will appear here after subscribed events are emitted.",
-    "deadLettered": "Dead-lettered",
+    "deadLettered": "Failed",
+    "delivered": "Delivered",
+    "retrying": "Failed, will retry",
+    "waiting": "Waiting",
     "replayBadge": "Replay",
     "replay": "Replay",
     "response": "Response: {status}",
-    "responseNone": "Response: N/A",
+    "responseNone": "No response",
     "attempt": "Attempt {attempt}",
     "toast": {
       "replayInitiated": "Delivery replay initiated",
@@ -158,7 +166,7 @@
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "What is this endpoint for? (optional)",
       "subscribeAll": "Subscribe to all events",
-      "subscribeAllDescription": "Receive every event type. Turn this off to manage specific event subscriptions via the API."
+      "subscribeAllDescription": "Receive every event type. Turn this off to choose them on the Events tab of the webhook."
     },
     "delivery": {
       "title": "Delivery Settings",

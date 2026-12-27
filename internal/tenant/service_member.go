@@ -21,6 +21,7 @@ import (
 type TenantMemberServiceListFilter struct {
 	TenantID  int64
 	Role      *string
+	Search    *string
 	Page      int
 	Limit     int
 	SortBy    string

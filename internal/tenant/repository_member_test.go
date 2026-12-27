@@ -129,6 +129,21 @@ func TestTenantMemberRepository_FindByTenant(t *testing.T) {
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
+// TEN-031: the search covers every page, and "%" is a character, not a wildcard.
+func TestTenantMemberRepository_FindByTenant_Search(t *testing.T) {
+	db, mock := newMockGormDB(t)
+	search, like := "50%_Ann", `%50\%\_ann%`
+	mock.ExpectQuery(`SELECT count\(\*\) FROM "tenant_members" WHERE user_id IN \(.*lower\(u\.username\) LIKE \$2 OR lower\(u\.email\) LIKE \$3.*FROM profiles.*LIKE \$4.*tenant_id = \$5`).
+		WithArgs(int64(10), like, like, like, int64(10)).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	mock.ExpectQuery(`SELECT \* FROM "tenant_members"`).WillReturnRows(sqlmock.NewRows([]string{"tenant_member_id"}))
+
+	_, err := NewTenantMemberRepository(db).FindByTenant(context.Background(), TenantMemberRepositoryListFilter{TenantID: 10, Search: &search, Page: 1, Limit: 10})
+
+	require.NoError(t, err)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
 func TestTenantMemberRepository_FindAllByUser(t *testing.T) {
 	now := time.Now()
 

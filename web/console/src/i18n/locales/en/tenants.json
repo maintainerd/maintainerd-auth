@@ -80,6 +80,7 @@
     "invite": {
       "title": "Invite member",
       "description": "They join this tenant when they accept the emailed invitation.",
+      "ownerHint": "This tenant has no owner yet. It becomes active when its owner accepts the invitation.",
       "email": "Email",
       "send": "Send invitation",
       "success": "Invitation sent to {email}"
@@ -112,6 +113,8 @@
       "noResultsDescription": "No members match your search.",
       "emptyTitle": "No members yet",
       "emptyDescription": "Add members to give users access to this tenant.",
+      "noOwnerTitle": "This tenant has no owner yet",
+      "noOwnerDescription": "Invite its owner by email. The tenant becomes active when they accept.",
       "removed": "Member removed successfully",
       "removeNamed": "Are you sure you want to remove \"{name}\" from this tenant?",
       "removeUnnamed": "Are you sure you want to remove this member from the tenant?",

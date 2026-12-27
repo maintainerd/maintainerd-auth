@@ -60,6 +60,7 @@ func (r TenantMemberFilterDTO) Validate() error {
 				validation.In("owner", "admin", "member").Error("Role must be 'owner', 'admin', or 'member'"),
 			),
 		),
+		validation.Field(&r.Search, validation.RuneLength(0, 255).Error("Search must not exceed 255 characters")),
 		validation.Field(&r.PaginationRequestDTO),
 	)
 }

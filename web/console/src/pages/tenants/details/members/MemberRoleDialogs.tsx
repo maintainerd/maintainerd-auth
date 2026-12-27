@@ -74,27 +74,30 @@ export function UpdateMemberRoleDialog({
   )
 }
 
-/** Invites an email address to join the tenant (MTN-006). */
+/**
+ * Invites an email address to join the tenant (MTN-006). Root IT invites the first
+ * owner of a tenant without one this way, which is what makes it active (TEN-031).
+ */
 export function InviteMemberDialog({
   tenantId,
   open,
   onOpenChange,
+  canInviteOwner = false,
 }: {
   tenantId: string
   open: boolean
   onOpenChange: (open: boolean) => void
+  canInviteOwner?: boolean
 }) {
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const mutation = useInviteTenantMember(tenantId)
   const [email, setEmail] = useState("")
-  const [role, setRole] = useState<MemberRole>("member")
+  const [role, setRole] = useState<MemberRole | "owner">("member")
   useEffect(() => {
-    if (!open) {
-      setEmail("")
-      setRole("member")
-    }
-  }, [open])
+    if (!open) setEmail("")
+    setRole(canInviteOwner ? "owner" : "member")
+  }, [open, canInviteOwner])
 
   const send = useSubmitOnce(async () => {
     try {
@@ -129,8 +132,8 @@ export function InviteMemberDialog({
             <Input id="invite-email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div className="space-y-2">
-            <FormSelectField id="invite-role" label={t("tenants.members.roleLabel")} options={roleOptions(t)} value={role} onValueChange={(v) => setRole(v as MemberRole)} required />
-            <p className="text-xs text-muted-foreground">{t("tenants.members.roleHint")}</p>
+            <FormSelectField id="invite-role" label={t("tenants.members.roleLabel")} options={canInviteOwner ? [{ value: "owner", label: t("tenants.members.roles.owner") }, ...roleOptions(t)] : roleOptions(t)} value={role} onValueChange={(v) => setRole(v as typeof role)} required />
+            <p className="text-xs text-muted-foreground">{t(canInviteOwner ? "tenants.members.invite.ownerHint" : "tenants.members.roleHint")}</p>
           </div>
         </form>
         <DialogFooter>

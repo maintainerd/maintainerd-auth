@@ -22,6 +22,7 @@ func (h *TenantHandler) GetMembers(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	reqParams := TenantMemberFilterDTO{
 		Role:                 ptr.PtrOrNil(q.Get("role")),
+		Search:               ptr.PtrOrNil(q.Get("search")),
 		PaginationRequestDTO: pagination.ParseQuery(r),
 	}
 	if err := reqParams.Validate(); err != nil {
@@ -32,6 +33,7 @@ func (h *TenantHandler) GetMembers(w http.ResponseWriter, r *http.Request) {
 	members, err := h.tenantMemberService.ListByTenant(r.Context(), TenantMemberServiceListFilter{
 		TenantID:  tenant.TenantID,
 		Role:      reqParams.Role,
+		Search:    reqParams.Search,
 		Page:      reqParams.Page,
 		Limit:     reqParams.Limit,
 		SortBy:    reqParams.SortBy,

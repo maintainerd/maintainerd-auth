@@ -66,7 +66,7 @@ export function useTransferTenantOwnership(tenantId: string) {
 
 export function useInviteTenantMember(tenantId: string) {
   return useMutation({
-    mutationFn: ({ email, role }: { email: string; role: 'admin' | 'member' }) =>
+    mutationFn: ({ email, role }: { email: string; role: 'owner' | 'admin' | 'member' }) =>
       inviteTenantMember(tenantId, email, role),
   })
 }
@@ -96,6 +96,8 @@ export function useMemberPermissions(tenantId: string) {
     canChangeRoles: canUpdate && (rootIT || isOwner),
     /** Only root IT assigns an owner directly. */
     canAssignOwner: canUpdate && rootIT,
+    /** Root IT is looking at a tenant that waits for its first owner (TEN-031). */
+    needsOwner: canUpdate && rootIT && owners?.data?.rows?.length === 0,
     /** Root IT reassigning someone else's tenant must give a reason. */
     reassignNeedsReason: rootIT && !isOwner,
   }

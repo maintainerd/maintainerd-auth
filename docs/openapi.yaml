@@ -4589,6 +4589,7 @@ paths:
       tags: [Tenants]
       summary: Get Members (Tenant)
       operationId: tenantTenantGetMembers
+      description: '`search` finds part of a username, an email or a profile name, over all pages. `role` is owner, admin or member.'
       responses:
         '2XX':
           description: Success

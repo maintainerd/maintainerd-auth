@@ -165,7 +165,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 10 | 18 | 13 | 43 | 43/43 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 18 | 5 | 32 | 32/32 | 1 |
-| [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
+| [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 6 | 14 | 11 | 31 | 31/31 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 21 | 11 | 46 | 45/46 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 21 | 15 | 43 | 43/43 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 12 | 29 | 23 | 64 | 63/64 | 2 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 16 | 96 | 76 | 188 | 186/188 | 0 |
-| **Total** | **17** | **111** | **291** | **191** | **610** | **573/610** | **27** |
+| **Total** | **17** | **112** | **291** | **191** | **611** | **574/611** | **27** |
 
 ### All tickets (most severe first)
 
@@ -291,6 +291,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [TEN-003](04-tenancy-clients-setup/TEN-003-tenant-admins-can-lift-platform-suspension-and-rename-slug.md) | 04-tenancy-clients-setup | 🟠 High | Security | A tenant's own admins can lift a platform suspension and rename the tenant's DNS slug | Confirmed |
 | ✅ Done | [TEN-004](04-tenancy-clients-setup/TEN-004-system-tenant-status-is-the-setup-lock-and-is-writable.md) | 04-tenancy-clients-setup | 🟠 High | Security | The one-shot setup lock is just the system tenant's `status`, which the tenant APIs can change, so changing it reopens the unauthenticated setup endpoints | Confirmed |
 | ✅ Done | [TEN-005](04-tenancy-clients-setup/TEN-005-renaming-a-tenant-breaks-its-console-and-hosted-login.md) | 04-tenancy-clients-setup | 🟠 High | Bug | Renaming a tenant leaves its seeded console/identity clients pointing at the old subdomain, which breaks sign-in to that tenant's console and hosted login | Confirmed |
+| ✅ Done | [TEN-031](04-tenancy-clients-setup/TEN-031-first-owner-cannot-be-invited.md) | 04-tenancy-clients-setup | 🟠 High | Bug | The console cannot invite the first owner of a new tenant | Confirmed |
 | ✅ Done | [TOK-003](01-tok-cross-domain/TOK-003-key-rotation-drops-previous-key-and-never-reaches-other-replicas.md) | 01-tok-cross-domain | 🟠 High | Bug | DB-backed key rotation drops the previous key from the in-memory verifier and never reaches other replicas, so tokens signed before a rotation (or by another replica) are rejected | Confirmed |
 | ✅ Done | [TOK-004](01-tok-cross-domain/TOK-004-compromised-signing-key-keeps-signing-verifying-and-publishing.md) | 01-tok-cross-domain | 🟠 High | Security | Marking a signing key "compromised" (or retiring it) does not stop the process from signing with it, verifying it, or publishing it in JWKS | Confirmed |
 | ✅ Done | [TOK-005](01-tok-cross-domain/TOK-005-federated-bearer-rejected-on-protected-routes-but-accepted-at-authorize.md) | 01-tok-cross-domain | 🟠 High | Bug | Federated (Mode B) bearer tokens are rejected on every protected route yet treated as a logged-in session by /oauth/authorize | Confirmed |

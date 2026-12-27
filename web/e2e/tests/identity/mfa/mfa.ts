@@ -178,24 +178,24 @@ export function logMark(): number {
 /**
  * The first OTP the server could not deliver (no SMS provider is configured, so
  * the development build logs it, MAINTAINERD_DEV_LOG_OTP) after `mark`, from the
- * log line whose message contains `message`.
+ * log line written for `purpose`.
  */
-export async function loggedOtp(message: string, mark: number): Promise<string> {
+export async function loggedOtp(purpose: string, mark: number): Promise<string> {
   let code = ''
   await expect
     .poll(
       () => {
         for (const line of readFileSync(SERVER_LOG).subarray(mark).toString('utf8').split('\n')) {
           if (!line.startsWith('{')) continue
-          const entry = JSON.parse(line) as { msg?: string; otp?: string }
-          if (entry.msg?.includes(message) && /^\d{4,10}$/.test(entry.otp ?? '')) {
+          const entry = JSON.parse(line) as { purpose?: string; otp?: string }
+          if (entry.purpose === purpose && /^\d{4,10}$/.test(entry.otp ?? '')) {
             code = entry.otp!
             return true
           }
         }
         return false
       },
-      { message: `no "${message}" code in .stack/server.log`, timeout: 15_000 },
+      { message: `no "${purpose}" code in .stack/server.log`, timeout: 15_000 },
     )
     .toBe(true)
   return code

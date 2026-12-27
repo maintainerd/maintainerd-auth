@@ -156,7 +156,7 @@
     "verifying": "Verifying…",
     "resend": "Resend",
     "description": "We'll text a code to the number to check that it is yours.",
-    "verifiedDescription": "This number is verified.",
+    "verifiedDescription": "Your phone is verified",
     "change": "Change number",
     "otherNumber": "Use another number"
   },

@@ -131,16 +131,16 @@ export default function VerifyPhonePage() {
               />
             )}
 
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div className="flex flex-col gap-2 sm:flex-row-reverse">
               {codeSent ? (
                 <>
-                  <Button type="button" variant="ghost" onClick={startOver}>{t("mfa.phone.otherNumber")}</Button>
-                  <Button type="button" variant="outline" onClick={() => void send(phone)} disabled={sendMut.isPending}>
-                    {t("mfa.phone.resend")}
-                  </Button>
                   <Button type="submit" disabled={verifyMut.isPending || !code}>
                     {verifyMut.isPending ? t("mfa.phone.verifying") : t("common.actions.verify")}
                   </Button>
+                  <Button type="button" variant="outline" onClick={() => void send(phone)} disabled={sendMut.isPending}>
+                    {t("mfa.phone.resend")}
+                  </Button>
+                  <Button type="button" variant="ghost" onClick={startOver}>{t("mfa.phone.otherNumber")}</Button>
                 </>
               ) : (
                 <Button

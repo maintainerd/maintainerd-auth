@@ -50,7 +50,7 @@ async function smsToCodeStep(page: Page, phone = uniquePhone().e164): Promise<{ 
   await page.getByRole('textbox', { name: 'Phone number' }).fill(phone)
   await page.getByRole('button', { name: 'Send verification code' }).click()
   await expect(page.getByRole('textbox', { name: 'Verification code' })).toBeVisible()
-  return { phone, code: await loggedOtp('MFA enrollment OTP not delivered', mark) }
+  return { phone, code: await loggedOtp('MFA enrollment', mark) }
 }
 
 async function emailToCodeStep(page: Page, address: string): Promise<{ code: string }> {
@@ -80,7 +80,7 @@ test.describe('SMS', () => {
     await page.getByRole('button', { name: 'Send verification code' }).click()
     await expect(toast(page, 'Verification code sent to your phone')).toBeVisible()
     await expect(page.getByText(`Enter the 6-digit code sent to ${phone}.`)).toBeVisible()
-    const code = await loggedOtp('MFA enrollment OTP not delivered', mark)
+    const code = await loggedOtp('MFA enrollment', mark)
     await page.getByRole('textbox', { name: 'Verification code' }).fill(code)
     await page.getByRole('button', { name: 'Verify & enable' }).click()
     await expect(toast(page, 'SMS authentication enabled')).toBeVisible()
@@ -101,7 +101,7 @@ test.describe('SMS', () => {
     const stepMark = logMark()
     await dialog.getByRole('button', { name: 'Send code to my phone' }).click()
     await expect(dialog.getByRole('button', { name: 'Resend code' })).toBeVisible()
-    await dialog.getByRole('textbox', { name: 'Text message code' }).fill(await loggedOtp('MFA step-up OTP not delivered', stepMark))
+    await dialog.getByRole('textbox', { name: 'Text message code' }).fill(await loggedOtp('MFA step-up', stepMark))
     await dialog.getByRole('button', { name: 'Verify' }).click()
     await expect(toast(page, 'SMS authentication removed')).toBeVisible()
     await expect(page).toHaveURL(/\/account\/mfa$/)
@@ -199,7 +199,7 @@ test.describe('SMS', () => {
       () => page.getByRole('button', { name: 'Send verification code' }).dblclick(),
       () => expect(page.getByRole('textbox', { name: 'Verification code' })).toBeVisible(),
     )
-    const code = await loggedOtp('MFA enrollment OTP not delivered', mark)
+    const code = await loggedOtp('MFA enrollment', mark)
     await page.getByRole('textbox', { name: 'Verification code' }).fill(code)
     await expectExactlyOneWrite(
       page,
@@ -447,7 +447,7 @@ test.describe('isolation', () => {
       const phone = uniquePhone().e164
       const mark = logMark()
       expect((await sa.call('POST', '/api/v1/mfa/sms/enroll', { phone })).status).toBe(200)
-      const smsCode = await loggedOtp('MFA enrollment OTP not delivered', mark)
+      const smsCode = await loggedOtp('MFA enrollment', mark)
       const stolenSms = await sb.call('POST', '/api/v1/mfa/sms/verify', { phone, code: smsCode })
       expect(stolenSms.status).toBeGreaterThanOrEqual(400)
 
@@ -521,7 +521,7 @@ async function enrolSmsViaApi(user: CreatedUser): Promise<void> {
     const phone = uniquePhone().e164
     const mark = logMark()
     expect((await session.call('POST', '/api/v1/mfa/sms/enroll', { phone })).status).toBe(200)
-    const code = await loggedOtp('MFA enrollment OTP not delivered', mark)
+    const code = await loggedOtp('MFA enrollment', mark)
     expect((await session.call('POST', '/api/v1/mfa/sms/verify', { phone, code })).status).toBe(200)
   } finally {
     await session.dispose()

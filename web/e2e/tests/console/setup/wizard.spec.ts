@@ -217,7 +217,10 @@ test.describe('admin step', () => {
   test('C-SET-21 the admin step sends the email and no username (the server derives one), never an email as the username', async ({ page }) => {
     const step = new AdminStep(page)
     await step.open()
-    await page.route('**/api/v1/setup/create_admin', (route) => route.fulfill({ status: 201, json: { success: true, message: 'Admin created', data: {} } }))
+    await page.route('**/api/v1/setup/create_admin', async (route) => {
+      await stubStatus(page, { is_tenant_setup: true, is_admin_setup: true })
+      await route.fulfill({ status: 201, json: { success: true, message: 'Admin created', data: {} } })
+    })
     await page.route('**/api/v1/setup/complete', (route) => route.fulfill({ status: 200, json: { success: true, message: 'ok', data: { is_setup_complete: true } } }))
     await step.fill({ token: SETUP_TOKEN, ...GOOD })
     const sent = page.waitForRequest((r) => r.url().endsWith('/setup/create_admin'))

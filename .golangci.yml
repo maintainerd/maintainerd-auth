@@ -473,7 +473,6 @@ linters:
       - {linters: [gocyclo], path: '^internal/invite/service_invite\.go$', text: 'of func `(?:\(\*inviteService\)\.ResendInvite|\(\*inviteService\)\.send)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/mfa/service_mfa\.go$', text: 'of func `(?:\(\*mfaService\)\.verifyFactor)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/mfa/service_mfa_admin\.go$', text: 'of func `(?:\(\*mfaService\)\.adminResetMFAMethod)` is high'} # ARC-013
-      - {linters: [gocyclo], path: '^internal/mfa/service_mfa_sms\.go$', text: 'of func `(?:\(\*mfaService\)\.EnrollSMS)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/mfa/service_mfa_stepup\.go$', text: 'of func `(?:\(\*mfaService\)\.VerifyStepUp)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/oauth/authentication\.go$', text: 'of func `(?:validateAssertionClaims)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/oauth/handler_authorize\.go$', text: 'of func `(?:\(\*OAuthAuthorizeHandler\)\.Authorize)` is high'} # ARC-013

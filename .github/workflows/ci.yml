@@ -376,6 +376,17 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # The same scan that release.yml and edge.yml run before they publish. Here a
+      # HIGH or CRITICAL with a fix shows up before a release, and the log names it.
+      - name: Scan the image with Trivy (fails on HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@2736533278103862a861f4a35ebac3e97854d956 # master
+        with:
+          image-ref: xreyc/maintainerd-auth:latest
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
       # Nothing else starts the image the way users do: with .env mounted at /.env
       # (PLT-061).
       - name: Quickstart comes up with this image

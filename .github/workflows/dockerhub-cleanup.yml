@@ -37,7 +37,7 @@ jobs:
           for raw in "${LIST[@]}"; do
             tag=$(echo "${raw}" | xargs)
             [ -n "${tag}" ] || continue
-            if [ "${tag}" = "latest" ] || [ "${tag}" = "0.1.0" ] || [ "${tag}" = "0.2.0" ]; then
+            if [ "${tag}" = "latest" ] || [[ "${tag}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
               echo "refusing to delete protected tag: ${tag}"; continue
             fi
             code=$(curl -s -o /dev/null -w "%{http_code}" -X DELETE \

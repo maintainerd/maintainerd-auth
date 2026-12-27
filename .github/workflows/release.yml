@@ -100,6 +100,17 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
 
+      # The SARIF steps above write their findings to a file; name them in the log.
+      - name: Show what Trivy found
+        if: failure() && steps.build.outcome == 'success'
+        uses: aquasecurity/trivy-action@2736533278103862a861f4a35ebac3e97854d956 # master
+        with:
+          image-ref: ${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '0'
+
       - name: Upload Trivy results (amd64) to Code Scanning
         uses: github/codeql-action/upload-sarif@5595ccaf912efad79be6eef63a5619ff05969be3 # v4
         if: always()

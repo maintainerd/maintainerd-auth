@@ -260,6 +260,18 @@ factor, or they could weaken the account above theirs.
   COMMIT;
   ```
 
+### Nobody can sign in any more
+
+From v0.2.1 on, maintenance mode and a tenant's own request limit do not stop an administrator who may change
+them, and an IP rule that would block its author is refused. If a tenant is locked out all the same, or runs an older
+version, switch the setting off in the database. Replace `acme` with the tenant's name; the change works within a minute.
+
+```sql
+UPDATE tenant_settings SET maintenance_config = maintenance_config || '{"enabled": false}', rate_limit_config = rate_limit_config || '{"enabled": false}'
+ WHERE tenant_id = (SELECT tenant_id FROM tenants WHERE name = 'acme');
+UPDATE ip_restriction_rules SET status = 'inactive' WHERE tenant_id = (SELECT tenant_id FROM tenants WHERE name = 'acme');
+```
+
 ### First-run setup
 
 If the database is fresh:

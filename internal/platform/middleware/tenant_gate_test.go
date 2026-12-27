@@ -222,6 +222,28 @@ func TestAuthEndpointMaintenance_KeyedOnClientNotHost(t *testing.T) {
 	})
 }
 
+// The hosted sign-in page is on the identity host, so an operator's sign-in names
+// the tenant twice: by the console client and by that host (TEN-033).
+func TestAuthEndpointMaintenance_OperatorSignInOnTheIdentityHost(t *testing.T) {
+	withTenantBases(t)
+	reader := &stubMaintenanceReader{cfgByTenant: map[int64]map[string]any{1: {"enabled": true}}}
+	for query, want := range map[string]bool{
+		"?client_id=acme-console": true,
+		"?client_id=acme-app":     false,
+		"":                        false,
+		"?client_id=acme-console&client_id=acme-app": false,
+	} {
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/refresh-token"+query, nil)
+		r.Host = "acme.auth.example.com" // the identity surface
+		require.True(t, ResolveRequestTenantTrusted(r).OK, "the host names the tenant")
+		resolver := gateResolver()
+		resolver.idBySlug = map[string]int64{"acme": 1}
+		var called bool
+		serve(AuthEndpointMaintenanceMiddleware(reader, resolver), r, func(http.ResponseWriter, *http.Request) { called = true })
+		assert.Equal(t, want, called, query)
+	}
+}
+
 type countingResolver struct {
 	*stubSlugResolver
 	calls int

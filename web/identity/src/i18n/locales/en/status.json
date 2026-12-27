@@ -3,6 +3,11 @@
     "title": "Service unavailable",
     "description": "We're unable to connect to our servers right now. This is usually temporary — please wait a moment and try again."
   },
+  "maintenance": {
+    "title": "Under maintenance",
+    "description": "This service is under maintenance. Please try again later.",
+    "until": "Expected to be back: {time}"
+  },
   "noAccess": {
     "backToApp": "Back to the app"
   },

@@ -7,6 +7,7 @@ import axios, { type AxiosError, type AxiosRequestConfig, type InternalAxiosRequ
 import { API_CONFIG, API_ENDPOINTS, TOKEN_DELIVERY_HEADER } from './config'
 import { requestStepUp } from './stepUp'
 import { errorCopy } from './errorCopy'
+import { currentPublicAuthContext } from '@/utils/clientContext'
 import i18n from '@/i18n'
 import { ApiError } from '@maintainerd/auth-platform/api/ApiError'
 
@@ -99,9 +100,14 @@ function refreshSession(): Promise<void> {
     // `/refresh-token` is NOT in the middleware's form-encoded exempt list, so
     // it requires `Content-Type: application/json`. Send `{}` (not null) so axios
     // keeps that header — the actual refresh token rides in the httpOnly cookie.
+    // The client the sign-in is for goes along: during maintenance only a sign-in
+    // to the console passes, and without the name this first request of the page
+    // locked the operators out (TEN-033).
+    const { clientId } = currentPublicAuthContext()
     refreshPromise = axiosInstance
       .post(API_ENDPOINTS.AUTH.REFRESH, {}, {
         headers: { ...TOKEN_DELIVERY_HEADER },
+        params: clientId ? { client_id: clientId } : undefined,
       })
       .then(() => undefined)
       .finally(() => {
@@ -117,25 +123,28 @@ function refreshSession(): Promise<void> {
 // lockouts are NOT here: they reject with a code and the form on screen shows
 // them inline with a countdown, so a resend in the MFA step no longer throws
 // the step away (UIX-107).
-export type LimitRedirectKind = 'maintenance' | 'tenant_unavailable'
-type LimitRedirectHandler = (kind: LimitRedirectKind) => void
+export type LimitRedirect =
+  | { kind: 'tenant_unavailable' }
+  /** The tenant's own message, and when the window ends if that is scheduled. */
+  | { kind: 'maintenance'; message?: string; until?: number }
+type LimitRedirectHandler = (redirect: LimitRedirect) => void
 let limitRedirectHandler: LimitRedirectHandler | null = null
 // A state seen before the handler was registered (during boot) is replayed on
 // registration, so an existing session of a suspended tenant lands on the page.
-let pendingLimitRedirect: LimitRedirectKind | null = null
+let pendingLimitRedirect: LimitRedirect | null = null
 
 export function setLimitRedirectHandler(handler: LimitRedirectHandler | null): void {
   limitRedirectHandler = handler
   if (handler && pendingLimitRedirect) {
-    const kind = pendingLimitRedirect
+    const redirect = pendingLimitRedirect
     pendingLimitRedirect = null
-    handler(kind)
+    handler(redirect)
   }
 }
 
-function limitRedirect(kind: LimitRedirectKind): void {
-  if (limitRedirectHandler) limitRedirectHandler(kind)
-  else pendingLimitRedirect = kind
+function limitRedirect(redirect: LimitRedirect): void {
+  if (limitRedirectHandler) limitRedirectHandler(redirect)
+  else pendingLimitRedirect = redirect
 }
 
 type RetriableRequestConfig = InternalAxiosRequestConfig & { _retry?: boolean; _stepUpRetry?: boolean }
@@ -242,7 +251,8 @@ axiosInstance.interceptors.response.use(
       if (error.response.status === 503) {
         const body = error.response.data as { code?: string; error?: string; message?: string } | undefined
         if (body?.code === 'maintenance_mode') {
-          limitRedirect('maintenance')
+          const seconds = parseRetryAfter(error.response.headers?.['retry-after'])
+          limitRedirect({ kind: 'maintenance', message: body.error ?? body.message, until: seconds ? Date.now() + seconds * 1000 : undefined })
           return Promise.reject(new ApiError({
             message: body.error ?? body.message ?? i18n.t('errors.api.maintenance'),
             status: 503,
@@ -272,7 +282,7 @@ axiosInstance.interceptors.response.use(
       const errorDetails = data?.details || undefined
 
       if (error.response.status === 403 && code === 'tenant_unavailable') {
-        limitRedirect('tenant_unavailable')
+        limitRedirect({ kind: 'tenant_unavailable' })
       }
 
       const apiError = new ApiError({

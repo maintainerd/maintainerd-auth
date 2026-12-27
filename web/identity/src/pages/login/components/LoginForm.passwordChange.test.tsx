@@ -13,11 +13,11 @@ import { RouteGuard } from '@/components/auth/RouteGuard'
 import { createTestQueryClient } from '@/test/utils'
 import LoginForm from './LoginForm'
 
-const { loginMock, verifyMFALoginMock, completeMock, fetchAccountMock } = vi.hoisted(() => ({
+const { loginMock, verifyMFALoginMock, completeMock, validateAuthenticationMock } = vi.hoisted(() => ({
   loginMock: vi.fn(),
   verifyMFALoginMock: vi.fn(),
   completeMock: vi.fn(),
-  fetchAccountMock: vi.fn(),
+  validateAuthenticationMock: vi.fn(),
 }))
 
 vi.mock('@/services/api/auth', async () => {
@@ -27,7 +27,7 @@ vi.mock('@/services/api/auth', async () => {
     login: loginMock,
     verifyMFALogin: verifyMFALoginMock,
     completePasswordChangeLogin: completeMock,
-    fetchAccount: fetchAccountMock,
+    validateAuthentication: validateAuthenticationMock,
   }
 })
 
@@ -103,7 +103,7 @@ describe('LoginForm forced password change (UIX-101)', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Set a new password' })).toHaveFocus())
     expect(screen.queryByTestId('where')).not.toBeInTheDocument()
     expect(sessionStatus(queryClient)).toBe('anonymous')
-    expect(fetchAccountMock).not.toHaveBeenCalled()
+    expect(validateAuthenticationMock).not.toHaveBeenCalled()
   })
 
   it('after MFA: changes the password and continues with request_id, no second MFA', async () => {
@@ -113,7 +113,7 @@ describe('LoginForm forced password change (UIX-101)', () => {
     })
     verifyMFALoginMock.mockResolvedValue({ success: true, data: { require_password_change: true, password_change_params: ticket } })
     completeMock.mockResolvedValue({ success: true, data: {} })
-    fetchAccountMock.mockResolvedValue(account)
+    validateAuthenticationMock.mockResolvedValue(account)
     const queryClient = renderLogin('/login?request_id=req-1')
 
     const user = await signIn()

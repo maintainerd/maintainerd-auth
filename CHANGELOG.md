@@ -71,6 +71,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rights than their own. Both resets are refused now, like every other change to such an account; the
   operator runbook has the recovery steps (AUN-035).
 - Menus and pages follow at once when somebody's rights change while they work (UIX-353).
+- **Maintenance mode and a tight request limit locked the operators out** of the console they are switched
+  off in. Signing in to the console works during both, for whoever may change these settings. Visitors see
+  the maintenance message instead of "unable to connect to our servers", and "Try again" leads back (TEN-033).
+- An IP rule that would block the address it is made from is refused (IDP-052).
+- A sign-in stopped by a rate limit says so instead of showing the empty form again (UIX-354).
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

@@ -110,10 +110,19 @@ describe('routeLimitRedirects', () => {
     const unregister = routeLimitRedirects(navigate)
     const handler = vi.mocked(setLimitRedirectHandler).mock.calls[0][0]!
 
-    handler('tenant_unavailable')
+    handler({ kind: 'tenant_unavailable' })
     expect(navigate).toHaveBeenLastCalledWith('/tenant-unavailable', { replace: true })
-    handler('maintenance')
-    expect(navigate).toHaveBeenLastCalledWith('/service-unavailable', { replace: true })
+    window.history.replaceState(null, '', '/login?client_id=app')
+    handler({ kind: 'maintenance', message: 'Back at 5', until: 5 })
+    expect(navigate).toHaveBeenLastCalledWith('/service-unavailable', {
+      replace: true,
+      state: { maintenance: { message: 'Back at 5', until: 5 }, from: '/login?client_id=app' },
+    })
+    // The status page never becomes its own way back.
+    navigate.mockClear()
+    window.history.replaceState(null, '', '/service-unavailable')
+    handler({ kind: 'maintenance' })
+    expect(navigate).not.toHaveBeenCalled()
 
     unregister()
     expect(setLimitRedirectHandler).toHaveBeenLastCalledWith(null)

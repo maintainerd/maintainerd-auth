@@ -206,4 +206,5 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-351](UIX-351-invitation-names-nobody-gender-required.md) | ⚪ Low | Usability | An invitation does not say who invites, and signing up demands a gender | Confirmed |
 | ✅ Done | [UIX-352](UIX-352-late-focus-jump.md) | ⚪ Low | Bug | The jump to the first error interrupts somebody already correcting the form | Confirmed |
 | ✅ Done | [UIX-353](UIX-353-menus-keep-old-rights.md) | ⚪ Low | Bug | Menus and buttons keep the rights of a role that is gone | Confirmed |
+| ✅ Done | [UIX-354](UIX-354-sign-in-returns-empty-form.md) | ⚪ Low | Bug | A sign-in that hits a limit brings the empty form back without a word | Confirmed |
 <!-- index:end -->

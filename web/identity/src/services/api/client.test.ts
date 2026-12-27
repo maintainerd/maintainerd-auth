@@ -88,7 +88,18 @@ describe('API error model', () => {
     await failure(403, { success: false, error: 'This organization is not available.', code: 'tenant_unavailable' })
     const handler = vi.fn()
     setLimitRedirectHandler(handler)
-    expect(handler).toHaveBeenCalledWith('tenant_unavailable')
+    expect(handler).toHaveBeenCalledWith({ kind: 'tenant_unavailable' })
+  })
+
+  it('maintenance hands over the message of the tenant and the end of the window', async () => {
+    const handler = vi.fn()
+    setLimitRedirectHandler(handler)
+    const before = Date.now()
+    await failure(503, { success: false, error: 'Back at 5', code: 'maintenance_mode' }, { 'retry-after': '60' })
+    expect(handler).toHaveBeenLastCalledWith({ kind: 'maintenance', message: 'Back at 5', until: expect.any(Number) })
+    expect(handler.mock.lastCall![0].until).toBeGreaterThanOrEqual(before + 60_000)
+    await failure(503, { success: false, error: 'Back soon', code: 'maintenance_mode' })
+    expect(handler).toHaveBeenLastCalledWith({ kind: 'maintenance', message: 'Back soon', until: undefined })
   })
 
   // UIX-118: an expired session refreshes once and the request is retried.
@@ -187,7 +198,7 @@ describe('API error model', () => {
     setLimitRedirectHandler(handler)
     const err = await failure(503, { success: false, error: 'Back at noon.', code: 'maintenance_mode' })
     expect(err).toMatchObject({ status: 503, code: 'maintenance_mode', message: 'Back at noon.' })
-    expect(handler).toHaveBeenCalledWith('maintenance')
+    expect(handler).toHaveBeenCalledWith(expect.objectContaining({ kind: 'maintenance' }))
 
     handler.mockClear()
     const plain = await failure(503, { success: false, error: 'Upstream down.' })

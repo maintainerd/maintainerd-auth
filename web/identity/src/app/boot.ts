@@ -81,14 +81,30 @@ export function endSession(queryClient: QueryClient): void {
   queryClient.setQueryData(bootKeys.session, null)
 }
 
+/** What the status page is told: the tenant's maintenance notice, and where to go back to. */
+export interface ServiceUnavailableState {
+  maintenance: { message?: string; until?: number }
+  from: string
+}
+
 /**
  * Routes the client's service-level redirects (maintenance, suspended tenant)
  * through the router: the module-level interceptor cannot navigate. A state
  * seen before registration is replayed on it. Returns the unregister.
  */
 export function routeLimitRedirects(navigate: NavigateFunction): () => void {
-  setLimitRedirectHandler((kind) => {
-    navigate(kind === 'tenant_unavailable' ? '/tenant-unavailable' : '/service-unavailable', { replace: true })
+  setLimitRedirectHandler((redirect) => {
+    if (redirect.kind === 'tenant_unavailable') {
+      navigate('/tenant-unavailable', { replace: true })
+      return
+    }
+    const { pathname, search } = window.location
+    // A second refusal of the same page load must not make the status page its own way back.
+    if (pathname === '/service-unavailable') return
+    navigate('/service-unavailable', {
+      replace: true,
+      state: { maintenance: { message: redirect.message, until: redirect.until }, from: pathname + search } satisfies ServiceUnavailableState,
+    })
   })
   return () => setLimitRedirectHandler(null)
 }

@@ -3,11 +3,13 @@ package middleware
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 )
 
@@ -29,13 +31,16 @@ type MaintenanceConfig struct {
 }
 
 // TenantMaintenanceMiddleware applies tenant_settings.maintenance_config after
-// auth middleware has populated the request AuthContext.
+// auth middleware has populated the request AuthContext. Whoever may lift the
+// maintenance passes: signing in to the console runs through the public API (the
+// session check, the authorize step, a due second factor), and an operator
+// stopped there had no way to switch it off again (TEN-033).
 func TenantMaintenanceMiddleware(reader TenantMaintenanceReader) func(http.Handler) http.Handler {
 	configCache := newTenantMaintenanceConfigCache(tenantMaintenanceConfigCacheTTL)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			auth := AuthFromRequest(r)
-			if reader == nil || auth.Tenant == nil || isMaintenanceExcludedPath(r.URL.Path) {
+			if reader == nil || auth.Tenant == nil || isMaintenanceExcludedPath(r.URL.Path) || changesTenantSettings(auth.User) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -69,7 +74,9 @@ func TenantMaintenanceMiddleware(reader TenantMaintenanceReader) func(http.Handl
 // client it names) and its trusted request host (see gateTenants), so a caller
 // off the tenant's subdomain is gated too (TEN-001). The operator path — the
 // tenant's console client or console host — is never blocked, so an operator
-// can always sign in to the console to lift maintenance. A failure to resolve
+// can always sign in to the console to lift maintenance. The sign-in page itself
+// is on the identity host, so a request there that names the console client and
+// no other is the operator path too (TEN-033). A failure to resolve
 // the request's tenants fails closed.
 func AuthEndpointMaintenanceMiddleware(reader TenantMaintenanceReader, resolver TenantGateResolver) func(http.Handler) http.Handler {
 	configCache := newTenantMaintenanceConfigCache(tenantMaintenanceConfigCacheTTL)
@@ -86,7 +93,7 @@ func AuthEndpointMaintenanceMiddleware(reader TenantMaintenanceReader, resolver 
 				return
 			}
 			for _, t := range tenants {
-				if t.Console {
+				if t.Console || onlyConsoleNamed(tenants, t) {
 					continue
 				}
 				cfg := configCache.get(r.Context(), reader, t.ID)
@@ -104,6 +111,21 @@ func AuthEndpointMaintenanceMiddleware(reader TenantMaintenanceReader, resolver 
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// changesTenantSettings reports whether user may edit the tenant's operational
+// settings. The limits a tenant sets itself, maintenance and the request rate, do
+// not hold for them: whoever sets one too tight must be able to sign in and undo
+// it (TEN-033). The platform's own limits hold for everybody.
+func changesTenantSettings(user *authctx.AuthUser) bool {
+	return user != nil && UserHasPermission(user, "tenant-setting:update")
+}
+
+// onlyConsoleNamed reports whether t, named by the request host, is the tenant of
+// a request whose clients are all that tenant's console. Naming the console
+// beside another client opens nothing: the other one is gated on its own.
+func onlyConsoleNamed(tenants []GateTenant, t GateTenant) bool {
+	return t.ByHost && slices.ContainsFunc(tenants, func(o GateTenant) bool { return o.ID == t.ID && o.Console })
 }
 
 func (cfg *MaintenanceConfig) isActive(now time.Time) bool {

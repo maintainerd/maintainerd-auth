@@ -165,9 +165,9 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 10 | 18 | 13 | 43 | 43/43 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 9 | 19 | 5 | 34 | 34/34 | 1 |
-| [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 6 | 15 | 11 | 32 | 32/32 | 0 |
+| [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 15 | 11 | 33 | 33/33 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 21 | 11 | 46 | 45/46 | 0 |
-| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 21 | 15 | 43 | 43/43 | 8 |
+| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 22 | 15 | 44 | 44/44 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 12 | 29 | 23 | 64 | 63/64 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 14 | 7 | 24 | 24/24 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 16 | 96 | 79 | 191 | 189/191 | 0 |
-| **Total** | **17** | **113** | **294** | **194** | **618** | **581/618** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 16 | 96 | 80 | 192 | 190/192 | 0 |
+| **Total** | **17** | **114** | **295** | **195** | **621** | **584/621** | **27** |
 
 ### All tickets (most severe first)
 
@@ -293,6 +293,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [TEN-004](04-tenancy-clients-setup/TEN-004-system-tenant-status-is-the-setup-lock-and-is-writable.md) | 04-tenancy-clients-setup | 🟠 High | Security | The one-shot setup lock is just the system tenant's `status`, which the tenant APIs can change, so changing it reopens the unauthenticated setup endpoints | Confirmed |
 | ✅ Done | [TEN-005](04-tenancy-clients-setup/TEN-005-renaming-a-tenant-breaks-its-console-and-hosted-login.md) | 04-tenancy-clients-setup | 🟠 High | Bug | Renaming a tenant leaves its seeded console/identity clients pointing at the old subdomain, which breaks sign-in to that tenant's console and hosted login | Confirmed |
 | ✅ Done | [TEN-031](04-tenancy-clients-setup/TEN-031-first-owner-cannot-be-invited.md) | 04-tenancy-clients-setup | 🟠 High | Bug | The console cannot invite the first owner of a new tenant | Confirmed |
+| ✅ Done | [TEN-033](04-tenancy-clients-setup/TEN-033-maintenance-locks-operators-out.md) | 04-tenancy-clients-setup | 🟠 High | Bug | Maintenance mode locks the operators out and hides its message | Confirmed |
 | ✅ Done | [TOK-003](01-tok-cross-domain/TOK-003-key-rotation-drops-previous-key-and-never-reaches-other-replicas.md) | 01-tok-cross-domain | 🟠 High | Bug | DB-backed key rotation drops the previous key from the in-memory verifier and never reaches other replicas, so tokens signed before a rotation (or by another replica) are rejected | Confirmed |
 | ✅ Done | [TOK-004](01-tok-cross-domain/TOK-004-compromised-signing-key-keeps-signing-verifying-and-publishing.md) | 01-tok-cross-domain | 🟠 High | Security | Marking a signing key "compromised" (or retiring it) does not stop the process from signing with it, verifying it, or publishing it in JWKS | Confirmed |
 | ✅ Done | [TOK-005](01-tok-cross-domain/TOK-005-federated-bearer-rejected-on-protected-routes-but-accepted-at-authorize.md) | 01-tok-cross-domain | 🟠 High | Bug | Federated (Mode B) bearer tokens are rejected on every protected route yet treated as a logged-in session by /oauth/authorize | Confirmed |
@@ -434,6 +435,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IDP-048](06-idp-users-privacy/IDP-048-post-account-consent-answers-500-when-the-same-consent-type-and-versio.md) | 06-idp-users-privacy | 🟡 Medium | Bug | POST /account/consent answers 500 when the same consent type and version is recorded twice | Confirmed |
 | ✅ Done | [IDP-049](06-idp-users-privacy/IDP-049-admin-profile-device-and-consent-changes-skip-the-privilege-rule.md) | 06-idp-users-privacy | 🟡 Medium | Security | Admin changes to a user's profiles, trusted devices and consents skip the privilege rule, and gRPC SetDefaultUserProfile changes nothing | Confirmed |
 | ✅ Done | [IDP-051](06-idp-users-privacy/IDP-051-your-own-email-is-refused-as-a-username.md) | 06-idp-users-privacy | 🟡 Medium | Bug | Your own email address is refused as a username | Confirmed |
+| ✅ Done | [IDP-052](06-idp-users-privacy/IDP-052-ip-rule-blocks-its-author.md) | 06-idp-users-privacy | 🟡 Medium | Bug | One IP rule locks its author and the whole tenant out | Confirmed |
 | ✅ Done | [MTN-004](13-multi-tenancy/MTN-004-one-cross-tenant-root-it-authorizer-for-rest-and-grpc.md) | 13-multi-tenancy | 🟡 Medium | Design change | Root-IT cross-tenant access is decided by three different rules, and REST and gRPC disagree on what root IT may do and how narrowly it can be granted | Confirmed |
 | ✅ Done | [MTN-005](13-multi-tenancy/MTN-005-one-tenant-resolution-and-scoping-mechanism-with-arch-test.md) | 13-multi-tenancy | 🟡 Medium | Design change | The request tenant is resolved five different ways and every repository scopes by hand, with no architecture test or real-Postgres test that fails on unscoped tenant access | Confirmed |
 | ✅ Done | [MTN-006](13-multi-tenancy/MTN-006-tenant-owners-and-members-are-copies-of-root-accounts.md) | 13-multi-tenancy | 🟡 Medium | Design change | Tenant owners and members can only be copies of root-tenant accounts (password hash included), the `admin` member role means nothing, and any member holding `tenant:update` can remove other members | Confirmed |
@@ -827,4 +829,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-351](14-frontend/UIX-351-invitation-names-nobody-gender-required.md) | 14-frontend | ⚪ Low | Usability | An invitation does not say who invites, and signing up demands a gender | Confirmed |
 | ✅ Done | [UIX-352](14-frontend/UIX-352-late-focus-jump.md) | 14-frontend | ⚪ Low | Bug | The jump to the first error interrupts somebody already correcting the form | Confirmed |
 | ✅ Done | [UIX-353](14-frontend/UIX-353-menus-keep-old-rights.md) | 14-frontend | ⚪ Low | Bug | Menus and buttons keep the rights of a role that is gone | Confirmed |
+| ✅ Done | [UIX-354](14-frontend/UIX-354-sign-in-returns-empty-form.md) | 14-frontend | ⚪ Low | Bug | A sign-in that hits a limit brings the empty form back without a word | Confirmed |
 <!-- index:end -->

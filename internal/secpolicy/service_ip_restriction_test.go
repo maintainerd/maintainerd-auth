@@ -3,6 +3,7 @@ package secpolicy
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -10,6 +11,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // ipRuleAuditLog keeps the audit rows the rule service writes.
@@ -363,5 +367,104 @@ func TestIPRestrictionRuleService_Delete(t *testing.T) {
 		res, err := svc.Delete(context.Background(), tid, id)
 		require.NoError(t, err)
 		assert.Equal(t, "1.2.3.4", res.IPAddress)
+	})
+}
+
+// ipRuleTable is a repository over a slice, so that the rules read back are the
+// rules written.
+func ipRuleTable(rules *[]IPRestrictionRule) *mockIPRestrictionRuleRepo {
+	find := func(id any) int {
+		return slices.IndexFunc(*rules, func(r IPRestrictionRule) bool { return r.IPRestrictionRuleUUID == id })
+	}
+	return &mockIPRestrictionRuleRepo{
+		findByUUIDFn: func(id any, _ ...string) (*IPRestrictionRule, error) { r := (*rules)[find(id)]; return &r, nil },
+		findByTenantIDAndStatusFn: func(_ int64, status string) ([]IPRestrictionRule, error) {
+			var out []IPRestrictionRule
+			for _, r := range *rules {
+				if r.Status == status {
+					out = append(out, r)
+				}
+			}
+			return out, nil
+		},
+		createFn: func(r *IPRestrictionRule) (*IPRestrictionRule, error) {
+			r.IPRestrictionRuleUUID = uuid.New()
+			*rules = append(*rules, *r)
+			return r, nil
+		},
+		updateByUUIDFn: func(id, data any) (*IPRestrictionRule, error) {
+			r := data.(*IPRestrictionRule)
+			(*rules)[find(id)] = *r
+			return r, nil
+		},
+		deleteByUUIDFn: func(id any) error { i := find(id); *rules = slices.Delete(*rules, i, i+1); return nil },
+	}
+}
+
+// IDP-052: no rule change may shut out the address it is made from.
+func TestIPRestrictionRuleService_RefusesToBlockYourself(t *testing.T) {
+	const mine, other = "192.0.2.10", "203.0.113.7"
+	me := context.WithValue(context.Background(), middleware.ClientIPKey, mine)
+	rule := func(kind, ip, status string) IPRestrictionRule {
+		return IPRestrictionRule{IPRestrictionRuleUUID: uuid.New(), TenantID: 7, Type: kind, IPAddress: ip, Status: status}
+	}
+	create := func(kind, ip, status string) func(IPRestrictionRuleService, context.Context, []IPRestrictionRule) error {
+		return func(s IPRestrictionRuleService, ctx context.Context, _ []IPRestrictionRule) error {
+			_, err := s.Create(ctx, 7, "", kind, ip, status, 1)
+			return err
+		}
+	}
+	for name, c := range map[string]struct {
+		rules   []IPRestrictionRule
+		ctx     context.Context
+		do      func(IPRestrictionRuleService, context.Context, []IPRestrictionRule) error
+		refused bool
+	}{
+		"deny my address":              {do: create("deny", mine, "active"), refused: true},
+		"deny my network":              {do: create("deny", "192.0.2.0/24", "active"), refused: true},
+		"allow only somebody else":     {do: create("allow", other, "active"), refused: true},
+		"deny somebody else":           {do: create("deny", other, "active")},
+		"allow me":                     {do: create("allow", mine, "active")},
+		"an inactive rule":             {do: create("deny", mine, "inactive")},
+		"allow somebody else after me": {rules: []IPRestrictionRule{rule("allow", mine, "active")}, do: create("allow", other, "active")},
+		"switch such a rule on": {rules: []IPRestrictionRule{rule("deny", mine, "inactive")}, refused: true,
+			do: func(s IPRestrictionRuleService, ctx context.Context, r []IPRestrictionRule) error {
+				_, err := s.UpdateStatus(ctx, 7, r[0].IPRestrictionRuleUUID, "active", 1)
+				return err
+			}},
+		"change a rule to my address": {rules: []IPRestrictionRule{rule("deny", other, "active")}, refused: true,
+			do: func(s IPRestrictionRuleService, ctx context.Context, r []IPRestrictionRule) error {
+				_, err := s.Update(ctx, 7, r[0].IPRestrictionRuleUUID, "", "deny", mine, "active", 1)
+				return err
+			}},
+		"delete the rule that lets me in": {rules: []IPRestrictionRule{rule("allow", mine, "active"), rule("allow", other, "active")}, refused: true,
+			do: func(s IPRestrictionRuleService, ctx context.Context, r []IPRestrictionRule) error {
+				_, err := s.Delete(ctx, 7, r[0].IPRestrictionRuleUUID)
+				return err
+			}},
+		"repair while shut out":       {rules: []IPRestrictionRule{rule("deny", mine, "active")}, do: create("deny", other, "active")},
+		"a caller without an address": {ctx: context.Background(), do: create("deny", mine, "active")},
+		"root IT in another tenant":   {ctx: tenancy.With(me, &tenancy.Scope{TenantID: 7, ActorTenant: 1, CrossTenant: true}), do: create("deny", mine, "active")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rules, ctx := c.rules, c.ctx
+			if ctx == nil {
+				ctx = me
+			}
+			err := c.do(newIPRuleSvc(ipRuleTable(&rules)), ctx, rules)
+			if !c.refused {
+				require.NoError(t, err)
+				return
+			}
+			var invalid *apperror.ValidationError
+			require.ErrorAs(t, err, &invalid)
+			assert.Contains(t, err.Error(), mine)
+		})
+	}
+
+	t.Run("rules that cannot be read refuse the change", func(t *testing.T) {
+		svc := newIPRuleSvc(&mockIPRestrictionRuleRepo{findByTenantIDAndStatusFn: func(int64, string) ([]IPRestrictionRule, error) { return nil, errors.New("db down") }})
+		_, err := svc.Create(me, 7, "", "allow", mine, "active", 1)
+		require.Error(t, err)
 	})
 }

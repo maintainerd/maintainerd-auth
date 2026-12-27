@@ -100,6 +100,8 @@ type GateTenant struct {
 	// the console host. Maintenance never blocks it, so an operator can always
 	// reach the console to lift it. Status does (MTN-003). IP rules still apply.
 	Console bool
+	// ByHost is true when the request host named the tenant, not a client.
+	ByHost bool
 	// Client is the client that named the tenant; zero when the host did.
 	Client GateClient
 }
@@ -170,7 +172,7 @@ func gateTenants(r *http.Request, resolver TenantGateResolver) (*http.Request, [
 			return r, nil, err
 		}
 		if ok {
-			t.Console = rt.Surface == shared.FrontendSurfaceConsole
+			t.Console, t.ByHost = rt.Surface == shared.FrontendSurfaceConsole, true
 			tenants = append(tenants, t)
 		}
 	}

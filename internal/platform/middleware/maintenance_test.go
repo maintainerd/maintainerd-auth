@@ -172,3 +172,13 @@ func TestTenantMaintenanceConfigCache_CachesDecodedConfig(t *testing.T) {
 	assert.Equal(t, 1, reader.calls)
 	assert.True(t, second.Enabled)
 }
+
+func TestTenantMaintenanceMiddleware_WhoeverMayLiftItPasses(t *testing.T) {
+	for permission, want := range map[string]int{"tenant-setting:update": http.StatusOK, "account:read:self": http.StatusServiceUnavailable} {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/oauth/authorize", nil)
+		req = WithAuthContext(req, &authctx.AuthContext{Tenant: &authctx.AuthTenant{TenantID: 42}, User: userWithPermissions(permission)})
+		w := httptest.NewRecorder()
+		tenantMaintenanceHandler(map[string]any{"enabled": true}).ServeHTTP(w, req)
+		assert.Equal(t, want, w.Code, permission)
+	}
+}

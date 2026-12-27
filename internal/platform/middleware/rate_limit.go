@@ -177,7 +177,7 @@ func TenantRequestRateLimitMiddleware(rdb *redis.Client, reader TenantRateLimitR
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			auth := AuthFromRequest(r)
-			if rdb == nil || reader == nil || auth.Tenant == nil {
+			if rdb == nil || reader == nil || auth.Tenant == nil || changesTenantSettings(auth.User) {
 				next.ServeHTTP(w, r)
 				return
 			}

@@ -78,8 +78,9 @@
     "sending": "Sending…",
     "sendCode": "Send code",
     "verifying": "Verifying…",
-    "verifyAndSignIn": "Verify & Sign In",
-    "resendCode": "Resend code"
+    "verifyAndSignIn": "Verify & sign in",
+    "resendCode": "Resend code",
+    "differentNumber": "Use a different number"
   },
   "recovery": {
     "emailInvalid": "Enter the email address on your account.",

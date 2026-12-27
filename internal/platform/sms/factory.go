@@ -122,7 +122,8 @@ func NewProvider(ctx context.Context, cfg ProviderConfig) (Provider, error) {
 type logProvider struct{}
 
 func (logProvider) Send(ctx context.Context, to, body string) error {
-	// The body carries the OTP: echoed only with MAINTAINERD_DEV_LOG_OTP=true.
-	slog.InfoContext(ctx, "SMS (log provider)", "to", logging.Sanitize(to), "body", logging.Sanitize(security.RedactedOTP(body)), "length", len(body))
+	// The text carries the OTP: echoed only with MAINTAINERD_DEV_LOG_OTP=true.
+	// Not under "body", which the log handler always redacts.
+	slog.InfoContext(ctx, "SMS (log provider)", "to", logging.Sanitize(to), "sms_text", logging.Sanitize(security.RedactedOTP(body)), "length", len(body))
 	return nil
 }

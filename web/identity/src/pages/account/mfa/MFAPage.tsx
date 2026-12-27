@@ -136,7 +136,7 @@ export default function MFAPage() {
         </div>
 
         {/* Recovery */}
-        {totpOn && canShow("backup_code", backupCount > 0) && (
+        {isProtected && canShow("backup_code", backupCount > 0) && (
           <div>
             <h2 className="mb-2 px-1 text-sm font-medium text-muted-foreground">{t("mfa.overview.recoveryHeading")}</h2>
             <Card className="overflow-hidden py-0">
@@ -147,7 +147,7 @@ export default function MFAPage() {
                   description={t("mfa.overview.backupCodesDescription")}
                   active={backupCount > 0}
                   activeLabel={backupCount > 0 ? t("mfa.overview.backupCodesRemaining", { count: backupCount }) : undefined}
-                  onClick={() => navigate("/account/mfa/totp")}
+                  onClick={() => navigate("/account/mfa/backup-codes")}
                 />
               </CardContent>
             </Card>

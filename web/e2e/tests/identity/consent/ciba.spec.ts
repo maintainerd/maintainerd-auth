@@ -122,7 +122,7 @@ test.describe('CIBA approval', () => {
       await bobPage.goto(`/ciba?auth_req_id=${request.authReqId}`)
       await expect(bobPage.getByRole('alert')).toBeVisible()
       await expect(bobPage.getByText('Code 1234')).toHaveCount(0)
-      await expect(bobPage.getByRole('button', { name: 'Approve' })).toBeDisabled()
+      await expect(bobPage.getByRole('button', { name: 'Approve' })).toHaveCount(0)
       for (const path of ['/api/v1/oauth/ciba/approve', '/api/v1/oauth/ciba/deny']) {
         const res = await pageForm(bobPage, path, { auth_req_id: request.authReqId })
         expect(res.status, path).toBe(400)

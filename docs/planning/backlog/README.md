@@ -164,7 +164,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 11 | 18 | 13 | 44 | 44/44 | 6 |
-| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 9 | 20 | 6 | 36 | 36/36 | 1 |
+| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 9 | 21 | 6 | 37 | 37/37 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 15 | 11 | 33 | 33/33 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 22 | 11 | 47 | 46/47 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 9 | 23 | 16 | 49 | 49/49 | 8 |
@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 14 | 7 | 24 | 24/24 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 16 | 97 | 83 | 196 | 194/196 | 0 |
-| **Total** | **17** | **118** | **299** | **200** | **634** | **597/634** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 16 | 97 | 84 | 197 | 195/197 | 0 |
+| **Total** | **17** | **118** | **300** | **201** | **636** | **599/636** | **27** |
 
 ### All tickets (most severe first)
 
@@ -359,6 +359,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [AUN-033](03-authn-mfa-sessions/AUN-033-code-sent-that-was-not-sent.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | "Code sent" is shown when the message could not be sent | Confirmed |
 | ✅ Done | [AUN-035](03-authn-mfa-sessions/AUN-035-admin-resets-the-owners-second-factor.md) | 03-authn-mfa-sessions | 🟡 Medium | Security | An administrator can remove the tenant owner's second factor | Confirmed |
 | ✅ Done | [AUN-036](03-authn-mfa-sessions/AUN-036-lockout-notice-never-sent.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | "Notify User On Lockout" never sends anything, and the wait is always the full one | Confirmed |
+| ✅ Done | [AUN-038](03-authn-mfa-sessions/AUN-038-no-backup-codes-without-authenticator-app.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | Somebody with a passkey or text messages cannot get backup codes | Confirmed |
 | ✅ Done | [DAT-010](09-data-models-performance/DAT-010-append-only-and-attempt-tables-have-no-retention.md) | 09-data-models-performance | 🟡 Medium | Performance | Seven tables grow without bound — audit/history tables have no retention job, and `user_lockouts` / `account_link_requests` keep one row per attacker-chosen identifier or link attempt forever | Confirmed |
 | ✅ Done | [DAT-011](09-data-models-performance/DAT-011-hot-path-writes-and-list-queries-scale-with-table-size.md) | 09-data-models-performance | 🟡 Medium | Performance | Query cost grows with table size on hot and public paths — a session write on every request, an uncached PDP, `/setup/status` loading every tenant, full-history audit scans, and keyset pages that skip rows when sorted | Confirmed |
 | ✅ Done | [DAT-012](09-data-models-performance/DAT-012-repositories-drop-the-request-context.md) | 09-data-models-performance | 🟡 Medium | Best practice | The data layer drops the request context — 459 of 464 repository methods and ~100 transactions run without `ctx`, so cancelled requests keep their DB work and DB spans are detached from the request trace | Confirmed |
@@ -843,4 +844,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-355](14-frontend/UIX-355-try-again-in-1799-seconds.md) | 14-frontend | ⚪ Low | Bug | "You can try again in 1,799 seconds", and nobody else can sign in meanwhile | Confirmed |
 | ✅ Done | [UIX-357](14-frontend/UIX-357-device-codes-and-approval-wording.md) | 14-frontend | ⚪ Low | Bug | A device code must be typed with its dash; the approval and sign-out pages speak protocol | Confirmed |
 | ✅ Done | [UIX-358](14-frontend/UIX-358-provider-names-and-first-sign-in.md) | 14-frontend | ⚪ Low | Bug | Providers are named after their type, and a first sign-in asks for the name again | Confirmed |
+| ✅ Done | [UIX-359](14-frontend/UIX-359-text-message-sign-in-page.md) | 14-frontend | ⚪ Low | Bug | The page that signs in by text message says "Validation failed" and holds on to a wrong number | Confirmed |
 <!-- index:end -->

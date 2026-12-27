@@ -104,7 +104,7 @@ export interface RegisterFieldRequirements {
 const PHONE_SHAPE = /^[+]?[1-9][\d\s\-().]{6,20}$/
 const PHONE_MESSAGE = lazyT('validation.register.phoneFormat')
 
-function isBackendValidPhone(value: string): boolean {
+export function isPhoneNumber(value: string): boolean {
   const digits = value.replace(/\D/g, '')
   if (digits.length < 7 || digits.length > 15) return false
   return PHONE_SHAPE.test(value)
@@ -120,12 +120,12 @@ export function buildRegisterSchema(cfg?: PasswordConfigPublic, required?: Regis
           .string()
           .trim()
           .required(lazyT('validation.register.phoneRequired'))
-          .test('phone-format', PHONE_MESSAGE, (v) => !!v && isBackendValidPhone(v))
+          .test('phone-format', PHONE_MESSAGE, (v) => !!v && isPhoneNumber(v))
       : yup
           .string()
           .trim()
           .optional()
-          .test('phone-format', PHONE_MESSAGE, (v) => !v || isBackendValidPhone(v)),
+          .test('phone-format', PHONE_MESSAGE, (v) => !v || isPhoneNumber(v)),
     email: yup
       .string()
       .required(lazyT('validation.email.required'))

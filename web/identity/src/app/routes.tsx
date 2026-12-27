@@ -35,6 +35,7 @@ const MFAPage = lazy(() => import('@/pages/account/mfa'))
 const MFATotpPage = lazy(() => import('@/pages/account/mfa/TOTPSetupPage'))
 const MFAPasskeyPage = lazy(() => import('@/pages/account/mfa/PasskeySetupPage'))
 const MFASmsPage = lazy(() => import('@/pages/account/mfa/SMSSetupPage'))
+const MFABackupCodesPage = lazy(() => import('@/pages/account/mfa/BackupCodesPage'))
 const MFAEmailOtpPage = lazy(() => import('@/pages/account/mfa/EmailOtpSetupPage'))
 const SMSLoginPage = lazy(() => import('@/pages/sms-login/SMSLoginPage'))
 const LinkedIdentitiesPage = lazy(() => import('@/pages/account/identities/LinkedIdentitiesPage'))
@@ -180,6 +181,7 @@ export const routes: RouteObject[] = [
           { path: '/account/mfa/passkeys', element: <MFAPasskeyPage /> },
           { path: '/account/mfa/sms', element: <MFASmsPage /> },
           { path: '/account/mfa/email-otp', element: <MFAEmailOtpPage /> },
+          { path: '/account/mfa/backup-codes', element: <MFABackupCodesPage /> },
           { path: '/account/identities', element: <LinkedIdentitiesPage /> },
           { path: '/account/phone', element: <VerifyPhonePage /> },
           { path: '/account/delete', element: <DeleteAccountPage /> },

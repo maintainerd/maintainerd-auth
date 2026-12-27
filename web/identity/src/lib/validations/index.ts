@@ -8,6 +8,7 @@ export {
   buildLoginSchema,
   buildRegisterSchema,
   buildResetPasswordSchema,
+  isPhoneNumber,
   forgotPasswordSchema,
   type LoginFormData,
   type RegisterFormData,

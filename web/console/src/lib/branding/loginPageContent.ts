@@ -317,7 +317,7 @@ export const DEFAULT_LOGIN_PAGE_PREVIEWS: Record<LoginPagePreviewId, LoginPagePr
       { type: "link", label: "Back to sign in" },
       { type: "readonly", label: "Phone Number", value: "+1234567890" },
       { type: "field", label: "Verification Code", value: "000000", kind: "code" },
-      { type: "button", label: "Verify & Sign In" },
+      { type: "button", label: "Verify & sign in" },
       { type: "button", label: "Resend code", variant: "ghost" },
     ],
   },

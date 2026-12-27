@@ -297,7 +297,7 @@ test.describe('SMS sign-in page', () => {
     expect((await none.json()).message).toBe((await real.json()).message)
   })
 
-  test('I-LGN-93 B: the code needs six digits before Verify & Sign In is offered; wrong codes are refused', async ({ page, seed }) => {
+  test('I-LGN-93 B: the code needs six digits before Verify & sign in is offered; wrong codes are refused', async ({ page, seed }) => {
     // A number that exists: the code field appears. The unknown number answers like a real one, so it shows too.
     await page.goto(`/sms-login?client_id=${seed.identityClientId}`)
     await page.getByRole('textbox', { name: 'Phone number' }).fill(uniquePhone().e164)
@@ -306,9 +306,9 @@ test.describe('SMS sign-in page', () => {
     await expect(code).toBeVisible()
     await code.pressSequentially('12ab345')
     await expect(code).toHaveValue('12345')
-    await expect(page.getByRole('button', { name: 'Verify & Sign In' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Verify & sign in' })).toBeDisabled()
     await code.fill('123456')
-    await page.getByRole('button', { name: 'Verify & Sign In' }).click()
+    await page.getByRole('button', { name: 'Verify & sign in' }).click()
     await expect(page.getByRole('alert').filter({ hasText: /invalid|expired|failed/i })).toBeVisible()
     await expect(page).toHaveURL(/\/sms-login/)
   })

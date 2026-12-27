@@ -98,6 +98,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   callback address is needed at the provider.
 - Providers go by the name you gave them, the first sign-in with one fills in the person's name, and disconnecting
   an account asks first (UIX-358).
+- Backup codes are there for every second factor, not only for the authenticator app (AUN-038).
+- Signing in by text message explains a wrong number and lets you correct it (UIX-359).
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

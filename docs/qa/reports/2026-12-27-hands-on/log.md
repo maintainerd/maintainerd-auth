@@ -83,6 +83,8 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 53 | IDP-056 | High | Nina signs in with Acme, her address has a Globex account. "Sign in to continue", she does, and lands on her profile. Nothing is linked. | Back to "Link Acme staff account". | Seen again: linked, and the next sign-in with Acme goes straight in; two cases in `postAuthRoute.test.ts` | b739a5a3 |
 | 54 | IDP-057 | High | Linked accounts → Add account → Acme staff: "redirect_uri is not registered for this client". | To the provider and back: "Account connected". | Seen again, connected and disconnected; `TestStartIdentityLink_ReturnAddress`, `TestOAuthAuthorizeService_LinkReturnURL` | b739a5a3 |
 | 55 | UIX-358 | Low | "Link your Maintainerd account" for the provider "Acme staff"; two entries "Maintainerd" in the list, neither can be removed. | The name of the provider; only the built-in one stays. | Seen again on both pages; `LinkedIdentitiesPage.test.tsx` | b739a5a3 |
+| 56 | AUN-038 | Medium | Petra uses text messages as second factor. There are no backup codes for her anywhere. | Two-Factor Auth → Backup codes. | Made ten with text messages only; `BackupCodesPage.test.tsx` | `git log --grep AUN-038` |
+| 57 | UIX-359 | Low | Sign in with SMS, number "0917": "Validation failed". After sending to a wrong number it cannot be changed. | "Enter a phone number with country code"; "Use a different number". | Typed again; `SMSLoginPage.test.tsx` | `git log --grep UIX-359` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -136,9 +138,11 @@ By hand, and working after the fixes above.
 
 **Sign-in providers:** the form of all eleven kinds; names, addresses that are no address, not https, code, internal or unknown, no secret, bad email domains; the connection test. Globex with Acme as its provider, so with a real provider: first sign-in (account made, consent, name filled in), again, an address that is taken, linking, connecting from the account page, disconnecting, "denied" at the provider, a made-up or used state, a provider switched off while somebody signs in. Not tested: Google, GitHub and the others themselves, and SAML.
 
+**Text messages** (with the development log in the place of a phone): signing in with a number typed with spaces, with none, a short one, an unknown one (same answer, nothing sent), wrong, short and used codes; as second factor: setting up, signing in, confirming an action.
+
 ## Not tested yet
 
-- [ ] Identity app: SMS sign-in, registration by an app.
+- [ ] Identity app: registration by an app.
 - [ ] Console: erase a user, deleting a company, policies, workload identity, themes and message templates, webhooks, event routes and types, monitoring, audit log and export, key rotation, search, Create menu, filters, columns, pages and sorting.
 - [ ] Accessibility: keyboard only, focus after dialogs, 200 % zoom.
 - [ ] Every form with bad and strange input: too long, emoji, right-to-left text, markup, negative and decimal numbers, only spaces, double click, Enter, server errors.
@@ -173,3 +177,4 @@ By hand, and working after the fixes above.
 | 05:15 | Signing out from an app, signing in on a device, approving on another device | Bugs 49 and 50. Security policy now names GitHub private reporting (own pull request #246, wanted on main at once) |
 | 06:00 | Registration flows, from the console to the finished account | Bugs 51 and 52. Pull request #246 merged: the security policy on `main` names GitHub private reporting |
 | 07:00 | Sign-in providers, with Acme as the provider of Globex | Bugs 53 to 55 |
+| 07:20 | Text messages | Bugs 56 and 57 |

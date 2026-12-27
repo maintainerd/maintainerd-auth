@@ -20,7 +20,7 @@ MFA lets a user prove possession of a second factor after a password. The `inter
 | **WebAuthn / passkey** (FIDO2) | yes | yes | yes | `pwd`, `user`, `swk`\|`hwk` |
 | **SMS OTP** | yes | yes | yes | `pwd`, `sms` |
 | **Email OTP** | yes | yes | yes | `pwd`, `otp` |
-| **Backup code** (single-use) | auto-issued on first factor | — | yes | `pwd`, `mfa` |
+| **Backup code** (single-use) | issued with the authenticator app; with any other factor, on request (Two-Factor Auth → Backup codes) | — | yes | `pwd`, `mfa` |
 
 Two ceremonies consume those factors:
 

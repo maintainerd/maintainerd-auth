@@ -28,7 +28,8 @@ export function PrivateLayout({ fullWidth = false }: PrivateLayoutProps) {
   return (
     <StepUpProvider>
     <div className="min-h-svh bg-background">
-      <SidebarProvider style={{ "--sidebar-width": "17rem" } as CSSProperties}>
+      {/* On a tablet the menu starts closed: beside it a list has no room (UIX-345). */}
+      <SidebarProvider defaultOpen={window.innerWidth >= 1024} style={{ "--sidebar-width": "17rem" } as CSSProperties}>
         <AppTopNav />
         <AppSidebar variant="sidebar" />
         {/* Not the package's SidebarInset: that is a <main> around ours (UIX-341). */}

@@ -12,7 +12,7 @@ This is the running record of the hands-on test of the console and the identity 
 | Round | Subject | State |
 |---|---|---|
 | 1 | Every main feature once, as a normal user would | Partly done, see [Tested](#tested) and [Not tested yet](#not-tested-yet) |
-| 2 | Look and accessibility of every page | Console at 1440 and 390 pixels done; tablet, dark theme and the identity app to do |
+| 2 | Look and accessibility of every page | Console done at 1440, 820 and 390 pixels and in the dark theme; identity app in progress |
 | 3 | Break every form | To do |
 | 4 | Odd situations: two tabs, back, refresh, expired session, no connection | To do |
 | 5 | Permissions and other tenants' data | To do |
@@ -46,9 +46,10 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 16 | UIX-340 | Low | Open Security › Signing Keys from a link: the open tab is out of sight. | The open tab scrolls into view. | `DetailTabs.test.tsx`; seen again | 2884c810 |
 | 17 | UIX-341 | Medium | Every browser tab is called "Maintainerd"; three help links go nowhere; two main regions, unnamed menu; blank member names. | Named tabs, working links, one page structure, names shown. | `PageTitle` tests; the automatic check of 74 pages has no serious finding | d9b77d61 |
 | 18 | UIX-342 | Medium | On a phone (390 pixels): the menu of a list row floats in the middle, filter and new buttons have no name (20 pages), "Mark compromised" covers the key's name, the provider form is 58 pixels too wide. | The layouts stack and fill the screen. | The check of 74 pages again: 0 critical findings, none too wide; 14 pages looked at | 6a88ef0c |
-| 19 | UIX-343 | Low | A screen reader cannot list the sections of a console page. | Card titles are headings. | See the diary | this commit |
-| 20 | UIX-344 | Medium | An admin exists but setup is not marked complete: the wizard and the console send the visitor to each other for ever. Caused by the fix of UIX-333 and caught by browser test C-SET-30. | The console stays on the sign-in page. | `boot.test.ts`, C-SET-30 | this commit |
-| 21 | PLT-063 | Medium | Port 443 is in use, setup.sh says to free it and run it again; the second run starts everything and nothing answers. Found in CI run 52125225496. | The leftover container is removed. | CI job "Docker image", which meets the taken port now and then | this commit |
+| 19 | UIX-343 | Low | A screen reader cannot list the sections of a console page. | Card titles are headings. | See the diary | 752ef491 |
+| 20 | UIX-344 | Medium | An admin exists but setup is not marked complete: the wizard and the console send the visitor to each other for ever. Caused by the fix of UIX-333 and caught by browser test C-SET-30. | The console stays on the sign-in page. | `boot.test.ts`, C-SET-30 | 752ef491 |
+| 21 | PLT-063 | Medium | Port 443 is in use, setup.sh says to free it and run it again; the second run starts everything and nothing answers. Found in CI run 52125225496. | The leftover container is removed. | CI job "Docker image", which meets the taken port now and then | 752ef491 |
+| 22 | UIX-345 | Medium | On a tablet (820 pixels) the "Columns" and "New" buttons of 20 lists are past the right edge, up to 152 pixels. The name in the top bar is cut off. A phone has no page search. | The menu starts closed on a tablet, the buttons wrap, the search is an icon on a phone. | The check of 74 pages at 820 pixels again: none too wide | see `git log --grep UIX-345` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -62,13 +63,13 @@ By hand, and working after the fixes above.
 
 **Console:** email and SMS delivery, roles, users, role and profile assignment, services, APIs, permissions, four client types, a token for a machine client, every security settings page, an IP rule, the signing keys page.
 
-**Look and accessibility:** 74 console pages at 1440 and at 390 pixels.
+**Look and accessibility:** 74 console pages at 1440, 820 and 390 pixels, and at 1280 in the dark theme.
 
 ## Not tested yet
 
 - [ ] Identity app: SMS sign-in, backup-code recovery page, device sign-in, approval on another device (CIBA), sign-out and end of session, lockout after three tries and unlock, invitations (send, accept, resend, expired), account deletion and its cancellation.
 - [ ] Console: erase a user, every delete, tenants (create, owner, members, transfer, status), tenant settings (rate limits, audit, maintenance), registration flows, identity providers, policies, workload identity, themes and message templates, webhooks, event routes and types, monitoring, audit log and export, key rotation, search, Create menu, filters, columns, pages and sorting.
-- [ ] Look: tablet widths, dark theme, long names, the identity app at every width.
+- [ ] Look: long names, the identity app at every width.
 - [ ] Accessibility: keyboard only, focus after dialogs, 200 % zoom.
 - [ ] Every form with bad and strange input: too long, emoji, right-to-left text, markup, negative and decimal numbers, only spaces, double click, Enter, server errors.
 - [ ] Two tabs, back in the middle, refresh, session that ends while typing, no connection, links used twice, records deleted while being edited.
@@ -85,3 +86,6 @@ By hand, and working after the fixes above.
 | 23:06 | 74 console pages at 390 pixels | Bug 18 |
 | 23:15 | Load test with 1,000,000 users, old and new code on the same day: runs 52120566208 (old, f6740a68) and 52120574418 (new, 15d9876d) | New passed (token p95 5 ms), old failed its limits (152 ms). The failures before were a slow test machine, not our code |
 | 23:20 | CI of 2884c810 (run 52125225496) read | Bugs 20 and 21; three browser tests expected the old behaviour and were corrected; two functions were too long and now share `sms.SendOTP` |
+| 23:36 | 74 console pages at 820 pixels | Bug 22 |
+| 23:44 | 74 console pages in the dark theme | Small grey text too faint on three pages (signing keys, settings, tenant details), being fixed |
+| 23:50 | Identity app, 47 addresses, first run | Stopped by the server's rate limit, as it should be for one visitor asking this fast; to repeat more slowly |

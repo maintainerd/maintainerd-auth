@@ -115,7 +115,7 @@ export function FeatureSearch({ className }: { className?: string }) {
             role="combobox"
             aria-expanded={open}
             aria-label={t("components.featureSearch.label")}
-            className="h-10 w-full gap-2 border border-[var(--md-top-search-border)] bg-[var(--md-top-search-bg)] px-3 text-sm text-[var(--md-top-search-text)] hover:bg-[var(--md-top-search-hover)] hover:text-[var(--md-top-search-text)] data-[state=open]:bg-[var(--md-top-search-hover)] data-[state=open]:text-[var(--md-top-search-text)]"
+            className="h-10 w-full justify-center gap-2 border border-[var(--md-top-search-border)] bg-[var(--md-top-search-bg)] px-0 text-sm text-[var(--md-top-search-text)] md:justify-start md:px-3 hover:bg-[var(--md-top-search-hover)] hover:text-[var(--md-top-search-text)] data-[state=open]:bg-[var(--md-top-search-hover)] data-[state=open]:text-[var(--md-top-search-text)]"
           >
             <Search className="size-4 shrink-0 opacity-60" />
             <span className="hidden min-w-0 flex-1 truncate text-left font-medium md:inline">
@@ -127,7 +127,7 @@ export function FeatureSearch({ className }: { className?: string }) {
           </Button>
         </PopoverTrigger>
 
-        <PopoverContent className="w-96 p-0" align="start">
+        <PopoverContent className="w-96 max-w-[calc(100vw-2rem)] p-0" align="start">
           <Command shouldFilter={false}>
             <CommandInput
               value={query}

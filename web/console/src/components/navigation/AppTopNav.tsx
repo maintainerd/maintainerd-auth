@@ -93,7 +93,7 @@ export function AppTopNav() {
         />
         <img src={logoSrc} alt={logoLabel} className="h-7 w-auto shrink-0" />
         {showLogoLabel && (
-          <span className="min-w-0 hidden md:inline">
+          <span className="hidden min-w-0 whitespace-nowrap lg:inline">
             <div
               data-console-top-logo-label
               className={`font-semibold leading-none text-white ${logoDetail ? "text-sm" : "text-lg"}`}
@@ -107,8 +107,9 @@ export function AppTopNav() {
             )}
           </span>
         )}
-        <div className="hidden items-center gap-2 sm:flex ml-6">
-          <FeatureSearch className="w-80" />
+        <div className="flex min-w-0 items-center lg:ml-6">
+          {/* An icon on a phone. */}
+          <FeatureSearch className="w-10 md:w-72 lg:w-80" />
         </div>
       </div>
 

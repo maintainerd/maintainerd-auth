@@ -38,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The console no longer goes round between the setup wizard and the start page when setup has an admin
   but was not marked complete (UIX-344).
 - `setup.sh` recovers when it is run again after port 80 or 443 was in use (PLT-063).
+- The console's lists fit a tablet, where the menu now starts closed, and phones have the page search
+  (UIX-345).
 
 ### Added
 - The session list marks the browser you are using (AUN-032).

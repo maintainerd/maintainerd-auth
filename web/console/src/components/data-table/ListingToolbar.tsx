@@ -78,15 +78,15 @@ export function ListingToolbar<TRow>({
   )
 
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex flex-1 items-center gap-2">
+    <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-1 basis-auto items-center gap-2 sm:min-w-72">
         <Input
           placeholder={searchPlaceholder}
           aria-label={searchPlaceholder}
           value={searchInput}
           onChange={(e) => handleSearchChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          className="w-full bg-background sm:w-80"
+          className="w-full min-w-0 bg-background sm:max-w-80"
         />
 
         {filterGroups.length > 0 && (

@@ -83,8 +83,8 @@ export function CreateMenu() {
       <DropdownMenuTrigger asChild>
         <Button data-console-top-create-button>
           <Plus className="h-4 w-4" />
-          {t("components.createMenu.create")}
-          <ChevronDown className="h-4 w-4 opacity-80" />
+          <span className="sr-only sm:not-sr-only">{t("components.createMenu.create")}</span>
+          <ChevronDown className="hidden h-4 w-4 opacity-80 sm:block" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-[75vh] w-56 overflow-y-auto">

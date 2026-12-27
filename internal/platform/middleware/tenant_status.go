@@ -33,7 +33,8 @@ import (
 //
 // A pending tenant (created, no owner yet) is admitted only on
 // pendingInvitePaths: the invite registration through which its first owner
-// joins (MTN-006). Only an invite token root IT sent can register there.
+// joins (MTN-006), with what its page asks on the way. Only an invite token root
+// IT sent can register there.
 func AuthEndpointTenantStatusMiddleware(resolver TenantGateResolver, pendingInvitePaths ...string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

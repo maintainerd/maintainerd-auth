@@ -32,6 +32,7 @@ func TestSendInviteEmail_LogoAndPlainLink(t *testing.T) {
 	send := func(cfg *email.Config) {
 		svc := &inviteService{
 			mailer:            email.NewMailer(stubDelivery{own: cfg}, nil, nil),
+			tenants:           fakeTenants{name: "Globex & Sons"},
 			emailTemplateRepo: inviteTemplate{template: branding.EmailTemplate{BodyHTML: emailtemplate.InviteEmailHTML, BodyPlain: &plain}},
 		}
 		require.NoError(t, svc.sendInviteEmail(context.Background(), 7, "u@example.com", "https://id.example.com/invite?a=1&b=2"))
@@ -40,6 +41,9 @@ func TestSendInviteEmail_LogoAndPlainLink(t *testing.T) {
 	send(&email.Config{LogoURL: "https://cdn.example.com/logo.png"})
 	assert.Contains(t, sent.BodyHTML, `<img src="https://cdn.example.com/logo.png"`)
 	assert.Equal(t, "Join: https://id.example.com/invite?a=1&b=2", sent.BodyPlain)
+
+	// UIX-351: the invitation names who it is for.
+	assert.Contains(t, sent.BodyHTML, "join <strong>Globex &amp; Sons</strong>")
 
 	send(&email.Config{})
 	assert.NotContains(t, sent.BodyHTML, "<img")

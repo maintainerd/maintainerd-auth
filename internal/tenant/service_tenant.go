@@ -64,6 +64,8 @@ type TenantService interface {
 	// TenantSlug returns the live tenant's name (its DNS slug) and whether it
 	// is the system tenant; name is "" when there is no such tenant.
 	TenantSlug(ctx context.Context, tenantID int64) (name string, isSystem bool, err error)
+	// TenantDisplayName is the name people see, for an email or a page title.
+	TenantDisplayName(ctx context.Context, tenantID int64) (string, error)
 	// TenantIDByUUID returns a live tenant's id, 0 when there is none.
 	TenantIDByUUID(ctx context.Context, tenantUUID uuid.UUID) (int64, error)
 	// SystemTenantID returns the system tenant's id, 0 when there is none.
@@ -211,6 +213,18 @@ func (s *tenantService) TenantSlug(ctx context.Context, tenantID int64) (string,
 		return "", false, err
 	}
 	return t.Name, t.IsSystem, nil
+}
+
+// TenantDisplayName implements TenantService.
+func (s *tenantService) TenantDisplayName(ctx context.Context, tenantID int64) (string, error) {
+	t, err := s.tenantRepo.FindByID(ctx, tenantID)
+	if err != nil || t == nil {
+		return "", err
+	}
+	if t.DisplayName == "" {
+		return t.Name, nil
+	}
+	return t.DisplayName, nil
 }
 
 // TenantIDByUUID implements TenantService.

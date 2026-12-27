@@ -292,6 +292,10 @@ func (f fakeTenants) TenantSlug(context.Context, int64) (string, bool, error) {
 	return f.name, f.isSystem, f.err
 }
 
+func (f fakeTenants) TenantDisplayName(context.Context, int64) (string, error) {
+	return f.name, nil
+}
+
 // failingTemplates ends a send at the email step, after the link is built.
 type failingTemplates struct {
 	branding.EmailTemplateRepository

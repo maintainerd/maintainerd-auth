@@ -246,7 +246,6 @@ test.describe('profile step', () => {
     const form = await toProfile(page, await seedUser({ label: 'qa-prof' }))
     await expectNoWrite(page, PROFILE, () => form.submit.click(), () => expect(page.getByText('First name is required')).toBeVisible())
     await expect(page.getByText('Last name is required')).toBeVisible()
-    await expect(page.getByText('Please select a gender')).toBeVisible()
     await expect(form.first).toHaveAttribute('aria-invalid', 'true')
   })
 
@@ -265,8 +264,7 @@ test.describe('profile step', () => {
 
   test('I-SGN-67 D: a first and a last name of 100 characters each, as the fields allow, are saved', async ({ page, seedUser }) => {
     const form = await toProfile(page, await seedUser({ label: 'qa-prof' }))
-    await form.gender.click()
-    await page.getByRole('option').first().click()
+    // Without a gender, which is optional.
     await form.first.fill('a'.repeat(100))
     await form.last.fill('b'.repeat(100))
     await expectExactlyOneWrite(page, PROFILE, () => form.submit.click(), () => expect(page.getByRole('heading', { name: 'Complete your profile' })).toBeHidden())

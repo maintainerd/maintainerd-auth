@@ -22,7 +22,8 @@ const NAME_MAX = 100
 const profileSchema = yup.object({
   first_name: yup.string().trim().required(lazyT('register.profile.firstNameRequired')).test('max-100', lazyT('register.profile.firstNameMaxLength'), (v) => !v || Array.from(v).length <= NAME_MAX),
   last_name: yup.string().trim().required(lazyT('register.profile.lastNameRequired')).test('max-100', lazyT('register.profile.lastNameMaxLength'), (v) => !v || Array.from(v).length <= NAME_MAX),
-  gender: yup.string().required(lazyT('register.profile.genderRequired')),
+  // Asked, never demanded: signing in does not need it.
+  gender: yup.string().default(''),
 })
 
 type ProfileFormData = yup.InferType<typeof profileSchema>
@@ -79,7 +80,7 @@ const RegisterProfileForm = () => {
         first_name: firstName,
         last_name: lastName,
         display_name: displayName,
-        gender: data.gender,
+        gender: data.gender || undefined,
         email: savedEmail || undefined,
       } as CreateProfileRequest
 
@@ -145,7 +146,6 @@ const RegisterProfileForm = () => {
             value={watchedValues.gender || ""}
             onValueChange={(v) => setValue("gender", v, { shouldValidate: true })}
             error={errors.gender?.message}
-            required
           />
           <FormSubmitButton
             isSubmitting={isSubmitting || isLoading}

@@ -228,6 +228,11 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 		application.TenantGateResolver,
 		// A pending tenant's first owner registers from root IT's invite (MTN-006).
 		"/api/v1/register/invite",
+		// The page asks these on the way: whether there is a session, which a
+		// pending tenant never has, and whether the new password is good enough.
+		// Refused, it said that the organization is not available (TEN-031).
+		"/api/v1/refresh-token",
+		"/api/v1/password/check",
 	)
 
 	mountCommonMiddleware(r, securityMiddleware.CORSMiddleware(application.CORSOrigins))

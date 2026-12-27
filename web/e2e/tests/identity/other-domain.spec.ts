@@ -45,7 +45,7 @@ test.describe('sign-in to an app on another domain', () => {
     await expect(page.getByRole('heading', { name: 'Complete your profile' })).toBeVisible()
     await page.getByRole('textbox', { name: 'First Name' }).fill('Other')
     await page.getByRole('textbox', { name: 'Last Name' }).fill('Site')
-    await page.getByRole('combobox', { name: 'Gender' }).click()
+    await page.getByRole('combobox', { name: /^Gender/ }).click()
     await page.getByRole('option').first().click()
     await page.getByRole('button', { name: 'Create Profile' }).click()
     expect((await rp.signedIn()).claims.sub).toBeTruthy()

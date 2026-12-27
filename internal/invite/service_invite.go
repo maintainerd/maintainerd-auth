@@ -469,12 +469,18 @@ func (s *inviteService) requireEmailDelivery(ctx context.Context, tenantID int64
 }
 
 func (s *inviteService) sendInviteEmail(ctx context.Context, tenantID int64, to, inviteURL string) error {
+	organization, err := s.tenants.TenantDisplayName(ctx, tenantID)
+	if err != nil {
+		return apperror.NewInternal("failed to read the tenant's name", err)
+	}
 	data := struct {
-		InviteURL string
-		LogoURL   string
+		InviteURL    string
+		LogoURL      string
+		Organization string
 	}{
-		InviteURL: inviteURL,
-		LogoURL:   email.GetLogoURL(ctx, s.mailer, tenantID),
+		InviteURL:    inviteURL,
+		LogoURL:      email.GetLogoURL(ctx, s.mailer, tenantID),
+		Organization: organization,
 	}
 
 	rendered, err := branding.RenderEmail(ctx, s.emailTemplateRepo, "user:invite", tenantID, data)

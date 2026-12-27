@@ -47,6 +47,7 @@ type UserEmailReader interface {
 // TenantSlugReader names the invite's tenant for its link (tenant.TenantService).
 type TenantSlugReader interface {
 	TenantSlug(ctx context.Context, tenantID int64) (name string, isSystem bool, err error)
+	TenantDisplayName(ctx context.Context, tenantID int64) (string, error)
 }
 
 // RegistrationFlow is only the Invite.RegistrationFlow relation the invite

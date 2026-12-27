@@ -135,16 +135,15 @@ func handleReady(application *Application, detail bool) http.HandlerFunc {
 		deps := &dependencyStatus{Database: "ok", Redis: "ok", JWKS: "ok"}
 		allOk := true
 
-		sqlDB, err := application.DB.DB()
 		var dbPing, redisPinged <-chan error
-		if err == nil {
-			dbPing = probe(ctx, sqlDB.PingContext)
+		if application.Database != nil {
+			dbPing = probe(ctx, application.Database.PingContext)
 		}
 		if application.RedisClient != nil {
 			redisPinged = probe(ctx, redisPing(application.RedisClient))
 		}
 
-		if err != nil {
+		if dbPing == nil {
 			deps.Database = "unavailable"
 			allOk = false
 		} else if err := <-dbPing; err != nil {

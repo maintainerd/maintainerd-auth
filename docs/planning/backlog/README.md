@@ -171,12 +171,12 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 10 | 27 | 21 | 58 | 57/58 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
-| [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 8/22 | 0 |
+| [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 9/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 12 | 87 | 69 | 168 | 166/168 | 0 |
-| **Total** | **17** | **103** | **276** | **182** | **578** | **540/578** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 12 | 87 | 70 | 169 | 167/169 | 0 |
+| **Total** | **17** | **103** | **276** | **183** | **579** | **542/579** | **27** |
 
 ### All tickets (most severe first)
 
@@ -315,7 +315,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-328](14-frontend/UIX-328-solid-destructive-buttons-have-an-invisible-label.md) | 14-frontend | 🟠 High | Bug | Solid destructive buttons have an invisible label | Confirmed |
 | ✅ Done | [ARC-007](10-architecture-consistency/ARC-007-error-contract-differs-per-transport-and-leaks-internals.md) | 10-architecture-consistency | 🟡 Medium | Consistency | The error contract is applied unevenly — raw errors from services, handlers deciding HTTP status from `err.Error()`, internals echoed to clients | Confirmed |
 | ✅ Done | [ARC-008](10-architecture-consistency/ARC-008-context-tracing-logging-and-transactions-drop-the-request-context.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Context, tracing, logging and transactions drop the request context by convention | Confirmed |
-| 🟨 Partial | [ARC-009](10-architecture-consistency/ARC-009-layer-responsibilities-leak-across-handler-service-repository.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Layer responsibilities leak — handlers call repositories and enforce isolation, services hold HTTP handlers, transport builds services | Confirmed |
+| ✅ Done | [ARC-009](10-architecture-consistency/ARC-009-layer-responsibilities-leak-across-handler-service-repository.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Layer responsibilities leak — handlers call repositories and enforce isolation, services hold HTTP handlers, transport builds services | Confirmed |
 | 🟨 Partial | [ARC-010](10-architecture-consistency/ARC-010-undeclared-shared-kernel-and-direct-cross-domain-imports.md) | 10-architecture-consistency | 🟡 Medium | Architecture | 133 direct cross-domain imports and a platform→domain import contradict the documented dependency rule; the de-facto "shared kernel" is undeclared | Confirmed |
 | 🟨 Partial | [ARC-011](10-architecture-consistency/ARC-011-composition-root-platform-and-shared-hold-domain-logic.md) | 10-architecture-consistency | 🟡 Medium | Architecture | `internal/app`, `internal/server`, `internal/platform` and `internal/shared` hold domain logic, much of it in coverage-ignored packages | Confirmed |
 | 🟨 Partial | [ARC-012](10-architecture-consistency/ARC-012-constructor-and-injection-styles-differ-per-package.md) | 10-architecture-consistency | 🟡 Medium | Consistency | Constructor and injection styles differ per package — positional mega-signatures, variadic optional deps, "nil → feature disabled", post-construction setters | Confirmed |
@@ -787,4 +787,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-327](14-frontend/UIX-327-borders-of-inputs-and-outlined-buttons-look-too-heavy.md) | 14-frontend | ⚪ Low | Design | Borders of inputs and outlined buttons look too heavy | Confirmed |
 | ✅ Done | [UIX-329](14-frontend/UIX-329-search-shortcut-hint-is-a-white-chip-and-shows-a-mac-key.md) | 14-frontend | ⚪ Low | Design | The search shortcut hint is a white chip and shows a Mac key to everyone | Confirmed |
 | ⬜ Todo | [UIX-330](14-frontend/UIX-330-identity-app-entry-chunk-over-budget.md) | 14-frontend | ⚪ Low | Performance | The hosted login app's entry chunk is over its 500 KB budget | Confirmed |
+| ✅ Done | [UIX-331](14-frontend/UIX-331-error-message-covers-the-submit-button.md) | 14-frontend | ⚪ Low | Usability | An error message covers the form's submit button | Confirmed |
 <!-- index:end -->

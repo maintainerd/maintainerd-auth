@@ -467,14 +467,6 @@ func grpcCallAuthorizer(application *Application, claims *middleware.JWTClaims, 
 	}
 }
 
-// grpcActorResolver is the narrow slice of user.UserRepository needed to
-// turn a delegating user into a full principal. Declared here rather than
-// taking the repository interface so the resolution is testable without a
-// database.
-type grpcActorResolver interface {
-	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*user.User, error)
-}
-
 // grpcAuthContext builds the AuthContext downstream handlers read through
 // middleware.AuthFromContext. Without it that lookup returned an empty context,
 // so every handler that resolves its actor from the token (role mutations,
@@ -486,7 +478,7 @@ type grpcActorResolver interface {
 // the subject of the handlers' membership/escalation guards, so a service token
 // for tenant B naming a user in tenant A would otherwise borrow that user's
 // standing — the cross-tenant takeover the request-body actor field allowed.
-func grpcAuthContext(ctx context.Context, resolver grpcActorResolver, caller *grpcCaller) (*authctx.AuthContext, error) {
+func grpcAuthContext(ctx context.Context, resolver ActorReader, caller *grpcCaller) (*authctx.AuthContext, error) {
 	auth := &authctx.AuthContext{}
 	if caller.claims.TenantID != 0 {
 		auth.Tenant = &authctx.AuthTenant{

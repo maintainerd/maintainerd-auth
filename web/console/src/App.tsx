@@ -1,8 +1,9 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { ToastContainer } from 'react-toastify'
+import { toast, ToastContainer } from 'react-toastify'
 import { queryClient } from '@/lib/queryClient'
 import { routes } from '@/app/routes'
+import { useDismissErrorsOnEdit } from '@maintainerd/auth-platform/hooks/useDismissErrorsOnEdit'
 import { ConsoleBrandingProvider } from './components/theme/ConsoleBrandingProvider'
 import { toasterProps, useColorMode } from '@maintainerd/maintainerd-ui'
 
@@ -17,6 +18,7 @@ const router = createBrowserRouter(routes)
  */
 function App() {
   const colorMode = useColorMode()
+  useDismissErrorsOnEdit(toast)
 
   return (
     <QueryClientProvider client={queryClient}>

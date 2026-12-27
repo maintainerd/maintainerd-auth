@@ -450,7 +450,7 @@ func (a *stepUpTTLAdapter) StepUpTTLSecondsByTenant(ctx context.Context, tenantI
 }
 
 type ipRestrictionAdapter struct {
-	repo secpolicy.IPRestrictionRuleRepository
+	repo IPRestrictionRuleReader
 }
 
 func (a *ipRestrictionAdapter) GetActiveIPRestrictions(ctx context.Context, tenantID int64) ([]securityMiddleware.IPRestriction, error) {

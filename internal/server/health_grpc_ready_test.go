@@ -27,7 +27,7 @@ func TestHandleReady_ReportsFailedGRPC(t *testing.T) {
 		rdb := redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
 		t.Cleanup(func() { _ = rdb.Close() })
 		rec := httptest.NewRecorder()
-		handleReady(&Application{DB: db, RedisClient: rdb}, true)(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+		handleReady(&Application{Database: db, RedisClient: rdb}, true)(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
 		return rec
 	}
 

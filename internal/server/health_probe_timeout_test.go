@@ -14,8 +14,6 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 )
@@ -48,7 +46,7 @@ func TestReadinessProbes_AreBoundedByTheirTimeout(t *testing.T) {
 	hungApp := func() *Application {
 		db, mock := newGRPCHealthMockDB(t)
 		mock.ExpectPing().WillDelayFor(time.Minute)
-		return &Application{DB: db, RedisClient: silentRedis(t)}
+		return &Application{Database: db, RedisClient: silentRedis(t)}
 	}
 
 	start := time.Now()
@@ -68,7 +66,7 @@ func TestReadinessProbes_AreBoundedByTheirTimeout(t *testing.T) {
 	mock.ExpectPing()
 	start = time.Now()
 	assert.Equal(t, healthpb.HealthCheckResponse_NOT_SERVING,
-		grpcOverallHealthStatus(context.Background(), &Application{DB: db, RedisClient: silentRedis(t)}))
+		grpcOverallHealthStatus(context.Background(), &Application{Database: db, RedisClient: silentRedis(t)}))
 	assert.Less(t, time.Since(start), 3*time.Second)
 }
 
@@ -138,16 +136,11 @@ func TestNewHTTPServer_BoundsHeaders(t *testing.T) {
 	assert.Equal(t, 1<<20, srv.MaxHeaderBytes)
 }
 
-// noSQLPool is a gorm connection pool that is not a *sql.DB, so DB() fails.
-type noSQLPool struct{ gorm.ConnPool }
-
-// A pool that cannot be reached as *sql.DB is "unavailable" without a ping,
+// No database handle is "unavailable" without a ping,
 // and no Redis client reads as "not configured".
 func TestReadinessProbes_UnavailablePoolAndNoRedis(t *testing.T) {
 	initServerTestJWTKeys(t)
-	db, err := gorm.Open(postgres.New(postgres.Config{Conn: noSQLPool{}}), &gorm.Config{DisableAutomaticPing: true})
-	require.NoError(t, err)
-	app := &Application{DB: db}
+	app := &Application{}
 
 	rec := httptest.NewRecorder()
 	handleReady(app, true)(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))

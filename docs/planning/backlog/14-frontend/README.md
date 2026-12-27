@@ -121,6 +121,7 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-332](UIX-332-a-sign-in-shows-up-to-eight-different-loading-screens.md) | 🟡 Medium | Usability | A sign-in shows up to eight different loading screens | Confirmed |
 | ✅ Done | [UIX-338](UIX-338-first-click-on-save-is-lost.md) | 🟡 Medium | Bug | The first click on Save does nothing when the last field is wrong | Confirmed |
 | ✅ Done | [UIX-339](UIX-339-client-form-limits-and-dead-switches.md) | 🟡 Medium | Bug | The client form refuses short names and has two switches that do nothing | Confirmed |
+| ✅ Done | [UIX-341](UIX-341-console-page-structure.md) | 🟡 Medium | Accessibility | Tabs without names, dead help links and a page structure screen readers trip over | Confirmed |
 | ✅ Done | [UIX-014](UIX-014-console-data-access-one-service-style-and-hooks-only.md) | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
 | ✅ Done | [UIX-015](UIX-015-console-dead-code-after-the-identity-split.md) | ⚪ Low | Tech debt | Dead console code left by the move of self-service and sign-in to the identity app | Confirmed |
 | ✅ Done | [UIX-016](UIX-016-oversized-forms-and-copied-server-error-mapping.md) | ⚪ Low | Maintainability | Two forms are thousands of lines of `useState`, and the server-field-error mapping is copied into ten forms | Confirmed |

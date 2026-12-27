@@ -13,17 +13,19 @@ export function RouteAnnouncer() {
   const { pathname } = useLocation()
   const { currentTenant } = useTenant()
   const siteName = currentTenant?.display_name || currentTenant?.name
-  const first = useRef(true)
+  const lastPath = useRef(pathname)
+  const mayFocus = useRef(false)
 
   useEffect(() => {
-    if (first.current) {
-      first.current = false
-      return
-    }
+    if (lastPath.current !== pathname) mayFocus.current = true
+    lastPath.current = pathname
     // Lazy routes and a page's first data come after the loading screen; retry a while.
     let tries = 0
     const timer = window.setInterval(() => {
-      if (focusPageHeading(siteName) || ++tries >= 200) window.clearInterval(timer)
+      if (focusPageHeading(siteName, mayFocus.current)) {
+        mayFocus.current = false
+        window.clearInterval(timer)
+      } else if (++tries >= 200) window.clearInterval(timer)
     }, 50)
     return () => window.clearInterval(timer)
   }, [pathname, siteName])

@@ -6,7 +6,7 @@ import { useRestoreFocusAfterDialog } from "@/hooks/useRestoreFocusAfterDialog"
 import { ForbiddenState } from "@/components/details/ForbiddenState"
 import { AppSidebar } from "@/components/sidebar/AppSideBar"
 import { AppTopNav } from "@/components/navigation/AppTopNav"
-import { SidebarProvider, SidebarInset, cn, RouteProgress } from "@maintainerd/maintainerd-ui"
+import { SidebarProvider, cn, RouteProgress } from "@maintainerd/maintainerd-ui"
 import { StepUpProvider } from "@/components/stepup/StepUpProvider"
 
 interface PrivateLayoutProps {
@@ -31,7 +31,8 @@ export function PrivateLayout({ fullWidth = false }: PrivateLayoutProps) {
       <SidebarProvider style={{ "--sidebar-width": "17rem" } as CSSProperties}>
         <AppTopNav />
         <AppSidebar variant="sidebar" />
-        <SidebarInset className="min-w-0 bg-background pt-14">
+        {/* Not the package's SidebarInset: that is a <main> around ours (UIX-341). */}
+        <div data-slot="sidebar-inset" className="relative flex w-full min-w-0 flex-1 flex-col bg-background pt-14">
           <main
             className={cn(
               "flex-1 px-4 py-6 sm:px-6 sm:py-8",
@@ -46,7 +47,7 @@ export function PrivateLayout({ fullWidth = false }: PrivateLayoutProps) {
             {canAccess(pathname) ? <Outlet /> : <ForbiddenState />}
             </Suspense>
           </main>
-        </SidebarInset>
+        </div>
       </SidebarProvider>
     </div>
     </StepUpProvider>

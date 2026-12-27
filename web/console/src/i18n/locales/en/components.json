@@ -18,7 +18,11 @@
     "description": "Your role does not allow this page. Ask an administrator if you need it.",
     "backToDashboard": "Back to dashboard"
   },
+  "sidebar": {
+    "navigation": "Main"
+  },
   "dataTable": {
+    "actions": "Actions",
     "loadFailed": "Failed to load data. Please try again.",
     "noResults": "No results.",
     "noResultsShort": "No results",

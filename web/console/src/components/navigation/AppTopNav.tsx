@@ -33,10 +33,12 @@ import {
   User,
 } from "lucide-react"
 
+const REPO = "https://github.com/maintainerd/maintainerd-auth"
+
 const resourceLinks: { titleKey: ParseKeys; icon: typeof BookOpen; href: string }[] = [
-  { titleKey: "components.topNav.resources.documentation", icon: BookOpen, href: "#" },
-  { titleKey: "components.topNav.resources.apiReference", icon: Code2, href: "#" },
-  { titleKey: "components.topNav.resources.community", icon: MessageSquare, href: "#" },
+  { titleKey: "components.topNav.resources.documentation", icon: BookOpen, href: `${REPO}/blob/main/docs/overview.md` },
+  { titleKey: "components.topNav.resources.apiReference", icon: Code2, href: `${REPO}/blob/main/docs/openapi.yaml` },
+  { titleKey: "components.topNav.resources.community", icon: MessageSquare, href: `${REPO}/issues` },
 ]
 
 // shortcut: the package's SidebarTrigger hard-codes an English "Toggle Sidebar"

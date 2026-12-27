@@ -54,7 +54,7 @@ export default function TokenViewPage({ standalone = true }: { standalone?: bool
                   <Key className="size-6" />
                 </div>
                 <div className="min-w-0 space-y-1">
-                  <h1 className="text-lg font-semibold tracking-tight">{t("security.tokens.title")}</h1>
+                  <h2 className="text-lg font-semibold tracking-tight">{t("security.tokens.title")}</h2>
                 </div>
               </div>
               {canConfigure && (

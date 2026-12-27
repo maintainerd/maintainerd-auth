@@ -25,6 +25,12 @@ interface DataTableProps<TData> {
   onRowClick?: (row: TData) => void
 }
 
+/** Text cut short by its column shows in full on hover (UIX-341). */
+function nameCutText(event: React.MouseEvent) {
+  const el = event.target as HTMLElement
+  if (!el.title && el.childElementCount === 0 && el.scrollWidth > el.clientWidth + 1 && !el.classList.contains("sr-only")) el.title = el.textContent ?? ""
+}
+
 export function DataTable<TData>({
   table,
   columnCount,
@@ -36,7 +42,7 @@ export function DataTable<TData>({
 }: DataTableProps<TData>) {
   const { t } = useTranslation()
   return (
-    <Table className="border-b border-border text-sm [&_tr]:border-border">
+    <Table className="border-b border-border text-sm [&_tr]:border-border" onMouseOver={nameCutText}>
       <colgroup>
         {table.getAllLeafColumns().map((col) => (
           <col key={col.id} style={col.id === "actions" ? { width: 56 } : undefined} />
@@ -54,7 +60,9 @@ export function DataTable<TData>({
                   <TableHead key={header.id} className={cn("h-9 text-xs", isActionsHeader && "w-14 text-right")}>
                     {header.isPlaceholder
                       ? null
-                      : flexRender(
+                      : isActionsHeader
+                        ? <span className="sr-only">{t("components.dataTable.actions")}</span>
+                        : flexRender(
                           header.column.columnDef.header,
                           header.getContext()
                         )}

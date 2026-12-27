@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components -- a route table: it exports route objects, and HMR reloads it as a whole. */
 import { lazy, Suspense } from 'react'
 import { Outlet, type RouteObject } from 'react-router-dom'
+import { PageTitle } from '@/components/layout/PageTitle'
 import { AppBootstrap } from '@/components/auth/AppBootstrap'
 import { RouteErrorBoundary } from '@/components/ErrorBoundary'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
@@ -82,11 +83,14 @@ const guest: RouteHandle = { access: 'guest' }
 /** Boot gate around every route; a lazy page's chunk shows the boot splash. */
 function RootLayout() {
   return (
-    <AppBootstrap>
-      <Suspense fallback={<AppLoadingScreen />}>
-        <Outlet />
-      </Suspense>
-    </AppBootstrap>
+    <>
+      <PageTitle />
+      <AppBootstrap>
+        <Suspense fallback={<AppLoadingScreen />}>
+          <Outlet />
+        </Suspense>
+      </AppBootstrap>
+    </>
   )
 }
 

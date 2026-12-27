@@ -552,7 +552,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	}
 	tenantMemberSvc, err := tenant.NewTenantMemberService(tenant.TenantMemberServiceDeps{
 		MemberRepo:  r.tenantMemberRepo,
-		Users:       newTenantUserReader(r.userRepo),
+		Users:       newTenantUserReader(user.WithNames(r.userRepo, r.profileRepo)),
 		TenantRepo:  r.tenantRepo,
 		UOW:         tenantUOW,
 		Events:      eventSvc,

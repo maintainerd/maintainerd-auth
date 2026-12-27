@@ -65,7 +65,7 @@ export function MemberItem({ member, onUpdateRole, onDelete, onTransferOwnership
     >
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm font-medium">{member.user.fullname}</p>
+          <p className="text-sm font-medium">{member.user.fullname || member.user.username}</p>
           <Badge
             variant={member.role === 'owner' ? 'default' : 'secondary'}
             className="text-xs capitalize"

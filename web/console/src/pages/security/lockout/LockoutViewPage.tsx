@@ -55,7 +55,7 @@ export default function LockoutViewPage({ standalone = true }: { standalone?: bo
                 </div>
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h1 className="text-lg font-semibold tracking-tight">{t("security.lockout.title")}</h1>
+                    <h2 className="text-lg font-semibold tracking-tight">{t("security.lockout.title")}</h2>
                     <Badge
                       variant="secondary"
                       className={data.enabled

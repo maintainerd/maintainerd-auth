@@ -216,7 +216,7 @@ describe('LoginForm passwordless sign-in', () => {
     await user.type(screen.getByLabelText(/password/i), 'Password123!')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/email-verification', { replace: true }))
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith({ pathname: '/email-verification', search: '' }, { replace: true, state: { sendCode: true } }))
     // UIX-246: the address is handed to the verification step.
     expect(sessionStorage.getItem('register_email')).toBe('user@example.com')
   })
@@ -230,7 +230,7 @@ describe('LoginForm passwordless sign-in', () => {
     await user.type(screen.getByLabelText(/password/i), 'Password123!')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/email-verification', { replace: true }))
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith({ pathname: '/email-verification', search: '' }, { replace: true, state: { sendCode: true } }))
     expect(sessionStorage.getItem('register_email')).toBeNull()
   })
 

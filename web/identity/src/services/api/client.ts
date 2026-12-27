@@ -280,7 +280,7 @@ axiosInstance.interceptors.response.use(
 
       // Attach the original response data for more detailed error handling
       apiError.responseData = {
-        error: errorMessage,
+        error: apiError.message,
         details: errorDetails,
         success: data?.success
       }

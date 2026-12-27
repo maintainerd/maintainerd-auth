@@ -379,7 +379,7 @@ func TestRoleService_Create(t *testing.T) {
 		})
 		_, err := svc.Create(context.Background(), "admin", "desc", false, false, shared.StatusActive, tenantUUID.String(), shared.UserActor(actorUUID))
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "role already exist")
+		assert.Contains(t, err.Error(), "already exists")
 		assert.Empty(t, audit.entries, "a refused or failed write records no row")
 	})
 

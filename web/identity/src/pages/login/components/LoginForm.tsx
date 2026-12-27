@@ -31,6 +31,7 @@ import ProviderIcon from '@/components/icon/ProviderIcon'
 import { useLoginPageCopy } from '@/hooks/useLoginPageCopy'
 import { useCooldown } from '@/hooks/useCooldown'
 import { errorCopy } from '@/services/api/errors'
+import { flowSearch } from '@/utils/flowContext'
 import { focusPageHeading } from '@/utils/focusPageHeading'
 import i18n from '@/i18n'
 
@@ -261,7 +262,8 @@ const LoginForm = () => {
       if (failure.code === 'email_not_verified') {
         // Only an address can be verified; a username says nothing about it.
         if (data.email.includes('@')) sessionStorage.setItem('register_email', data.email.trim())
-        navigate('/email-verification', { replace: true })
+        else sessionStorage.removeItem('register_email')
+        navigate({ pathname: '/email-verification', search: flowSearch(searchParams) }, { replace: true, state: { sendCode: true } })
         return
       }
 

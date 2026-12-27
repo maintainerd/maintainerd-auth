@@ -3,16 +3,17 @@
  * error is a catalog sentence rather than the validator's default.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
 import VerifyEmailPage from './VerifyEmailPage'
 
-const { verifyMock } = vi.hoisted(() => ({ verifyMock: vi.fn() }))
+const { verifyMock, resendMock } = vi.hoisted(() => ({ verifyMock: vi.fn(), resendMock: vi.fn() }))
 
 vi.mock('@/hooks/useEmailVerification', () => ({
   useVerifyEmail: () => ({ mutateAsync: verifyMock }),
-  useResendEmailVerification: () => ({ mutateAsync: vi.fn() }),
+  useResendEmailVerification: () => ({ mutateAsync: resendMock }),
 }))
 vi.mock('@/hooks/useTenant', () => ({ useTenant: () => ({ currentTenant: null }) }))
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ isAuthenticated: false, refreshAccount: vi.fn() }) }))
@@ -53,5 +54,37 @@ describe('VerifyEmailPage code field', () => {
     await user.type(field, '654321')
     await user.click(screen.getByRole('button', { name: 'Verify email' }))
     expect(verifyMock).toHaveBeenCalledWith({ email: 'a@example.com', otp: '654321' })
+  })
+})
+
+describe('VerifyEmailPage reached from the login page (UIX-336)', () => {
+  const entry = { pathname: '/email-verification', state: { sendCode: true } }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    sessionStorage.clear()
+    resendMock.mockResolvedValue(undefined)
+  })
+
+  it('sends the code it asks for', async () => {
+    sessionStorage.setItem('register_email', 'a@example.com')
+    render(<MemoryRouter initialEntries={[entry]}><VerifyEmailPage /></MemoryRouter>)
+    await waitFor(() => expect(resendMock).toHaveBeenCalledWith('a@example.com'))
+    expect(resendMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for the address when the sign-in used a username', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter initialEntries={[entry]}><VerifyEmailPage /></MemoryRouter>)
+    expect(resendMock).not.toHaveBeenCalled()
+
+    await user.type(screen.getByRole('textbox', { name: /email/i }), 'nope')
+    await user.click(screen.getByRole('button', { name: 'Send code' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a valid email address')
+
+    await user.clear(screen.getByRole('textbox', { name: /email/i }))
+    await user.type(screen.getByRole('textbox', { name: /email/i }), 'maya@example.com')
+    await user.click(screen.getByRole('button', { name: 'Send code' }))
+    expect(await screen.findByLabelText(/verification code/i)).toBeInTheDocument()
+    expect(resendMock).toHaveBeenCalledWith('maya@example.com')
   })
 })

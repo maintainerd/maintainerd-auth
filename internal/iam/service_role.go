@@ -380,7 +380,7 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 			return err
 		}
 		if existingRole != nil {
-			return apperror.NewConflict(name + " role already exist")
+			return apperror.NewConflict("a role named " + name + " already exists")
 		}
 
 		// Create role

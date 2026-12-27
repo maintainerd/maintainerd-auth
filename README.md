@@ -93,6 +93,7 @@ The image serves each surface on its own port so browser origins stay isolated a
 | [**Integrate your app**](docs/integration.md) | Register a client, discovery and the issuer, `audience` for your API, verifying tokens, introspection, DPoP, SDKs |
 | [System Overview](docs/overview.md) | Conceptual model: tenants, clients, identities, the two-plane architecture |
 | [Environment Variables](docs/contributing/environment-variables.md) | Every configuration variable, with defaults |
+| [**Security policy**](SECURITY.md) | How to report a vulnerability privately, supported versions, threat model |
 | [Operator Runbook](docs/operations/operator-runbook.md) | Install, first-run bootstrap, backups, and upgrades |
 | [Architecture](docs/contributing/architecture.md) | System design, code layout, and data flow |
 | [API Reference](docs/openapi.yaml) | OpenAPI 3.1 spec — every routed path, tested against the routers in both directions; request/response schemas for the core resources only. Served at `/openapi.json` on the internal ports 8080 and 8082 only |

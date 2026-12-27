@@ -27,18 +27,24 @@ func NewUserLockoutRepository(db *gorm.DB, clk clock.Clock) UserLockoutRepositor
 // IsLocked reports whether the identifier is currently locked. Two lock states
 // count: a permanent lock (auto_unlock=false) and a timed lock whose expiry is
 // still in the future.
-func (r *userLockoutRepository) IsLocked(ctx context.Context, tenantID int64, identifier string) (bool, error) {
+func (r *userLockoutRepository) LockStatus(ctx context.Context, tenantID int64, identifier string) (LockStatus, error) {
 	var lockout UserLockout
 	err := r.db.WithContext(ctx).
 		Where("identifier = ?", identifier).Scopes(database.TenantScope(tenantID)).
 		First(&lockout).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return false, nil
+		return LockStatus{}, nil
 	}
 	if err != nil {
-		return false, err
+		return LockStatus{}, err
 	}
-	return lockout.isCurrentlyLocked(clock.Now(r.clock)), nil
+	if !lockout.isCurrentlyLocked(clock.Now(r.clock)) {
+		return LockStatus{}, nil
+	}
+	if lockout.Locked {
+		return LockStatus{Locked: true}, nil
+	}
+	return LockStatus{Locked: true, Until: lockout.LockedUntil}, nil
 }
 
 func (l *UserLockout) isCurrentlyLocked(now time.Time) bool {

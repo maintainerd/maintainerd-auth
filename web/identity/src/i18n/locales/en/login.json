@@ -17,7 +17,7 @@
     "redirecting": "Redirecting…",
     "orContinueWithEmail": "or continue with email",
     "lockedHelp": "<reset>Reset your password</reset> or <recovery>use a backup code</recovery>.",
-    "retryIn": "You can try again in {seconds, plural, one {# second} other {# seconds}}.",
+    "retryIn": "You can try again in {wait}.",
     "identifierLabel": "Email or username",
     "identifierPlaceholder": "you@company.com",
     "passwordLabel": "Password",
@@ -41,7 +41,7 @@
   },
   "mfa": {
     "verifyFailed": "Verification failed. Please try again.",
-    "retryIn": "You can try again in {seconds, plural, one {# second} other {# seconds}}.",
+    "retryIn": "You can try again in {wait}.",
     "noMethods": "MFA is required but no supported factor is available. Contact your administrator.",
     "methodLabel": "Verification method",
     "passkeyPrompt": "Use your passkey to continue.",

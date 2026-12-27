@@ -61,4 +61,5 @@
 | ✅ Done | [IDP-045](IDP-045-self-service-settings-and-consent-accept-whitespace-only-values-timezo.md) | ⚪ Low | Bug | Self-service settings and consent accept whitespace-only values (timezone, language, locale, policy_version) | Confirmed |
 | ✅ Done | [IDP-047](IDP-047-post-account-consent-measures-policy-version-in-bytes-26-accented-lett.md) | ⚪ Low | Bug | POST /account/consent measures policy_version in bytes: 26 accented letters are refused | Confirmed |
 | ✅ Done | [IDP-050](IDP-050-sending-one-invitation-twice-at-once-sends-two.md) | ⚪ Low | Bug | Sending one invitation several times at once sends several | Confirmed |
+| ✅ Done | [IDP-053](IDP-053-expired-invitation-listed-as-pending.md) | ⚪ Low | Bug | An expired invitation is listed as pending | Confirmed |
 <!-- index:end -->

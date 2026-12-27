@@ -550,6 +550,9 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
+	securityNotice := func(ctx context.Context, tenantID int64, to, change string) {
+		email.SendSecurityNotice(ctx, mailer, tenantID, to, change)
+	}
 	tenantMemberSvc, err := tenant.NewTenantMemberService(tenant.TenantMemberServiceDeps{
 		MemberRepo:  r.tenantMemberRepo,
 		Users:       newTenantUserReader(user.WithNames(r.userRepo, r.profileRepo)),
@@ -559,9 +562,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		Provisioner: userSvc,
 		OwnerRoles:  tenantOwnerRoles{db: db},
 		Inviter:     tenantMemberInviter{inviteService},
-		Notify: func(ctx context.Context, tenantID int64, to, change string) {
-			email.SendSecurityNotice(ctx, mailer, tenantID, to, change)
-		},
+		Notify:      securityNotice,
 		AccessInvalidator: authzInvalidator,
 		Audit:             auditRecorder,
 	})
@@ -585,6 +586,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		MFAAuthenticator: mfaSvc,
 		JTIDenylist:      appCache,
 		LockoutRepo:      r.userLockoutRepo,
+		Notify:           securityNotice,
 		TokenRevoker:     tokenRevocationSvc,
 		Minter:           tokenMinter,
 	})

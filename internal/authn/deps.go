@@ -319,14 +319,21 @@ type LockoutResult struct {
 	JustLocked bool
 }
 
+// LockStatus is an identifier's lock. Until is nil for a lock without an end,
+// which only an administrator lifts (auto_unlock=false).
+type LockStatus struct {
+	Locked bool
+	Until  *time.Time
+}
+
 type UserLockoutRepository interface {
 	// RecordFailure records one failed attempt and applies the lockout policy
 	// atomically (row-locked), honoring the observation window, progressive
 	// escalation, and permanent-lock (auto_unlock=false) rules.
 	RecordFailure(ctx context.Context, tenantID int64, identifier, ip string, rules LockoutRules) (LockoutResult, error)
-	// IsLocked reports whether the identifier is currently locked — either a
-	// timed lock still in the future or a permanent lock.
-	IsLocked(ctx context.Context, tenantID int64, identifier string) (bool, error)
+	// LockStatus reports whether the identifier is currently locked — either a
+	// timed lock still in the future or a permanent lock — and until when.
+	LockStatus(ctx context.Context, tenantID int64, identifier string) (LockStatus, error)
 	ClearLockout(ctx context.Context, tenantID int64, identifier string) error
 	ResetExpiredLockouts(ctx context.Context) (int64, error)
 	// DeleteStale removes unlocked rows untouched since before, so one row per

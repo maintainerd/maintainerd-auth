@@ -25,14 +25,14 @@ test.describe('lockout', () => {
     await form.fill(username, WRONG)
     await form.submit.click()
     await expect(form.alert).toContainText(/too many attempts/i)
-    await expect(page.getByRole('status')).toContainText(/try again in [\d,]+ seconds?/)
+    await expect(page.getByRole('timer')).toContainText(/try again in \d+ (seconds?|minutes)/)
   }
 
   test('I-LGN-30 A: five wrong passwords lock the account; the right one is refused while locked', async ({ page, readyUser, operator, seed }) => {
     const user = await readyUser()
     const form = new LoginForm(page)
     await lockOut(page, form, user.username)
-    await expect(form.submit).toBeDisabled()
+    await expect(form.submit, 'another account may sign in here').toBeEnabled()
     await expect(page).toHaveURL(/\/login/)
     await expectNoRawTranslationKeys(page, '/login locked')
     await expectAccessible(page, '/login locked')
@@ -115,8 +115,7 @@ test.describe('rate limit', () => {
     await form.submit.click()
     await expect(form.alert).toBeVisible()
     await expect(form.alert).not.toContainText(/^\s*\{/)
-    await expect(page.getByRole('status')).toContainText(/try again in [\d,]+ seconds?/)
-    await expect(form.submit).toBeDisabled()
+    await expect(page.getByRole('timer')).toContainText(/try again in \d+ (seconds?|minutes)/)
     await expect(page).toHaveURL(/\/login/)
     await expectNoRawTranslationKeys(page, '/login throttled')
     await expectAccessible(page, '/login throttled')

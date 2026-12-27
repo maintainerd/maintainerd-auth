@@ -22,6 +22,7 @@ const (
 	NoticeUsernameChanged    = "The username of your account was changed."
 	NoticePhoneChanged       = "The phone number of your account was changed."
 	NoticeIdentityLinked     = "A sign-in from another identity provider was linked to your account."
+	NoticeAccountLocked      = "Sign-in to your account was locked after too many failed attempts. If that was not you, somebody may be guessing your password."
 	NoticeErasureRequested   = "An administrator requested the erasure of your account. Its personal data will be deleted at the end of the retention period."
 )
 

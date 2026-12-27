@@ -6,7 +6,6 @@ import {
   Button,
   DropdownMenu,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@maintainerd/maintainerd-ui"
 import { DropdownMenuContent } from "@/components/dropdown-menu"
@@ -28,6 +27,7 @@ export default function InviteDetailsPage() {
 
   const { data: invite, isLoading, isError, error } = useInvite(inviteId)
   const isPending = invite?.status === "pending"
+  const canResend = isPending || invite?.status === "expired"
 
   // A second click while the request is in flight is ignored (UIX-296).
   const resend = useSubmitOnce(async () => {
@@ -88,7 +88,7 @@ export default function InviteDetailsPage() {
             }
             attributes={attributes}
             actions={
-              isPending ? (
+              canResend ? (
                 <>
                   <Button
                     data-md-details-edit-button
@@ -101,24 +101,25 @@ export default function InviteDetailsPage() {
                     <Send className="size-4" />
                     {t("invitations.details.resend")}
                   </Button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
-                        <span className="sr-only">{t("common.actions.openActions")}</span>
-                        <MoreVertical className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onClick={() => setShowRevoke(true)}
-                        className="text-destructive focus:text-destructive"
-                      >
-                        <Ban className="mr-2 size-4" />
-                        {t("invitations.actions.revoke")}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  {isPending && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
+                          <span className="sr-only">{t("common.actions.openActions")}</span>
+                          <MoreVertical className="size-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          onClick={() => setShowRevoke(true)}
+                          className="text-destructive focus:text-destructive"
+                        >
+                          <Ban className="mr-2 size-4" />
+                          {t("invitations.actions.revoke")}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
                 </>
               ) : undefined
             }

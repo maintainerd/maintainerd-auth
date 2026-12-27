@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 // SendInviteRequestDTO represents the payload to invite a user.
@@ -26,11 +28,21 @@ type InviteResponseDTO struct {
 	RegistrationFlowName string  `json:"registration_flow_name,omitempty"`
 }
 
+// shownStatus is the status people see. The clean-up marks an overdue invite as
+// expired only later; until then it was listed as pending with a date in the past
+// (IDP-053).
+func shownStatus(i Invite, now time.Time) string {
+	if i.Status == shared.StatusPending && i.ExpiresAt != nil && !i.ExpiresAt.After(now) {
+		return statusExpired
+	}
+	return i.Status
+}
+
 func toInviteResponseDTO(i Invite) InviteResponseDTO {
 	dto := InviteResponseDTO{
 		InviteID:     i.InviteUUID.String(),
 		InvitedEmail: i.InvitedEmail,
-		Status:       i.Status,
+		Status:       shownStatus(i, time.Now()),
 		ExpiresAt:    i.ExpiresAt,
 		UsedAt:       i.UsedAt,
 		CreatedAt:    i.CreatedAt,

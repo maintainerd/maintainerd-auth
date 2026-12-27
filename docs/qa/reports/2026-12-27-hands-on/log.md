@@ -67,9 +67,12 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 37 | MTN-024 | Medium | A member made "Admin" sees "You don't have access" everywhere. | Admin brings the full administration role and loses it with the role; only the owner makes admins. | Sam as Admin: full menu; ten attempts against the owner refused; `TestTenantMemberService_AdminHoldsSuperAdmin` | d18db832 |
 | 38 | AUN-035 | Medium | An administrator can remove the owner's second factor. | Refused, like every other change to the owner's account. | 200 before, 403 after, for both addresses; all other user routes tried against the owner | d18db832 |
 | 39 | UIX-353 | Low | After handing over a company the old owner keeps all menus and reads "You are not a member". | The rights are read again after a refusal. | Handed over three times by hand, one success message and a clean page | d18db832 |
-| 40 | TEN-033 | High | With maintenance mode on, or a request limit of 1, the owner who signs out cannot sign in again to switch it off; in the first company that is the whole installation. Visitors read "unable to connect to our servers" instead of the message, and "Try again" never leaves the page. | Signing in to the console works, whoever may change the setting passes, the message is shown, "Try again" goes back. | Both companies: on, sign out, sign in, off, a waiting visitor gets back in; `TestAuthEndpointMaintenance_OperatorSignInOnTheIdentityHost` | `git log --grep TEN-033` |
-| 41 | IDP-052 | Medium | An IP rule against one's own address is saved and locks the whole company out. | Refused with the reason. | Two such rules by hand before and after; 14 cases in `TestIPRestrictionRuleService_RefusesToBlockYourself` | `git log --grep IDP-052` |
-| 42 | UIX-354 | Low | A sign-in stopped by a rate limit shows the empty form again, without a reason. | The form says why. | `useAuth.session.test.tsx` | `git log --grep UIX-354` |
+| 40 | TEN-033 | High | With maintenance mode on, or a request limit of 1, the owner who signs out cannot sign in again to switch it off; in the first company that is the whole installation. Visitors read "unable to connect to our servers" instead of the message, and "Try again" never leaves the page. | Signing in to the console works, whoever may change the setting passes, the message is shown, "Try again" goes back. | Both companies: on, sign out, sign in, off, a waiting visitor gets back in; `TestAuthEndpointMaintenance_OperatorSignInOnTheIdentityHost` | 4b6f91d9 |
+| 41 | IDP-052 | Medium | An IP rule against one's own address is saved and locks the whole company out. | Refused with the reason. | Two such rules by hand before and after; 14 cases in `TestIPRestrictionRuleService_RefusesToBlockYourself` | 4b6f91d9 |
+| 42 | UIX-354 | Low | A sign-in stopped by a rate limit shows the empty form again, without a reason. | The form says why. | `useAuth.session.test.tsx` | 4b6f91d9 |
+| 43 | AUN-036 | Medium | "Notify User On Lockout" is on, an account gets locked, no email arrives. The wait is always the full 30 minutes. | An email to the holder; the wait is what is left. | Locked by hand: "Security alert for your account" arrived; `TestLockoutNotice`, `TestLockedAnswerSaysWhatIsLeft` | `git log --grep AUN-036` |
+| 44 | UIX-355 | Low | "You can try again in 1,799 seconds", and the form stays off for everybody, also after an administrator unlocked the account. | "30 minutes", and the form stays usable. | Locked, unlocked by the administrator, signed in without a reload | `git log --grep UIX-355` |
+| 45 | IDP-053 | Low | An expired invitation is listed as "Pending"; its page reads "Invite has expired Ask whoever invited you". | "Expired" at once, and it can be sent again. | One made to expire, list and link looked at; `types_test.go` | `git log --grep IDP-053` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -96,6 +99,12 @@ By hand, and working after the fixes above.
 **One company against another:** as the owner of Globex, with a confirmed second factor, all 147 routes that take a record id and all 99 operator routes (`/admin/tenants/...`) were called with ids of Acme: every one refused, nothing returned, and a checksum of all of Acme's tables was the same before and after. Then 14 mixed requests (own role, client, user or service with Acme's permission, role, policy, API or provider): refused. Creating a company, rotating signing keys and attaching a policy with more rights than she holds: refused ("you cannot grant tenant:* because you do not hold it").
 
 **Members:** add, promote, demote, remove (with an open session: signed out at once, sign-in says "Account is not active"), restore, hand over the ownership and back. An account made by an admin has to verify its email and choose its own password first.
+
+**Invitations:** sent; the same address again, also in capitals, and an address that has an account: refused on the field. Withdrawn, expired, replaced by a newer one, already used: each link says that it cannot be used. Accepted: account, profile step, signed in.
+
+**Lockout:** three wrong passwords, the right one refused, the email, unlocking by an administrator, signing in at once.
+
+**Locking oneself out:** maintenance mode, a request limit of one an hour, IP rules against one's own address.
 
 **A company switched off:** suspended and deactivated while its owner works: her page says "This tenant is unavailable", a visitor reads "Sign-in is unavailable", and after activation both sign in again (a suspension ends all sessions).
 
@@ -133,3 +142,4 @@ By hand, and working after the fixes above.
 | 02:28 | CI run 52146023028 read: 4 lint findings (fixed in 1d7914ae), 3 browser tests | Two tests expected the invite dialog before TEN-031, one showed bug 35 |
 | 03:07 | Members, admins, ownership, a company switched off | Bugs 36 to 39 |
 | 03:42 | Company settings: maintenance, request limit, IP rules, each used to lock oneself out | Bugs 40 to 42. CI of b7fad658 (run 52152514621): all browser tests passed, one lint entry to drop (done in d18db832) |
+| 04:02 | Invitations and lockout | Bugs 43 to 45 |

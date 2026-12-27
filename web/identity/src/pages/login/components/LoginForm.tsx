@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { formatWait } from '@/lib/format'
 import { Trans, useTranslation } from "react-i18next"
 import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
@@ -518,8 +519,8 @@ const LoginForm = () => {
               </div>
             )}
             {secondsLeft > 0 && (
-              <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
-                {t('login.form.retryIn', { seconds: secondsLeft })}
+              <p role="timer" className="text-sm text-muted-foreground">
+                {t('login.form.retryIn', { wait: formatWait(secondsLeft) })}
               </p>
             )}
 
@@ -561,7 +562,9 @@ const LoginForm = () => {
               isSubmitting={isSubmitting}
               submitText={t('common.actions.signIn')}
               submittingText={t('login.form.signingIn')}
-              disabled={secondsLeft > 0}
+              // A locked account is one account: another one may sign in here, and an
+              // administrator may lift the lock early. The server answers either way.
+              disabled={secondsLeft > 0 && loginLimit !== 'locked'}
               className="w-full"
             />
 

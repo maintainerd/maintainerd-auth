@@ -164,10 +164,10 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 10 | 18 | 13 | 43 | 43/43 | 6 |
-| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 9 | 19 | 5 | 34 | 34/34 | 1 |
+| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 9 | 20 | 5 | 35 | 35/35 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 15 | 11 | 33 | 33/33 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 21 | 11 | 46 | 45/46 | 0 |
-| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 22 | 15 | 44 | 44/44 | 8 |
+| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 22 | 16 | 45 | 45/45 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 12 | 29 | 23 | 64 | 63/64 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 14 | 7 | 24 | 24/24 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 16 | 96 | 80 | 192 | 190/192 | 0 |
-| **Total** | **17** | **114** | **295** | **195** | **621** | **584/621** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 16 | 96 | 81 | 193 | 191/193 | 0 |
+| **Total** | **17** | **114** | **296** | **197** | **624** | **587/624** | **27** |
 
 ### All tickets (most severe first)
 
@@ -354,6 +354,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [AUN-032](03-authn-mfa-sessions/AUN-032-current-session-not-marked.md) | 03-authn-mfa-sessions | 🟡 Medium | Usability | The session list does not say which one is this browser | Confirmed |
 | ✅ Done | [AUN-033](03-authn-mfa-sessions/AUN-033-code-sent-that-was-not-sent.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | "Code sent" is shown when the message could not be sent | Confirmed |
 | ✅ Done | [AUN-035](03-authn-mfa-sessions/AUN-035-admin-resets-the-owners-second-factor.md) | 03-authn-mfa-sessions | 🟡 Medium | Security | An administrator can remove the tenant owner's second factor | Confirmed |
+| ✅ Done | [AUN-036](03-authn-mfa-sessions/AUN-036-lockout-notice-never-sent.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | "Notify User On Lockout" never sends anything, and the wait is always the full one | Confirmed |
 | ✅ Done | [DAT-010](09-data-models-performance/DAT-010-append-only-and-attempt-tables-have-no-retention.md) | 09-data-models-performance | 🟡 Medium | Performance | Seven tables grow without bound — audit/history tables have no retention job, and `user_lockouts` / `account_link_requests` keep one row per attacker-chosen identifier or link attempt forever | Confirmed |
 | ✅ Done | [DAT-011](09-data-models-performance/DAT-011-hot-path-writes-and-list-queries-scale-with-table-size.md) | 09-data-models-performance | 🟡 Medium | Performance | Query cost grows with table size on hot and public paths — a session write on every request, an uncached PDP, `/setup/status` loading every tenant, full-history audit scans, and keyset pages that skip rows when sorted | Confirmed |
 | ✅ Done | [DAT-012](09-data-models-performance/DAT-012-repositories-drop-the-request-context.md) | 09-data-models-performance | 🟡 Medium | Best practice | The data layer drops the request context — 459 of 464 repository methods and ~100 transactions run without `ctx`, so cancelled requests keep their DB work and DB spans are detached from the request trace | Confirmed |
@@ -691,6 +692,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IDP-045](06-idp-users-privacy/IDP-045-self-service-settings-and-consent-accept-whitespace-only-values-timezo.md) | 06-idp-users-privacy | ⚪ Low | Bug | Self-service settings and consent accept whitespace-only values (timezone, language, locale, policy_version) | Confirmed |
 | ✅ Done | [IDP-047](06-idp-users-privacy/IDP-047-post-account-consent-measures-policy-version-in-bytes-26-accented-lett.md) | 06-idp-users-privacy | ⚪ Low | Bug | POST /account/consent measures policy_version in bytes: 26 accented letters are refused | Confirmed |
 | ✅ Done | [IDP-050](06-idp-users-privacy/IDP-050-sending-one-invitation-twice-at-once-sends-two.md) | 06-idp-users-privacy | ⚪ Low | Bug | Sending one invitation several times at once sends several | Confirmed |
+| ✅ Done | [IDP-053](06-idp-users-privacy/IDP-053-expired-invitation-listed-as-pending.md) | 06-idp-users-privacy | ⚪ Low | Bug | An expired invitation is listed as pending | Confirmed |
 | ✅ Done | [MTN-016](13-multi-tenancy/MTN-016-public-branding-endpoint-enumerates-tenants-by-internal-id.md) | 13-multi-tenancy | ⚪ Low | Security | The public branding endpoint takes the internal tenant id, so anyone can enumerate every tenant's branding (company name, URLs, metadata) by counting from 1 | Confirmed |
 | ✅ Done | [MTN-017](13-multi-tenancy/MTN-017-authorize-trusts-forwarded-host-and-skips-session-tenant-check.md) | 13-multi-tenancy | ⚪ Low | Security | Authorize binds the client to the tenant named by untrusted Origin/X-Forwarded-Host, and once the host is recognised it no longer checks the client against the session's tenant | Confirmed |
 | ✅ Done | [MTN-018](13-multi-tenancy/MTN-018-slugs-freed-at-once-on-rename-or-delete-and-create-skips-pending.md) | 13-multi-tenancy | ⚪ Low | Security | A renamed or deleted tenant's slug can be taken at once by a new tenant, and a tenant can be created already `active` (or `suspended`) with no owner | Confirmed |
@@ -830,4 +832,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-352](14-frontend/UIX-352-late-focus-jump.md) | 14-frontend | ⚪ Low | Bug | The jump to the first error interrupts somebody already correcting the form | Confirmed |
 | ✅ Done | [UIX-353](14-frontend/UIX-353-menus-keep-old-rights.md) | 14-frontend | ⚪ Low | Bug | Menus and buttons keep the rights of a role that is gone | Confirmed |
 | ✅ Done | [UIX-354](14-frontend/UIX-354-sign-in-returns-empty-form.md) | 14-frontend | ⚪ Low | Bug | A sign-in that hits a limit brings the empty form back without a word | Confirmed |
+| ✅ Done | [UIX-355](14-frontend/UIX-355-try-again-in-1799-seconds.md) | 14-frontend | ⚪ Low | Bug | "You can try again in 1,799 seconds", and nobody else can sign in meanwhile | Confirmed |
 <!-- index:end -->

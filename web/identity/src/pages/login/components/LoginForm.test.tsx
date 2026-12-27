@@ -277,8 +277,9 @@ describe('LoginForm passwordless sign-in', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('account is temporarily locked')
     expect(screen.getByRole('link', { name: 'use a backup code' })).toHaveAttribute('href', '/recovery?request_id=req-1')
-    expect(screen.getByRole('status')).toHaveTextContent('30 seconds')
-    expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled()
+    expect(screen.getByRole('timer')).toHaveTextContent('30 seconds')
+    // Another account may sign in, or the lock was lifted (UIX-355).
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled()
     expect(navigateMock).not.toHaveBeenCalled()
   })
 

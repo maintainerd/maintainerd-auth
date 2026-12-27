@@ -76,6 +76,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the maintenance message instead of "unable to connect to our servers", and "Try again" leads back (TEN-033).
 - An IP rule that would block the address it is made from is refused (IDP-052).
 - A sign-in stopped by a rate limit says so instead of showing the empty form again (UIX-354).
+- "Notify User On Lockout" sends the email it promises, every lockout is in the event log, and the wait shown
+  is what is left of the lock (AUN-036), in minutes instead of "1,799 seconds" (UIX-355).
+- Overdue invitations read "Expired" at once and can be sent again (IDP-053).
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

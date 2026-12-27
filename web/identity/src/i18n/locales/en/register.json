@@ -27,7 +27,7 @@
     "noLongerValid": "This invitation is no longer valid.",
     "checking": "Checking your invitation",
     "unusableTitle": "This invitation can't be used",
-    "unusableDescription": "{message} Ask whoever invited you to send a new invitation.",
+    "unusableDescription": "{message}. Ask whoever invited you to send a new invitation.",
     "sessionMismatch": "You're signed in as <current>{currentEmail}</current>. This invitation is for <invited>{invitedEmail}</invited>. Sign out to accept it.",
     "signingOut": "Signing out…",
     "signOutToContinue": "Sign out to continue",

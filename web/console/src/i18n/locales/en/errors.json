@@ -12,7 +12,7 @@
     "other": "Something went wrong. Please try again."
   },
   "api": {
-    "tooManyRequestsRetry": "Too many requests. Please try again in {seconds, plural, one {# second} other {# seconds}}.",
+    "tooManyRequestsRetry": "Too many requests. Please try again in {wait}.",
     "stepUpCancelled": "Verification was cancelled. Nothing was changed.",
     "timeout": "Request timeout",
     "network": "Network error",

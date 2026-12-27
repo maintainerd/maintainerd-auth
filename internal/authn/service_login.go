@@ -75,6 +75,7 @@ type MFATrustedDeviceAuthenticator interface {
 }
 
 type loginService struct {
+	notify              func(ctx context.Context, tenantID int64, to, change string)
 	clock               clock.Clock
 	db                  *gorm.DB
 	clientRepo          ClientRepository
@@ -114,6 +115,8 @@ type LoginServiceDeps struct {
 	Minter              AccessTokenMinter
 	// Clock reads the time for expiry and lockout decisions; nil is the wall clock.
 	Clock clock.Clock
+	// Notify emails an account holder a security notice; nil sends none.
+	Notify func(ctx context.Context, tenantID int64, to, change string)
 }
 
 // NewLoginService builds the login service, or reports the first missing
@@ -143,6 +146,7 @@ func NewLoginService(d LoginServiceDeps) (LoginService, error) {
 		}
 	}
 	return &loginService{
+		notify:              d.Notify,
 		clock:               d.Clock,
 		db:                  d.DB,
 		clientRepo:          d.ClientRepo,
@@ -277,7 +281,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 			Description: ptr.Ptr(err.Error()),
 		})
 		if errors.Is(err, security.ErrAccountLocked) {
-			return nil, accountLockedError(lockoutPolicy)
+			return nil, s.limiterLocked(ctx, tenantIDForRL, usernameOrEmail, lockoutPolicy)
 		}
 		return nil, loginRateLimitError(err, lockoutPolicy)
 	}
@@ -372,7 +376,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	// Check if authentication succeeded
 	if !passwordValid || user == nil || user.Password == nil {
 		s.recordFailedLogin(ctx, rateLimitIdentifier, clientIDStr, client, startTime, lockoutPolicy)
-		s.recordLockoutFailure(ctx, tenantIDForRL, usernameOrEmail, lockoutPolicy, accountLockoutKeys...)
+		s.recordLockoutFailure(ctx, tenantIDForRL, usernameOrEmail, user, lockoutPolicy, accountLockoutKeys...)
 		return nil, apperror.NewUnauthorizedWithCode("invalid_credentials", "invalid credentials")
 	}
 

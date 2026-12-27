@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom'
 import { Button, StatusMessage } from '@maintainerd/maintainerd-ui'
 import type { ServiceUnavailableState } from '@/app/boot'
 import LoginLayout from '@/components/layout/LoginLayout'
+import { formatDateTime } from '@/lib/format'
 
 /**
  * Our servers do not answer, or the tenant is in maintenance, which is planned
@@ -11,7 +12,7 @@ import LoginLayout from '@/components/layout/LoginLayout'
  * refused; reloading this one would show it forever.
  */
 const ServiceUnavailablePage = () => {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { state } = useLocation() as { state: Partial<ServiceUnavailableState> | null }
   const maintenance = state?.maintenance
 
@@ -33,9 +34,7 @@ const ServiceUnavailablePage = () => {
               <span className="block whitespace-pre-line break-words">{maintenance.message || t('status.maintenance.description')}</span>
               {maintenance.until !== undefined && (
                 <span className="mt-2 block">
-                  {t('status.maintenance.until', {
-                    time: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(maintenance.until),
-                  })}
+                  {t('status.maintenance.until', { time: formatDateTime(maintenance.until) })}
                 </span>
               )}
             </>

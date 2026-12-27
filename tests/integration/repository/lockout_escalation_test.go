@@ -110,9 +110,9 @@ func TestLockout_ResetExpiredLockoutsClearsOnlyExpired(t *testing.T) {
 	assert.Zero(t, e.FailedCount)
 	assert.Nil(t, e.LockedUntil)
 	assert.Equal(t, 1, e.LockoutLevel, "the escalation level survives the sweep (progression_reset decides it)")
-	locked, err := repo.IsLocked(ctx, a.tenant, expired)
+	locked, err := repo.LockStatus(ctx, a.tenant, expired)
 	require.NoError(t, err)
-	assert.False(t, locked)
+	assert.False(t, locked.Locked)
 
 	r := readLockout(t, a.tenant, running)
 	assert.Equal(t, 1, r.FailedCount)
@@ -121,7 +121,7 @@ func TestLockout_ResetExpiredLockoutsClearsOnlyExpired(t *testing.T) {
 
 	p := readLockout(t, a.tenant, perm)
 	assert.True(t, p.Locked)
-	locked, err = repo.IsLocked(ctx, a.tenant, perm)
+	locked, err = repo.LockStatus(ctx, a.tenant, perm)
 	require.NoError(t, err)
-	assert.True(t, locked, "only an admin releases a permanent lock")
+	assert.True(t, locked.Locked, "only an admin releases a permanent lock")
 }

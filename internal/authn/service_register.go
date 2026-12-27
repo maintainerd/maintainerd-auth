@@ -843,12 +843,21 @@ func (s *registerService) RegisterInvitePublic(
 			return txErr
 		}
 
-		// Auto-enroll email OTP MFA — the invite link already proves email ownership.
-		// Best-effort: if it fails (e.g. table not ready), registration still succeeds.
-		_ = tx.Exec(
-			`INSERT INTO user_mfa_emails (mfa_email_uuid, user_id, email, is_verified, verified_at, created_at, updated_at) VALUES (gen_random_uuid(), ?, ?, true, ?, ?, ?) ON CONFLICT (user_id) DO NOTHING`,
-			createdUser.UserID, invite.InvitedEmail, now, now, now,
-		).Error
+		// The invitation link already proved the mailbox, so a tenant that allows
+		// email codes gets the factor enrolled here. One that does not must not: the
+		// account would hold a factor it may never use (AUN-034).
+		mfaPolicy, txErr := secpolicy.LoadMFAPolicy(txCtx, s.securitySettingRepo, tenantId)
+		if txErr != nil {
+			return txErr
+		}
+		if mfaPolicy.MethodAllowed(secpolicy.MFAMethodEmailOTP) {
+			if txErr = tx.Exec(
+				`INSERT INTO user_mfa_emails (mfa_email_uuid, user_id, email, is_verified, verified_at, created_at, updated_at) VALUES (gen_random_uuid(), ?, ?, true, ?, ?, ?) ON CONFLICT (user_id) DO NOTHING`,
+				createdUser.UserID, invite.InvitedEmail, now, now, now,
+			).Error; txErr != nil {
+				return txErr
+			}
+		}
 
 		// Record password history
 		// Use the transaction-scoped repo: the base repo writes on a separate

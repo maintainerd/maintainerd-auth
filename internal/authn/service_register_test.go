@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -1129,6 +1130,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
+		mock.ExpectExec("INSERT INTO user_mfa_emails").WillReturnResult(sqlmock.NewResult(1, 1))
 		mock.ExpectCommit()
 		m := defaultRegPublicMocks()
 		m.invite.findByTokenFn = func(_ string) (*Invite, error) { return validInvite(), nil }
@@ -1144,6 +1146,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 		initTestJWTKeysService(t)
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
+		mock.ExpectExec("INSERT INTO user_mfa_emails").WillReturnResult(sqlmock.NewResult(1, 1))
 		mock.ExpectCommit()
 		m := defaultRegPublicMocks()
 		m.invite.findByTokenFn = func(_ string) (*Invite, error) { return validInvite(), nil }
@@ -1163,6 +1166,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 		initTestJWTKeysService(t)
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
+		mock.ExpectExec("INSERT INTO user_mfa_emails").WillReturnResult(sqlmock.NewResult(1, 1))
 		mock.ExpectCommit()
 		m := defaultRegPublicMocks()
 		m.invite.findByTokenFn = func(_ string) (*Invite, error) { return validInvite(), nil }
@@ -1215,6 +1219,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 		initTestJWTKeysService(t)
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
+		mock.ExpectExec("INSERT INTO user_mfa_emails").WillReturnResult(sqlmock.NewResult(1, 1))
 		mock.ExpectCommit()
 		m := defaultRegPublicMocks()
 		owner := shared.TenantRoleOwner
@@ -1229,6 +1234,39 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 		_, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.NoError(t, err)
 		assert.Equal(t, []string{"1:owner"}, joiner.joined)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	// AUN-034: a factor the tenant forbids is never enrolled for the invited
+	// account; one that cannot be stored rolls the account back.
+	t.Run("a tenant without email codes gets no email factor", func(t *testing.T) {
+		initTestJWTKeysService(t)
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		m := defaultRegPublicMocks()
+		m.invite.findByTokenFn = func(_ string) (*Invite, error) { return validInvite(), nil }
+		settings := &mockSecuritySettingRepo{findDefaultByTenantIDFn: func(int64) (*secpolicy.SecuritySetting, error) {
+			return &secpolicy.SecuritySetting{MFAConfig: datatypes.JSON(`{"allow_email_otp":false,"allowed_methods":["totp","webauthn"]}`)}, nil
+		}}
+		svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
+			m.userIdentity, m.role, m.invite, settings, nil, nil, jwt.Minter{})
+		_, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
+		require.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("an email factor that cannot be stored rolls back", func(t *testing.T) {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectExec("INSERT INTO user_mfa_emails").WillReturnError(errors.New("db down"))
+		mock.ExpectRollback()
+		m := defaultRegPublicMocks()
+		m.invite.findByTokenFn = func(_ string) (*Invite, error) { return validInvite(), nil }
+		svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
+			m.userIdentity, m.role, m.invite, nil, nil, nil, jwt.Minter{})
+		_, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
+		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 

@@ -3,10 +3,14 @@ package secpolicy
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 )
+
+// MFAMethodEmailOTP names the emailed-code factor in a tenant's allowed methods.
+const MFAMethodEmailOTP = "email_otp"
 
 // MFAPolicy is the effective MFA configuration for a tenant, resolved from
 // security_settings.mfa_config with seeded defaults applied. It serves gaps
@@ -35,6 +39,24 @@ type MFAPolicy struct {
 // could not be read: the request fails and can be retried (PLT-055).
 func errSettingsUnreadable(err error) error {
 	return apperror.NewInternal("the tenant's security settings could not be read", err)
+}
+
+// MethodAllowed reports whether the tenant permits a second-factor method, by
+// the name IssueStepUpChallenge uses for it. No policy permits everything; an
+// empty AllowedMethods restricts nothing beyond the SMS and email switches.
+func (p *MFAPolicy) MethodAllowed(method string) bool {
+	if method == "" {
+		return false
+	}
+	if p == nil {
+		return true
+	}
+	if p.Mode == "disabled" ||
+		(method == "sms" && !p.AllowSMS) ||
+		(method == MFAMethodEmailOTP && !p.AllowEmailOTP) {
+		return false
+	}
+	return len(p.AllowedMethods) == 0 || slices.Contains(p.AllowedMethods, method)
 }
 
 // LoadMFAPolicy returns the effective MFA policy for a tenant. A tenant with no

@@ -81,8 +81,13 @@ func Classify(err error) Classified {
 	case errors.Is(err, gorm.ErrForeignKeyViolated):
 		return Classified{Kind: KindValidation, Message: "A referenced record does not exist"}
 	}
-	// A value the database refuses is the caller's, whatever form let it pass:
-	// a NUL character, which no text column can hold, answered 500 (PLT-066).
+	return classifyRefusedValue(err)
+}
+
+// classifyRefusedValue covers what the database refuses to store. That is the
+// caller's value, whatever form let it pass: a NUL character, which no text
+// column can hold, answered 500 (PLT-066).
+func classifyRefusedValue(err error) Classified {
 	var refused interface{ SQLState() string }
 	if errors.As(err, &refused) {
 		switch refused.SQLState() {

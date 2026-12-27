@@ -57,7 +57,11 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 27 | PLT-066 | Low | Text with an invisible NUL character: "server error" (500) on the SMS form. | A clear refusal (400). | `classify_test.go` | af4a6b70 |
 | 28 | UIX-348 | Low | "1.5" in the session, token, lockout, threat and MFA settings: "Invalid request body". "totp_issuer is a required field". The focus stays on the last field instead of the first error. | Whole numbers are asked for on the field, the focus goes to the first error. | Form robot, 7 settings forms again: every value refused on its field, focus on the first | af4a6b70 |
 | 29 | UIX-349 | Low | With more than ten records the one just created is not on the page. The user list has no emails. A taken name says "Billing auth client already exists", and an API called "billing-service" marks the Service field. | Newest first, emails shown, "A client named billing already exists" on the name. | `serverErrors.test.ts`; seen again | 119febe0 |
-| 30 | UIX-350 | Low | The longest allowed names make the detail and edit pages up to 2,000 pixels too wide. | They wrap. | All tabs of five record types at 1280 and 390 pixels | see `git log --grep UIX-350` |
+| 30 | UIX-350 | Low | The longest allowed names make the detail and edit pages up to 2,000 pixels too wide. | They wrap. | All tabs of five record types at 1280 and 390 pixels | 0e49a703 |
+| 31 | PLT-067 | Medium | The quickstart's web server knows only the first company's addresses; the second one's console and sign-in page do not open. | It serves every company's addresses. | Second tenant opened in the browser | 64dd8387 |
+| 32 | TEN-031 | High | A new company's first owner cannot be invited from the console ("Member" and "Admin" only), and the invitation link says "Sign-in is unavailable". | "Owner" is offered first, the link opens the sign-up form, the company becomes active. | Invited, accepted, signed in as olga@globex.test | c329f27a, dd34bc91 |
+| 33 | UIX-351 | Low | The invitation does not name the company; the profile step insists on a gender. | The company is named, gender is optional. | Seen in the mail and on the form | dd34bc91 |
+| 34 | AUN-034 | High | The invited owner cannot do anything important: a second factor is demanded, and setting one up demands a second factor. | Only second factors that the company allows count. | Olga set up an authenticator app and confirmed with it; tests for each combination | see `git log --grep AUN-034` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -79,15 +83,20 @@ By hand, and working after the fixes above.
 
 **Look and accessibility:** 74 console pages at 1440, 820 and 390 pixels, and at 1280 in the dark theme. 47 pages of the identity app at 1280, 820 and 390 pixels.
 
+**A second company:** created, first owner invited, accepted, signed in; its console shows its own users, roles, clients and APIs and nothing else.
+
+**One company against another:** as the owner of Globex, with a confirmed second factor, all 147 routes that take a record id and all 99 operator routes (`/admin/tenants/...`) were called with ids of Acme: every one refused, nothing returned, and a checksum of all of Acme's tables was the same before and after. Then 14 mixed requests (own role, client, user or service with Acme's permission, role, policy, API or provider): refused. Creating a company, rotating signing keys and attaching a policy with more rights than she holds: refused ("you cannot grant tenant:* because you do not hold it").
+
+**A person without rights:** as Noah, 329 routes that need a permission: 318 refused, the rest are his own profile, devices and second factors. The console shows him the dashboard and "You don't have access" elsewhere.
+
 ## Not tested yet
 
 - [ ] Identity app: SMS sign-in, backup-code recovery page, device sign-in, approval on another device (CIBA), sign-out and end of session, lockout after three tries and unlock, invitations (send, accept, resend, expired), account deletion and its cancellation.
 - [ ] Console: erase a user, every delete, tenants (create, owner, members, transfer, status), tenant settings (rate limits, audit, maintenance), registration flows, identity providers, policies, workload identity, themes and message templates, webhooks, event routes and types, monitoring, audit log and export, key rotation, search, Create menu, filters, columns, pages and sorting.
-- [ ] Look: very long names.
 - [ ] Accessibility: keyboard only, focus after dialogs, 200 % zoom.
 - [ ] Every form with bad and strange input: too long, emoji, right-to-left text, markup, negative and decimal numbers, only spaces, double click, Enter, server errors.
 - [ ] Two tabs, back in the middle, refresh, session that ends while typing, no connection, links used twice, records deleted while being edited.
-- [ ] A read-only role, a second tenant, direct calls to the API.
+- [ ] A read-only role by hand.
 
 **Cannot be tested from here:** real text messages, real social sign-in providers, a real screen reader, real phones.
 
@@ -107,3 +116,5 @@ By hand, and working after the fixes above.
 | 00:20 | Identity app, 47 addresses in three widths, twice | Bug 25. No request was refused by the rate limit this time (bug 23 confirmed fixed) |
 | 00:40 | 26 console forms, 7 kinds of bad input each | Bugs 26 to 28 |
 | 01:25 | Longest values, duplicates, double clicks, deletes | Bugs 29 and 30 |
+| 01:37 | Second company: created, owner invited and signed in | Bugs 31 to 33 |
+| 01:58 | One company against another, a person without rights | Isolation held everywhere. Bug 34 found on the way |

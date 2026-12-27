@@ -59,6 +59,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The quickstart serves further tenants on their own addresses (PLT-067).
 - The console can invite the first owner of a new tenant, whose link now opens the sign-up form instead
   of "Sign-in is unavailable"; the member search covers every page (TEN-031).
+- A second factor that the tenant does not allow no longer blocks its owner from
+  setting up one that it does. Invited owners of new tenants could not do any
+  important action. A factor that cannot be read now refuses the sign-in instead
+  of skipping the second step (AUN-034).
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

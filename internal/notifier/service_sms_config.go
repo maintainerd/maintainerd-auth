@@ -142,7 +142,7 @@ func (s *smsConfigService) GetStatus(ctx context.Context, tenantID int64) (*Conf
 	sender := config.FromNumber != "" || config.SenderID != ""
 	configured := config.Status == shared.StatusActive &&
 		config.Provider != "" &&
-		(sender && config.AuthTokenEncrypted != "" || config.Provider == "sns" && config.Region != "")
+		(sender && config.AuthTokenEncrypted != "" || config.Provider == providerSNS && config.Region != "")
 
 	return &ConfigStatusResult{
 		Configured: configured,
@@ -241,14 +241,14 @@ func (s *smsConfigService) Update(ctx context.Context, tenantID int64, in SMSCon
 // the log, and SNS without an access key uses the server's own AWS credentials,
 // such as an instance role.
 func needsSMSSecret(in SMSConfigInput) bool {
-	return in.Provider != "log" && (in.Provider != "sns" || in.AccountSID != "")
+	return in.Provider != "log" && (in.Provider != providerSNS || in.AccountSID != "")
 }
 
 // missingSMSSecret says what is missing when in would leave a configuration
 // that cannot authenticate (PLT-065).
 func missingSMSSecret(in SMSConfigInput, stored bool) string {
 	switch {
-	case in.Provider == "sns" && in.AccountSID == "" && in.AuthToken != "":
+	case in.Provider == providerSNS && in.AccountSID == "" && in.AuthToken != "":
 		return "account_sid is required with a secret access key"
 	case needsSMSSecret(in) && in.AuthToken == "" && !stored:
 		return "auth_token is required"

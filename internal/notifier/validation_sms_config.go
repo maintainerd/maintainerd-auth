@@ -10,6 +10,13 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
 )
 
+// The SMS providers a tenant can choose.
+const (
+	providerTwilio = "twilio"
+	providerSNS    = "sns"
+	providerVonage = "vonage"
+)
+
 // Trim removes the whitespace around the values a person types into a form. The
 // auth token is a secret and is left as sent (PLT-047).
 func (r *SMSConfigUpdateRequestDTO) Trim() {
@@ -34,7 +41,7 @@ var fromNumberRule = validation.By(func(value any) error {
 // (OTPs) to the logs and is accepted only in development; messagebird has no
 // implementation (PLT-006).
 func smsProviders() []any {
-	providers := []any{"twilio", "sns", "vonage"}
+	providers := []any{providerTwilio, providerSNS, providerVonage}
 	if config.AppEnv == config.EnvDevelopment {
 		providers = append(providers, "log")
 	}
@@ -74,14 +81,14 @@ func (r SMSConfigUpdateRequestDTO) Validate() error {
 		),
 		validation.Field(&r.AccountSID,
 			validation.RuneLength(0, 255).Error("Account SID must not exceed 255 characters"),
-			validation.When(r.Provider == "twilio", validation.Required.Error("Account SID is required")),
-			validation.When(r.Provider == "vonage", validation.Required.Error("API key is required")),
+			validation.When(r.Provider == providerTwilio, validation.Required.Error("Account SID is required")),
+			validation.When(r.Provider == providerVonage, validation.Required.Error("API key is required")),
 		),
 		validation.Field(&r.FromNumber,
 			validation.RuneLength(0, 50).Error("From number must not exceed 50 characters"),
 			fromNumberRule,
-			validation.When(r.Provider == "twilio", validation.Required.Error("From number is required")),
-			validation.When(r.Provider == "vonage" && r.SenderID == "", validation.Required.Error("From number or sender ID is required")),
+			validation.When(r.Provider == providerTwilio, validation.Required.Error("From number is required")),
+			validation.When(r.Provider == providerVonage && r.SenderID == "", validation.Required.Error("From number or sender ID is required")),
 		),
 		// A negative limit was read by the send budget as "no limit".
 		validation.Field(&r.DailySendLimit,
@@ -95,11 +102,11 @@ func (r SMSConfigUpdateRequestDTO) Validate() error {
 		validation.Field(&r.SenderID,
 			validation.RuneLength(0, 50).Error("Sender ID must not exceed 50 characters"),
 			// The GSM limit for an alphanumeric sender, which both services apply.
-			validation.When(r.Provider == "sns" || r.Provider == "vonage",
+			validation.When(r.Provider == providerSNS || r.Provider == providerVonage,
 				validation.Match(alphanumericSender).Error(senderIDRule), validation.Match(hasLetter).Error(senderIDRule)),
 		),
 		validation.Field(&r.Region,
-			validation.When(r.Provider == "sns",
+			validation.When(r.Provider == providerSNS,
 				validation.Required.Error("Region is required"),
 				validation.Match(awsRegion).Error("Region must be an AWS region, e.g. us-east-1")),
 			validation.RuneLength(0, 50).Error("Region must not exceed 50 characters"),

@@ -25,6 +25,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
 	"golang.org/x/crypto/bcrypt"
@@ -385,18 +386,14 @@ func normalizeMFAPolicyMethods(methods []string) []string {
 	return normalized
 }
 
-// UserHasMFA returns true when the user has at least one active MFA factor.
+// UserHasMFA reports whether the user can prove a second factor: one that is
+// enrolled and that the tenant's policy permits, or a backup code standing in for
+// one that is enrolled.
 //
-// It counts every factor the step-up ceremony accepts — TOTP, WebAuthn, a
-// verified SMS phone and a verified email OTP — not just the two boolean columns
-// on users. The enrollment gate (MFAHandler.RequireStepUpForNewFactor) reads a
-// "no" here as "this account has nothing to protect yet, let it bootstrap its
-// first factor", so an SMS-only or email-OTP-only account reported as MFA-less
-// would have let a hijacked acr=1 session add the attacker's own authenticator.
-//
-// Lookup failures return an error instead of false for the same reason: a
-// caller that treats false as "unprotected" must not be handed a false that only
-// means "the database did not answer".
+// Both step-up gates read it, so it must agree with IssueStepUpChallenge about
+// what is usable. It used to count a factor the policy forbids: the account was
+// then asked to step up with a method it was not allowed to use, before it could
+// enroll one that it was, and only an administrator's reset got it out (AUN-034).
 func (s *mfaService) UserHasMFA(ctx context.Context, userID int64) (bool, error) {
 	user, err := s.users.FindByID(ctx, userID)
 	if err != nil {
@@ -405,29 +402,59 @@ func (s *mfaService) UserHasMFA(ctx context.Context, userID int64) (bool, error)
 	if user == nil {
 		return false, apperror.NewNotFound("user")
 	}
-	if user.IsTOTPEnabled || user.IsWebAuthnEnabled {
-		return true, nil
+	policy, err := s.userPolicy(ctx, userID)
+	if err != nil {
+		return false, err
 	}
+	enrolled, err := s.enrolledFactors(ctx, user, userID)
+	if err != nil {
+		return false, err
+	}
+	if len(enrolled) == 1 && enrolled[0] == mfaMethodBackupCode {
+		return false, nil
+	}
+	return len(filterMethodsByPolicy(enrolled, policy)) > 0, nil
+}
 
+// enrolledFactors lists what the user has enrolled, permitted or not, in
+// canonical order. A failed read is an error, never "no such factor": sign-in
+// takes a missing factor as nothing to ask for, and the enrollment gate takes it
+// as permission to bootstrap a first factor without a step-up.
+func (s *mfaService) enrolledFactors(ctx context.Context, user *shared.UserAccount, userID int64) ([]string, error) {
 	phone, err := s.mfaPhoneRepo.FindByUserID(ctx, userID)
 	if err != nil {
-		return false, apperror.NewInternal("MFA phone lookup failed", err)
+		return nil, apperror.NewInternal("MFA phone lookup failed", err)
 	}
-	if phone != nil && phone.IsVerified {
-		return true, nil
-	}
-
-	emailRecord, err := s.emailOTPRepo.FindByUserID(ctx, userID)
+	email, err := s.emailOTPRepo.FindByUserID(ctx, userID)
 	if err != nil {
-		return false, apperror.NewInternal("MFA email lookup failed", err)
+		return nil, apperror.NewInternal("MFA email lookup failed", err)
 	}
-	return emailRecord != nil && emailRecord.IsVerified, nil
+	backupCodes, err := s.GetBackupCodesCount(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	methods := make([]string, 0, 5)
+	for _, f := range []struct {
+		method string
+		has    bool
+	}{
+		{"totp", user.IsTOTPEnabled},
+		{"webauthn", user.IsWebAuthnEnabled},
+		{"sms", phone != nil && phone.IsVerified},
+		{secpolicy.MFAMethodEmailOTP, email != nil && email.IsVerified},
+		{mfaMethodBackupCode, backupCodes > 0},
+	} {
+		if f.has {
+			methods = append(methods, f.method)
+		}
+	}
+	return methods, nil
 }
 
 // SensitiveActionStepUpRequired reports whether the tenant policy
 // require_mfa_for_sensitive_actions applies to this user. It returns true only
-// when the flag is enabled for the user's tenant AND the user already has an
-// enrolled MFA factor (TOTP, WebAuthn, or SMS). Password-only users are never
+// when the flag is enabled for the user's tenant AND the user holds a factor the
+// tenant permits (UserHasMFA). Password-only users are never
 // gated, keeping the change non-breaking for accounts without MFA.
 func (s *mfaService) SensitiveActionStepUpRequired(ctx context.Context, userID int64) (bool, error) {
 	policy, err := s.userPolicy(ctx, userID)
@@ -437,19 +464,9 @@ func (s *mfaService) SensitiveActionStepUpRequired(ctx context.Context, userID i
 	if policy == nil || !policy.RequireMFAForSensitiveActions {
 		return false, nil
 	}
-	status, err := s.GetMFAStatus(ctx, userID)
-	if err != nil {
-		// Fail CLOSED. This used to return (false, nil), which the caller
-		// (MFAHandler.RequirePolicyStepUp) cannot distinguish from a genuine
-		// "policy does not apply" — so its own fail-closed 503 branch could never
-		// fire and an unreadable enrollment state dropped the gate on email /
-		// username / password change entirely.
-		return false, err
-	}
-	if status == nil {
-		return false, apperror.NewInternal("MFA status unavailable", nil)
-	}
-	return status.IsTOTPEnabled || status.IsWebAuthnEnabled || status.IsSMSEnabled || status.IsEmailOTPEnabled, nil
+	// An unreadable enrollment state is an error, so the caller's fail-closed 503
+	// fires instead of the gate dropping silently.
+	return s.UserHasMFA(ctx, userID)
 }
 
 func (s *mfaService) StepUpTTLSeconds(ctx context.Context, userID int64) int64 {
@@ -729,23 +746,11 @@ func (s *mfaService) EnrolledMFAMethods(ctx context.Context, userID int64) ([]st
 	if err != nil {
 		return nil, err
 	}
-	methods := make([]string, 0, 4)
-	if user.IsTOTPEnabled && methodAllowed(policy, "totp") {
-		methods = append(methods, "totp")
+	enrolled, err := s.enrolledFactors(ctx, user, userID)
+	if err != nil {
+		return nil, err
 	}
-	if user.IsWebAuthnEnabled && methodAllowed(policy, "webauthn") {
-		methods = append(methods, "webauthn")
-	}
-	if s.isSMSEnabled(ctx, userID) && methodAllowed(policy, "sms") {
-		methods = append(methods, "sms")
-	}
-	if s.isEmailOTPEnabled(ctx, userID) && methodAllowed(policy, "email_otp") {
-		methods = append(methods, "email_otp")
-	}
-	if count, _ := s.GetBackupCodesCount(ctx, userID); count > 0 && methodAllowed(policy, mfaMethodBackupCode) {
-		methods = append(methods, mfaMethodBackupCode)
-	}
-	return methods, nil
+	return filterMethodsByPolicy(enrolled, policy), nil
 }
 
 // userPolicy is the MFA policy of the user's tenant. A tenant or a policy that
@@ -774,30 +779,7 @@ func (s *mfaService) requireMethod(ctx context.Context, userID int64, method, re
 }
 
 func methodAllowed(policy *secpolicy.MFAPolicy, method string) bool {
-	if method == "" {
-		return false
-	}
-	if policy == nil {
-		return true
-	}
-	if policy.Mode == "disabled" {
-		return false
-	}
-	if method == "sms" && !policy.AllowSMS {
-		return false
-	}
-	if method == "email_otp" && !policy.AllowEmailOTP {
-		return false
-	}
-	if len(policy.AllowedMethods) == 0 {
-		return true
-	}
-	for _, m := range policy.AllowedMethods {
-		if m == method {
-			return true
-		}
-	}
-	return false
+	return policy.MethodAllowed(method)
 }
 
 func filterMethodsByPolicy(methods []string, policy *secpolicy.MFAPolicy) []string {

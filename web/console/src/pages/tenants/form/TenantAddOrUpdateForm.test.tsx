@@ -122,10 +122,8 @@ describe("TenantAddOrUpdateForm server error mapping", () => {
     })
   })
 
-  // The conflict message is `<name> tenant already exists`, which contains none
-  // of the old keywords — it fell straight through to a generic toast.
   it("maps the duplicate-name conflict to the name field", async () => {
-    serverError("acme-corp tenant already exists")
+    serverError("a tenant named acme-corp already exists")
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     renderWithProviders(<TenantAddOrUpdateForm />)
 

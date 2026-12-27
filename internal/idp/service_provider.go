@@ -344,7 +344,7 @@ func (s *identityProviderService) Create(ctx context.Context, in IdentityProvide
 			return err
 		}
 		if existingIdp != nil {
-			return apperror.NewConflict(in.Name + " idp already exists")
+			return apperror.NewConflict("an identity provider named " + in.Name + " already exists")
 		}
 
 		// Generate identifier
@@ -441,7 +441,7 @@ func duplicateProviderConflict(err error, name string) error {
 	case uqProviderIssuer:
 		return apperror.NewConflict("another identity provider already uses this issuer")
 	case uqProviderTenantName:
-		return apperror.NewConflict(name + " idp already exists")
+		return apperror.NewConflict("an identity provider named " + name + " already exists")
 	}
 	return err
 }
@@ -520,7 +520,7 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 				return err
 			}
 			if existingIdp != nil && existingIdp.IdentityProviderUUID != in.IdpUUID {
-				return apperror.NewConflict(in.Name + " idp already exists")
+				return apperror.NewConflict("an identity provider named " + in.Name + " already exists")
 			}
 		}
 

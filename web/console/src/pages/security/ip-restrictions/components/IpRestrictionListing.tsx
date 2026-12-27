@@ -14,7 +14,7 @@ import { useToast } from "@/hooks/useToast"
 import type { IpRestrictionRule } from "@/services/api/ip-restriction-rules/types"
 
 // Backend field name; the camelCase API key is not in the sort allow-list.
-const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
+const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: true }]
 const SEARCH_FIELDS = ["ip_address", "description"]
 
 export function IpRestrictionListing({ tableInCard }: { tableInCard?: boolean } = {}) {

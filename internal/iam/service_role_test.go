@@ -641,7 +641,7 @@ func TestRoleService_Update(t *testing.T) {
 		})
 		_, err := svc.Update(context.Background(), roleUUID, tenantID, "newname", "desc", false, false, shared.StatusActive, shared.UserActor(actorUUID))
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "role already exists")
+		assert.Contains(t, err.Error(), "a role named")
 	})
 
 	t.Run("same name (no change) → no dup check, commit", func(t *testing.T) {

@@ -8,7 +8,7 @@ import { webhookColumns } from "./WebhookColumns"
 import { useWebhooksList } from "@/hooks/useWebhooks"
 import { webhooksBackState } from "../webhookNavigation"
 
-const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
+const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: true }]
 const SEARCH_FIELDS = ["url"]
 
 export function WebhookListing({ tableInCard }: { tableInCard?: boolean } = {}) {

@@ -271,7 +271,7 @@ func (s *tenantService) Create(ctx context.Context, name string, displayName str
 			return err
 		}
 		if existingTenant != nil {
-			return apperror.NewConflict(name + " tenant already exists")
+			return apperror.NewConflict("a tenant named " + name + " already exists")
 		}
 		if err := refuseSlugNamedByPolicies(txCtx, txTenantRepo, name); err != nil {
 			return err
@@ -377,7 +377,7 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 				return err
 			}
 			if existingTenant != nil {
-				return apperror.NewConflict(name + " tenant already exists")
+				return apperror.NewConflict("a tenant named " + name + " already exists")
 			}
 			if err := refuseSlugNamedByPolicies(txCtx, txTenantRepo, name); err != nil {
 				return err

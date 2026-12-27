@@ -39,7 +39,9 @@ export function applyServerErrors<T extends FieldValues>(
     }
   }
   if (mapped) return true
-  const lower = parsed.message.toLowerCase()
+  // Without the typed name: "an API named billing-service already exists" is about
+  // the name, not the service.
+  const lower = parsed.message.toLowerCase().replace(/ named .* already exists/, " name already exists")
   const hit = hints.find(([keyword]) => lower.includes(keyword.toLowerCase()))
   if (!hit) {
     if (!parsed.isConflict || !conflictField) return false

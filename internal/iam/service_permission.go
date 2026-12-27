@@ -247,7 +247,7 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 			return err
 		}
 		if existingPermission != nil {
-			return apperror.NewConflict(name + " permission already exists for this service")
+			return apperror.NewConflict("a permission named " + name + " already exists for this service")
 		}
 
 		// Create permission
@@ -326,7 +326,7 @@ func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID
 				return err
 			}
 			if existingPermission != nil && existingPermission.PermissionUUID != permissionUUID {
-				return apperror.NewConflict(name + " permission already exists for this service")
+				return apperror.NewConflict("a permission named " + name + " already exists for this service")
 			}
 		}
 

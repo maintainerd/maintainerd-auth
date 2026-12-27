@@ -8,7 +8,7 @@ import { useCanAccess } from "@/hooks/useAccess"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
+const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: true }]
 // One `search` term the server matches against the name and the display name.
 const SEARCH_FIELDS = ["search"]
 const STATUS_OPTIONS = ["pending", "active", "inactive", "suspended"] as const

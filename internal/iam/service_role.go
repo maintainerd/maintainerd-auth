@@ -502,7 +502,7 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 				return err
 			}
 			if existingRole != nil && existingRole.RoleUUID != roleUUID {
-				return apperror.NewConflict(name + " role already exists")
+				return apperror.NewConflict("a role named " + name + " already exists")
 			}
 		}
 

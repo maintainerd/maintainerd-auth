@@ -209,7 +209,7 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 			return err
 		}
 		if existingAPI != nil {
-			return &apperror.ConflictError{Reason: name + " api already exists", ExistingID: existingAPI.APIUUID.String()}
+			return &apperror.ConflictError{Reason: "an API named " + name + " already exists", ExistingID: existingAPI.APIUUID.String()}
 		}
 
 		// Check if service exist
@@ -338,7 +338,7 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 				return err
 			}
 			if existingAPI != nil && existingAPI.APIUUID != apiUUID {
-				return apperror.NewConflict(name + " api already exists")
+				return apperror.NewConflict("an API named " + name + " already exists")
 			}
 		}
 
@@ -569,7 +569,7 @@ func toAPIServiceDataResult(api *API) *APIServiceDataResult {
 // names the existing API only within the caller's tenant: another tenant's
 // API stays unnamed, so the error is no cross-tenant oracle (ECO-037).
 func identifierTaken(existing *API, tenantID int64) error {
-	conflict := &apperror.ConflictError{Reason: "an api with this identifier already exists; api identifiers are unique across all tenants"}
+	conflict := &apperror.ConflictError{Reason: "an API with this identifier already exists; identifiers are unique across all tenants"}
 	if existing.TenantID == tenantID {
 		conflict.ExistingID = existing.APIUUID.String()
 	}

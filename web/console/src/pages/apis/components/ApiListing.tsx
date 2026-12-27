@@ -7,7 +7,7 @@ import { ResourceListing, type FilterGroup } from "@/components/data-table"
 import { apiColumns } from "./ApiColumns"
 import { useApisList } from "@/hooks/useApis"
 
-const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
+const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: true }]
 // Backend list filters the free-text search maps onto (ILIKE per field).
 const SEARCH_FIELDS = ["search"]
 

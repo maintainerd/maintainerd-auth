@@ -8,7 +8,7 @@ import { useStatusLabel } from "@/components/badges"
 import { userColumns } from "./UserColumns"
 import { useUsersList } from "@/hooks/useUsers"
 
-const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
+const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: true }]
 const SEARCH_FIELDS = ["search"]
 const STATUS_OPTIONS = ["active", "inactive", "pending", "suspended"]
 const SHOW_OPTIONS = ["deleted"]

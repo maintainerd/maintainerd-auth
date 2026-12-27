@@ -71,11 +71,9 @@ const serverErrorFieldHints = (): Array<
     i18n.t("tenants.form.errors.nameReserved"),
   ],
   // internal/tenant/service_tenant.go conflict on create and on rename:
-  // apperror.NewConflict(name + " tenant already exists"). It contains neither
-  // "name" nor any other keyword below, so it previously fell through to a
-  // generic toast with no field highlighted.
+  // "a tenant named <name> already exists", as applyServerErrors reads it.
   [
-    "tenant already exists",
+    "a tenant name already exists",
     "name",
     i18n.t("tenants.form.errors.nameTaken"),
   ],

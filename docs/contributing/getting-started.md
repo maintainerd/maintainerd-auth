@@ -1,261 +1,110 @@
-# Getting Started
+# Getting started
 
-Welcome to **Maintainerd Auth**! This guide walks you through setting up a local development environment so you can run, test, and contribute to the project.
+How to run, change and test maintainerd-auth from source. **To just use it, you need none of this:**
+the [quick start](../../examples/quickstart/README.md) runs the released image from Docker Hub.
 
----
+## What is in the repository
 
-## Table of Contents
+One repository holds everything the image contains:
 
-- [Prerequisites](#prerequisites)
-- [Fork & Clone](#fork--clone)
-- [Environment Setup](#environment-setup)
-- [Option A — Docker Compose (Recommended)](#option-a--docker-compose-recommended)
-- [Option B — Bare Metal](#option-b--bare-metal)
-- [Generate JWT Keys](#generate-jwt-keys)
-- [Verify the Service is Running](#verify-the-service-is-running)
-- [Available Commands](#available-commands)
-- [Project Structure](#project-structure)
-- [Submitting a Pull Request](#submitting-a-pull-request)
-
----
-
-## Prerequisites
-
-Make sure the following tools are installed before you begin.
-
-| Tool | Minimum Version | Notes |
-|---|---|---|
-| [Go](https://go.dev/dl/) | **1.26+** | Required for bare-metal runs and `make` targets |
-| [Docker](https://docs.docker.com/get-docker/) | 24+ | Required for Option A |
-| [Docker Compose](https://docs.docker.com/compose/install/) | v2+ | Required for Option A (`docker compose` or `docker-compose`) |
-| [OpenSSL](https://www.openssl.org/) | any | Required for JWT key generation |
-| [protoc](https://grpc.io/docs/protoc-installation/) + Go plugins | any | Only needed if you modify `.proto` files |
-| [Git](https://git-scm.com/) | any | — |
-
-> **macOS:** Install Go and OpenSSL via [Homebrew](https://brew.sh/): `brew install go openssl`  
-> **Windows:** Use [WSL2](https://learn.microsoft.com/en-us/windows/wsl/) for the best experience.
-
----
-
-## Fork & Clone
-
-1. **Fork** the repository on GitHub — click the **Fork** button at the top-right of the repo page.
-
-2. **Clone** your fork locally:
-
-```bash
-git clone https://github.com/<your-username>/auth.git
-cd auth
-```
-
-3. Add the upstream remote so you can keep your fork in sync:
-
-```bash
-git remote add upstream https://github.com/maintainerd/auth.git
-```
-
----
-
-## Environment Setup
-
-Copy the sample environment file and fill in your local values:
-
-```bash
-cp .env.example .env
-```
-
-> See **[`docs/contributing/environment-variables.md`](./environment-variables.md)** for a full description of every variable and how to generate secrets.
-
-At minimum you need to:
-
-1. Set your database credentials (`DB_*`)
-2. Set your Redis password (`REDIS_*`)
-3. Generate and set JWT keys (`JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`) — see [Generate JWT Keys](#generate-jwt-keys) below
-
----
-
-## Option A — Docker Compose (Recommended)
-
-This is the fastest way to get a fully working environment including PostgreSQL, Redis, RabbitMQ, and an Nginx proxy.
-
-```bash
-# Start all services (builds the image on first run)
-./scripts/dev.sh start
-
-# Or equivalently
-docker-compose up --build -d
-```
-
-Services started:
-
-| Service | Local address |
+| Folder | What |
 |---|---|
-| Auth API | `http://localhost:80` (via Nginx) |
-| Auth API (direct) | `http://localhost:8080` |
-| PostgreSQL | `localhost:5433` |
-| Redis | `localhost:6379` |
-| RabbitMQ management UI | `http://localhost:15672` |
+| `cmd/server` | The entry point |
+| `internal/` | The Go server, one package per domain (`authn`, `oauth`, `user`, …), with shared code in `internal/platform` |
+| `web/console` | The admin console (React) |
+| `web/identity` | The hosted sign-in and account pages (React) |
+| `web/platform` | Code both web apps share |
+| `web/e2e` | Browser tests (Playwright) |
+| `proto`, `api` | gRPC definitions and the generated Go module |
+| `tests/` | Architecture, integration, end-to-end, conformance and load tests |
+| `examples/quickstart` | The local setup that uses the released image |
 
-**Useful dev script commands:**
+[Architecture](architecture.md) and [Code structure](code-structure.md) explain how the server is built.
 
-```bash
-./scripts/dev.sh logs          # Tail logs for all services
-./scripts/dev.sh logs auth     # Tail logs for the auth service only
-./scripts/dev.sh reload        # Rebuild & restart only the auth container
-./scripts/dev.sh status        # Show container status
-./scripts/dev.sh shell         # Open a shell inside the auth container
-./scripts/dev.sh stop          # Stop all services
-./scripts/dev.sh restart       # Full stop + rebuild + start
-./scripts/dev.sh clean         # Destroy all containers, images & volumes
-```
+## What you need
 
----
+| Tool | Version | For |
+|---|---|---|
+| [Go](https://go.dev/dl/) | 1.26+ | The server |
+| [Docker](https://docs.docker.com/get-docker/) | 24+, with Compose v2 | PostgreSQL and Redis, integration tests |
+| [Node.js](https://nodejs.org/) | 22 | The web apps |
+| [OpenSSL](https://www.openssl.org/) | any | Generating keys |
+| [buf](https://buf.build/docs/installation/) | see `make proto-tools` | Only when you change a `.proto` file |
 
-## Option B — Bare Metal
+On Windows, use [WSL2](https://learn.microsoft.com/windows/wsl/).
 
-Use this if you prefer to manage PostgreSQL and Redis yourself or run the Go binary directly.
+## Get the code
 
-**1. Install dependencies:**
-
-```bash
-go mod download
-```
-
-**2. Make sure PostgreSQL and Redis are running locally, then update your `.env` accordingly:**
-
-```env
-DB_HOST=localhost
-DB_PORT=5432
-REDIS_HOST=localhost
-REDIS_PORT=6379
-```
-
-**3. Run the service:**
+Fork the repository on GitHub, then:
 
 ```bash
-# Using the Makefile
-make run
-
-# Or directly
-go run ./cmd/server
+git clone https://github.com/<your-username>/maintainerd-auth.git
+cd maintainerd-auth
+git remote add upstream https://github.com/maintainerd/maintainerd-auth.git
 ```
 
----
+## Run the server
 
-## Generate JWT Keys
-
-The service requires an RSA key pair to sign and verify JWTs.  
-Use the included script to generate one:
+**1. Start PostgreSQL and Redis:**
 
 ```bash
+docker run -d --name auth-db -p 5432:5432 \
+  -e POSTGRES_USER=maintainerd -e POSTGRES_PASSWORD=change-me -e POSTGRES_DB=maintainerd postgres:17-alpine
+docker run -d --name auth-redis -p 6379:6379 redis:7-alpine
+```
+
+**2. Create your `.env`** from the quick start's sample, point it at `localhost`, and add keys:
+
+```bash
+sed -e 's/^DB_HOST=.*/DB_HOST=localhost/' -e 's/^REDIS_ADDR=.*/REDIS_ADDR=localhost:6379/' \
+  examples/quickstart/.env.example > .env
 ./scripts/generate-jwt-keys.sh
-```
-
-This creates a `./keys/` directory containing:
-
-- `jwt_private.pem` — private signing key
-- `jwt_public.pem` — public verification key
-- `jwt_env_vars.txt` — ready-to-paste `.env` lines
-
-Append the generated keys to your `.env`:
-
-```bash
 cat keys/jwt_env_vars.txt >> .env
 ```
 
-> See [`docs/contributing/environment-variables.md` → JWT Configuration](./environment-variables.md#jwt-configuration) for full details and manual OpenSSL instructions.
+`.env` and `keys/` are ignored by git. Every setting is in [Environment variables](environment-variables.md).
 
----
-
-## Verify the Service is Running
+**3. Run it.** The database schema is created at startup.
 
 ```bash
-curl http://localhost:8080/health
-# Expected: {"status":"ok"}
-
-curl http://localhost:8080/ready
-# Expected (when DB and Redis are healthy): {"status":"ready"}
-# Returns 503 with {"status":"not ready","reason":"..."} if a dependency is down.
+make run
+curl http://localhost:8080/readyz
+# {"status":"ready", ... "database":"ok","redis":"ok","jwks":"ok"}
 ```
 
----
+This serves the APIs only: `8080` is the control plane, `8081` the public API, `8082` health and metrics.
 
-## Available Commands
+## Run the web apps
+
+Both apps are one npm workspace, so install once, in `web/`:
 
 ```bash
-make run          # Run the service locally
-make build        # Compile the binary to ./bin/auth
-make clean        # Remove build artifacts
-make proto        # Regenerate Go code from .proto files
-make proto-clean  # Remove all generated proto files
-make tidy         # Run go mod tidy
+cd web && npm ci
 ```
 
----
+| To | Do |
+|---|---|
+| See your change in the real thing: the server with both apps built in, as the image has it | `cd web/e2e && npm run stack:build`, then run the browser tests ([web/e2e](../../web/e2e/README.md)) |
+| Build the image yourself | `docker build -t maintainerd-auth:dev .`, then set that name as the `image` in the quick start's `docker-compose.yml` |
+| Edit with live reload | The `maintainerd-dev/` Docker Compose environment runs the server, both dev servers and nginx together |
 
-## Project Structure
+`npm run dev` in `web/console` or `web/identity` starts one dev server on its own. It forwards API
+calls to `console-api.auth.maintainerd.local` and `identity-api.auth.maintainerd.local`, the hostnames
+of the quick start, so start that first. You can work on pages that need no sign-in this way; signing in
+goes through the registered hostnames, which is what `maintainerd-dev/` is for.
 
-```
-.
-├── cmd/server/         # Application entry point
-├── internal/
-│   ├── app/            # Application wiring / DI
-│   ├── config/         # Environment config loading
-│   ├── contract/       # gRPC .proto definitions
-│   ├── dto/            # Request / response data transfer objects
-│   ├── gen/            # Generated gRPC code (do not edit manually)
-│   ├── grpc/           # gRPC server handlers
-│   ├── handler/        # REST HTTP handlers
-│   ├── middleware/      # HTTP middleware (auth, rate-limit, logging…)
-│   ├── model/          # Database models
-│   ├── repository/     # Data access layer
-│   ├── route/          # Route registration
-│   ├── runner/         # Background workers / migration runner
-│   ├── service/        # Business logic layer
-│   ├── startup/        # Boot sequence
-│   ├── templates/      # HTML email templates
-│   └── util/           # Shared utilities
-├── scripts/
-│   ├── dev.sh                  # Development helper script
-│   └── generate-jwt-keys.sh   # JWT key generation script
-├── docs/
-│   ├── contributing/           # Contributor documentation (you are here)
-│   └── deployment/             # Production deployment documentation
-├── docker-compose.yml
-├── Dockerfile                  # Production image
-├── Dockerfile.local            # Development image (with hot reload)
-└── Makefile
-```
-
----
-
-## Submitting a Pull Request
-
-1. **Sync** your fork with upstream before starting:
+## Before you open a pull request
 
 ```bash
-git fetch upstream
-git checkout main
-git merge upstream/main
+gofmt -l .                       # prints nothing
+go vet ./... && golangci-lint run
+go test ./...                    # includes the architecture tests
+make test-integration            # needs Docker
+(cd web/console  && npm run lint && npm test && npm run build)
+(cd web/identity && npm run lint && npm test && npm run build)
 ```
 
-2. **Create a feature branch** — use a descriptive name:
-
-```bash
-git checkout -b fix/login-rate-limit
-git checkout -b feat/oauth2-provider
-```
-
-3. **Make your changes** — keep commits focused and atomic.
-
-4. **Run tests** before pushing:
-
-```bash
-go test ./...
-```
-
-5. **Push** your branch and open a Pull Request against `maintainerd/auth:main`.
-
-6. Fill in the PR template and link any related issues.
-
-> For significant changes, open an issue first to discuss the approach before investing time in implementation.
+Then branch from `main`, use [conventional commits](https://www.conventionalcommits.org/) signed off with
+`git commit -s`, push, and open a pull request against `maintainerd/maintainerd-auth:main`.
+[CONTRIBUTING.md](../../CONTRIBUTING.md) has the rules, [Testing](testing.md) says which test belongs
+where, and a schema change is always a [new migration](database-migrations.md).

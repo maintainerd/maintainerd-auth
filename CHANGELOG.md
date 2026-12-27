@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   redeemed only with a proof signed by that key.
 
 ### Changed
+- **One-file local setup from Docker Hub.** `examples/quickstart/setup.sh` is the only file to
+  download: it fetches the rest, creates keys and a certificate, adds the hostnames, pulls
+  `xreyc/maintainerd-auth` and starts it. `--no-start` only prepares. The guides no longer ask
+  users to clone or build.
 - A client registered with `dpop_required` that sends no DPoP proof to the token endpoint
   gets `invalid_dpop_proof` instead of `use_dpop_nonce`; the `DPoP-Nonce` header is still
   there for the retry. A proof whose `jwk` contains a private key, or whose `htm` differs

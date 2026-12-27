@@ -4,8 +4,8 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.1.x   | ✅ Active support   |
-| < 0.1   | ❌ Development only |
+| 0.2.x   | ✅ Active support   |
+| < 0.2   | ❌ Not supported    |
 
 ## Reporting a Vulnerability
 
@@ -25,7 +25,7 @@ We aim to acknowledge reports within 48 hours and provide a fix timeline within
 ## Scope
 
 This repository is the **public, browser-delivered** hosted identity UI. It is a
-static SPA served by nginx and talks only to the Maintainerd Auth public API
+static SPA, embedded in the maintainerd-auth binary, and talks only to the Maintainerd Auth public API
 (port 8081) over HTTPS. It holds no server-side secrets; authentication state is
 delivered as httpOnly cookies by the backend.
 

@@ -1,7 +1,7 @@
 # Contributing to Maintainerd Auth Console
 
 Thanks for contributing! This is the admin console (internal management UI) for
-Maintainerd Auth — a React 19 + Vite + Redux Toolkit single-page app.
+Maintainerd Auth — a React 19 + Vite + TanStack Query single-page app.
 
 ## DCO
 
@@ -39,8 +39,8 @@ npm run dev
 ```
 
 The dev server runs on port 5173 and proxies `/api` to the internal management
-auth API (`private-api.auth.maintainerd.local`) and `/public-api` to the public
-auth API (`public-api.auth.maintainerd.local`) for OAuth bootstrap. For the full
+auth API (`console-api.auth.maintainerd.local`) and `/public-api` to the public
+auth API (`identity-api.auth.maintainerd.local`) for OAuth bootstrap. For the full
 stack, use the `maintainerd-dev/` Docker Compose environment.
 
 ## Code conventions

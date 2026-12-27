@@ -4,7 +4,7 @@ This document describes the current state of OpenTelemetry (OTel) tracing in **M
 Use it to understand what is already instrumented, how the pieces connect, and to identify gaps that still need coverage.
 
 > **Looking for environment variable configuration?**
-> See the [OpenTelemetry section in environment-variables.md](environment-variables.md#opentelemetry-tracing).
+> See the [OpenTelemetry section in environment-variables.md](environment-variables.md#observability).
 
 ---
 

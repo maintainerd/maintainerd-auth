@@ -122,7 +122,13 @@ export default function SMSSetupPage() {
               </div>
             </div>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent>
+            {/* A form, so that Enter sends it. */}
+            <form
+              noValidate
+              className="space-y-4"
+              onSubmit={(e) => { e.preventDefault(); if (phone.trim()) requestCode() }}
+            >
             <FormInputField
               id="phone"
               label={t("mfa.sms.phoneLabel")}
@@ -133,13 +139,14 @@ export default function SMSSetupPage() {
               onChange={(e) => { setPhone(e.target.value); setPhoneError(undefined) }}
               description={t("mfa.sms.phoneDescription")}
             />
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => navigate(MFA_HUB_ROUTE)}>{t("common.actions.cancel")}</Button>
-              <Button onClick={requestCode} disabled={!phone.trim() || sendMutation.isPending}>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button type="button" variant="outline" onClick={() => navigate(MFA_HUB_ROUTE)}>{t("common.actions.cancel")}</Button>
+              <Button type="submit" disabled={!phone.trim() || sendMutation.isPending}>
                 <Phone className="mr-2 size-4" />
                 {sendMutation.isPending ? t("mfa.sms.sending") : t("mfa.sms.send")}
               </Button>
             </div>
+            </form>
           </CardContent>
         </Card>
       )}
@@ -150,7 +157,13 @@ export default function SMSSetupPage() {
             <CardTitle className="text-base">{t("mfa.sms.verifyTitle")}</CardTitle>
           <CardDescription>{t("mfa.sms.verifyDescription", { phone })}</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent>
+            {/* A form, so that Enter sends it. */}
+            <form
+              noValidate
+              className="space-y-4"
+              onSubmit={(e) => { e.preventDefault(); if (code.length === 6) void verify({ phone, code }) }}
+            >
             <FormInputField
               id="sms-code"
               label={t("mfa.sms.codeLabel")}
@@ -163,12 +176,13 @@ export default function SMSSetupPage() {
               error={verifyMutation.error?.message}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
             />
-            <div className="flex justify-between gap-2">
-              <Button variant="ghost" onClick={() => { setStep("idle"); setCode("") }}>{t("common.actions.back")}</Button>
-              <Button disabled={code.length !== 6 || verifyMutation.isPending} onClick={() => void verify({ phone, code })}>
+            <div className="flex flex-wrap justify-between gap-2">
+              <Button type="button" variant="ghost" onClick={() => { setStep("idle"); setCode("") }}>{t("common.actions.back")}</Button>
+              <Button disabled={code.length !== 6 || verifyMutation.isPending} type="submit">
                 {verifyMutation.isPending ? t("mfa.sms.verifying") : t("mfa.sms.verifyAndEnable")}
               </Button>
             </div>
+            </form>
           </CardContent>
         </Card>
       )}

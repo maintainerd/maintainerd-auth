@@ -164,7 +164,7 @@ test.describe('email verification', () => {
     expect(own.status()).toBe(200)
   })
 
-  test('I-SGN-42 J: reload keeps the address and empties the code; Back to login leaves without a request', async ({ page, operator }) => {
+  test('I-SGN-42 J: reload keeps the address and empties the code; Back to sign in leaves without a request', async ({ page, operator }) => {
     const tenant = await liveTenant(operator)
     const { email, code: emailed } = await signUpByApi(tenant, uniqueName('qa-verify'))
     await openVerification(page, tenant, email)
@@ -172,7 +172,7 @@ test.describe('email verification', () => {
     await expectNoWrite(page, VERIFY, () => page.reload(), () => expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible())
     await expect(page.getByText(email)).toBeVisible()
     await expect(code(page)).toHaveValue('')
-    await page.getByRole('button', { name: 'Back to login' }).click()
+    await page.getByRole('button', { name: 'Back to sign in' }).click()
     await expect(page).toHaveURL(`${tenant.origin}/login`)
   })
 

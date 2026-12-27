@@ -182,7 +182,7 @@ function ResetAllMFA() {
     <div>
       <h2 className="mb-2 px-1 text-sm font-medium text-muted-foreground">{t("mfa.overview.reset.heading")}</h2>
       <Card className="border-destructive/30">
-        <CardContent className="flex items-center justify-between gap-4">
+        <CardContent className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="text-sm font-medium">{t("mfa.overview.reset.title")}</p>
             <p className="mt-0.5 text-sm text-muted-foreground">
@@ -240,12 +240,12 @@ function MethodRow({ icon: Icon, title, description, active, activeLabel, onClic
         <Icon className="size-5" />
       </ListingItemIcon>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="text-sm font-medium">{title}</p>
           <StatusBadge active={active} />
           {active && activeLabel && <span className="text-xs text-muted-foreground">{t("mfa.overview.activeLabel", { label: activeLabel })}</span>}
         </div>
-        <p className="mt-0.5 truncate text-sm text-muted-foreground">{description}</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
         <span className="hidden sm:inline">{active ? t("mfa.overview.manage") : t("mfa.overview.setUp")}</span>

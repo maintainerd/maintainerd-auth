@@ -109,6 +109,7 @@ func (h *AccountHandler) GetAccount(w http.ResponseWriter, r *http.Request) {
 
 	resp.Success(w, AccountResponseDTO{
 		UserID:        auth.User.UserUUID.String(),
+		Username:      auth.User.Username,
 		Email:         auth.User.Email,
 		Phone:         auth.User.Phone,
 		EmailVerified: auth.User.IsEmailVerified,
@@ -124,6 +125,7 @@ func (h *AccountHandler) GetAccount(w http.ResponseWriter, r *http.Request) {
 
 type AccountResponseDTO struct {
 	UserID        string              `json:"user_id"`
+	Username      string              `json:"username"`
 	Email         string              `json:"email"`
 	Phone         string              `json:"phone"`
 	EmailVerified bool                `json:"email_verified"`

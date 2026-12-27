@@ -174,6 +174,11 @@
         "title": "Username",
         "description": "Update the username attached to your account."
       },
+      "phone": {
+        "title": "Phone number",
+        "description": "Add a number to receive sign-in codes and security alerts.",
+        "add": "Add"
+      },
       "password": {
         "title": "Password",
         "description": "Change your password without leaving your account."

@@ -12,7 +12,7 @@ This is the running record of the hands-on test of the console and the identity 
 | Round | Subject | State |
 |---|---|---|
 | 1 | Every main feature once, as a normal user would | Partly done, see [Tested](#tested) and [Not tested yet](#not-tested-yet) |
-| 2 | Look and accessibility of every page | Console done at 1440, 820 and 390 pixels and in the dark theme; identity app in progress |
+| 2 | Look and accessibility of every page | Done: console at 1440, 820 and 390 pixels and in the dark theme, identity app at 1280, 820 and 390 pixels in the dark theme |
 | 3 | Break every form | To do |
 | 4 | Odd situations: two tabs, back, refresh, expired session, no connection | To do |
 | 5 | Permissions and other tenants' data | To do |
@@ -51,7 +51,8 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 21 | PLT-063 | Medium | Port 443 is in use, setup.sh says to free it and run it again; the second run starts everything and nothing answers. Found in CI run 52125225496. | The leftover container is removed. | CI job "Docker image", which meets the taken port now and then | 752ef491 |
 | 22 | UIX-345 | Medium | On a tablet (820 pixels) the "Columns" and "New" buttons of 20 lists are past the right edge, up to 152 pixels. The name in the top bar is cut off. A phone has no page search. | The menu starts closed on a tablet, the buttons wrap, the search is an icon on a phone. | The check of 74 pages at 820 pixels again: none too wide | 35321461 |
 | 23 | PLT-064 | High | People behind one internet address (an office, a school) lock each other out: the 11th sign-in or session renewal of a minute is refused, even when every password is right. Seen when the test opened login pages quickly. | Only failed attempts count per address (20 a minute, also when sent at once). Sign-ups and requests that send a message keep the strict limit. All limits can be set. | `rate_limit_failures_test.go`: 100 good sign-ins pass, the failed burst of 40 is cut at the limit | 9a0acf46 |
-| 24 | UIX-346 | Medium | Dark theme: small grey text in list cards ("RS256", "Added: Dec 27, 2026") is too faint to read. | It takes the theme's own muted colour. | `consoleTheme.test.ts`; the check of these pages again | see `git log --grep UIX-346` |
+| 24 | UIX-346 | Medium | Dark theme: small grey text in list cards ("RS256", "Added: Dec 27, 2026") is too faint to read. | It takes the theme's own muted colour. | `consoleTheme.test.ts`; the check of these pages again | 72a64806 |
+| 25 | UIX-347 | Medium | Login and account app: on a phone the sign-out button has no name, the menu hides six entries, text beside buttons is one word wide, the data page is too wide. Enter does nothing when adding a second factor or a phone, or in the console's confirmation dialogs. No page links to the phone number page. After signing out the page says "Signing out" for ever. | Layouts stack; the forms are real forms; the security page shows username and phone; "You're signed out". | The check of 47 pages in three widths again: no critical finding, none too wide; 20 account pages looked at | see `git log --grep UIX-347` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -65,13 +66,13 @@ By hand, and working after the fixes above.
 
 **Console:** email and SMS delivery, roles, users, role and profile assignment, services, APIs, permissions, four client types, a token for a machine client, every security settings page, an IP rule, the signing keys page.
 
-**Look and accessibility:** 74 console pages at 1440, 820 and 390 pixels, and at 1280 in the dark theme.
+**Look and accessibility:** 74 console pages at 1440, 820 and 390 pixels, and at 1280 in the dark theme. 47 pages of the identity app at 1280, 820 and 390 pixels.
 
 ## Not tested yet
 
 - [ ] Identity app: SMS sign-in, backup-code recovery page, device sign-in, approval on another device (CIBA), sign-out and end of session, lockout after three tries and unlock, invitations (send, accept, resend, expired), account deletion and its cancellation.
 - [ ] Console: erase a user, every delete, tenants (create, owner, members, transfer, status), tenant settings (rate limits, audit, maintenance), registration flows, identity providers, policies, workload identity, themes and message templates, webhooks, event routes and types, monitoring, audit log and export, key rotation, search, Create menu, filters, columns, pages and sorting.
-- [ ] Look: long names, the identity app at every width.
+- [ ] Look: very long names.
 - [ ] Accessibility: keyboard only, focus after dialogs, 200 % zoom.
 - [ ] Every form with bad and strange input: too long, emoji, right-to-left text, markup, negative and decimal numbers, only spaces, double click, Enter, server errors.
 - [ ] Two tabs, back in the middle, refresh, session that ends while typing, no connection, links used twice, records deleted while being edited.
@@ -91,3 +92,5 @@ By hand, and working after the fixes above.
 | 23:36 | 74 console pages at 820 pixels | Bug 22 |
 | 23:44 | 74 console pages in the dark theme | Small grey text too faint on three pages (signing keys, settings, tenant details), being fixed |
 | 23:50 | Identity app, 47 addresses, first run | Stopped by the server's rate limit. Looking into it gave bug 23 |
+| 00:35 | Dark theme: the faint text | Bug 24 |
+| 01:05 | Identity app, 47 addresses in three widths, twice | Bug 25. No request was refused by the rate limit this time (bug 23 confirmed fixed) |

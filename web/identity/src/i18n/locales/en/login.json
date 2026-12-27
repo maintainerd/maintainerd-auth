@@ -76,7 +76,7 @@
     "phoneLabel": "Phone number",
     "codeLabel": "Verification code",
     "sending": "Sending…",
-    "sendCode": "Send Code",
+    "sendCode": "Send code",
     "verifying": "Verifying…",
     "verifyAndSignIn": "Verify & Sign In",
     "resendCode": "Resend code"
@@ -95,7 +95,7 @@
     "codeLabel": "Backup code",
     "codePlaceholder": "Enter your backup code",
     "verifying": "Verifying…",
-    "submit": "Recover Account"
+    "submit": "Recover account"
   },
   "success": {
     "signingIn": "Signing in"

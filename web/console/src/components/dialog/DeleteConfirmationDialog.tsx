@@ -77,7 +77,17 @@ export function DeleteConfirmationDialog({
           </div>
         )}
 
-        <div className="space-y-2">
+        <form
+          id="delete-confirmation-form"
+          className="space-y-2"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault()
+            // React passes the event on to a form the dialog was opened from.
+            e.stopPropagation()
+            void handleConfirm()
+          }}
+        >
           <Label htmlFor="confirmation-input" className="font-normal text-muted-foreground">
             <Trans
               i18nKey="components.deleteConfirmationDialog.typeToConfirm"
@@ -94,15 +104,16 @@ export function DeleteConfirmationDialog({
             // eslint-disable-next-line jsx-a11y/no-autofocus -- the dialog opens to type the name; focus belongs in it
             autoFocus
           />
-        </div>
+        </form>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isDeleting}>
             {t("common.actions.cancel")}
           </Button>
           <Button
+            type="submit"
+            form="delete-confirmation-form"
             variant="destructive"
-            onClick={handleConfirm}
             disabled={!isConfirmEnabled}
             loading={isDeleting}
           >

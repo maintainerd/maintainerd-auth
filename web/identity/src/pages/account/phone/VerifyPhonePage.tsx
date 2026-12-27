@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { Phone, ArrowLeft, CheckCircle2 } from "lucide-react"
-import { Button, Card, CardContent, CardHeader, CardTitle } from "@maintainerd/maintainerd-ui"
+import { ArrowLeft, CheckCircle2 } from "lucide-react"
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@maintainerd/maintainerd-ui"
 import { FormInputField } from "@/components/form"
 import AccountLayout from "@/components/layout/AccountLayout"
 import { useToast } from "@/hooks/useToast"
@@ -13,7 +13,7 @@ import { useSendPhoneVerification, useVerifyPhone } from "@/hooks/useAccount"
 /**
  * Self-service phone verification. The user sends a one-time code to their phone
  * (POST /account/phone/send-verification) and enters it (POST /account/phone/verify),
- * which sets `phone_verified = true` on their account.
+ * which sets `phone_verified = true` on their account. Opened from the security page.
  */
 export default function VerifyPhonePage() {
   const { t } = useTranslation()
@@ -44,6 +44,7 @@ export default function VerifyPhonePage() {
       showSuccess(t("mfa.phone.verified"))
       setCodeSent(false)
       setCode("")
+      setChanging(false)
       void refreshAccount()
     },
   })
@@ -52,104 +53,108 @@ export default function VerifyPhonePage() {
   const send = useMutateOnce(sendMut.mutateAsync)
   const verify = useMutateOnce(verifyMut.mutateAsync)
 
-  const alreadyVerified = account?.phone_verified === true
+  // A verified number shows as such until the user asks to change it.
+  const [changing, setChanging] = useState(false)
+  const verified = account?.phone_verified === true && !changing
+
+  const startOver = () => {
+    setCodeSent(false)
+    setCode("")
+    sendMut.reset()
+    verifyMut.reset()
+  }
+
+  const submit = () => {
+    if (codeSent) {
+      if (code) void verify({ phone, code })
+      return
+    }
+    // Without the country code no provider can deliver it (AUN-033).
+    if (phone.trim().startsWith("+")) void send(phone.trim())
+    else if (phone.trim()) setPhoneError(t("mfa.sms.countryCode"))
+  }
 
   return (
-    <AccountLayout>
-      <div className="container mx-auto max-w-md py-12 px-4">
-        <Link
-          to="/login-success"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6"
-        >
-          <ArrowLeft className="h-3 w-3" /> {t("common.actions.back")}
-        </Link>
-
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Phone className="h-6 w-6" /> {t("loginPages.phone-verification-send.title")}
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            {t("loginPages.phone-verification-send.subtitle")}
-          </p>
-        </div>
-
-        {alreadyVerified ? (
-          <Card className="border-success/30">
-            <CardContent className="flex items-center gap-3 py-6" role="status">
-              <CheckCircle2 className="h-6 w-6 text-success-text" />
-              <div>
-                <p className="font-medium">{t("loginPages.phone-verification-verified.title")}</p>
-                <p className="text-sm text-muted-foreground">{account?.phone}</p>
-              </div>
-            </CardContent>
-          </Card>
+    <AccountLayout title={t("account.security.title")}>
+      <Link
+        to="/account/security"
+        className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" /> {t("account.security.back")}
+      </Link>
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2} className="text-base">{t("mfa.phone.phoneLabel")}</CardTitle>
+          <CardDescription>
+            {verified ? t("mfa.phone.verifiedDescription") : codeSent ? t("mfa.phone.enterCode") : t("mfa.phone.description")}
+          </CardDescription>
+        </CardHeader>
+        {verified ? (
+          <CardContent className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="flex items-center gap-3 font-medium" role="status">
+              <CheckCircle2 className="size-5 text-success-text" aria-hidden="true" />
+              {account?.phone}
+            </p>
+            <Button variant="outline" onClick={() => { setChanging(true); setPhone("") }}>{t("mfa.phone.change")}</Button>
+          </CardContent>
         ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">
-                {codeSent ? t("mfa.phone.enterCode") : t("mfa.phone.sendCode")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <FormInputField
-                id="phone"
-                label={t("mfa.phone.phoneLabel")}
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={phone}
-                error={phoneError ?? sendMut.error?.message}
-                onChange={(e) => { setPhone(e.target.value); setPhoneError(undefined) }}
-                placeholder="+15551234567"
-                disabled={codeSent || sendMut.isPending}
-              />
+          <CardContent>
+            {/* A form, so that Enter sends it. */}
+            <form
+              noValidate
+              className="space-y-4"
+              onSubmit={(e) => { e.preventDefault(); submit() }}
+            >
+            <FormInputField
+              id="phone"
+              label={t("mfa.phone.phoneLabel")}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              value={phone}
+              error={phoneError ?? sendMut.error?.message}
+              onChange={(e) => { setPhone(e.target.value); setPhoneError(undefined) }}
+              placeholder="+15551234567"
+              disabled={codeSent || sendMut.isPending}
+            />
 
-              {!codeSent ? (
+            {codeSent && (
+              <FormInputField
+                id="code"
+                label={t("mfa.phone.codeLabel")}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                error={verifyMut.error?.message}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="123456"
+              />
+            )}
+
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              {codeSent ? (
+                <>
+                  <Button type="button" variant="ghost" onClick={startOver}>{t("mfa.phone.otherNumber")}</Button>
+                  <Button type="button" variant="outline" onClick={() => void send(phone)} disabled={sendMut.isPending}>
+                    {t("mfa.phone.resend")}
+                  </Button>
+                  <Button type="submit" disabled={verifyMut.isPending || !code}>
+                    {verifyMut.isPending ? t("mfa.phone.verifying") : t("common.actions.verify")}
+                  </Button>
+                </>
+              ) : (
                 <Button
-                  className="w-full"
-                  onClick={() => {
-                    // Without the country code no provider can deliver it (AUN-033).
-                    if (phone.trim().startsWith("+")) void send(phone.trim())
-                    else setPhoneError(t("mfa.sms.countryCode"))
-                  }}
+                  type="submit"
                   disabled={sendMut.isPending || !phone}
                 >
                   {sendMut.isPending ? t("mfa.phone.sending") : t("mfa.phone.send")}
                 </Button>
-              ) : (
-                <>
-                  <FormInputField
-                    id="code"
-                    label={t("mfa.phone.codeLabel")}
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    value={code}
-                    error={verifyMut.error?.message}
-                    onChange={(e) => setCode(e.target.value)}
-                    placeholder="123456"
-                  />
-                  <div className="flex gap-2">
-                    <Button
-                      className="flex-1"
-                      onClick={() => void verify({ phone, code })}
-                      disabled={verifyMut.isPending || !code}
-                    >
-                      {verifyMut.isPending ? t("mfa.phone.verifying") : t("common.actions.verify")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => void send(phone)}
-                      disabled={sendMut.isPending}
-                    >
-                      {t("mfa.phone.resend")}
-                    </Button>
-                  </div>
-                </>
               )}
-            </CardContent>
-          </Card>
+            </div>
+            </form>
+          </CardContent>
         )}
-      </div>
+      </Card>
     </AccountLayout>
   )
 }

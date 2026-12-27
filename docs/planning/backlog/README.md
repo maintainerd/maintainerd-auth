@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 16 | 95 | 73 | 184 | 182/184 | 0 |
-| **Total** | **17** | **110** | **289** | **187** | **603** | **566/603** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 16 | 96 | 73 | 185 | 183/185 | 0 |
+| **Total** | **17** | **110** | **290** | **187** | **604** | **567/604** | **27** |
 
 ### All tickets (most severe first)
 
@@ -623,6 +623,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-344](14-frontend/UIX-344-setup-redirect-loop.md) | 14-frontend | 🟡 Medium | Bug | The console can go round in a circle after the admin step | Confirmed |
 | ✅ Done | [UIX-345](14-frontend/UIX-345-console-on-a-tablet.md) | 14-frontend | 🟡 Medium | Usability | Console lists run off the screen on a tablet | Confirmed |
 | ✅ Done | [UIX-346](14-frontend/UIX-346-dark-theme-faint-text.md) | 14-frontend | 🟡 Medium | Accessibility | Small text in list cards cannot be read on a dark theme | Confirmed |
+| ✅ Done | [UIX-347](14-frontend/UIX-347-account-pages-on-a-phone.md) | 14-frontend | 🟡 Medium | Usability / Accessibility | The account pages break on a phone, Enter does nothing in some forms, and the phone page cannot be found | Confirmed |
 | ✅ Done | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |

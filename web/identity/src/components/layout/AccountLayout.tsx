@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { cn, Button } from '@maintainerd/maintainerd-ui'
@@ -24,6 +25,9 @@ const navItems = [
   { href: '/account/data', labelKey: 'components.accountLayout.nav.data', icon: Database },
 ] as const
 
+// Pages opened from another one: their menu entry is that page's.
+const PARENT_PAGE: Record<string, string> = { '/account/phone': '/account/security', '/account/delete': '/account/data' }
+
 const accountMenuClass =
   'flex h-9 items-center gap-2.5 rounded-md border border-transparent px-2 text-sm font-medium transition-colors [&>svg]:size-[18px]'
 
@@ -39,6 +43,13 @@ export default function AccountLayout({
 }) {
   const { t } = useTranslation()
   const location = useLocation()
+  const activeItem = useRef<HTMLAnchorElement>(null)
+
+  // On a phone the menu is a strip of nine: keep the open page's entry in sight.
+  useEffect(() => {
+    activeItem.current?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+  }, [location.pathname])
+
   const navigate = useNavigate()
   const { currentTenant } = useTenant()
 
@@ -102,7 +113,7 @@ export default function AccountLayout({
               disabled={logoutMutation.isPending}
             >
               <LogOut className="size-4" />
-              <span className="hidden sm:inline">{t('common.actions.signOut')}</span>
+              <span className="sr-only sm:not-sr-only">{t('common.actions.signOut')}</span>
             </Button>
           </div>
         </div>
@@ -115,7 +126,8 @@ export default function AccountLayout({
             scrollable strip above the content instead. */}
         <div className="flex flex-col gap-6 md:flex-row">
           {/* Sidebar */}
-          <aside
+          <nav
+            aria-label={t('components.accountLayout.section')}
             data-md-sidebar
             className="-mx-4 w-auto self-stretch px-4 md:mx-0 md:w-56 md:shrink-0 md:space-y-1 md:self-start md:px-0"
           >
@@ -130,12 +142,13 @@ export default function AccountLayout({
                 vertical list from md up. */}
             <div className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-col md:gap-0 md:space-y-1 md:overflow-visible md:pb-0">
             {navItems.map(({ href, labelKey, icon: Icon }) => {
-              const active =
-                location.pathname === href ||
-                location.pathname.startsWith(href + '/')
+              const page = PARENT_PAGE[location.pathname] ?? location.pathname
+              const active = page === href || page.startsWith(href + '/')
               return (
                 <Link
                   key={href}
+                  ref={active ? activeItem : undefined}
+                  aria-current={active ? 'page' : undefined}
                   to={href}
                   data-md-sidebar-item
                   data-active={active ? 'true' : undefined}
@@ -155,7 +168,7 @@ export default function AccountLayout({
               )
             })}
             </div>
-          </aside>
+          </nav>
 
           {/* Main content */}
           <main className="min-w-0 flex-1">

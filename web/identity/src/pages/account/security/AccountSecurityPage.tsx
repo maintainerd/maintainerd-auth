@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { AtSign, KeyRound, Mail } from 'lucide-react'
+import { AtSign, KeyRound, Phone, Mail } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { SettingsCard } from '@/components/card'
@@ -39,9 +39,16 @@ export default function AccountSecurityPage() {
           <SettingsActionRow
             icon={AtSign}
             title={t('account.security.hub.username.title')}
-            description={t('account.security.hub.username.description')}
+            description={account?.username || t('account.security.hub.username.description')}
             actionLabel={t('account.security.hub.change')}
             onAction={() => navigate('/account/security/username')}
+          />
+          <SettingsActionRow
+            icon={Phone}
+            title={t('account.security.hub.phone.title')}
+            description={account?.phone || t('account.security.hub.phone.description')}
+            actionLabel={account?.phone ? t('account.security.hub.change') : t('account.security.hub.phone.add')}
+            onAction={() => navigate('/account/phone')}
           />
           <SettingsActionRow
             icon={KeyRound}

@@ -276,14 +276,14 @@ test.describe('SMS sign-in page', () => {
   test('I-LGN-90 B: no number: Send Code is not offered and Enter sends nothing', async ({ page }) => {
     await page.goto('/sms-login')
     await expect(page.getByRole('heading', { name: 'Sign in with SMS' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Send Code' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Send code' })).toBeDisabled()
     await expectNoWrite(page, { method: 'POST', path: '/api/v1/sms-login/send' }, () => page.getByRole('textbox', { name: 'Phone number' }).press('Enter'), () => expect(page.getByRole('heading', { name: 'Sign in with SMS' })).toBeVisible())
   })
 
   test('I-LGN-91 C: a number that is not a phone number is refused by the server, with a message', async ({ page, seed }) => {
     await page.goto(`/sms-login?client_id=${seed.identityClientId}`)
     await page.getByRole('textbox', { name: 'Phone number' }).fill('12')
-    const response = await expectExactlyOneWrite(page, { method: 'POST', path: '/api/v1/sms-login/send' }, () => page.getByRole('button', { name: 'Send Code' }).click(), () => expect(page.getByRole('alert').filter({ hasText: /\S/ }).first()).toBeVisible())
+    const response = await expectExactlyOneWrite(page, { method: 'POST', path: '/api/v1/sms-login/send' }, () => page.getByRole('button', { name: 'Send code' }).click(), () => expect(page.getByRole('alert').filter({ hasText: /\S/ }).first()).toBeVisible())
     expect(response.status()).toBe(400)
     await expect(page.getByRole('textbox', { name: 'Verification code' })).toBeHidden()
   })
@@ -301,7 +301,7 @@ test.describe('SMS sign-in page', () => {
     // A number that exists: the code field appears. The unknown number answers like a real one, so it shows too.
     await page.goto(`/sms-login?client_id=${seed.identityClientId}`)
     await page.getByRole('textbox', { name: 'Phone number' }).fill(uniquePhone().e164)
-    await page.getByRole('button', { name: 'Send Code' }).click()
+    await page.getByRole('button', { name: 'Send code' }).click()
     const code = page.getByRole('textbox', { name: 'Verification code' })
     await expect(code).toBeVisible()
     await code.pressSequentially('12ab345')
@@ -319,7 +319,7 @@ test.describe('SMS sign-in page', () => {
     await expectAccessible(page, '/sms-login')
     await expectNoRawTranslationKeys(page, '/sms-login')
     await page.getByRole('textbox', { name: 'Phone number' }).fill(uniquePhone().e164)
-    await page.getByRole('button', { name: 'Send Code' }).focus()
+    await page.getByRole('button', { name: 'Send code' }).focus()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('textbox', { name: 'Verification code' })).toBeVisible()
     await expectAccessible(page, '/sms-login code step')
@@ -330,7 +330,7 @@ test.describe('SMS sign-in page', () => {
 test.describe('backup-code recovery page', () => {
   test('I-LGN-100 B: empty form: Recover Account is not offered and Enter sends nothing', async ({ page, seed }) => {
     await page.goto(`/recovery?client_id=${seed.identityClientId}`)
-    await expect(page.getByRole('button', { name: 'Recover Account' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Recover account' })).toBeDisabled()
     await expectNoWrite(page, { method: 'POST', path: '/api/v1/recovery/backup-code' }, () => page.getByRole('textbox', { name: /Email address/ }).press('Enter'), () => expect(page.getByRole('heading').first()).toBeVisible())
   })
 
@@ -339,7 +339,7 @@ test.describe('backup-code recovery page', () => {
     await page.getByRole('textbox', { name: /Email address/ }).fill('not-an-email')
     await page.getByLabel('Password', { exact: false }).first().fill('whatever-pass-1')
     await page.getByRole('textbox', { name: /Backup code/ }).fill('abcd-1234')
-    await expectNoWrite(page, { method: 'POST', path: '/api/v1/recovery/backup-code' }, () => page.getByRole('button', { name: 'Recover Account' }).click(), () => expect(page.getByText('Enter the email address on your account.')).toBeVisible())
+    await expectNoWrite(page, { method: 'POST', path: '/api/v1/recovery/backup-code' }, () => page.getByRole('button', { name: 'Recover account' }).click(), () => expect(page.getByText('Enter the email address on your account.')).toBeVisible())
   })
 
   test('I-LGN-102 G: a wrong backup code is refused and the code field keeps what was typed', async ({ page, seed, readyUser }) => {
@@ -348,20 +348,20 @@ test.describe('backup-code recovery page', () => {
     await page.getByRole('textbox', { name: /Email address/ }).fill(user.email)
     await page.getByLabel('Password', { exact: false }).first().fill(user.password)
     await page.getByRole('textbox', { name: /Backup code/ }).fill('0000-0000')
-    const response = await expectExactlyOneWrite(page, { method: 'POST', path: '/api/v1/recovery/backup-code' }, () => page.getByRole('button', { name: 'Recover Account' }).click(), () => expect(page.getByRole('alert').filter({ hasText: /\S/ }).first()).toBeVisible())
+    const response = await expectExactlyOneWrite(page, { method: 'POST', path: '/api/v1/recovery/backup-code' }, () => page.getByRole('button', { name: 'Recover account' }).click(), () => expect(page.getByRole('alert').filter({ hasText: /\S/ }).first()).toBeVisible())
     expect([400, 401]).toContain(response.status())
     await expect(page.getByRole('textbox', { name: /Backup code/ })).toHaveValue('0000-0000')
   })
 
   test('I-LGN-103 A: the bare /recovery link of the lockout page works: the tenant\'s own client is used', async ({ page }) => {
     await page.goto('/recovery')
-    await expect(page.getByRole('button', { name: 'Recover Account' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Recover account' })).toBeVisible()
     await expect(page.getByText('This recovery link is incomplete')).toBeHidden()
   })
 
   test('I-LGN-104 K: axe and raw keys on the recovery form', async ({ page, seed }) => {
     await page.goto(`/recovery?client_id=${seed.identityClientId}`)
-    await expect(page.getByRole('button', { name: 'Recover Account' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Recover account' })).toBeVisible()
     await expectAccessible(page, '/recovery')
     await expectNoRawTranslationKeys(page, '/recovery')
   })

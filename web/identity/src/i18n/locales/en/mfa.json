@@ -154,7 +154,11 @@
     "send": "Send code",
     "codeLabel": "Verification code",
     "verifying": "Verifying…",
-    "resend": "Resend"
+    "resend": "Resend",
+    "description": "We'll text a code to the number to check that it is yours.",
+    "verifiedDescription": "This number is verified.",
+    "change": "Change number",
+    "otherNumber": "Use another number"
   },
   "identities": {
     "startFailed": "Could not start linking",

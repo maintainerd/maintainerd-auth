@@ -24,7 +24,7 @@ test.describe('SMS sign-in', () => {
     await expect(page.getByRole('heading', { name: 'Sign in with SMS' })).toBeVisible()
     await page.getByRole('textbox', { name: 'Phone number' }).fill(user.phone!)
     const mark = smsMark()
-    await page.getByRole('button', { name: 'Send Code' }).click()
+    await page.getByRole('button', { name: 'Send code' }).click()
     const code = await smsCodeAfter(mark)
 
     const wrong = code === '000000' ? '111111' : '000000'

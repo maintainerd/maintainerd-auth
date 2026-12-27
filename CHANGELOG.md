@@ -44,6 +44,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   count per address. New settings `PUBLIC_RATE_PER_MINUTE`, `AUTH_FAIL_RATE_PER_MINUTE` and
   `AUTH_RATE_PER_MINUTE` (PLT-064).
 - Small text and icons of list cards follow the theme, so they can be read on a dark one (UIX-346).
+- The account pages fit a phone, Enter sends the second-factor, phone, invitation and confirmation forms,
+  the security page shows the username and links to the phone number, and the sign-out page says that you
+  are signed out (UIX-347).
 
 ### Added
 - The session list marks the browser you are using (AUN-032).

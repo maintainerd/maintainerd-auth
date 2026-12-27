@@ -28,7 +28,7 @@ test.describe('forgot password', () => {
     const mail = await box.next(hasLink('/reset-password'))
     expect(mail.subject).toMatch(/password/i)
     expect(mail.body).toMatch(/expire in 1 hour/)
-    await page.getByRole('link', { name: 'Back to login' }).click()
+    await page.getByRole('link', { name: 'Back to sign in' }).click()
     await expect(page).toHaveURL(/\/login/)
   })
 
@@ -164,13 +164,13 @@ test.describe('forgot password', () => {
     expect(mineBox.fresh().filter(hasLink('/reset-password')).length, 'mails received').toBe(0)
   })
 
-  test('I-PWR-10 J: reload empties the form; Back to login keeps the sign-in query', async ({ page }) => {
+  test('I-PWR-10 J: reload empties the form; Back to sign in keeps the sign-in query', async ({ page }) => {
     const form = new ForgotForm(page)
     await form.open('', '?client_id=abc')
     await form.email.fill('half@e2e.test')
     await expectNoWrite(page, FORGOT, () => page.reload(), () => expect(form.heading).toBeVisible())
     await expect(form.email).toHaveValue('')
-    await expect(page.getByRole('link', { name: 'Back to login' })).toHaveAttribute('href', /client_id=abc/)
+    await expect(page.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute('href', /client_id=abc/)
   })
 
   test('I-PWR-11 K: keyboard-only request; axe on the form, its error and the sent state', async ({ page, readyUser }) => {

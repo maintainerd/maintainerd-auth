@@ -66,7 +66,13 @@ export default function PasskeySetupPage() {
               </div>
             </div>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent>
+            {/* A form, so that Enter sends it. */}
+            <form
+              noValidate
+              className="space-y-4"
+              onSubmit={(e) => { e.preventDefault(); void register(name.trim() || t("mfa.passkey.defaultName")) }}
+            >
             <FormInputField
               id="key-name"
               label={t("mfa.passkey.nameLabel")}
@@ -75,11 +81,12 @@ export default function PasskeySetupPage() {
               onChange={(e) => setName(e.target.value)}
             />
             <div className="flex justify-end">
-              <Button onClick={() => void register(name.trim() || t("mfa.passkey.defaultName"))} disabled={registerMutation.isPending}>
+              <Button type="submit" disabled={registerMutation.isPending}>
                 <Plus className="mr-2 size-4" />
                 {registerMutation.isPending ? t("mfa.passkey.waiting") : t("mfa.passkey.register")}
               </Button>
             </div>
+            </form>
           </CardContent>
         </Card>
 

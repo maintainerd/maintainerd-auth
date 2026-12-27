@@ -313,7 +313,7 @@ export default function TOTPSetupPage() {
               <li>{t("mfa.totp.stepScan")}</li>
               <li>{t("mfa.totp.stepEnter", { digits })}</li>
             </ol>
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button variant="outline" onClick={() => navigate(MFA_HUB_ROUTE)}>{t("common.actions.cancel")}</Button>
               <Button onClick={() => void enroll()} disabled={enrollMutation.isPending}>
                 {enrollMutation.isPending ? t("mfa.totp.preparing") : t("mfa.totp.beginSetup")}
@@ -339,7 +339,7 @@ export default function TOTPSetupPage() {
               <Label>{t("mfa.totp.manualKey")}</Label>
               <div className="select-all break-all rounded-md bg-muted px-3 py-2 font-mono text-sm">{secret}</div>
             </div>
-            <div className="flex justify-between gap-2">
+            <div className="flex flex-wrap justify-between gap-2">
               <Button variant="ghost" onClick={() => setStep("idle")}>{t("common.actions.back")}</Button>
               <Button onClick={() => setStep("verify")}>{t("mfa.totp.scanned")}</Button>
             </div>
@@ -353,7 +353,13 @@ export default function TOTPSetupPage() {
             <CardTitle {...stepHeadingProps}>{t("mfa.totp.verifyTitle")}</CardTitle>
           <CardDescription>{t("mfa.totp.verifyDescription", { digits })}</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent>
+            {/* A form, so that Enter sends it. */}
+            <form
+              noValidate
+              className="space-y-4"
+              onSubmit={(e) => { e.preventDefault(); if (code.length === digits) void verify(code) }}
+            >
             <FormCodeField
               id="totp-code"
               label={t("mfa.totp.codeLabel")}
@@ -364,12 +370,13 @@ export default function TOTPSetupPage() {
               error={verifyMutation.error?.message}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, digits))}
             />
-            <div className="flex justify-between gap-2">
-              <Button variant="ghost" onClick={() => { setStep("scan"); setCode("") }}>{t("common.actions.back")}</Button>
-              <Button disabled={code.length !== digits || verifyMutation.isPending} onClick={() => void verify(code)}>
+            <div className="flex flex-wrap justify-between gap-2">
+              <Button type="button" variant="ghost" onClick={() => { setStep("scan"); setCode("") }}>{t("common.actions.back")}</Button>
+              <Button disabled={code.length !== digits || verifyMutation.isPending} type="submit">
                 {verifyMutation.isPending ? t("mfa.totp.verifying") : t("mfa.totp.verifyAndEnable")}
               </Button>
             </div>
+            </form>
           </CardContent>
         </Card>
       )}

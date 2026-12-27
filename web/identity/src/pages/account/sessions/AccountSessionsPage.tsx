@@ -61,8 +61,9 @@ function SessionRow({
   return (
     <ListingItemCard
       icon={Icon}
-      className="items-center p-3"
+      className="flex-col gap-2 p-3 sm:flex-row sm:items-center"
       contentClassName="items-center"
+      actionClassName="max-sm:pl-12"
       action={(
         <div className="flex shrink-0 items-center gap-2">
           {confirming ? (

@@ -95,8 +95,8 @@ export default function SMSLoginPage() {
       <LoginLayout branding={currentTenant?.branding}>
         <div className="space-y-6 w-full max-w-sm">
           <div className="space-y-2 text-center">
-            <h1 className="text-2xl font-bold">{t("login.sms.mfaTitle")}</h1>
-            <p className="text-muted-foreground">{t("login.sms.mfaSubtitle")}</p>
+            <h1 className="text-2xl font-semibold tracking-tight">{t("login.sms.mfaTitle")}</h1>
+            <p className="text-sm text-muted-foreground">{t("login.sms.mfaSubtitle")}</p>
           </div>
           <LoginMFAStep
             challengeToken={mfaChallenge.token}
@@ -128,8 +128,8 @@ export default function SMSLoginPage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-muted">
             <MessageSquare className="size-6" />
           </div>
-          <h1 className="text-2xl font-bold">{t("loginPages.sms-login-phone.title")}</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl font-semibold tracking-tight">{t("loginPages.sms-login-phone.title")}</h1>
+          <p className="text-sm text-muted-foreground">
             {otpSent
               ? t("login.sms.codeSentTo", { phone })
               : t("loginPages.sms-login-phone.subtitle")}

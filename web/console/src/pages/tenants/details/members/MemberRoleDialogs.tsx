@@ -106,6 +106,8 @@ export function InviteMemberDialog({
     }
   })
 
+  const canSend = !mutation.isPending && /^\S+@\S+\.\S+$/.test(email.trim())
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -113,7 +115,15 @@ export function InviteMemberDialog({
           <DialogTitle>{t("tenants.members.invite.title")}</DialogTitle>
           <DialogDescription>{t("tenants.members.invite.description")}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
+        <form
+          id="invite-member-form"
+          className="space-y-4"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (canSend) void send()
+          }}
+        >
           <div className="space-y-2">
             <Label htmlFor="invite-email">{t("tenants.members.invite.email")} <span className="text-destructive">*</span></Label>
             <Input id="invite-email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -122,10 +132,10 @@ export function InviteMemberDialog({
             <FormSelectField id="invite-role" label={t("tenants.members.roleLabel")} options={roleOptions(t)} value={role} onValueChange={(v) => setRole(v as MemberRole)} required />
             <p className="text-xs text-muted-foreground">{t("tenants.members.roleHint")}</p>
           </div>
-        </div>
+        </form>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={mutation.isPending}>{t("common.actions.cancel")}</Button>
-          <Button onClick={send} disabled={mutation.isPending || !/^\S+@\S+\.\S+$/.test(email.trim())}>{t("tenants.members.invite.send")}</Button>
+          <Button type="submit" form="invite-member-form" disabled={!canSend}>{t("tenants.members.invite.send")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -30,9 +30,9 @@ export function SettingsCard({
   return (
     <Card className={className}>
       <CardHeader>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
           <div className="min-w-0 space-y-1.5">
-            <CardTitle className="flex items-center gap-2 text-base">
+            <CardTitle role="heading" aria-level={2} className="flex items-center gap-2 text-base">
               {Icon && <Icon className="size-4 shrink-0" />}
               <span className="min-w-0 truncate">{title}</span>
             </CardTitle>

@@ -44,7 +44,7 @@ Current repository review: **13 of 80 controls have direct app-level evidence**.
 - [ ] Remote access encrypted enforced — **External evidence required:** verify VPN, zero-trust, or equivalent encrypted administrative access.
 - [ ] Intrusion detection system utilized — **External evidence required:** deploy and evidence network or cloud intrusion detection for production.
 - [x] Log management utilized — structured logs, trace correlation, security events, and configuration audit records are documented in `../features/audit-logging.md`; implementation lives in `internal/authevent/`, `internal/secpolicy/model_settings_audit.go`, and `internal/platform/middleware/logging_middleware.go`.
-- [x] Infrastructure performance monitored — OpenTelemetry, Prometheus metrics, health checks, and Grafana provisioning are present in `internal/platform/telemetry/`, `deploy/prometheus/`, `deploy/grafana/`, `docker-compose.yml`, and `../features/observability.md`.
+- [x] Infrastructure performance monitored — OpenTelemetry, Prometheus metrics, and health checks are present in `internal/platform/telemetry/`, `internal/server/health.go`, and `../features/observability.md`. Dashboards and alerts are the operator's.
 - [ ] Network segmentation implemented — **External evidence required:** local Compose networking is not proof of production segmentation.
 - [ ] Network firewalls reviewed — **External evidence required:** perform at least annual firewall-rule reviews and retain remediation records.
 - [ ] Network firewalls utilized — **External evidence required:** provide production firewall, security-group, ingress, or network-policy configuration.
@@ -119,7 +119,7 @@ Current repository review: **13 of 80 controls have direct app-level evidence**.
 
 ## Data and privacy
 
-- [x] Data retention procedures established — configurable auth-event retention and tenant purge runners are implemented in `internal/authevent/service_retention.go` and `internal/tenant/retention.go`; logging and retention rationale is documented in `../features/audit-logging.md`.
+- [x] Data retention procedures established — configurable auth-event retention and tenant purge runners are implemented in `internal/authevent/worker_retention.go` and `internal/tenant/retention.go`; logging and retention rationale is documented in `../features/audit-logging.md`.
 - [x] Customer data deleted upon leaving — authorized tenant deletion cascades through tenant-owned records in `internal/tenant/service_tenant.go`, `internal/tenant/repository_tenant.go`, and `internal/tenant/unit_of_work.go`; deleted tenant records are later purged by `internal/tenant/retention.go`.
 - [ ] Data classification policy established — **External evidence required:** define classification levels, handling rules, owners, labeling, access restrictions, retention, and disposal requirements.
 

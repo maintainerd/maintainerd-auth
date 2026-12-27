@@ -27,10 +27,10 @@ Tenant isolation is **strict**, by one rule for each concern: one request tenant
 
 ### Addressing and request-tenant resolution
 
-1. Multi-tenancy is **subdomain-based**. The system tenant is served from the bare configured host (e.g. `auth.maintainerd.local`); every other tenant is served from `{name}.{host}` per surface — identity (hosted login) and console (admin) (`shared.FrontendURL`, `internal/shared/frontend.go:28`).
-2. The inverse, `shared.ResolveTenantHost` (`internal/shared/frontend.go:84`), takes an incoming host and returns `(surface, slug, isSystem, ok)`. It strips the configured base host: an exact match → system tenant; a single-DNS-label prefix + `.` + base → a regular tenant whose slug is that prefix. Bases are checked longest-first so a shorter base can't shadow a longer one.
-3. `RequestTenantMiddleware` (`internal/platform/middleware/request_tenant.go:118`) derives the request's tenant from the request itself — trying `Origin`, then `X-Forwarded-Host`, then `Host` — and stores it in context. This makes the **request host authoritative** for tenant binding, closing the hole where an external app drives a `client_id` from tenant A while the browser is on tenant B's subdomain.
-4. For security decisions (pre-auth IP restriction, maintenance, status gates), `ResolveRequestTenantTrusted` (`request_tenant.go:71`) trusts forwarded host headers **only** from a trusted proxy; direct-to-origin, only the real `Host` is honored, so a forged `X-Forwarded-Host` can't select a different (unrestricted) tenant.
+1. Multi-tenancy is **subdomain-based**. The system tenant is served from the bare configured host (e.g. `auth.maintainerd.local`); every other tenant is served from `{name}.{host}` per surface — identity (hosted login) and console (admin) (`shared.FrontendURL`, `internal/shared/frontend.go`).
+2. The inverse, `shared.ResolveTenantHost` (`internal/shared/frontend.go`), takes an incoming host and returns `(surface, slug, isSystem, ok)`. It strips the configured base host: an exact match → system tenant; a single-DNS-label prefix + `.` + base → a regular tenant whose slug is that prefix. Bases are checked longest-first so a shorter base can't shadow a longer one.
+3. `RequestTenantMiddleware` (`internal/platform/middleware/request_tenant.go`) derives the request's tenant from the request itself — trying `Origin`, then `X-Forwarded-Host`, then `Host` — and stores it in context. This makes the **request host authoritative** for tenant binding, closing the hole where an external app drives a `client_id` from tenant A while the browser is on tenant B's subdomain.
+4. For security decisions (pre-auth IP restriction, maintenance, status gates), `ResolveRequestTenantTrusted` (`request_tenant.go`) trusts forwarded host headers **only** from a trusted proxy; direct-to-origin, only the real `Host` is honored, so a forged `X-Forwarded-Host` can't select a different (unrestricted) tenant.
 
 ### Root IT administering another tenant (REST)
 
@@ -47,22 +47,20 @@ The real-Postgres walk `TestTenantIsolation_EveryManagementRouteWalk` calls ever
 
 ### Frontend bootstrap (the composite init call)
 
-The hosted login/console apps boot before any authentication via `GET /tenant?domain=<host>` (`TenantHandler.GetDefault` → `getBootstrap`, `internal/tenant/handler_tenant.go:210`):
+The hosted login/console apps boot before any authentication via `GET /tenant?domain=<host>` (`TenantHandler.GetDefault` → `getBootstrap`, `internal/tenant/handler_tenant.go`):
 
 1. `ResolveTenantHost(domain)` maps the host to `(surface, slug, isSystem)`.
 2. The tenant is loaded (`GetSystem` if system, else `GetByName(slug)`).
-3. The response (`TenantBootstrapResponseDTO`, `internal/tenant/types.go:45`) carries the public tenant projection, the resolved `surface`, canonical `identity_url` / `console_url`, public password + registration policy, active branding, the seeded system client for that surface, its federated `connections`, and `magic_link_enabled`. Client/connection lookups are **best-effort** — a miss degrades to password-only login rather than failing the bootstrap.
+3. The response (`TenantBootstrapResponseDTO`, `internal/tenant/types.go`) carries the public tenant projection, the resolved `surface`, canonical `identity_url` / `console_url`, public password + registration policy, active branding, the seeded system client for that surface, its federated `connections`, and `magic_link_enabled`. Client/connection lookups are **best-effort** — a miss degrades to password-only login rather than failing the bootstrap.
 
-Without `?domain`, `GET /tenant` returns the **system tenant** public projection; `GET /tenant/{name}` returns any tenant's public projection (`toPublicResponse`, `handler_tenant.go:377`). All three are unauthenticated and expose only public fields.
-
-> **Drift note:** an earlier internal checklist described a planned `GET /tenant/{identifier}/config` composite endpoint. That path does **not** exist in code — the composite bootstrap is `GET /tenant?domain=<host>`.
+Without `?domain`, `GET /tenant` returns the **system tenant** public projection; `GET /tenant/{name}` returns any tenant's public projection (`toPublicResponse`, `handler_tenant.go`). All three are unauthenticated and expose only public fields.
 
 ### Tenant lifecycle
 
-- **Create** (`tenantService.Create`, `service_tenant.go:173`) — only system-tenant members may call it (enforced in the handler, `handler_tenant.go:447`, and on the gRPC surface). The `name` is validated as a DNS slug and rejected if reserved (below). Inside one transaction it creates the row, runs the per-tenant baseline **seed** (roles, permissions, client, IdP, branding, …) when a seeder is wired, and emits `tenant.created`. Seeding requires a transactional unit of work — the whole tenant is provisioned or not created at all. A tenant is **always created `pending`**; a `status` in the request is ignored (MTN-018).
+- **Create** (`tenantService.Create`, `service_tenant.go`) — only system-tenant members may call it (enforced in the handler, `handler_tenant.go`, and on the gRPC surface). The `name` is validated as a DNS slug and rejected if reserved (below). Inside one transaction it creates the row, runs the per-tenant baseline **seed** (roles, permissions, client, IdP, branding, …) when a seeder is wired, and emits `tenant.created`. Seeding requires a transactional unit of work — the whole tenant is provisioned or not created at all. A tenant is **always created `pending`**; a `status` in the request is ignored (MTN-018).
 - **Slug reservation (MTN-018)** — a slug released by a rename or a delete is recorded in `tenant_slug_history` (migration `082`) and reserved for `SlugReservationPeriod`, **30 days** (the purge period), so old links, emails and bookmarks never reach another organisation's login page. Create and rename refuse a reserved slug with 409, except the tenant that released it, which may take it back. The retention job prunes expired rows.
 - **Ownership → active** — a new tenant starts `pending` and becomes active when its first **owner** joins. Root IT invites the owner's email (`POST /tenants/{uuid}/members/invites` `role=owner`); the invitee registers an account **in that tenant** from the emailed link (the pending tenant's status gate admits only `/register/invite`), and the same transaction creates the `owner` membership, grants `super-admin` and flips the tenant to `active` (MTN-006). Root IT can also make an existing account of the tenant its owner (`POST …/members`).
-- **Update / SetStatus** (`service_tenant.go:256`, `:342`) — authorized via `CanManageTenant` (member of the target tenant **or** the system tenant), then the owner rule (TEN-003, `authorizeTenantLifecycleChange`, shared by REST and gRPC): changing the subdomain `name` or the `status` (deactivate/reactivate) is an **owner** action; a plain member holding `tenant:update` may still edit `display_name` and `description`. `suspended` and `pending` are platform states: only a system-tenant actor sets them or lifts a suspension, so a suspended tenant cannot reactivate itself. System-tenant actors keep every change. Both routes require **step-up** (`internal/tenant/routes.go:62`).
+- **Update / SetStatus** (`service_tenant.go`) — authorized via `CanManageTenant` (member of the target tenant **or** the system tenant), then the owner rule (TEN-003, `authorizeTenantLifecycleChange`, shared by REST and gRPC): changing the subdomain `name` or the `status` (deactivate/reactivate) is an **owner** action; a plain member holding `tenant:update` may still edit `display_name` and `description`. `suspended` and `pending` are platform states: only a system-tenant actor sets them or lifts a suspension, so a suspended tenant cannot reactivate itself. System-tenant actors keep every change. Both routes require **step-up** (`internal/tenant/routes.go`).
 - **Delete** (`service_tenant.go` `DeleteByUUID`, MTN-008) — the tenant's **owner** deletes its own tenant, and root IT deletes another tenant through the cross-tenant rule (`authorizeTenantDelete`, shared by REST and gRPC); a member holding `tenant:delete` cannot. Step-up applies and the tenant's name must be typed again (`confirm_name`). The **system tenant can never be deleted**. In one transaction: `tenant.deleted` is emitted (also to the root), every user of the tenant is set `inactive` and every session and refresh token is revoked, `DeleteTenantCascade` soft-deletes the tenant-scoped children, and the tenant row is soft-deleted.
 - **Controlled instances (TEN-017)** — with `CONTROL_PLANE_ENABLED`, core owns tenant lifecycle. REST create, rename, status change and delete answer 403 `tenant_managed_by_controller` (auth's console shows them read-only). Over gRPC (mTLS) the PDP admits a lifecycle RPC only from a service whose policy grants it, which is the control policy setup attaches to the registered controller; a delegated call also needs the user to hold the permission, and `SetTenantStatus`/`DeleteTenant` need that user and a fresh step-up. So core deletes a controlled tenant, and sets any status, for a person signed in to core. For billing, core's own token suspends and reactivates a tenant through `SetTenantBillingStatus` (`tenant:status:billing`, `suspended` or `active` only, a required `reason` in the audit row, IAM-033). Display name, description, members and settings stay with the tenant's people. Standalone instances are unchanged.
 - **Retention purge** (`internal/tenant/retention.go`) — a background runner hard-deletes soft-deleted **non-system** tenants after a retention period (default 30 days, 24 h interval). The purge runs in one transaction that sets two transaction-local GUCs so the `ON DELETE CASCADE` can pass the append-only audit tables' immutability triggers.
@@ -74,12 +72,12 @@ Without `?domain`, `GET /tenant` returns the **system tenant** public projection
 **Ownership recovery (MTN-007).** Root IT granted a regular tenant by the cross-tenant rule (`tenant:update`, step-up) may reassign its owner with `PATCH …/members/{uuid}/role` `{"role":"owner","reason":"…"}` (gRPC `UpdateTenantMemberRole.reason`). The reason is required. In one transaction the old owner becomes a member and loses `super-admin`, the target gains both, and `tenant_member.ownership_reassigned` (payload `reason`) is emitted to the tenant and the root; both users' cached access is invalidated and the previous owner gets a security notice. The root tenant's owner is never reassigned.
 
 - A member is an account of the tenant: invited by email (`POST …/members/invites`) or added from the tenant's own users (`POST …/members`). `CreateByUserUUID` answers 404 for another tenant's user; the one exception is root IT adding a platform operator, who gets an account of the tenant without the root password (MTN-006).
-- **Ownership transfer** (`UpdateRole`, `service_member.go:348`) is the only way to change an owner (direct demote/removal is blocked). It atomically demotes the old owner to `member`, revokes their `super-admin`, promotes the target, grants `super-admin`, and emits `tenant.ownership_transferred`, all in one transaction. The **current owner** transfers it; root IT may reassign it for recovery (below). The new owner's account stays in its own tenant: nothing is copied into the root tenant (MTN-009). The target must be an existing **active** member of the same tenant, and the system tenant's ownership is not transferable. REST `PATCH …/members/{uuid}/role` with `role=owner` and gRPC `UpdateTenantMemberRole` are both step-up gated.
-- Every member **mutation** route is step-up gated (`routes.go:83`): adding/promoting an owner grants tenant-wide super-admin, and removal strips access — as privileged as a tenant rename.
+- **Ownership transfer** (`UpdateRole`, `service_member.go`) is the only way to change an owner (direct demote/removal is blocked). It atomically demotes the old owner to `member`, revokes their `super-admin`, promotes the target, grants `super-admin`, and emits `tenant.ownership_transferred`, all in one transaction. The **current owner** transfers it; root IT may reassign it for recovery (below). The new owner's account stays in its own tenant: nothing is copied into the root tenant (MTN-009). The target must be an existing **active** member of the same tenant, and the system tenant's ownership is not transferable. REST `PATCH …/members/{uuid}/role` with `role=owner` and gRPC `UpdateTenantMemberRole` are both step-up gated.
+- Every member **mutation** route is step-up gated (`routes.go`): adding/promoting an owner grants tenant-wide super-admin, and removal strips access — as privileged as a tenant rename.
 
 ### Tenant-scoped runtime settings
 
-`tenant_settings` holds one JSONB row per tenant with three config sections — `rate_limit_config`, `audit_config`, `maintenance_config` — auto-created with defaults on first read (`getOrCreate`, `service_setting.go:205`). Updates **merge** incoming keys over the stored JSONB rather than replacing the column, so saving one console form never drops another form's keys (`service_setting.go:165`). These feed public-port middleware:
+`tenant_settings` holds one JSONB row per tenant with three config sections — `rate_limit_config`, `audit_config`, `maintenance_config` — auto-created with defaults on first read (`getOrCreate`, `service_setting.go`). Updates **merge** incoming keys over the stored JSONB rather than replacing the column, so saving one console form never drops another form's keys (`service_setting.go`). These feed public-port middleware:
 
 - **Maintenance** (`middleware/maintenance.go`) — when a tenant's window is active, requests get `503 maintenance_mode` (with `Retry-After` when a scheduled end is known). Health probes are excluded. A pre-auth variant gates the credential and OAuth surface for the tenant the request authenticates against; the tenant's console client and console host stay open, so operators can always reach the console to lift it.
 - **Rate limit** — `TenantRequestRateLimitMiddleware` consumes `rate_limit_config` (Redis-backed). Budgets are keyed by tenant and chi route pattern (`/api/v1/users/{user_uuid}`), never the raw path; `endpoint_overrides` match the pattern, or the literal path. On the management API, `ManagementTenantRateLimitMiddleware` runs first: a platform ceiling per tenant and route pattern (`MANAGEMENT_TENANT_RATE_LIMIT_PER_MINUTE`, default 600) that a tenant cannot disable or exempt IPs from (MTN-019).
@@ -87,12 +85,12 @@ Without `?domain`, `GET /tenant` returns the **system tenant** public projection
 
 ### IP restriction
 
-`ip_restriction_rules` are tenant-scoped `allow`/`deny` rules over an `INET` address (IPv4/IPv6/CIDR), managed via CRUD under `/ip-restriction-rules` (`internal/secpolicy/routes.go:11`). Two middlewares enforce them (`middleware/ip_restriction.go`):
+`ip_restriction_rules` are tenant-scoped `allow`/`deny` rules over an `INET` address (IPv4/IPv6/CIDR), managed via CRUD under `/ip-restriction-rules` (`internal/secpolicy/routes.go`). Two middlewares enforce them (`middleware/ip_restriction.go`):
 
 - **Post-auth** (`TenantIPRestrictionMiddleware`) uses the session's `auth.Tenant` and **fails open** on a cold load error — an authenticated user mid-session isn't ejected by a store blip.
 - **Pre-auth** (`AuthEndpointIPRestrictionMiddleware`) covers the credential surface (login, register, reset, SMS, magic link, recovery) and the whole `/oauth` surface (token, PAR, device authorization, CIBA, authorize). It enforces the rules of **every tenant the request names**: the owner of each `client_id` it carries (HTTP Basic, query, form or JSON body) plus its trusted subdomain tenant (`gateTenants`, `middleware/request_tenant.go`). Keying on the host alone let any caller off the tenant's subdomain skip it (TEN-001). It **fails closed** (`503`) when a tenant or its rules can't be loaded — a tenant that may restrict logins must not be reachable unverified.
 
-Evaluation (`ipAllowed`, `ip_restriction.go:136`): a matching `deny` blocks; if any `allow` rules exist the IP must match one; a deny-only policy allows non-matching IPs; no rules ⇒ open.
+Evaluation (`ipAllowed`, `ip_restriction.go`): a matching `deny` blocks; if any `allow` rules exist the IP must match one; a deny-only policy allows non-matching IPs; no rules ⇒ open.
 
 ### Lifecycle status gate
 
@@ -108,8 +106,8 @@ JWTs carry the opaque `tenant_uuid` in the `tenant_id` claim (never the internal
 
 ### Ports
 
-- **Internal API — port 8080** (`buildInternalRouter`, `internal/server/router.go:34`, VPN-only): tenant management (`/tenants…`), `/tenant-settings…`, `/ip-restriction-rules…`, plus the public tenant reads for the console.
-- **Public API — port 8081** (`buildPublicRouter`, `router.go:162`, public internet): `TenantPublicRoute` (`GET /tenant`, `GET /tenant/{name}`) and the credential surface wrapped in the pre-auth IP/maintenance/status gates.
+- **Internal API — port 8080** (`buildInternalRouter`, `internal/server/router.go`, VPN-only): tenant management (`/tenants…`), `/tenant-settings…`, `/ip-restriction-rules…`, plus the public tenant reads for the console.
+- **Public API — port 8081** (`buildPublicRouter`, `router.go`, public internet): `TenantPublicRoute` (`GET /tenant`, `GET /tenant/{name}`) and the credential surface wrapped in the pre-auth IP/maintenance/status gates.
 
 ### Data model
 
@@ -128,7 +126,7 @@ Management (port 8080, JWT + permission middleware, `internal/tenant/routes.go`)
 
 | Method / path | Permission | Notes |
 |---|---|---|
-| `GET /tenants` | `tenant:read` | Listing scoped: system-tenant members see all; others see only their own (`handler_tenant.go:135`) |
+| `GET /tenants` | `tenant:read` | Listing scoped: system-tenant members see all; others see only their own (`handler_tenant.go`) |
 | `GET /tenants/{tenant_uuid}` | `tenant:read` | Non-system caller may only read own tenant |
 | `POST /tenants` | `tenant:create` | System-tenant members only |
 | `PUT /tenants/{tenant_uuid}` | `tenant:update` + **step-up** | Rename/status change: owner or system tenant only |
@@ -143,11 +141,11 @@ Management (port 8080, JWT + permission middleware, `internal/tenant/routes.go`)
 
 Public (ports 8080 + 8081, no auth): `GET /tenant` (system tenant, or bootstrap with `?domain=`), `GET /tenant/{name}`.
 
-gRPC `TenantService` (`internal/tenant/handler_tenant_grpc.go`): `GetDefaultTenant`, `ListTenants`, `GetTenant`, `CreateTenant`, `UpdateTenant`, `SetTenantStatus`, `SetTenantBillingStatus`, `DeleteTenant`, `ListTenantMembers`, `AddTenantMember`, `UpdateTenantMemberRole`, `RemoveTenantMember`. The acting user is taken from the **verified token**, never the request body (`grpcActorUserID`, `:130`), and mutating RPCs fail closed for service principals that carry no user identity.
+gRPC `TenantService` (`internal/tenant/handler_tenant_grpc.go`): `GetDefaultTenant`, `ListTenants`, `GetTenant`, `CreateTenant`, `UpdateTenant`, `SetTenantStatus`, `SetTenantBillingStatus`, `DeleteTenant`, `ListTenantMembers`, `AddTenantMember`, `UpdateTenantMemberRole`, `RemoveTenantMember`. The acting user is taken from the **verified token**, never the request body (`grpcActorUserID`), and mutating RPCs fail closed for service principals that carry no user identity.
 
 ### Reserved slugs & validation
 
-`validateTenantSlug` (`internal/tenant/validation_tenant.go:38`, enforced at the service layer so REST and gRPC are both covered): 3–63 chars, pattern `^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`, and rejects reserved names that would shadow a platform host: `system, console, api, control-api, control, auth, www, admin, root, rabbitmq, prometheus, grafana, signoz`.
+`validateTenantSlug` (`internal/tenant/validation_tenant.go`, enforced at the service layer so REST and gRPC are both covered): 3–63 chars, pattern `^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`, and rejects reserved names that would shadow a platform host: `system, console, api, control-api, control, auth, www, admin, root, rabbitmq, prometheus, grafana, signoz`.
 
 ## Configuration
 
@@ -162,11 +160,11 @@ Per-tenant settings live in `tenant_settings` (managed via `/tenant-settings/*`)
 - `audit_config`: `{enabled:true, retention_days:90, pii_masking:true, log_level:"info", event_types:[]}`
 - `maintenance_config`: `{enabled:false, message:"…maintenance…", scheduled_start:null, scheduled_end:null}`
 
-Per-tenant `ip_restriction_rules` are managed via `/ip-restriction-rules`. Tenant `status` (`active`/`inactive`/`pending`/`suspended`, `internal/shared/constants.go:8`) and member `role` (`owner`/`admin`/`member`) are per-tenant record state, not env config.
+Per-tenant `ip_restriction_rules` are managed via `/ip-restriction-rules`. Tenant `status` (`active`/`inactive`/`pending`/`suspended`, `internal/shared/constants.go`) and member `role` (`owner`/`admin`/`member`) are per-tenant record state, not env config.
 
 ## Security considerations
 
-- **Strict record isolation.** `ValidateTenantAccess` (`service_tenant.go:471`) grants access only to the actor's own tenant(s). A system-tenant identity is deliberately **not** a cross-tenant read override — on REST that power is confined to tenant *management* through the cross-tenant rule (R2) and its per-tenant grants, so a compromised system-admin token cannot read every tenant's users/roles/clients/IdPs.
+- **Strict record isolation.** `ValidateTenantAccess` (`service_tenant.go`) grants access only to the actor's own tenant(s). A system-tenant identity is deliberately **not** a cross-tenant read override — on REST that power is confined to tenant *management* through the cross-tenant rule (R2) and its per-tenant grants, so a compromised system-admin token cannot read every tenant's users/roles/clients/IdPs.
 - **Host is authoritative for tenant binding.** Request tenant is derived server-side from the request host, never from a caller-supplied `tenant_id`/`client_id`; security-sensitive resolution trusts forwarded host headers only from trusted proxies (`ResolveRequestTenantTrusted`).
 - **Reserved-slug enforcement is security-critical.** A tenant named `console`/`auth`/… would otherwise resolve to a platform host; slugs are validated at the service layer for both REST and gRPC.
 - **Fail-closed pre-auth gates.** Pre-auth IP restriction and tenant-status gates fail **closed** (`503`/`403`) when a resolved tenant's rules/status can't be verified; the post-auth IP gate fails **open** to avoid ejecting live sessions on transient blips.

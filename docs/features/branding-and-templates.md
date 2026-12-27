@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Status** | Implemented (branding themes, email templates, SMS templates). Partial: email/SMS `Create`+`Delete` exist in the service/handler layer but are **not routed**; `login_templates` has DTOs/constants only — **no table, model, service, handler, or route**. |
+| **Status** | Implemented (branding themes, email templates, SMS templates). Email and SMS templates are edited, not created or deleted: the seeder owns the set. |
 | **Code** | `internal/branding` (models, services, handlers, routes, client resolver); `internal/setup/seeder/emailtemplate` (seed HTML bodies); `internal/platform/email` + `internal/platform/sms` (`template.go` renderers); `internal/branding/branding_theme_defaults.go` (seeded theme palettes) |
 | **Endpoints** | Control API (`:8080`, VPN-only, base `/api/v1`): `GET/POST /branding`, `PUT/PATCH/DELETE /branding/{branding_uuid}...`, `GET/PUT/PATCH /email_templates...`, `GET/PUT/PATCH /sms_templates...`. Public API (`:8081`, base `/api/v1`, no auth): `GET /public/branding/{branding_id}/logo`. Public branding by tenant comes from the tenant bootstrap (`GET /tenant?domain=`) and `GET /tenant/{name}` |
 | **Storage** | Tables `branding` (migration `002_create_branding_table.go`), `email_templates` (`058_...`), `sms_templates` (`059_...`). Redis for logo + rendered-template caches |
@@ -18,24 +18,24 @@ This feature covers three related, tenant-scoped resources:
 2. **Email templates** — named, per-tenant HTML/plain-text transactional email bodies (invite, password reset, MFA, device approval, CIBA, email-change, …) rendered with Go `html/template`.
 3. **SMS templates** — named, per-tenant SMS message bodies (login OTP, MFA enroll/step-up) rendered with Go `text/template`.
 
-The former singleton `branding` model no longer matches the code: branding is now **multi-theme**, theme tokens live in a `metadata` JSONB (not dedicated color/font columns), and **custom CSS is unsupported** (`002_create_branding_table.go:15`).
+The former singleton `branding` model no longer matches the code: branding is now **multi-theme**, theme tokens live in a `metadata` JSONB (not dedicated color/font columns), and **custom CSS is unsupported** (`002_create_branding_table.go`).
 
 ## How it works
 
 ### Branding resolution (read path)
 
 1. **Admin console** reads themes through the authenticated `GET /branding` list and edits them via the control-plane endpoints.
-2. **Hosted login page** fetches non-sensitive branding from the public API. `GetPublic` → `brandingService.Get` → `brandingRepo.FindActive(tenantID)` (`repository_branding.go:101`):
+2. **Hosted login page** gets non-sensitive branding inside the tenant bootstrap (`GET /tenant?domain=`), and the theme of the app that sent the user from the connections endpoint. `GetPublic` → `brandingService.Get` → `brandingRepo.FindActive(tenantID)` (`repository_branding.go`):
    - `tenant_id = 0` → global system default (`is_system=true AND is_active=true`).
    - Otherwise the tenant's `is_active` row; on miss, falls back to that tenant's `is_system` row.
-3. **Per-client theming** for OAuth login flows goes through `ClientBrandingResolver.ResolveForClient(brandingID, tenantID)` (`client_branding_resolver.go:56`), consumed by the OAuth connections service (`internal/oauth/service_connections.go:73`): resolve by the client's attached `branding_id` → the tenant's active theme → system fallback (`{}` if none). It returns colors + `layout` + legal URLs + raw `metadata` for the login UI.
-4. **Layout** (`centered` / `full_page` / `split`) and logo-label preferences are **not columns** — they are read from `metadata` and defaulted (`layout` → `centered`) so the connections endpoint and the branding API agree (`service_branding.go:149`, `client_branding_resolver.go:120`).
+3. **Per-client theming** for OAuth login flows goes through `ClientBrandingResolver.ResolveForClient(brandingID, tenantID)` (`client_branding_resolver.go`), consumed by the OAuth connections service (`internal/oauth/service_connections.go`): resolve by the client's attached `branding_id` → the tenant's active theme → system fallback (`{}` if none). It returns colors + `layout` + legal URLs + raw `metadata` for the login UI.
+4. **Layout** (`centered` / `full_page` / `split`) and logo-label preferences are **not columns** — they are read from `metadata` and defaulted (`layout` → `centered`) so the connections endpoint and the branding API agree (`service_branding.go`, `client_branding_resolver.go`).
 
 ### Logo storage & serving
 
-- On create/update, the request may carry `logo_data` (base64) + `logo_content_type`. `storeLogoUpload` decodes and calls `SetLogoData`, which enforces **PNG/JPEG/WebP only** and **< 256 KB** (`service_branding.go:377`), stores the bytes in the `logo_data` BYTEA column, and rewrites `logo_url` to `/public/branding/{uuid}/logo`.
+- On create/update, the request may carry `logo_data` (base64) + `logo_content_type`. `storeLogoUpload` decodes and calls `SetLogoData`, which enforces **PNG/JPEG/WebP only** and **< 256 KB** (`service_branding.go`), stores the bytes in the `logo_data` BYTEA column, and rewrites `logo_url` to `/public/branding/{uuid}/logo`.
 - `GET /public/branding/{branding_id}/logo` (`ServeLogo`) streams the bytes with `Cache-Control: public, max-age=3600` and an `ETag` of the branding UUID. Bytes are additionally cached in Redis (`branding:logo:{uuid}`, 1h TTL); the cache is invalidated on update/restore/delete.
-- Theming reads deliberately **exclude** the logo bytes (`FindPublicByID`, `brandingPublicColumns`) — the browser fetches the image separately so login-page renders don't pull up to 256 KB per request.
+- Theming reads deliberately **exclude** the logo bytes (`FindPublicByID`) — the browser fetches the image separately so login-page renders don't pull up to 256 KB per request.
 
 ### Branding lifecycle rules
 
@@ -70,7 +70,7 @@ System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in t
 | Service | `internal/branding/service_branding.go` (`Get`, `List`, `Create`, `Update`, `UpdateByUUID`, `Activate`, `RestoreSystem`, `Delete`, `GetPublic`, `GetPublicByID`, `GetLogoData`, `SetLogoData`) |
 | Repository | `internal/branding/repository_branding.go` (`FindActive`, `FindSystem`, `FindSystemDefault`, `DeactivateAll`, `FindPublicByID`, …) |
 | Handler | `internal/branding/handler_branding.go` (`List`, `Create`, `Update`, `Activate`, `RestoreSystem`, `Delete`, `GetPublic`, `ServeLogo`; logo Redis cache helpers) |
-| Routes | `internal/branding/routes.go` (`BrandingRoute`, `BrandingPublicRoute`); mounted at `internal/server/router.go:95` (control) and `:310` (public) |
+| Routes | `internal/branding/routes.go` (`BrandingRoute`, `BrandingPublicRoute`); mounted at `internal/server/router.go` (control) and (public) |
 | Client resolver | `internal/branding/client_branding_resolver.go` |
 | Validation | `internal/branding/validation_branding.go` (URL fields must be http/https; length caps; layout enum) |
 | Seeded system themes | `internal/branding/branding_theme_defaults.go` (palettes for `default`/`light`/`dark`) + seeder `internal/setup/seeder/015_branding.go` |
@@ -78,7 +78,7 @@ System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in t
 
 **`branding` table columns:** `branding_id` (BIGSERIAL PK), `branding_uuid` (UUID unique), `tenant_id` (FK → `tenants`, `ON DELETE CASCADE`), `name`, `company_name`, `logo_url`, `logo_data` (BYTEA), `logo_content_type`, `favicon_url`, `support_url`, `privacy_policy_url`, `terms_of_service_url`, `metadata` (JSONB, default `'{}'`), `is_system`, `is_active`, `created_by`/`updated_by` (FK → `users`, added in migration 026), `created_at`/`updated_at`, `deleted_at` (soft delete).
 
-**`metadata` JSONB holds:** `colors` (primary/secondary/accent, app/top-panel/side-panel/auth-form/auth-visual backgrounds, borders, text), `font.family`, `effects`, `components` (per-component background/hover/border/radius/text/size tokens incl. buttons, tables, inputs, badges, switch), `layout`, `logo_label`, `show_logo_label`, `logo_detail`, `identity_logo_label`, `identity_show_logo_label`, `login_form_logo_detail`, `login_form_logo_placement`. Preferences with no column are merged in via `mergeBrandingPreferences` (`handler_branding.go:366`).
+**`metadata` JSONB holds:** `colors` (primary/secondary/accent, app/top-panel/side-panel/auth-form/auth-visual backgrounds, borders, text), `font.family`, `effects`, `components` (per-component background/hover/border/radius/text/size tokens incl. buttons, tables, inputs, badges, switch), `layout`, `logo_label`, `show_logo_label`, `logo_detail`, `identity_logo_label`, `identity_show_logo_label`, `login_form_logo_detail`, `login_form_logo_placement`. Preferences with no column are merged in via `mergeBrandingPreferences` (`handler_branding.go`).
 
 **Branding endpoints (control API, `/api/v1`):**
 
@@ -92,8 +92,6 @@ System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in t
 | DELETE | `/branding/{branding_uuid}` | `branding:delete` | `Delete` |
 | GET | `/public/branding/{branding_id}/logo` | none (public `:8081`) | `ServeLogo` |
 
-> Caveat: `FindPublicByID` (`repository_branding.go:57`) selects a `settings` column that does not exist on the table (the column is `metadata`); its only service caller `GetPublicByID` is not wired to any route, so the defect is latent.
-
 ### Email templates
 
 | Concern | Location |
@@ -102,7 +100,7 @@ System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in t
 | Service | `internal/branding/service_email_template.go` (`GetAll`, `GetByUUID`, `Create`, `Update`, `UpdateStatus`, `Delete`) |
 | Repository | `internal/branding/repository_email_template.go` |
 | Handler | `internal/branding/handler_email_template.go` |
-| Routes | `internal/branding/routes.go` `EmailTemplateRoute` (mounted `router.go:93`) |
+| Routes | `internal/branding/routes.go` `EmailTemplateRoute` (mounted `router.go`) |
 | Validation | `internal/branding/validation_email_template.go` (name ≤100, subject ≤255, body required, status ∈ {active,inactive}) |
 | Renderer | `internal/platform/email/template.go` (`RenderTemplate`, `fetchTemplate`, `TemplateCache`) |
 | Seed bodies | `internal/setup/seeder/emailtemplate/*.go` + seeder `internal/setup/seeder/010_email_template.go` |
@@ -121,7 +119,7 @@ System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in t
 | PUT | `/email_templates/{email_template_uuid}` | `email-template:update` | `Update` |
 | PATCH | `/email_templates/{email_template_uuid}/status` | `email-template:update` | `UpdateStatus` |
 
-> `Create` and `Delete` exist in the handler/service but are **not registered** in `EmailTemplateRoute`, so new/removed email templates are only managed by the seeder. Same for SMS below.
+> There is no route that creates or deletes a template: the messages the product sends are a fixed set, seeded for every tenant. Same for SMS below.
 
 ### SMS templates
 
@@ -129,7 +127,7 @@ System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in t
 |---|---|
 | Model / table | `internal/branding/model_sms_template.go` (`SMSTemplate` → `sms_templates`) |
 | Service / Repo / Handler | `internal/branding/service_sms_template.go`, `repository_sms_template.go`, `handler_sms_template.go` |
-| Routes | `internal/branding/routes.go` `SMSTemplateRoute` (mounted `router.go:94`) |
+| Routes | `internal/branding/routes.go` `SMSTemplateRoute` (mounted `router.go`) |
 | Validation | `internal/branding/validation_sms_template.go` |
 | Renderer | `internal/platform/sms/template.go` (`text/template`) |
 | Seed | `internal/setup/seeder/011_sms_template.go` |
@@ -139,9 +137,9 @@ System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in t
 
 **SMS endpoints (control API, `/api/v1`):** `GET /sms_templates` (`sms-template:read`), `GET /sms_templates/{sms_template_uuid}` (read), `PUT /sms_templates/{sms_template_uuid}` (`sms-template:update`), `PATCH /sms_templates/{sms_template_uuid}/status` (update).
 
-### Login templates — not implemented
+### Login page layout
 
-`types.go` defines `LoginTemplate*` DTOs and `internal/shared/constants.go:96` defines style constants (`modern`, `classic`, `minimal`, `corporate`, `creative`, `custom`), but there is **no `login_templates` table, model, repository, service, handler, or route**. Hosted-login appearance is instead driven entirely by the branding `metadata.layout` + theme tokens. Treat login templates as a stubbed/planned surface.
+The look of the hosted login page comes from the branding theme: `metadata.layout` (`centered`, `full_page` or `split`) and the theme tokens. There are no separate login templates.
 
 ## Configuration
 

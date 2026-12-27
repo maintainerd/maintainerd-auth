@@ -53,7 +53,7 @@ Unary interceptor chain (`grpc_interceptors.go`): **recovery → logging → tim
 4. **Permission lookup** — `grpcServicePermissions` (`grpc_permissions.go`) is the entire authenticated surface. Any `maintainerd.auth.v1.*` method absent from it is **default-denied** (`PermissionDenied`); infrastructure services (health, reflection) fall outside the app prefix and pass through.
 5. **Verified caller** (`grpcVerifiedCaller`) — requires `authorization: Bearer <jwt>`. Validated as an **access token only** (`jwt.ValidateAccessTokenWithContext`); an ID token is rejected. **DPoP sender-constrained tokens are refused** — a DPoP proof covers an HTTP method+URL and cannot be proven over gRPC.
 6. **Certificate binding** (RFC 8705, `enforceGRPCCertBinding`) — if the client is registered with a bound cert thumbprint, the token must be presented over the connection holding that exact client certificate. This is gRPC's sender-constraint substitute for DPoP.
-7. **Rate limit** — in-memory sliding window, **600 requests / minute per principal** (`defaultGRPCRateLimit`), keyed `svc:`/`client:`/`sub:` (`grpcPrincipalKey`). Over → `ResourceExhausted`.
+7. **Rate limit** — `GRPC_RATE_LIMIT_PER_MINUTE` calls a minute per principal (default 600), counted in Redis so every replica shares the budget; if Redis fails, each replica falls back to its own window. `PDP_RATE_LIMIT_PER_MINUTE` can give the decision point a budget of its own. Keyed `svc:`/`client:`/`sub:` (`grpcPrincipalKey`). Over → `ResourceExhausted`.
 8. **Service-account check** — `svc` claim or `sub_type=service` required, else `PermissionDenied`.
 9. **Step-up** — methods in `grpcStepUpMethods` require `acr` = level 2 (`jwt.ACRLevel2`), else `PermissionDenied`.
 10. **PDP decision** — for PDP-gated methods (non-empty permission), calls `AuthorizationService.Authorize` with the caller's `svc` principal, the method's action, and the token's `TenantID`. A missing PDP fails closed (`Internal`); a token with no tenant is refused so the lookup cannot collapse onto the system tenant's service. The interceptor then installs a call authorizer (`grpcCallAuthorizer`, IAM-013) that handlers use to ask the PDP about the call's action on a concrete TARGET: a system-tenant principal reaches another tenant only where its policy allows the action on `mrn:auth:<tenant>::tenant/<uuid>` (one rule, `middleware.GRPCAssertCallerMayActOnTenant`, plus the tenant handler's management/read checks), and a service actor wiring a role must be allowed the action on `mrn:auth:<tenant>::permission/<name>` for each permission it attaches. A policy resource of `*` (the setup control policy) still allows every target; a policy scoped to `mrn:auth:acme::*` reaches tenant `acme` only.
@@ -75,7 +75,7 @@ Unary interceptor chain (`grpc_interceptors.go`): **recovery → logging → tim
 
 | Service | Kind | Handler package |
 |---|---|---|
-| `AuthorizationService` (`Authorize`) | Runtime PDP | `iam` |
+| `AuthorizationService` (`Authorize`, `GetMyPolicyBundle`) | Runtime PDP | `iam` |
 | `OAuthIntrospectionService` (`Introspect`) | Runtime | `oauth` |
 | `UserService` | Mixed (reads runtime; writes control-plane) | `user` |
 | `UserProfileService` | Mixed | `user` |
@@ -94,7 +94,7 @@ A service fetches its own policy bundle with `AuthorizationService.GetMyPolicyBu
 
 `ServiceService.GetMyPolicyBundle` and `TenantService.GetDefaultTenant` are **peer-service** methods (`grpcPeerServiceMethods`, `grpc_permissions.go`): read-only, service-account-authenticated (permission `""`), and exempt from the system-instance restriction so ordinary instances can still call them.
 
-> **Drift corrected:** earlier documentation listed ~12 additional gRPC services (auth events, branding, email/SMS config + templates, identity providers, invites, IP restriction rules, registration flows, security settings, webhook endpoints, login templates). Those service blocks were **removed from the protos** — the `.proto` files retain only messages, `grep '^service' proto/maintainerd/auth/v1/*.proto` shows zero service declarations for them — so they are **REST/console-only** and no longer part of the gRPC surface (`grpc.go`; `grpc_permissions.go`). Port is **`:50051`**, not `9090`.
+> Everything else (auth events, branding, email and SMS config and templates, identity providers, invites, IP rules, registration flows, security settings, webhook endpoints) is **REST and console only**. The `.proto` files keep some of their messages but declare no service for them.
 
 ### Key files
 
@@ -156,11 +156,13 @@ All resolved in `internal/platform/config` at startup.
 | `GRPC_TLS_CERT_FILE` / `GRPC_TLS_KEY_FILE` | unset | Server TLS keypair. **Required** when the control plane is on or in production. |
 | `GRPC_CLIENT_CA_FILE` | unset | CA that must have issued the client cert. **Required** whenever mTLS is required. An empty/unparsable pool is fatal (would reject every peer). |
 | `GRPC_REQUIRE_MTLS` | `false` | Requires+verifies client certs on a **non-control-plane** listener. The control plane derives mTLS from `CONTROL_PLANE_ENABLED` regardless of this flag (`grpc.go`). |
+| `GRPC_RATE_LIMIT_PER_MINUTE` / `PDP_RATE_LIMIT_PER_MINUTE` | `600` / `0` (shared budget) | Calls a minute per principal, and an optional separate budget for the decision point. |
+| `GRPC_MAX_CONCURRENT_STREAMS` | `100` | Concurrent calls one connection may hold. |
 | `SETUP_BOOTSTRAP_TOKEN` | unset | Pre-shared credential for gRPC `SetupService`. Empty → gRPC setup disabled (standalone instances bootstrap via the REST wizard, which then needs the token in `X-Setup-Token`, or a loopback peer in production). |
 
 TLS resolution (`loadGRPCTLSConfig`, `grpc.go`): control plane never runs in the clear; production requires TLS; a non-production, non-control-plane listener without a keypair logs a warning and runs plaintext. `MinVersion` is TLS 1.2. The control-plane guard is re-asserted at server construction (`grpc.go`) even though `loadGRPCTLSConfig` already enforces it — the cost of a mistake is a control plane serving an unverified peer.
 
-Fixed (not env-tunable): rate limit 600/min, request timeout 60 s, max message size 10 MiB, health refresh 5 s.
+Fixed (not env-tunable): request timeout 60 s, max message size 10 MiB, health refresh 5 s.
 
 ## Security considerations
 

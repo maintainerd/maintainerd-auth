@@ -13,8 +13,8 @@
 The all-in-one image serves four HTTP ports — `:8080` control API, `:8081` public
 data API (OAuth2/OIDC), `:3000` console SPA, `:3001` identity SPA — plus `:8082`
 metrics and `:50051` gRPC. It serves plain HTTP; terminate TLS at the edge, and
-expose only the **public** ports (`:8081`, `:3001`) to the internet while keeping
-the **private** ports (`:8080`, `:3000`, `:8082`) internal/VPN-only.
+expose only the **public** ports to the internet while keeping
+the **private** ports internal/VPN-only.
 
 ### Docker
 
@@ -113,7 +113,7 @@ Set `SIGNING_KEY_ROTATION_DAYS` (off by default; 90 is a reasonable value) and t
 
 1. Once the signer has signed for the period, the replica holding the rotation lock stores the next key with a `created_at` **1 h 1 min ahead**. JWKS publishes it at once, so relying parties that cache JWKS for an hour (`Cache-Control: max-age=3600`) hold it before the first token it signs.
 2. When that time passes, each replica's key sync (every minute) makes it the signer. The previous key keeps verifying and stays in JWKS.
-3. A superseded key stays published for **7 days and 1 minute** after it stopped signing (the refresh-token lifetime, the longest a token can live, plus clock skew). The next rotation retires it after that.
+3. A superseded key stays published for **7 days and 1 minute** after it stopped signing (longer than any access or ID token lives, plus clock skew). The next rotation retires it after that.
 
 Each step is written to the audit log as `signing_key.scheduled_rotate`, with no actor. The worker checks every 10 minutes.
 
@@ -137,10 +137,12 @@ The replica that handles the call applies it at once; the others reload the key 
 The service is stateless — all state is in Postgres and Redis. Horizontal scaling:
 
 ```bash
-docker compose up -d --scale auth=3
+kubectl scale deployment auth --replicas=3
 ```
 
-Or in Kubernetes: `kubectl scale deployment auth --replicas=3`
+With Docker Compose, `docker compose up -d --scale auth=3` works only when the service
+publishes no fixed host ports: put a load balancer on the same network in front of it. The
+quickstart publishes fixed ports, so it runs one replica.
 
 ### Connection pooling with PgBouncer
 
@@ -212,11 +214,13 @@ empty:
 
 ### Lost JWT keys
 
-If JWT signing keys are lost:
-1. Generate new keys: `./scripts/generate-jwt-keys.sh`
-2. Set `JWT_PRIVATE_KEY` and `JWT_PUBLIC_KEY` environment variables
-3. Restart the service
-4. All existing tokens become invalid — users must re-authenticate
+`JWT_PRIVATE_KEY` is only the first key. Keys created by a rotation are in Postgres,
+encrypted with `APP_ENCRYPTION_KEY`, and come back with the database. If the key in the
+environment is lost:
+1. Generate a new pair: `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt.key` and `openssl pkey -in jwt.key -pubout -out jwt.pub`
+2. Set `JWT_PRIVATE_KEY` and `JWT_PUBLIC_KEY`, and give `JWT_KEY_ID` a **new** value (startup refuses a known id with another key)
+3. Restart the service. The new key signs from then on
+4. Tokens signed by the old key keep working until they expire, because its public half is still in `signing_keys`. If the key may have leaked, mark it compromised in the console (Security → Signing keys)
 
 ### Lost encryption key
 
@@ -248,8 +252,11 @@ Prometheus endpoint: `GET /metrics` on the dedicated management listener, port 8
 
 Key metrics:
 - `build_info` — version, commit, build date
-- `http_server_request_duration_seconds` — request latency
-- `http_server_requests_total` — request count by method/status
+- `http_server_request_duration_seconds` — request latency; its `_count` series is the request count by method, route and status
+- `auth_events_total` — sign-ins, tokens, lockouts and other security events, by result
+- `security_denials_total` — permission denials, rate limits and blocked IPs
+- `audit_write_failures_total` — alert on any increase: the audit trail has a gap
+- `jti_denylist_fallbacks_total` — Redis failed and Postgres answered revocation checks
 
 ### Health endpoints
 

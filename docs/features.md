@@ -26,7 +26,7 @@ named explicitly in the row and the doc.
 
 | Feature | What it does | Status |
 |---------|--------------|--------|
-| [OAuth 2.0 & OpenID Connect](features/oauth2-oidc.md) | From-scratch multi-tenant OAuth 2.1 / OIDC provider — authorization-code+PKCE, refresh, client-credentials, device, token-exchange, CIBA, plus discovery, JWKS, revocation, introspection, UserInfo, PAR, DCR, and RP/back-channel logout | Implemented — introspection & DCR are control-plane-only; mTLS client-auth is registry-accepted but unimplemented |
+| [OAuth 2.0 & OpenID Connect](features/oauth2-oidc.md) | From-scratch multi-tenant OAuth 2.1 / OIDC provider — authorization-code+PKCE, refresh, client-credentials, device, token-exchange, CIBA, plus discovery, JWKS, revocation, introspection, UserInfo, PAR, DCR, and RP/back-channel logout | Implemented — dynamic client registration is control-plane only; mTLS client authentication and `request` objects (JAR) are not implemented |
 | [Clients](features/clients.md) | OAuth2/OIDC client registrations (traditional/spa/mobile/m2m) — types, auth methods, grants, secrets, redirect/CORS rules, `config`→column mirroring | Implemented |
 | [Federation & External IdPs](features/federation.md) | Brokering upstream OIDC, generic-OAuth2, and SAML 2.0 IdPs — per-tenant config, external-token exchange, JIT provisioning, identity linking, attribute extraction, home-realm discovery | Implemented |
 
@@ -42,14 +42,14 @@ named explicitly in the row and the doc.
 |---------|--------------|--------|
 | [Multi-Tenancy](features/multi-tenancy.md) | Tenant ownership tree with a singleton system tenant, subdomain-slug addressing, host-authoritative request binding, per-tenant settings/IP rules, and strict cross-tenant isolation | Implemented |
 | [Security Settings](features/security-settings.md) | Per-tenant security policy stored as seven named JSONB configs in one audited, step-up-gated row, enforced at runtime by the auth flows | Implemented |
-| [Branding & Templates](features/branding-and-templates.md) | Per-tenant white-label branding themes (console + hosted login) plus DB-backed email and SMS message templates | Partial — email/SMS template Create+Delete unrouted; `login_templates` DTOs-only |
+| [Branding & Templates](features/branding-and-templates.md) | Per-tenant white-label branding themes (console + hosted login) plus DB-backed email and SMS message templates | Implemented — templates are edited, not created or deleted |
 
 ## Messaging & Events
 
 | Feature | What it does | Status |
 |---------|--------------|--------|
-| [Email & SMS Delivery](features/email-and-sms.md) | Tenant-scoped transactional messaging — SMTP-only email plus Twilio/SNS/Vonage/log SMS adapters, driven by encrypted per-tenant DB config and DB-backed templates | Partial — SMS: MessageBird unimplemented; only Twilio fields wired; `test_mode`/`sender_id` not enforced |
-| [Webhooks](features/webhooks.md) | Per-tenant outbound HTTP delivery of thin integration events off the transactional outbox — HMAC-SHA256 signing, durable retries, dead-lettering, auto-quarantine, SSRF-hardened delivery | Implemented |
+| [Email & SMS Delivery](features/email-and-sms.md) | Tenant-scoped transactional messaging — SMTP-only email plus Twilio/SNS/Vonage/log SMS adapters, driven by encrypted per-tenant DB config and DB-backed templates | Partial — SMS from the tenant's settings works with Twilio; SNS and Vonage are not fully wired; `test_mode` and `sender_id` have no effect |
+| [Webhooks](features/webhooks.md) | Per-tenant outbound HTTP delivery of thin integration events off the transactional outbox — HMAC-SHA256 signing, durable retries, replay, dead-lettering, auto-quarantine, SSRF-hardened delivery | Implemented |
 | [Event Bus](features/events.md) | Transactional-outbox event plane emitting thin, at-least-once integration events to HTTP webhooks and a RabbitMQ topic exchange | Implemented — RabbitMQ arm inert until `RABBITMQ_URL` is set |
 
 ## Platform & Security
@@ -57,7 +57,7 @@ named explicitly in the row and the doc.
 | Feature | What it does | Status |
 |---------|--------------|--------|
 | [Audit Logging](features/audit-logging.md) | Two append-only tenant-scoped trails — a structured auth-event security log (OWASP vocabulary, partitioned, retention/PII config) and a management audit log of control-plane changes | Implemented |
-| [Cryptography & Key Management](features/cryptography-and-keys.md) | RS256 JWT signing with kid-tagged multi-key JWKS and rotation, PKCE/SHA-256/CSPRNG, AES-256-GCM encrypt-at-rest, and DPoP proof-of-possession token binding | Implemented |
+| [Cryptography & Key Management](features/cryptography-and-keys.md) | RS256 or PS256 JWT signing with kid-tagged multi-key JWKS and manual or scheduled rotation, PKCE/SHA-256/CSPRNG, AES-256-GCM encrypt-at-rest, and DPoP proof-of-possession token binding | Implemented |
 | [Secret Management](features/secret-management.md) | Pluggable secret loading (env / file / AWS Secrets Manager / AWS SSM / Vault / GCP / Azure) selected by `SECRET_PROVIDER`, with normalized values, env fallback, and JWT-key background refresh | Implemented |
 | [gRPC Control Plane](features/grpc.md) | Opt-in, mTLS-guarded gRPC surface on `:50051` for orchestrator provisioning and runtime S2S decisions (PDP, introspection, user reads), gated by `GRPC_ENABLED` / `CONTROL_PLANE_ENABLED` / `INSTANCE_ROLE` | Implemented |
 | [Observability](features/observability.md) | OpenTelemetry traces + OTLP logs (opt-in via `OTEL_ENABLED`) and always-on Prometheus `/metrics` on the management port, with `trace_id` log correlation | Implemented |

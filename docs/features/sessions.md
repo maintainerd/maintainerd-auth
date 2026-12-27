@@ -6,7 +6,7 @@
 |---|---|
 | **Status** | Implemented |
 | **Code** | `internal/authn` (session service, refresh rotation, reuse detection), `internal/platform/cache` (`RefreshReplayStore` + JTI denylist), `internal/secpolicy` (effective policy resolution), `internal/user` (self-service session endpoints) |
-| **Endpoints** | `GET/DELETE /account/sessions`, `DELETE /account/sessions/others`, `DELETE /account/sessions/{session_uuid}` (control plane :8080); `POST /refresh-token`, `POST /logout` (public plane :8081) |
+| **Endpoints** | `GET/DELETE /account/sessions`, `DELETE /account/sessions/others`, `DELETE /account/sessions/{session_uuid}`, `POST /refresh-token`, `POST /logout` — all on the public plane (:8081) |
 | **Storage** | `user_sessions` table (migration `047_create_user_sessions_table.go`); Redis JTI-denylist keyspace (`jti:deny:*`, incl. logical `rtused:` / `rtgrace:` / `rtfam:` / `rtreplay:` sub-keys) |
 | **Config** | Per-tenant `security_settings.session_config` (JSONB) + per-client column overrides. No dedicated env vars — session behavior is tenant-config driven. |
 
@@ -25,21 +25,21 @@ A session ends on explicit logout, idle timeout, absolute-lifetime expiry, concu
 
 ### Session creation (at login)
 
-1. The login/SMS-login/register service resolves the effective session policy for the client's tenant (`resolveEffectiveSessionPolicy`, `service_security_policy.go:12`).
-2. It enforces the concurrent-session cap **before** creating the new row (`enforceConcurrentLimitWithPolicy`), then creates the session (`createSessionWithPolicy`) — e.g. `service_login.go:1081`/`:1098`.
-3. `CreateSessionWithPolicy` (`service_session.go:180`) stamps `auth_time`, `ip_address`, `user_agent`, and the authentication facts of the event via `SessionAttributes{AMR, ACR, ClientID, IdentityProviderID, IDPSessionID}`. `acr` defaults to `"1"` when unset; `idle_timeout_seconds` and `expires_at = now + AbsoluteTimeoutSeconds` come from the policy (falling back to 1800s idle / 24h absolute — `defaultIdleTimeoutSeconds`, `defaultAbsoluteLifetimeHours`, `service_session.go:18-21`).
+1. The login/SMS-login/register service resolves the effective session policy for the client's tenant (`resolveEffectiveSessionPolicy`, `service_security_policy.go`).
+2. It enforces the concurrent-session cap **before** creating the new row (`enforceConcurrentLimitWithPolicy`), then creates the session (`createSessionWithPolicy`) — e.g. `service_login.go`.
+3. `CreateSessionWithPolicy` (`service_session.go`) stamps `auth_time`, `ip_address`, `user_agent`, and the authentication facts of the event via `SessionAttributes{AMR, ACR, ClientID, IdentityProviderID, IDPSessionID}`. `acr` defaults to `"1"` when unset; `idle_timeout_seconds` and `expires_at = now + AbsoluteTimeoutSeconds` come from the policy (falling back to 1800s idle / 24h absolute — `defaultIdleTimeoutSeconds`, `defaultAbsoluteLifetimeHours`, `service_session.go`).
 4. The new session UUID becomes the `sid` claim of the issued token set.
 
 ### Concurrent-session cap (eviction)
 
-`EnforceConcurrentLimitWithPolicy` (`service_session.go:236`):
+`EnforceConcurrentLimitWithPolicy` (`service_session.go`):
 - `MaxConcurrentSessions <= 0` disables the cap.
 - Counts active sessions; if `count < max`, returns.
-- Otherwise sorts active sessions **oldest-first** by `created_at` and revokes `count - max + 1` of them with reason `concurrent_limit`, so once the caller creates the incoming session the user lands at exactly `max`. (Both the "oldest" sort direction and the `+1` trim are deliberate fixes documented inline at `service_session.go:263-281` — the prior code evicted the newest login and never converged.)
+- Otherwise sorts active sessions **oldest-first** by `created_at` and revokes `count - max + 1` of them with reason `concurrent_limit`, so once the caller creates the incoming session the user lands at exactly `max`. (Both the "oldest" sort direction and the `+1` trim are deliberate fixes documented inline at `service_session.go` — the prior code evicted the newest login and never converged.)
 
 ### Idle + absolute timeout (validate-and-touch)
 
-`ValidateAndTouch` (`service_session.go:293`) runs on every refresh that reuses a session:
+`ValidateAndTouch` (`service_session.go`) runs on every refresh that reuses a session:
 1. `FindActiveByUUID` — a revoked/absent row is treated as unauthorized ("session not found or has been revoked").
 2. **Absolute**: `now > expires_at` → revoke with reason `session_expired`, return `401 "session has expired"`.
 3. **Idle**: `now - last_active_at > idle_timeout_seconds` → revoke `session_expired`, return `401 "session has expired due to inactivity"`.
@@ -47,16 +47,16 @@ A session ends on explicit logout, idle timeout, absolute-lifetime expiry, concu
 
 ### Refresh-token rotation (`POST /refresh-token`)
 
-`RefreshToken` (`service_refresh.go:35`):
+`RefreshToken` (`service_refresh.go`):
 
 1. **Reuse detection runs FIRST** (`rejectRefreshReuse`) — before the shared signature validator, because writing the consumed JTI to the generic access-token denylist would otherwise make a replay fail as merely "invalid" and skip family revocation. Claims are read **unverified** here only to look up `jti`/`rfid`; the signature is verified immediately after.
-2. `ValidateTokenWithContext` verifies signature (RS256), expiry, and denylist. The token must have `token_type == "refresh_token"`; `sub` + `client_id` must be present.
+2. `ValidateTokenWithContext` verifies signature (RS256 or PS256), expiry, and denylist. The token must have `token_type == "refresh_token"`; `sub` + `client_id` must be present.
 3. The user is resolved via `FindBySubAndClientID` and **must be active** — a refresh is the one place a deactivated account would otherwise be handed fresh tokens. The client is resolved by its globally-unique identifier alone (`FindByClientIDAndIdentityProvider(id, "")`).
-4. **Session binding**: `sid` is taken from the **signed** refresh token, falling back to the transport value (`X-Session-ID` header or the `sid` read from an unverified access-token cookie) only for legacy tokens. `resolveRefreshSession` (`service_refresh.go:236`) `ValidateAndTouch`es that session. **A refresh never establishes a new session** — a token presenting no `sid` gets `401 "refresh token is not bound to a session"`.
+4. **Session binding**: `sid` is taken from the **signed** refresh token, falling back to the transport value (`X-Session-ID` header or the `sid` read from an unverified access-token cookie) only for legacy tokens. `resolveRefreshSession` (`service_refresh.go`) `ValidateAndTouch`es that session. **A refresh never establishes a new session** — a token presenting no `sid` gets `401 "refresh token is not bound to a session"`.
 5. A new access/ID/refresh set is minted, carrying the same `sid` and the family id `rfid`.
 6. **If `RotateRefreshTokens` is enabled**: the consumed token is denylisted (`denylistConsumedRefreshToken`) and its exact minted response is cached for the overlap window (`cacheRefreshReplay`). When rotation is disabled the token stays reusable by design.
 
-### Reuse guard outcomes (`rejectRefreshReuse`, `service_refresh.go:307`)
+### Reuse guard outcomes (`rejectRefreshReuse`, `service_refresh.go`)
 
 | Situation | Detection | Result |
 |---|---|---|
@@ -82,35 +82,35 @@ The idempotent in-window branch means a stolen token replayed inside the window 
 
 ### Expiry cleanup
 
-`userSessionRepository.DeleteExpired()` (`repository_user_session.go:113`) is swept by the OAuth cleanup runner's background ticker (`internal/oauth/cleanup_runner.go:94`). It hard-deletes rows where `expires_at < now` OR (revoked and `revoked_at < now - 30 days`), keeping recently-revoked rows for auditability.
+`userSessionRepository.DeleteExpired()` (`repository_user_session.go`) is swept by the OAuth cleanup runner's background ticker (`internal/oauth/cleanup_runner.go`). It hard-deletes rows where `expires_at < now` OR (revoked and `revoked_at < now - 30 days`), keeping recently-revoked rows for auditability.
 
 ## Implementation
 
 **Session service** — `internal/authn/service_session.go`
-- `SessionService` interface: `ListSessions`, `RevokeSession`, `RevokeAllSessions`, `CreateSession`, `EnforceConcurrentLimit`, `ValidateAndTouch` (`:32`). Policy-aware twins `CreateSessionWithPolicy` / `EnforceConcurrentLimitWithPolicy` are reached by runtime type-assertion (`service_security_policy.go:136-166`).
-- `RefreshTokenRevoker` (`:47`): `RevokeByUserID`, `RevokeBySession` — the OAuth-token slice this package needs without an import cycle.
-- `SessionAttributes` (`:167`): AMR / ACR / ClientID / IdentityProviderID / IDPSessionID — properties of the auth event, not the token.
+- `SessionService` interface: `ListSessions`, `RevokeSession`, `RevokeAllSessions`, `CreateSession`, `EnforceConcurrentLimit`, `ValidateAndTouch`. Policy-aware twins `CreateSessionWithPolicy` / `EnforceConcurrentLimitWithPolicy` are reached by runtime type-assertion (`service_security_policy.go`).
+- `RefreshTokenRevoker`: `RevokeByUserID`, `RevokeBySession` — the OAuth-token slice this package needs without an import cycle.
+- `SessionAttributes`: AMR / ACR / ClientID / IdentityProviderID / IDPSessionID — properties of the auth event, not the token.
 
 **Model + repository** — `model_user_session.go`, `repository_user_session.go`
-- `UserSession` (`model_user_session.go:11`) maps table `user_sessions`; `IsRevoked()`/`IsExpired()` helpers; UUID auto-generated in `BeforeCreate`.
+- `UserSession` (`model_user_session.go`) maps table `user_sessions`; `IsRevoked()`/`IsExpired()` helpers; UUID auto-generated in `BeforeCreate`.
 - Repo methods: `FindActiveByUserID` (newest-first, active only), `FindActiveByUUID`, `CountActive`, `Create`, `Touch`, `RevokeByUUID`, `RevokeAllByUserID`, `RevokeAllExceptUUID`, `DeleteExpired`, `WithTx`.
 
 **Refresh rotation** — `internal/authn/service_refresh.go`
-- `RefreshToken` (`:35`), `rejectRefreshReuse` (`:307`), `resolveRefreshSession` (`:236`), `denylistConsumedRefreshToken` (`:267`), `cacheRefreshReplay`/`fetchRefreshReplay` (`:193`/`:216`).
-- Key helpers: `refreshUsedKey`→`rtused:`, `refreshGraceKey`→`rtgrace:`, `refreshFamilyKey`→`rtfam:` (`:384-388`). `logSafe` strips CR/LF from unverified-token values (CWE-117).
+- `RefreshToken`, `rejectRefreshReuse`, `resolveRefreshSession`, `denylistConsumedRefreshToken`, `cacheRefreshReplay`/`fetchRefreshReplay`.
+- Key helpers: `refreshUsedKey`→`rtused:`, `refreshGraceKey`→`rtgrace:`, `refreshFamilyKey`→`rtfam:`. `logSafe` strips CR/LF from unverified-token values (CWE-117).
 
 **Replay + denylist cache** — `internal/platform/cache/cache.go`
-- `JTIDenylister` (`DenyJTI`/`IsJTIDenied`, keyspace `jti:deny:`) — `IsJTIDenied` returns `false` on Redis error so an outage does not break validation.
+- `JTIDenylister` (`DenyJTI`/`IsJTIDenied`, keyspace `jti:deny:`) — a Redis error is returned to the caller, which then asks the revocation records in Postgres, so an outage neither accepts a revoked token nor refuses every token (PLT-034).
 - `RefreshReplayStore` (`StoreRefreshReplay`/`GetRefreshReplay`, keyspace `rtreplay:`, gob-encoded `LoginResponseDTO`) — backends that don't implement it (e.g. `NopJTIDenylister`) simply skip idempotent replay and fall back to strict revoke-on-reuse.
 
 **Self-service endpoints** — `internal/user/handler_account.go`, `internal/user/routes.go`
-- `ListSessions` (`:528`), `RevokeSession` (`:547`), `RevokeAllSessions` (`:580`), `RevokeOtherSessions` (`:615`, caller session read from the **signed** `sid` claim). All revoke actions write an audit event.
+- `ListSessions`, `RevokeSession`, `RevokeAllSessions`, `RevokeOtherSessions` (caller session read from the **signed** `sid` claim). All revoke actions write an audit event.
 
-**Policy resolution** — `internal/secpolicy/validation_setting.go:440` (`ResolveEffectiveSessionPolicy`), struct `EffectiveSessionPolicy` (`internal/secpolicy/types.go:173`), defaults `internal/secpolicy/defaults_setting.go:41`.
+**Policy resolution** — `internal/secpolicy/validation_setting.go` (`ResolveEffectiveSessionPolicy`), struct `EffectiveSessionPolicy` (`internal/secpolicy/types.go`), defaults `internal/secpolicy/defaults_setting.go`.
 
 **Table** — `user_sessions` (migration 047): `user_session_id` PK, `user_session_uuid` UNIQUE, `user_id`, `tenant_id`, `client_id`, `identity_provider_id`, `auth_time`, `ip_address` (INET), `user_agent`, `amr` (text[]), `acr` (varchar(10) default `'1'`), `idp_session_id`, `idle_timeout_seconds` (default 1800), `last_active_at`, `expires_at`, `revoked_at`, `revoked_reason` (CHECK-constrained), `created_at`. Partial indexes on `(user_id, created_at)`, `(tenant_id, user_id)`, `expires_at`, `(user_id, last_active_at)`, `client_id`, `idp_session_id` — all `WHERE revoked_at IS NULL` (except idp_session_id). FKs cascade on user/tenant delete; client/IdP set-null.
 
-`revoked_reason` values (`internal/shared/constants.go:125-134`): `logout`, `admin_revoke`, `password_change`, `password_reset`, `mfa_change`, `session_expired`, `concurrent_limit`, `suspicious_activity`, `user_revoke`, `role_change`.
+`revoked_reason` values (`internal/shared/constants.go`): `logout`, `admin_revoke`, `password_change`, `password_reset`, `mfa_change`, `session_expired`, `concurrent_limit`, `suspicious_activity`, `user_revoke`, `role_change`.
 
 ## Configuration
 
@@ -130,9 +130,9 @@ Session behavior is **per-tenant config**, not environment variables. It lives i
 | `cookie_same_site` | `"Lax"` | `CookieSameSite` | `SameSite` on token cookies |
 | `revoke_sessions_on_password_change` | `true` | `RevokeSessionsOnPasswordChange` | Kill sessions when password changes |
 
-**MFA coupling**: when the tenant's `mfa_config.mode == "enforced"`, `RequiredACR` is raised to `"2"` (`validation_setting.go:464`).
+**MFA coupling**: when the tenant's `mfa_config.mode == "enforced"`, `RequiredACR` is raised to `"2"` (`validation_setting.go`).
 
-**Per-client overrides** (columns on `clients`, via `SecuritySettingClientOverrides`, `service_security_policy.go:90`): `AccessTokenTTL`, `RefreshTokenTTL`, `SessionIdleTimeout`, `SessionAbsoluteTimeout`, `RequiredACR`, `RequirePKCE`. Timeout/TTL overrides only ever **tighten** — they apply solely when set, `> 0`, and **shorter** than the tenant value; `RequiredACR` can only escalate (to `"2"`), never relax.
+**Per-client overrides** (columns on `clients`, via `SecuritySettingClientOverrides`, `service_security_policy.go`): `AccessTokenTTL`, `RefreshTokenTTL`, `SessionIdleTimeout`, `SessionAbsoluteTimeout`, `RequiredACR`, `RequirePKCE`. Timeout/TTL overrides only ever **tighten** — they apply solely when set, `> 0`, and **shorter** than the tenant value; `RequiredACR` can only escalate (to `"2"`), never relax.
 
 ## Security considerations
 

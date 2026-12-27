@@ -311,4 +311,4 @@ Relative imports (`../../services/...`) are reserved for sibling files inside th
 | Toasts           | `react-toastify`                                     |
 | Lint             | ESLint 9 + `typescript-eslint`                       |
 
-For the development workflow, environment variables, and proxy setup see [`getting-started.md`](./getting-started.md). For the gap analysis vs. the backend feature set see [`feature-list.md`](./feature-list.md).
+For the development workflow, environment variables, and proxy setup see [`getting-started.md`](./getting-started.md). Every screen is listed in [`feature-list.md`](./feature-list.md).

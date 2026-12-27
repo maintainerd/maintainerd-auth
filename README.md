@@ -30,7 +30,7 @@ It ships as **one all-in-one image**: the Go backend plus the admin console and 
 
 - **Full OAuth 2.0 + OIDC** — authorization code (PKCE), client credentials, device, token exchange, PAR, CIBA, dynamic client registration, and DPoP
 - **JWT (RS256/PS256)** with multi-key JWKS and on-demand key rotation, compromise and retirement shared by every replica
-- **Multi-factor authentication** — TOTP, WebAuthn/passkeys, SMS OTP, backup codes, and step-up auth
+- **Multi-factor authentication** — TOTP, WebAuthn/passkeys, SMS OTP, email OTP, backup codes, and step-up auth
 - **Federation** — broker sign-in over **OIDC, OAuth 2.0, and SAML 2.0**: Google, Microsoft, GitHub, GitLab, LinkedIn, Facebook, X (Twitter), Auth0, Cognito, any standards-compliant IdP, and maintainerd-to-maintainerd. Includes JIT provisioning, identity linking, and home-realm discovery
 - **Fine-grained access control** — RBAC with granular permissions, plus IAM services, APIs, policies, service-token policy bundles, and service-to-service authorization
 - **Multi-tenant** — full tenant isolation, per-tenant configuration, and invite flows
@@ -116,8 +116,7 @@ go build ./cmd/server        # API-only binary (no console or hosted-login UI)
 The two SPAs live under `web/console` and `web/identity`. The all-in-one binary embeds their built output with `go:embed` under the `embedassets` tag, so build them first (this is what the `Dockerfile` does):
 
 ```bash
-(cd web/console  && npm ci --ignore-scripts && npm run build)
-(cd web/identity && npm ci --ignore-scripts && npm run build)
+(cd web && npm ci --ignore-scripts && npm run build --workspace console && npm run build --workspace identity)
 rm -rf internal/webui/console internal/webui/identity
 cp -r web/console/dist  internal/webui/console
 cp -r web/identity/dist internal/webui/identity

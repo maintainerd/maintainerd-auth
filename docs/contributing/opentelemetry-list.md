@@ -10,7 +10,7 @@ layers (handlers, repositories), and thin middleware are excluded to reduce nois
 
 ## Infrastructure (Auto-Instrumentation)
 
-- [x] HTTP REST server — `otelhttp.NewHandler()` wraps both `:8080` and `:8081`
+- [x] HTTP REST server — `otelhttp.NewHandler()` wraps `:8080`, `:8081` and `:8082`
 - [x] gRPC server — `otelgrpc.NewServerHandler()` registered as StatsHandler
 - [x] PostgreSQL — `otelgorm` plugin on `*gorm.DB`
 - [x] Redis — `redisotel.InstrumentTracing()` on `*redis.Client`

@@ -6,8 +6,8 @@
 |---|---|
 | **Status** | Implemented |
 | **Code** | `internal/setup` (service, REST + gRPC handlers, validation, bootstrap gating), `internal/setup/seeder` (baseline seed), `internal/server` (gRPC bootstrap auth, route mount) |
-| **Endpoints** | REST (internal port `:8080`): `GET/POST /api/v1/setup/*`. gRPC (`:50051`): `maintainerd.auth.v1.SetupService` (9 RPCs, [core.md §3](../integration/core.md#3-bootstrap-once)) |
-| **Storage** | No dedicated setup table — completion is derived from `tenants` (system tenant `status`), `users` (super-admin), `profiles`, plus the IAM/client rows written by the seeder and the `Ensure*` RPCs. All migrations are create-only (`internal/platform/runner/migration.go`). |
+| **Endpoints** | REST (internal port `:8080`): `GET/POST /api/v1/setup/*`. gRPC: `maintainerd.auth.v1.SetupService` (9 RPCs, [core.md §3](../integration/core.md#3-bootstrap-once)) |
+| **Storage** | No dedicated setup table — completion is derived from `tenants` (system tenant `status`), `users` (super-admin), `profiles`, plus the IAM/client rows written by the seeder and the `Ensure*` RPCs.  |
 | **Config** | `SETUP_BOOTSTRAP_TOKEN`, `SETUP_WINDOW_TTL` (default `30m`), `CONTROL_PLANE_ENABLED`, `APP_ENV` |
 
 ## Overview
@@ -50,10 +50,10 @@ The loopback check reads the TCP peer (`r.RemoteAddr`), never `X-Forwarded-For`,
 The console wizard reads `setup_token_required` from `/setup/status` and, when it is true, shows a **Setup token** field and sends the value in `X-Setup-Token` (kept in memory for the wizard run, never stored).
 
 1. `GET /api/v1/setup/status` — always available, never gated; returns `is_tenant_setup`, `is_admin_setup`, `is_profile_setup`, `is_setup_complete`, `controlled`, and `setup_token_required` (a boolean, never the token) (`GetSetupStatus`, `service_setup.go`). `is_setup_complete` is computed as `system tenant.Status == "active"` (`service_setup.go`).
-2. `POST /api/v1/setup/create_tenant` — one-time. Creates the system tenant (`IsSystem=true`, `Status="pending"`), then in the same transaction runs the full baseline seeder for it (`setupRunSeeders(tx, "v0.1.0")`, `service_setup.go`). Refuses if any tenant already exists (`service_setup.go`). The tenant name must be a DNS-safe slug (`validation_setup.go`).
-3. `POST /api/v1/setup/create_admin` — one-time, requires the tenant. Creates the super-admin user + identity, assigns the seeded `registered` and `super-admin` roles, adds a `tenant_members` `owner` row, and **flips the system tenant `Status` → `active`** (`service_setup.go`). The password is validated against the shipped default policy (`service_setup.go`). Because this call activates the tenant, setup is effectively complete once the admin exists.
+2. `POST /api/v1/setup/create_tenant` — one-time. Creates the system tenant (`IsSystem=true`, `Status="pending"`), then in the same transaction runs the full baseline seeder for it (`setupRunSeeders`, `service_setup.go`). Refuses if any tenant already exists (`service_setup.go`). The tenant name must be a DNS-safe slug (`validation_setup.go`).
+3. `POST /api/v1/setup/create_admin` — one-time, requires the tenant. The email identifies the admin; a username is optional and derived from the email when left out. Creates the super-admin user + identity, assigns the seeded `registered` and `super-admin` roles, adds a `tenant_members` `owner` row, and **flips the system tenant `Status` → `active`** (`service_setup.go`). The password is validated against the shipped default policy (`service_setup.go`). Because this call activates the tenant, setup is effectively complete once the admin exists.
 4. `POST /api/v1/setup/create_profile` — **optional**, idempotent (`CreateProfile`, `service_setup.go`). The admin's profile is normally collected on first sign-in through the identity app; this endpoint only exists for an unattended bootstrap that wants to seed it early.
-5. `POST /api/v1/setup/complete` — explicit lock (`CompleteSetup`, `service_setup.go`). Idempotent; requires `IsTenantSetup && IsAdminSetup` (**not** profile — see the drift note below) and ensures the system tenant is `active`.
+5. `POST /api/v1/setup/complete` — explicit lock (`CompleteSetup`, `service_setup.go`). Idempotent; requires `IsTenantSetup && IsAdminSetup` (**not** profile, see [below](#the-profile-is-optional)) and ensures the system tenant is `active`.
 
 **Orchestrated instances refuse the REST wizard.** Every wizard endpoint except `status` calls `guardSetupMutation` (`internal/setup/handler_setup.go`): if `CONTROL_PLANE_ENABLED` **and** a bootstrap credential is configured, it returns 403 and directs the caller to the gRPC surface. Both conditions are required — with the control plane off there is no gRPC listener, so closing REST too would leave an instance unable to bootstrap at all.
 
@@ -88,13 +88,13 @@ The 9 bootstrap RPCs are the `SetupService` methods in `grpcBootstrapMethods` (`
 | Baseline seed | `internal/setup/seeder/seed_tenant.go`, `seeder/run.go` |
 | Control-plane deps wiring | `internal/app/services.go` (`ControlRegistrationDeps`) |
 
-**Dependency split.** The REST wizard needs only the core repos; the `Ensure*`/`RegisterControlService` RPCs need extra IAM/client repos, grouped in `ControlRegistrationDeps` (`service_setup.go:65`) and passed as a variadic option (`service_setup.go:85`). `requireProvisioningDeps` (`service_setup_provision.go:665`) fails closed if a provisioning RPC is called without them wired.
+**Dependency split.** The REST wizard needs only the core repos; the `Ensure*`/`RegisterControlService` RPCs need extra IAM/client repos, grouped in `ControlRegistrationDeps` (`service_setup.go`) and passed as a variadic option (`service_setup.go`). `requireProvisioningDeps` (`service_setup_provision.go`) fails closed if a provisioning RPC is called without them wired.
 
 <a name="control-policy"></a>**Control policy (built, not seeded).** `RegisterControlService` constructs the orchestrator's control policy in the same request that registers the principal receiving it (`ensureControlPolicy`, `controlPolicyDocument` in `service_setup_provision.go`). An existing policy is returned **unchanged**, never widened — so re-running registration cannot escalate an already-registered principal. The document comes from, in order: the request's `statements` (validated like any policy; every allow resource must be an `mrn:auth:` pattern, and auth adds the gRPC method surface `/maintainerd.auth.v1.*` the interceptor checks first); the legacy `allowed_actions`, granted on `*` (a bare `*` / `*:*` is stripped by `normalizeControlActions`); or, with neither, `seeder.DefaultControlPolicy(<root slug>)` (`internal/setup/seeder/013_control_actions.go`, IAM-028): creation and read actions on `mrn:auth:*::tenant/*` and `mrn:auth:<root-slug>::*`, and an explicit deny of `*:delete` and `client:secret:*`. Never granted by default: `user:*`, `account:*:self`, `security-setting:*`, `ip-restriction-rule:*`, `audit:read`, `auth_event:*`, `tenant:update`.
 
-### Drift note — `CompleteSetup` and profile
+### The profile is optional
 
-`internal/setup/routes.go` comments that `create_profile` is "required before `/setup/complete`, which gates on `IsProfileSetup`." **The service does not gate on profile.** `CompleteSetup` requires only `IsTenantSetup && IsAdminSetup` (`service_setup.go`) and the comment there explains why: gating the lock on the profile once left setup unable to finish, because the tenant stayed `pending` and the tenant-status middleware then refused the very login that would have created the profile. Treat the profile as optional; the route comment is stale.
+`CompleteSetup` requires only `IsTenantSetup && IsAdminSetup` (`service_setup.go`). It does not wait for a profile: the admin fills it in after the first sign-in.
 
 ## Configuration
 
@@ -105,7 +105,7 @@ The 9 bootstrap RPCs are the `SetupService` methods in `grpcBootstrapMethods` (`
 | `SETUP_BOOTSTRAP_TOKEN` | `config.SetupBootstrapToken` (`config.go`) | Per-instance pre-shared credential. Gates the gRPC `SetupService` and, on a standalone instance, every REST wizard mutation (`X-Setup-Token`). **Empty disables gRPC setup entirely** and limits the REST wizard to loopback in production. Use at least 32 random bytes. Never logged. |
 | `SETUP_WINDOW_TTL` | `config.SetupWindowTTL` (`config.go`) | Bounds how long the orchestrated setup surface stays reachable after process start. Default `30m`; must be `> 0`. Ignored for the standalone REST wizard. |
 
-**Per-tenant / request settings.** The system tenant's identity is supplied at `create_tenant`: `name` (DNS slug, 3–63 chars), `display_name`, optional `description` (≤200 chars), and optional `metadata` (logo/favicon/language/timezone/date+time format/privacy+ToS URLs) — see `internal/setup/types.go` and `validation_setup.go`. The admin (`create_admin`) takes `username`, `email`, `password` (8–100 chars, plus the default policy check), optional `fullname`.
+**Per-tenant / request settings.** The system tenant's identity is supplied at `create_tenant`: `name` (DNS slug, 3–63 chars), `display_name`, optional `description` (≤200 chars), and optional `metadata` (logo/favicon/language/timezone/date+time format/privacy+ToS URLs) — see `internal/setup/types.go` and `validation_setup.go`. The admin (`create_admin`) takes `email`, optional `username`, `password` (8–100 chars, plus the default policy check), optional `fullname`.
 
 ## Security considerations
 

@@ -88,7 +88,7 @@ Nothing to configure in the image: the server tells the app its API addresses at
 |---|---|
 | [Getting started](docs/getting-started.md) | Dev server, scripts, project structure |
 | [Architecture](docs/architecture.md) | Layers, request lifecycle, multi-tenancy, error handling |
-| [Feature list](docs/feature-list.md) | Backend features and their state in this app |
+| [Feature list](docs/feature-list.md) | Every screen and what it does |
 | [Accessibility](docs/accessibility.md) · [Performance](docs/performance.md) | The standards this app is held to |
 | [Contributing](../../CONTRIBUTING.md) | Rules for a pull request |
 

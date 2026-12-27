@@ -135,6 +135,7 @@ func defaultEmailTemplates(tenantID int64) []model.EmailTemplate {
 |-----------|-------------|
 | `+"`{{.ClientName}}`"+` | Display name of the application requesting access |
 | `+"`{{.BindingMessage}}`"+` | Optional message from the requesting application (may be empty) |
+| `+"`{{.ApproveURL}}`"+` | Page where the person approves or denies the request |
 | `+"`{{.LogoURL}}`"+` | Your organization's logo URL from the email delivery config |`,
 		),
 		newEmailTemplate(

@@ -76,6 +76,8 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 46 | AUN-037 | Low | A backup code read from paper is refused: `O` or `0`, capital or not. | `xxxxx-xxxxx` without look-alikes; capitals and spaces do not matter. | Typed in capitals with spaces on the recovery page: accepted; an old code too; `TestRedeemBackupCode` | 01845603 |
 | 47 | IDP-054 | High | As the owner of Globex: Delete account, password, done. The company has no owner any more. | Refused: "Transfer the ownership to another member before you delete your account". | Seen again on a new build, refused, still signed in; `TestAccountService_DeleteAccount` | 01845603 |
 | 48 | UIX-356 | Medium | Account pages open in two tabs, signed out in one. The other still shows name and email, and "No active sessions found". | It goes to the sign-in page. | The same steps again: "Welcome back" after the first click; `boot.test.ts`, `queryClient.test.ts`, `loadFailures.test.tsx` (10 pages) | 01845603 |
+| 49 | OAU-050 | High | An app asks Noah to approve a sign-in. The email names "the login portal" but has no link, and no page lists the request. | The email leads to the request. | Seen again: mail, link, "Confirm sign in to Intranet", Approve, the app gets its token; the same link again is refused | `git log --grep OAU-050` |
+| 50 | UIX-357 | Low | Device code typed as `vfsv 6z57`: "not valid". Approval page: "auth_req_id not found". | Accepted; plain words. | Typed again without the dash: accepted; `TestOAuthDeviceVerifyRequestDTO_AcceptsACodeAsTyped` | `git log --grep UIX-357` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -119,9 +121,15 @@ By hand, and working after the fixes above.
 
 **Signing out:** with three tabs open (two console, one account page) and the browser's back button afterwards: nothing of the account is shown again.
 
+**Signing out from an app:** a registered return address (goes there, `state` kept), one that is not registered or only starts the same (signed out, stays on our page), a broken or changed token (refused, still signed in), a token of one app with the id of another (refused), no token (asks first; both buttons, also by keyboard), twice in a row, already signed out. The app's token stays valid until it runs out (15 minutes), as with other providers.
+
+**Signing in on a device:** by link while signed out, by typing the code (empty, wrong, markup, emoji, lower case without the dash), approve, deny, the code a second time, asking too fast, another app asking for the result.
+
+**Approving on another device:** unknown person, too long a message, a scope the app does not have, markup in the message, approve, the link a second time, somebody else's link, a link without its id.
+
 ## Not tested yet
 
-- [ ] Identity app: SMS sign-in, device sign-in, approval on another device (CIBA), signing out from an app (end of session).
+- [ ] Identity app: SMS sign-in, registration by an app.
 - [ ] Console: erase a user, deleting a company, registration flows, identity providers, policies, workload identity, themes and message templates, webhooks, event routes and types, monitoring, audit log and export, key rotation, search, Create menu, filters, columns, pages and sorting.
 - [ ] Accessibility: keyboard only, focus after dialogs, 200 % zoom.
 - [ ] Every form with bad and strange input: too long, emoji, right-to-left text, markup, negative and decimal numbers, only spaces, double click, Enter, server errors.
@@ -153,3 +161,4 @@ By hand, and working after the fixes above.
 | 03:42 | Company settings: maintenance, request limit, IP rules, each used to lock oneself out | Bugs 40 to 42. CI of b7fad658 (run 52152514621): all browser tests passed, one lint entry to drop (done in d18db832) |
 | 04:02 | Invitations and lockout | Bugs 43 to 45 |
 | 04:35 | Recovery with a backup code, deleting the own account, signing out with several tabs | Bugs 46 to 48. CI of 1afdcd42 (run 52166637745): one coverage limit in the identity app missed by half a percent, test added |
+| 05:15 | Signing out from an app, signing in on a device, approving on another device | Bugs 49 and 50. Security policy now names GitHub private reporting (own pull request #246, wanted on main at once) |

@@ -209,4 +209,5 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-353](UIX-353-menus-keep-old-rights.md) | ⚪ Low | Bug | Menus and buttons keep the rights of a role that is gone | Confirmed |
 | ✅ Done | [UIX-354](UIX-354-sign-in-returns-empty-form.md) | ⚪ Low | Bug | A sign-in that hits a limit brings the empty form back without a word | Confirmed |
 | ✅ Done | [UIX-355](UIX-355-try-again-in-1799-seconds.md) | ⚪ Low | Bug | "You can try again in 1,799 seconds", and nobody else can sign in meanwhile | Confirmed |
+| ✅ Done | [UIX-357](UIX-357-device-codes-and-approval-wording.md) | ⚪ Low | Bug | A device code must be typed with its dash; the approval and sign-out pages speak protocol | Confirmed |
 <!-- index:end -->

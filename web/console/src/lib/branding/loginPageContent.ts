@@ -721,9 +721,7 @@ export const DEFAULT_LOGIN_PAGE_PREVIEWS: Record<LoginPagePreviewId, LoginPagePr
     title: "Confirm sign in",
     subtitle: "",
     elements: [
-      { type: "alert", tone: "error", text: "Authentication request is missing." },
-      { type: "button", label: "Approve" },
-      { type: "button", label: "Deny", variant: "outline" },
+      { type: "alert", tone: "error", text: "This request is not for you, has expired, or was already answered. If you are waiting for a sign-in, start it again." },
     ],
   },
   "oauth-ciba-approved": {

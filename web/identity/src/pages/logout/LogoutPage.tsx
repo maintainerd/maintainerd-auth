@@ -15,7 +15,6 @@ import AuthPageHeading from '@/components/auth/AuthPageHeading'
 import { useTenant } from '@/hooks/useTenant'
 import { useLoginPageCopy } from '@/hooks/useLoginPageCopy'
 import { useFlowLink } from '@/utils/flowContext'
-import { errorCopy } from '@/services/api/errors'
 
 export default function LogoutPage() {
   const { t } = useTranslation()
@@ -51,7 +50,7 @@ export default function LogoutPage() {
               subtitle={
                 refused === 'server_error'
                   ? t('login.logout.failedSubtitle')
-                  : t('login.logout.refusedSubtitle', { detail: errorCopy(refused) ?? '' }).trim()
+                  : t('login.logout.refusedSubtitle')
               }
             />
           ) : (

@@ -888,7 +888,7 @@ func TestOAuthDeviceService_ExchangeToken(t *testing.T) {
 		_, oerr := svc.ExchangeToken(ctx, OAuthDeviceTokenRequestDTO{DeviceCode: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_grant", oerr.Code)
-		assert.Contains(t, oerr.Description, "unexpected")
+		assert.Contains(t, oerr.Description, "already been used")
 	})
 
 	t.Run("empty user email", func(t *testing.T) {

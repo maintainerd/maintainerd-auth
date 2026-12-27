@@ -10,10 +10,11 @@ import { renderWithProviders } from '@/test/utils'
 import OAuthDevicePage from './OAuthDevicePage'
 import OAuthCIBAPage from '@/pages/oauth/ciba/OAuthCIBAPage'
 
-const { lookupDeviceMock, approveDeviceMock, lookupCIBAMock } = vi.hoisted(() => ({
+const { lookupDeviceMock, approveDeviceMock, lookupCIBAMock, decideCIBAMock } = vi.hoisted(() => ({
   lookupDeviceMock: vi.fn(),
   approveDeviceMock: vi.fn(),
   lookupCIBAMock: vi.fn(),
+  decideCIBAMock: vi.fn(),
 }))
 
 vi.mock('@/services/api/oauth', async () => {
@@ -23,6 +24,7 @@ vi.mock('@/services/api/oauth', async () => {
     lookupOAuthDevice: lookupDeviceMock,
     approveOAuthDevice: approveDeviceMock,
     lookupOAuthCIBA: lookupCIBAMock,
+    approveOAuthCIBA: decideCIBAMock,
   }
 })
 vi.mock('@/hooks/useTenant', () => ({ useTenant: () => ({ currentTenant: null }) }))
@@ -86,5 +88,25 @@ describe('OAuthCIBAPage', () => {
     expect(screen.queryByText(/Claim your prize/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
     expect(lookupCIBAMock).toHaveBeenCalledWith('r1')
+  })
+
+  it('a request that cannot be answered says so in plain words and offers no decision (UIX-357)', async () => {
+    const answered = /not for you, has expired, or was already answered/
+    lookupCIBAMock.mockRejectedValueOnce(Object.assign(new Error('auth_req_id not found'), { status: 400 }))
+    renderWithProviders(<OAuthCIBAPage />, { route: '/ciba?auth_req_id=r1', path: '/ciba' })
+    expect(await screen.findByRole('alert')).toHaveTextContent(answered)
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+  })
+
+  it('an answer that comes too late, or meets an outage, is explained too', async () => {
+    const user = userEvent.setup()
+    lookupCIBAMock.mockResolvedValue({ client_id: 'shop', scopes: ['openid'], expires_at: 0 })
+    decideCIBAMock.mockRejectedValueOnce(Object.assign(new Error('auth_req_id has expired'), { status: 400 }))
+    decideCIBAMock.mockRejectedValueOnce(Object.assign(new Error('Try again later.'), { status: 503 }))
+    renderWithProviders(<OAuthCIBAPage />, { route: '/ciba?auth_req_id=r1', path: '/ciba' })
+    await user.click(await screen.findByRole('button', { name: 'Approve' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/already answered/)
+    await user.click(screen.getByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Try again later.'))
   })
 })

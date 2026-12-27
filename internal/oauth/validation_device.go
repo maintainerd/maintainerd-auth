@@ -1,6 +1,9 @@
 package oauth
 
 import (
+	"strings"
+	"unicode"
+
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
@@ -22,7 +25,7 @@ func (r *OAuthDeviceAuthorizationRequestDTO) Validate() error {
 }
 
 func (r *OAuthDeviceVerifyRequestDTO) Validate() error {
-	r.UserCode = security.SanitizeInput(r.UserCode)
+	r.UserCode = typedUserCode(security.SanitizeInput(r.UserCode))
 
 	return validation.ValidateStruct(r,
 		validation.Field(&r.UserCode,
@@ -45,4 +48,19 @@ func (r *OAuthDeviceTokenRequestDTO) Validate() error {
 			validation.Required.Error("client_id is required"),
 		),
 	)
+}
+
+// typedUserCode reads a code the way people type one: capitals, spaces and the
+// dash do not matter (RFC 8628 §6.1).
+func typedUserCode(typed string) string {
+	code := []rune(strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) || unicode.Is(unicode.Pd, r) {
+			return -1
+		}
+		return unicode.ToUpper(r)
+	}, typed))
+	if len(code) != userCodeLength {
+		return typed
+	}
+	return string(code[:userCodeLength/2]) + "-" + string(code[userCodeLength/2:])
 }

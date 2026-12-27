@@ -163,7 +163,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | Area | 🔴 Critical | 🟠 High | 🟡 Medium | ⚪ Low | Open total | ✅ Done | 🔁 Merged dupes |
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
-| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 10 | 18 | 13 | 43 | 43/43 | 6 |
+| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 11 | 18 | 13 | 44 | 44/44 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 9 | 20 | 6 | 36 | 36/36 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 15 | 11 | 33 | 33/33 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 21 | 11 | 46 | 45/46 | 0 |
@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 14 | 7 | 24 | 24/24 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 16 | 97 | 81 | 194 | 192/194 | 0 |
-| **Total** | **17** | **115** | **297** | **198** | **627** | **590/627** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 16 | 97 | 82 | 195 | 193/195 | 0 |
+| **Total** | **17** | **116** | **297** | **199** | **629** | **592/629** | **27** |
 
 ### All tickets (most severe first)
 
@@ -275,6 +275,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [OAU-041](02-oauth-oidc-flows/OAU-041-refresh-grant-deadlocks-the-connection-pool-under-load.md) | 02-oauth-oidc-flows | 🟠 High | Bug | The refresh grant reads through a second pool connection inside its own transaction, so as many concurrent refreshes as the pool has connections wedge the server | Confirmed |
 | ✅ Done | [OAU-047](02-oauth-oidc-flows/OAU-047-a-client-on-another-domain-cannot-finish-a-hosted-sign-in.md) | 02-oauth-oidc-flows | 🟠 High | Bug | A client on another domain cannot finish a hosted sign-in | Confirmed |
 | ✅ Done | [OAU-048](02-oauth-oidc-flows/OAU-048-console-silent-sign-in-blocked.md) | 02-oauth-oidc-flows | 🟠 High | Bug | The console's silent sign-in is blocked by its own security header | Confirmed |
+| ✅ Done | [OAU-050](02-oauth-oidc-flows/OAU-050-approval-email-without-a-link.md) | 02-oauth-oidc-flows | 🟠 High | Bug | The email that asks to approve a sign-in has no link | Confirmed |
 | 🔁 Duplicate | [PLT-001](07-platform-infra/PLT-001-pre-auth-ip-restriction-keyed-on-request-host-not-authenticated-tenant.md) | 07-platform-infra | 🟠 High | Security | Pre-auth tenant IP allowlist is enforced for the tenant named by the request host/Origin, not the tenant being authenticated, so it is bypassable (→ TEN-001) | Confirmed |
 | ✅ Done | [PLT-002](07-platform-infra/PLT-002-gitleaks-config-disables-all-detection-rules.md) | 07-platform-infra | 🟠 High | Security | Repository `.gitleaks.toml` replaces the default ruleset with zero rules, so the CI and pre-commit leak scans can never fail | Confirmed |
 | ✅ Done | [PLT-003](07-platform-infra/PLT-003-sms-send-cost-controls-are-inert.md) | 07-platform-infra | 🟠 High | Security | SMS send cost/abuse controls are inert: the per-phone send throttle is never recorded and the daily SMS budget reads a non-existent tenant 0 | Confirmed |
@@ -836,4 +837,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-353](14-frontend/UIX-353-menus-keep-old-rights.md) | 14-frontend | ⚪ Low | Bug | Menus and buttons keep the rights of a role that is gone | Confirmed |
 | ✅ Done | [UIX-354](14-frontend/UIX-354-sign-in-returns-empty-form.md) | 14-frontend | ⚪ Low | Bug | A sign-in that hits a limit brings the empty form back without a word | Confirmed |
 | ✅ Done | [UIX-355](14-frontend/UIX-355-try-again-in-1799-seconds.md) | 14-frontend | ⚪ Low | Bug | "You can try again in 1,799 seconds", and nobody else can sign in meanwhile | Confirmed |
+| ✅ Done | [UIX-357](14-frontend/UIX-357-device-codes-and-approval-wording.md) | 14-frontend | ⚪ Low | Bug | A device code must be typed with its dash; the approval and sign-out pages speak protocol | Confirmed |
 <!-- index:end -->

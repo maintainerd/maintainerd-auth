@@ -116,6 +116,7 @@ var migrations = []migrationEntry{
 	{"082_create_tenant_slug_history_table", migration.CreateTenantSlugHistoryTable},
 	{"083_allow_own_email_as_username", migration.AllowOwnEmailAsUsername},
 	{"084_add_sms_config_region", migration.AddSMSConfigRegion},
+	{"085_link_ciba_notification_email", migration.LinkCIBANotificationEmail},
 }
 
 // RunMigrations bootstraps the schema_migrations tracking table, acquires a

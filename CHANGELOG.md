@@ -85,6 +85,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of showing the account. A list that could not be loaded says so, not "none found" (UIX-356).
 - Backup codes are easier to copy from paper: two groups of five without look-alikes, and capitals, spaces and
   dashes do not matter. Existing codes keep working (AUN-037).
+- **Approving a sign-in on another device works**: the email had no link to the request, so nobody could answer it.
+  Migration 085 adds it to existing templates (OAU-050).
+- A device code may be typed without its dash, and the approval and sign-out pages explain a refusal in plain words
+  (UIX-357).
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

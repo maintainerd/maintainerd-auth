@@ -168,7 +168,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 21 | 11 | 46 | 45/46 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 21 | 15 | 43 | 43/43 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 12 | 28 | 23 | 63 | 62/63 | 2 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 12 | 29 | 23 | 64 | 63/64 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 9/22 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 16 | 96 | 76 | 188 | 186/188 | 0 |
-| **Total** | **17** | **111** | **290** | **191** | **609** | **572/609** | **27** |
+| **Total** | **17** | **111** | **291** | **191** | **610** | **573/610** | **27** |
 
 ### All tickets (most severe first)
 
@@ -494,6 +494,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-058](07-platform-infra/PLT-058-a-clients-own-branding-never-shows.md) | 07-platform-infra | 🟡 Medium | Bug | An application's own branding never shows on the hosted pages | Confirmed |
 | ✅ Done | [PLT-059](07-platform-infra/PLT-059-an-explicit-zero-is-stored-as-the-column-default.md) | 07-platform-infra | 🟡 Medium | Bug | An explicit 0 is stored as the column default: webhooks lose a retry, "no SMS limit" becomes 1,000 | Confirmed |
 | ✅ Done | [PLT-063](07-platform-infra/PLT-063-quickstart-after-a-taken-port.md) | 07-platform-infra | 🟡 Medium | Bug | Setup script cannot recover from a taken port | Confirmed |
+| ✅ Done | [PLT-067](07-platform-infra/PLT-067-quickstart-second-tenant.md) | 07-platform-infra | 🟡 Medium | Usability | A second tenant cannot be opened in the quickstart | Confirmed |
 | ✅ Done | [TEN-006](04-tenancy-clients-setup/TEN-006-system-client-redirect-uris-and-connections-are-editable.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | The seeded system clients (the management console and hosted login) can have redirect URIs, CORS origins and IdP connections added or removed by any admin holding `client:uri:*` | Confirmed |
 | ✅ Done | [TEN-007](04-tenancy-clients-setup/TEN-007-grpc-updatetenant-bypasses-suspend-step-up-gate.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | gRPC `UpdateTenant` accepts a `status` change without the step-up gate that `SetTenantStatus` requires, so an M2M credential can suspend any tenant, including the system tenant | Confirmed |
 | ✅ Done | [TEN-008](04-tenancy-clients-setup/TEN-008-audit-trail-and-ip-rules-writable-without-step-up.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | The auth-event audit trail can be switched off or truncated, and IP allow/deny rules changed, without step-up; the orchestrator's default policy can also switch off any tenant's trail, against the policy's own stated intent | Confirmed |

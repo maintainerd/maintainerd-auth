@@ -81,7 +81,7 @@ else
     -keyout "$CERT_DIR/auth.maintainerd.local.key" \
     -out    "$CERT_DIR/auth.maintainerd.local.crt" \
     -subj "/CN=auth.maintainerd.local" \
-    -addext "subjectAltName=DNS:console.auth.maintainerd.local,DNS:identity.auth.maintainerd.local,DNS:console-api.auth.maintainerd.local,DNS:identity-api.auth.maintainerd.local" \
+    -addext "subjectAltName=DNS:console.auth.maintainerd.local,DNS:identity.auth.maintainerd.local,DNS:console-api.auth.maintainerd.local,DNS:identity-api.auth.maintainerd.local,DNS:*.console.auth.maintainerd.local,DNS:*.identity.auth.maintainerd.local" \
     2>/dev/null
   echo "✓ Generated a self-signed TLS certificate in $CERT_DIR/"
 fi

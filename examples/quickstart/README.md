@@ -52,6 +52,16 @@ self-signed certificate; accept it.
 
 Next: [connect an app](../../docs/integration.md).
 
+### Add a second tenant
+
+Each further tenant has its own addresses, for example `acme.console.auth.maintainerd.local` and
+`acme.identity.auth.maintainerd.local`. A hosts file has no wildcards, so add a line for each tenant
+you create:
+
+```bash
+echo "127.0.0.1 acme.console.auth.maintainerd.local acme.identity.auth.maintainerd.local" | sudo tee -a /etc/hosts
+```
+
 ## Everyday commands
 
 | To | Run |
@@ -71,7 +81,7 @@ upgrade. **From v0.1.0 to v0.2 you have to start over:** v0.2 does not start on 
 | What you see | What to do |
 |---|---|
 | `port is already allocated` or `address already in use` | Another program uses port 80 or 443. Stop it, then run `bash setup.sh` again |
-| The browser does not find the site | The hostnames are not in your hosts file; add the line above |
+| The browser does not find the site | The hostnames are not in your hosts file; add the line above, and [one for each further tenant](#add-a-second-tenant) |
 | It did not become ready | `docker compose logs auth` names the reason. After an upgrade from v0.1.0, start over |
 | No email arrives | None is sent until you set up SMTP in the console. To test codes, set `MAINTAINERD_DEV_LOG_OTP=true` in `.env`, run `docker compose up -d --force-recreate auth` and read them in the log |
 

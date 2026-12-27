@@ -23,7 +23,7 @@ func TestMFAHandler_EnrollRejectsMalformedDestination(t *testing.T) {
 			return nil
 		},
 	}
-	h := NewMFAHandler(svc, &mockWebAuthnService{})
+	h := NewMFAHandler(svc, &mockWebAuthnService{}, manageAnyone{})
 
 	cases := []struct {
 		name string

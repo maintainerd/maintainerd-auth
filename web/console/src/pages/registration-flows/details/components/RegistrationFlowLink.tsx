@@ -80,10 +80,12 @@ export function RegistrationFlowLink({ flow }: RegistrationFlowLinkProps) {
           <Alert>
             <ShieldAlert className="size-4" />
             <AlertDescription>
-              <Trans
-                i18nKey={flow.status === "active" ? "registrationFlows.link.renameWarningActive" : "registrationFlows.link.renameWarningInactive"}
-                components={{ strong: <strong /> }}
-              />
+              <p>
+                <Trans
+                  i18nKey={flow.status === "active" ? "registrationFlows.link.renameWarningActive" : "registrationFlows.link.renameWarningInactive"}
+                  components={{ strong: <strong /> }}
+                />
+              </p>
             </AlertDescription>
           </Alert>
         )}

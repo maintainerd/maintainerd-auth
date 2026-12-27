@@ -2,6 +2,7 @@ import { Suspense, type CSSProperties } from "react"
 import { Outlet, useLocation } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { useCanAccess } from "@/hooks/useAccess"
+import { useFreshRights } from "@/hooks/useFreshRights"
 import { useRestoreFocusAfterDialog } from "@/hooks/useRestoreFocusAfterDialog"
 import { ForbiddenState } from "@/components/details/ForbiddenState"
 import { AppSidebar } from "@/components/sidebar/AppSideBar"
@@ -25,6 +26,7 @@ export function PrivateLayout({ fullWidth = false }: PrivateLayoutProps) {
   const canAccess = useCanAccess()
   // A dialog opened from state returns focus to its opener when it closes (UIX-236).
   useRestoreFocusAfterDialog()
+  useFreshRights()
   return (
     <StepUpProvider>
     <div className="min-h-svh bg-background">

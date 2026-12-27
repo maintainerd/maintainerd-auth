@@ -11,6 +11,7 @@ import type { TenantMembersListParams } from '@/services/api/tenants/members'
 import { useAuth } from '@/hooks/useAuth'
 import { useTenant } from '@/hooks/useTenant'
 import { useCan } from '@/hooks/useAccess'
+import { readRights } from '@/hooks/useFreshRights'
 
 export function useTenantMembers(tenantId: string, params: TenantMembersListParams = {}) {
   return useQuery({
@@ -58,8 +59,12 @@ export function useTransferTenantOwnership(tenantId: string) {
   return useMutation({
     mutationFn: ({ memberId, reason }: { memberId: string; reason?: string }) =>
       transferTenantOwnership(tenantId, memberId, reason),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tenant-members', tenantId] })
+    onSuccess: async () => {
+      // An owner who gave the tenant away may no longer read its members. Their
+      // page closes first, on the redraw that the new rights cause; reloading its
+      // list before that answered "Insufficient permissions".
+      await readRights(queryClient)
+      setTimeout(() => queryClient.invalidateQueries({ queryKey: ['tenant-members', tenantId] }))
     },
   })
 }
@@ -92,7 +97,7 @@ export function useMemberPermissions(tenantId: string) {
     isOwner,
     /** Add, invite and remove members: the owner, an admin, or root IT. */
     canManageMembers: canUpdate && (rootIT || isOwner || isAdmin),
-    /** Change a member's role and transfer ownership: the owner or root IT. */
+    /** Change a member's role, make an admin (MTN-024) and transfer ownership: the owner or root IT. */
     canChangeRoles: canUpdate && (rootIT || isOwner),
     /** Only root IT assigns an owner directly. */
     canAssignOwner: canUpdate && rootIT,

@@ -346,11 +346,13 @@ export default function RegistrationFlowAddOrUpdateForm() {
                 <Alert variant="destructive">
                   <TriangleAlert className="size-4" />
                   <AlertDescription>
-                    <Trans
-                      i18nKey="registrationFlows.form.renameWarning"
-                      values={{ name: nameValue }}
-                      components={{ code: <code className="font-mono" /> }}
-                    />
+                    <p>
+                      <Trans
+                        i18nKey="registrationFlows.form.renameWarning"
+                        values={{ name: nameValue }}
+                        components={{ code: <code className="font-mono" /> }}
+                      />
+                    </p>
                   </AlertDescription>
                 </Alert>
               )}

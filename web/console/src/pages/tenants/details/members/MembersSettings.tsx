@@ -218,8 +218,9 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
         onOpenChange={setAddMemberDialogOpen}
         tenantId={tenantId}
         canAssignOwner={perms.canAssignOwner}
+        canMakeAdmin={perms.canChangeRoles}
       />
-      <InviteMemberDialog tenantId={tenantId} canInviteOwner={perms.needsOwner} open={inviteOpen} onOpenChange={setInviteOpen} />
+      <InviteMemberDialog tenantId={tenantId} canInviteOwner={perms.needsOwner} canMakeAdmin={perms.canChangeRoles} open={inviteOpen} onOpenChange={setInviteOpen} />
       <UpdateMemberRoleDialog tenantId={tenantId} member={roleMember} onOpenChange={(open) => { if (!open) setRoleMember(null) }} />
 
       {/* Transfer Ownership Dialog */}
@@ -247,6 +248,7 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
         }}
         onConfirm={handleDeleteMember}
         title={t("tenants.members.item.remove")}
+        confirmLabel={t("tenants.members.item.remove")}
         description={
           deleteMemberDialog.memberName
             ? t("tenants.members.settings.removeNamed", { name: deleteMemberDialog.memberName })

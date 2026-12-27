@@ -548,7 +548,6 @@ linters:
       - {linters: [revive], path: '^internal/mfa/service_mfa\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:logMFAChange)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/mfa/service_webauthn\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewWebAuthnService)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/notifier/service_email_config\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Update)[\[(]'} # ARC-012
-      - {linters: [revive], path: '^internal/notifier/service_sms_config\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Update)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/oauth/routes\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:OAuthInternalRouteWithRegistration|OAuthPublicRoute)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/oauth/service_authorize\.go$', text: '^file-length-limit'} # ARC-013
       - {linters: [revive], path: '^internal/oauth/service_authorize\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewOAuthAuthorizeService)[\[(]'} # ARC-012
@@ -566,7 +565,7 @@ linters:
       - {linters: [revive], path: '^internal/secpolicy/service_ip_restriction\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create|GetAll|Update)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/secpolicy/service_setting\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:updateConfig|updateConfigByDefinition)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/setup/service_setup\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewSetupService)[\[(]'} # ARC-012
-      - {linters: [revive], path: '^internal/tenant/service_member\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:authorizeTenantLifecycleChange)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/tenant/service_member_access\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:authorizeTenantLifecycleChange)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/user/routes\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:AccountRoute|UserRoute)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/user/service_account\.go$', text: '^file-length-limit'} # ARC-013
       - {linters: [revive], path: '^internal/user/service_profile\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:CreateOrUpdateProfile|CreateOrUpdateSpecificProfile|GetAll|applyProfileFields)[\[(]'} # ARC-012

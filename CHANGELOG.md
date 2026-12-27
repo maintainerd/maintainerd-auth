@@ -65,8 +65,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of skipping the second step (AUN-034).
 - After a refused save the cursor moves to the first error at once, and never while somebody is already
   correcting another field (UIX-352).
+- "Add Member" lists the tenant's own users in the tenant's own console, instead of saying that everybody
+  is a member already (TEN-032).
+- **An administrator could remove the second factor of the tenant's owner**, or of an account with more
+  rights than their own. Both resets are refused now, like every other change to such an account; the
+  operator runbook has the recovery steps (AUN-035).
+- Menus and pages follow at once when somebody's rights change while they work (UIX-353).
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
+
+### Changed
+- A tenant member with the role **Admin** administers the tenant: the membership brings the `super-admin`
+  role and loses it again. Before, an invited admin saw an empty console. Only the owner, or the platform
+  operator from the root console, makes admins. Existing admins are left as they are: set them to Member
+  and back to Admin to give them the rights (MTN-024).
 
 ### Added
 - The session list marks the browser you are using (AUN-032).

@@ -238,6 +238,28 @@ If `APP_ENCRYPTION_KEY` is lost:
 2. Generate a new key and restart
 3. Users will need to re-enroll MFA and providers will need reconfiguration
 
+### An owner lost the second factor
+
+The owner signs in with one of the ten backup codes and sets up a new factor. Without a
+code, nobody inside the tenant can help: administrators cannot reset the owner's second
+factor, or they could weaken the account above theirs.
+
+- **Any tenant but the root one:** a platform administrator opens the tenant in the root
+  console and reassigns the ownership to another member, with a reason. The new owner
+  resets the second factor on the Users page and transfers the ownership back.
+- **The root tenant**, whose owner never changes: remove the factors in the database, then
+  let the owner sign in with the password and set up a new one at once.
+
+  ```sql
+  BEGIN;
+  UPDATE users SET is_totp_enabled = FALSE, is_webauthn_enabled = FALSE WHERE username = 'the-owner' AND tenant_id = (SELECT tenant_id FROM tenants WHERE is_system);
+  DELETE FROM user_mfa_totp_secrets WHERE user_id = (SELECT user_id FROM users WHERE username = 'the-owner' AND tenant_id = (SELECT tenant_id FROM tenants WHERE is_system));
+  DELETE FROM user_mfa_webauthn_credentials WHERE user_id = (SELECT user_id FROM users WHERE username = 'the-owner' AND tenant_id = (SELECT tenant_id FROM tenants WHERE is_system));
+  DELETE FROM user_mfa_phones WHERE user_id = (SELECT user_id FROM users WHERE username = 'the-owner' AND tenant_id = (SELECT tenant_id FROM tenants WHERE is_system));
+  DELETE FROM user_mfa_emails WHERE user_id = (SELECT user_id FROM users WHERE username = 'the-owner' AND tenant_id = (SELECT tenant_id FROM tenants WHERE is_system));
+  COMMIT;
+  ```
+
 ### First-run setup
 
 If the database is fresh:

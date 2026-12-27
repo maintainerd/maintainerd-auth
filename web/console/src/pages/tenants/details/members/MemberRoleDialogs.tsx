@@ -15,14 +15,15 @@ import { useInviteTenantMember, useUpdateTenantMemberRole } from "@/hooks/useTen
 import { useToast } from "@/hooks/useToast"
 import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import type { TenantMember } from "@/services/api/tenants/members"
+import { memberName } from "./memberName"
 import { useTranslation } from "react-i18next"
 import type { TFunction } from "i18next"
 
 type MemberRole = "admin" | "member"
 
-const roleOptions = (t: TFunction) => [
+const roleOptions = (t: TFunction, canMakeAdmin: boolean) => [
   { value: "member", label: t("tenants.members.roles.member") },
-  { value: "admin", label: t("tenants.members.roles.admin") },
+  ...(canMakeAdmin ? [{ value: "admin", label: t("tenants.members.roles.admin") }] : []),
 ]
 
 /** The owner (or root IT) switches a member between admin and member (TEN-003). */
@@ -59,10 +60,10 @@ export function UpdateMemberRoleDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("tenants.members.changeRole.title")}</DialogTitle>
-          <DialogDescription>{member?.user.fullname}</DialogDescription>
+          <DialogDescription>{member && memberName(member)}</DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
-          <FormSelectField id="member-role" label={t("tenants.members.roleLabel")} options={roleOptions(t)} value={role} onValueChange={(v) => setRole(v as MemberRole)} required />
+          <FormSelectField id="member-role" label={t("tenants.members.roleLabel")} options={roleOptions(t, true)} value={role} onValueChange={(v) => setRole(v as MemberRole)} required />
           <p className="text-xs text-muted-foreground">{t("tenants.members.roleHint")}</p>
         </div>
         <DialogFooter>
@@ -83,11 +84,14 @@ export function InviteMemberDialog({
   open,
   onOpenChange,
   canInviteOwner = false,
+  canMakeAdmin = false,
 }: {
   tenantId: string
   open: boolean
   onOpenChange: (open: boolean) => void
   canInviteOwner?: boolean
+  /** Only the owner or root IT may make someone an admin (MTN-024). */
+  canMakeAdmin?: boolean
 }) {
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
@@ -132,7 +136,7 @@ export function InviteMemberDialog({
             <Input id="invite-email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div className="space-y-2">
-            <FormSelectField id="invite-role" label={t("tenants.members.roleLabel")} options={canInviteOwner ? [{ value: "owner", label: t("tenants.members.roles.owner") }, ...roleOptions(t)] : roleOptions(t)} value={role} onValueChange={(v) => setRole(v as typeof role)} required />
+            <FormSelectField id="invite-role" label={t("tenants.members.roleLabel")} options={canInviteOwner ? [{ value: "owner", label: t("tenants.members.roles.owner") }, ...roleOptions(t, canMakeAdmin)] : roleOptions(t, canMakeAdmin)} value={role} onValueChange={(v) => setRole(v as typeof role)} required />
             <p className="text-xs text-muted-foreground">{t(canInviteOwner ? "tenants.members.invite.ownerHint" : "tenants.members.roleHint")}</p>
           </div>
         </form>

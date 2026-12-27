@@ -15,7 +15,7 @@ This is the running record of the hands-on test of the console and the identity 
 | 2 | Look and accessibility of every page | Done: console at 1440, 820 and 390 pixels and in the dark theme, identity app at 1280, 820 and 390 pixels in the dark theme |
 | 3 | Break every form | In progress: 26 console forms with bad input done; long but valid values, duplicates, double clicks and the identity app to do |
 | 4 | Odd situations: two tabs, back, refresh, expired session, no connection | To do |
-| 5 | Permissions and other tenants' data | To do |
+| 5 | Permissions and other tenants' data | Done on 2026-12-28: routes, mixed records, self-promotion, members, admins against the owner. A read-only role by hand to do |
 | 6 | Release v0.2.1, check it, update the demo | To do |
 
 The scripts that drive the browser are in [tools/](tools/). They are kept as they are, with the paths of the test workspace, so that the test can be set up again.
@@ -62,7 +62,11 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 32 | TEN-031 | High | A new company's first owner cannot be invited from the console ("Member" and "Admin" only), and the invitation link says "Sign-in is unavailable". | "Owner" is offered first, the link opens the sign-up form, the company becomes active. | Invited, accepted, signed in as olga@globex.test | c329f27a, dd34bc91 |
 | 33 | UIX-351 | Low | The invitation does not name the company; the profile step insists on a gender. | The company is named, gender is optional. | Seen in the mail and on the form | dd34bc91 |
 | 34 | AUN-034 | High | The invited owner cannot do anything important: a second factor is demanded, and setting one up demands a second factor. | Only second factors that the company allows count. | Olga set up an authenticator app and confirmed with it; tests for each combination | 1d7914ae |
-| 35 | UIX-352 | Low | After a refused save the cursor jumps to the first error a tenth of a second later, even when the person is already correcting another field, so letters land in the wrong one. Found by a failing browser test in CI (52146023028). | It jumps at once, and never after the person has gone on. | `submitClicks.test.ts`; four quick corrections by hand, each saved on the first click | see `git log --grep UIX-352` |
+| 35 | UIX-352 | Low | After a refused save the cursor jumps to the first error a tenth of a second later, even when the person is already correcting another field, so letters land in the wrong one. Found by a failing browser test in CI (52146023028). | It jumps at once, and never after the person has gone on. | `submitClicks.test.ts`; four quick corrections by hand, each saved on the first click | b7fad658 |
+| 36 | TEN-032 | Medium | In a company's own console "Add Member" says "All active users have already been added", whoever exists. Removing somebody advises "Add them again to restore access", which does not work. | It lists the company's own users, says why a list is empty, and the text names the steps that work. | Added, removed, activated and added again by hand; `AddMemberDialog.test.tsx` | this row's commit: `git log --grep TEN-032` |
+| 37 | MTN-024 | Medium | A member made "Admin" sees "You don't have access" everywhere. | Admin brings the full administration role and loses it with the role; only the owner makes admins. | Sam as Admin: full menu; ten attempts against the owner refused; `TestTenantMemberService_AdminHoldsSuperAdmin` | `git log --grep MTN-024` |
+| 38 | AUN-035 | Medium | An administrator can remove the owner's second factor. | Refused, like every other change to the owner's account. | 200 before, 403 after, for both addresses; all other user routes tried against the owner | `git log --grep AUN-035` |
+| 39 | UIX-353 | Low | After handing over a company the old owner keeps all menus and reads "You are not a member". | The rights are read again after a refusal. | Handed over three times by hand, one success message and a clean page | `git log --grep UIX-353` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -87,6 +91,10 @@ By hand, and working after the fixes above.
 **A second company:** created, first owner invited, accepted, signed in; its console shows its own users, roles, clients and APIs and nothing else.
 
 **One company against another:** as the owner of Globex, with a confirmed second factor, all 147 routes that take a record id and all 99 operator routes (`/admin/tenants/...`) were called with ids of Acme: every one refused, nothing returned, and a checksum of all of Acme's tables was the same before and after. Then 14 mixed requests (own role, client, user or service with Acme's permission, role, policy, API or provider): refused. Creating a company, rotating signing keys and attaching a policy with more rights than she holds: refused ("you cannot grant tenant:* because you do not hold it").
+
+**Members:** add, promote, demote, remove (with an open session: signed out at once, sign-in says "Account is not active"), restore, hand over the ownership and back. An account made by an admin has to verify its email and choose its own password first.
+
+**A company switched off:** suspended and deactivated while its owner works: her page says "This tenant is unavailable", a visitor reads "Sign-in is unavailable", and after activation both sign in again (a suspension ends all sessions).
 
 **A person without rights:** as Noah, 329 routes that need a permission: 318 refused, the rest are his own profile, devices and second factors. The console shows him the dashboard and "You don't have access" elsewhere.
 
@@ -120,3 +128,4 @@ By hand, and working after the fixes above.
 | 01:37 | Second company: created, owner invited and signed in | Bugs 31 to 33 |
 | 01:58 | One company against another, a person without rights | Isolation held everywhere. Bug 34 found on the way |
 | 02:28 | CI run 52146023028 read: 4 lint findings (fixed in 1d7914ae), 3 browser tests | Two tests expected the invite dialog before TEN-031, one showed bug 35 |
+| 03:07 | Members, admins, ownership, a company switched off | Bugs 36 to 39 |

@@ -20,6 +20,7 @@ import { useTransferTenantOwnership, useTenantMembers } from "@/hooks/useTenantM
 import { useToast } from "@/hooks/useToast"
 import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import type { TenantMember } from "@/services/api/tenants/members"
+import { memberName } from "./memberName"
 import { Trans, useTranslation } from "react-i18next"
 
 interface TransferOwnershipDialogProps {
@@ -102,11 +103,14 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
             <AlertTriangle className="h-4 w-4" />
             <AlertTitle>{t("tenants.members.transfer.warningTitle")}</AlertTitle>
             <AlertDescription>
-              <Trans
-                i18nKey="tenants.members.transfer.warningDescription"
-                values={{ name: currentOwner.user.fullname }}
-                components={{ strong: <strong /> }}
-              />
+              {/* One child: the description is a grid, which would put the name on a line of its own. */}
+              <p>
+                <Trans
+                  i18nKey="tenants.members.transfer.warningDescription"
+                  values={{ name: memberName(currentOwner) }}
+                  components={{ strong: <strong /> }}
+                />
+              </p>
             </AlertDescription>
           </Alert>
 
@@ -164,7 +168,7 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
                       >
                         <div className="flex items-center gap-2 mb-1">
                           <User className="h-4 w-4 text-muted-foreground" />
-                          <span className="font-medium">{member.user.fullname}</span>
+                          <span className="font-medium">{memberName(member)}</span>
                           <Badge variant="secondary" className="text-xs capitalize">
                             {member.role}
                           </Badge>
@@ -200,7 +204,7 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
               <p className="text-sm text-muted-foreground">
                 <Trans
                   i18nKey="tenants.members.transfer.selectedSummary"
-                  values={{ name: selectedMember.user.fullname }}
+                  values={{ name: memberName(selectedMember) }}
                   components={{ strong: <strong /> }}
                 />
               </p>

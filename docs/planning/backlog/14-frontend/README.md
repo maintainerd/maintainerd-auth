@@ -205,4 +205,5 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-350](UIX-350-long-names-widen-the-page.md) | ⚪ Low | Usability | A long name makes the page wider than the screen | Confirmed |
 | ✅ Done | [UIX-351](UIX-351-invitation-names-nobody-gender-required.md) | ⚪ Low | Usability | An invitation does not say who invites, and signing up demands a gender | Confirmed |
 | ✅ Done | [UIX-352](UIX-352-late-focus-jump.md) | ⚪ Low | Bug | The jump to the first error interrupts somebody already correcting the form | Confirmed |
+| ✅ Done | [UIX-353](UIX-353-menus-keep-old-rights.md) | ⚪ Low | Bug | Menus and buttons keep the rights of a role that is gone | Confirmed |
 <!-- index:end -->

@@ -12,6 +12,7 @@ import { ListingItemCard, ListingItemMeta } from "@/components/details"
 import { useTranslation } from "react-i18next"
 import { formatDateTime } from "@/lib/format"
 import type { TenantMember } from "@/services/api/tenants/members"
+import { memberName } from "./memberName"
 
 interface MemberItemProps {
   member: TenantMember
@@ -51,7 +52,7 @@ export function MemberItem({ member, onUpdateRole, onDelete, onTransferOwnership
               {onUpdateRole && onDelete && <DropdownMenuSeparator />}
               {onDelete && (
                 <DropdownMenuItem
-                  onClick={() => onDelete(member.tenant_member_id, member.user.fullname)}
+                  onClick={() => onDelete(member.tenant_member_id, memberName(member))}
                   className="text-destructive"
                 >
                   <Trash2 className="mr-2 h-4 w-4" />
@@ -65,7 +66,7 @@ export function MemberItem({ member, onUpdateRole, onDelete, onTransferOwnership
     >
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm font-medium">{member.user.fullname || member.user.username}</p>
+          <p className="text-sm font-medium">{memberName(member)}</p>
           <Badge
             variant={member.role === 'owner' ? 'default' : 'secondary'}
             className="text-xs capitalize"

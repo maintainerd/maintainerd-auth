@@ -25,6 +25,7 @@ import {
   verifyUserPhone,
   resetUserMfa,
   resetUserMfaMethod,
+  type MembershipCandidate,
   type UserMfaMethod,
   fetchUserActivity,
   fetchRecentActivity,
@@ -564,19 +565,21 @@ export function useUnlockUser() {
 }
 
 /**
- * SYSTEM-tenant users that may be added as members of a tenant.
- *
- * The ordinary user list is pinned to the caller's own tenant, so outside the
- * system tenant every option it offered was guaranteed to 403. `enabled` lets a
- * dialog avoid fetching until it is actually open.
+ * The users that may be added as members of a tenant. The API takes the tenant's
+ * own accounts, and from root IT also the root tenant's (MTN-006), so root IT
+ * chooses among the platform's operators and everybody else among their own
+ * users, the only list they may read (TEN-032). `enabled` lets a dialog avoid
+ * fetching until it is actually open.
  */
 export function useMembershipCandidates(
   params?: { search?: string; page?: number; limit?: number },
-  options?: { enabled?: boolean },
+  options?: { enabled?: boolean; ownUsers?: boolean },
 ) {
+  const ownUsers = options?.ownUsers ?? false
   return useQuery({
-    queryKey: userKeys.membershipCandidates(params),
-    queryFn: () => fetchMembershipCandidates(params),
+    queryKey: [...userKeys.membershipCandidates(params), ownUsers],
+    queryFn: (): Promise<{ rows: MembershipCandidate[] }> =>
+      ownUsers ? fetchUsers({ ...params, status: 'active' }) : fetchMembershipCandidates(params),
     enabled: options?.enabled ?? true,
     placeholderData: keepPreviousData,
   })

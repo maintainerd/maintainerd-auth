@@ -164,8 +164,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 10 | 18 | 13 | 43 | 43/43 | 6 |
-| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 9 | 18 | 5 | 33 | 33/33 | 1 |
-| [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 6 | 14 | 11 | 31 | 31/31 | 0 |
+| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 9 | 19 | 5 | 34 | 34/34 | 1 |
+| [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 6 | 15 | 11 | 32 | 32/32 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 21 | 11 | 46 | 45/46 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 21 | 15 | 43 | 43/43 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 12 | 29 | 23 | 64 | 63/64 | 2 |
@@ -174,9 +174,9 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 9/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
-| [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 16 | 96 | 78 | 190 | 188/190 | 0 |
-| **Total** | **17** | **113** | **291** | **193** | **614** | **577/614** | **27** |
+| [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 14 | 7 | 24 | 24/24 | 0 |
+| [14-frontend](14-frontend/README.md) | 0 | 16 | 96 | 79 | 191 | 189/191 | 0 |
+| **Total** | **17** | **113** | **294** | **194** | **618** | **581/618** | **27** |
 
 ### All tickets (most severe first)
 
@@ -352,6 +352,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [AUN-031](03-authn-mfa-sessions/AUN-031-wrong-code-is-sent-twice.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | A wrong current password or code is sent twice by the login app | Confirmed |
 | ✅ Done | [AUN-032](03-authn-mfa-sessions/AUN-032-current-session-not-marked.md) | 03-authn-mfa-sessions | 🟡 Medium | Usability | The session list does not say which one is this browser | Confirmed |
 | ✅ Done | [AUN-033](03-authn-mfa-sessions/AUN-033-code-sent-that-was-not-sent.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | "Code sent" is shown when the message could not be sent | Confirmed |
+| ✅ Done | [AUN-035](03-authn-mfa-sessions/AUN-035-admin-resets-the-owners-second-factor.md) | 03-authn-mfa-sessions | 🟡 Medium | Security | An administrator can remove the tenant owner's second factor | Confirmed |
 | ✅ Done | [DAT-010](09-data-models-performance/DAT-010-append-only-and-attempt-tables-have-no-retention.md) | 09-data-models-performance | 🟡 Medium | Performance | Seven tables grow without bound — audit/history tables have no retention job, and `user_lockouts` / `account_link_requests` keep one row per attacker-chosen identifier or link attempt forever | Confirmed |
 | ✅ Done | [DAT-011](09-data-models-performance/DAT-011-hot-path-writes-and-list-queries-scale-with-table-size.md) | 09-data-models-performance | 🟡 Medium | Performance | Query cost grows with table size on hot and public paths — a session write on every request, an uncached PDP, `/setup/status` loading every tenant, full-history audit scans, and keyset pages that skip rows when sorted | Confirmed |
 | ✅ Done | [DAT-012](09-data-models-performance/DAT-012-repositories-drop-the-request-context.md) | 09-data-models-performance | 🟡 Medium | Best practice | The data layer drops the request context — 459 of 464 repository methods and ~100 transactions run without `ctx`, so cancelled requests keep their DB work and DB spans are detached from the request trace | Confirmed |
@@ -446,6 +447,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [MTN-014](13-multi-tenancy/MTN-014-federated-issuer-lookup-ignores-tenant-and-picks-any-row.md) | 13-multi-tenancy | 🟡 Medium | Security | Direct token federation looks up the identity provider by issuer across all tenants and takes an arbitrary row, so two tenants using the same issuer (e.g. Google) break or cross each other | Confirmed |
 | ✅ Done | [MTN-015](13-multi-tenancy/MTN-015-abuse-throttles-keyed-without-tenant-lock-identifiers-in-every-tenant.md) | 13-multi-tenancy | 🟡 Medium | Security | SMS, email and registration throttles are keyed on a phone, email or username with no tenant, so requests on one tenant lock that identifier out of every tenant | Confirmed |
 | ✅ Done | [MTN-023](13-multi-tenancy/MTN-023-end-session-honours-another-tenants-id-token-hint.md) | 13-multi-tenancy | 🟡 Medium | Bug | `end_session` on one tenant's host accepts an ID-token hint issued by another tenant, redirects to its logout URI and revokes that tenant's session | Confirmed |
+| ✅ Done | [MTN-024](13-multi-tenancy/MTN-024-admin-member-can-do-nothing.md) | 13-multi-tenancy | 🟡 Medium | Gap | A member made "Admin" gets an empty console | Confirmed |
 | ✅ Done | [OAU-013](02-oauth-oidc-flows/OAU-013-authorize-errors-and-prompt-none-never-reach-redirect-uri.md) | 02-oauth-oidc-flows | 🟡 Medium | Spec compliance | Authorization errors and prompt=none outcomes never reach the client's redirect_uri; silent auth uses a proprietary postMessage | Confirmed |
 | ✅ Done | [OAU-014](02-oauth-oidc-flows/OAU-014-prompt-login-consent-select-account-rejected.md) | 02-oauth-oidc-flows | 🟡 Medium | Spec compliance | prompt=login, prompt=consent and prompt=select_account are rejected with a non-OAuth 400 | Confirmed |
 | ✅ Done | [OAU-015](02-oauth-oidc-flows/OAU-015-protocol-endpoints-return-non-oauth-error-envelopes.md) | 02-oauth-oidc-flows | 🟡 Medium | Spec compliance | Protocol endpoints answer with the app's generic error envelope (and opaque invalid_request) instead of RFC 6749 §5.2 errors | Confirmed |
@@ -511,6 +513,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [TEN-017](04-tenancy-clients-setup/TEN-017-controlled-mode-does-not-disable-auth-tenant-management.md) | 04-tenancy-clients-setup | 🟡 Medium | Spec compliance | In controlled mode, auth's own tenant management stays fully enabled (REST, gRPC user principals, console), so core and auth can hold diverging tenant records | Confirmed |
 | ✅ Done | [TEN-022](04-tenancy-clients-setup/TEN-022-origin-uri-and-login-uri-accepted-but-never-enforced.md) | 04-tenancy-clients-setup | 🟡 Medium | Tech debt | `origin_uri` ("Allowed Origins") and `login_uri` are accepted, stored and shown in the console, but nothing in the server ever reads them | Confirmed |
 | ✅ Done | [TEN-030](04-tenancy-clients-setup/TEN-030-tenant-member-invite-answers-500-without-email-delivery.md) | 04-tenancy-clients-setup | 🟡 Medium | Bug | Inviting a tenant member answers a bare 500 "Failed to invite member" when no email delivery is configured | Confirmed |
+| ✅ Done | [TEN-032](04-tenancy-clients-setup/TEN-032-add-member-lists-nobody.md) | 04-tenancy-clients-setup | 🟡 Medium | Bug | "Add Member" says that everybody is a member already | Confirmed |
 | ✅ Done | [TOK-008](01-tok-cross-domain/TOK-008-access-and-id-jwts-indistinguishable-to-resource-servers.md) | 01-tok-cross-domain | 🟡 Medium | Security | JWT access tokens carry no `typ: at+jwt` and default `aud` equals the client_id, so a resource server cannot tell an ID token from an access token | Confirmed |
 | 🔁 Duplicate | [TOK-009](01-tok-cross-domain/TOK-009-first-party-decided-by-unverified-domain-etld1.md) | 01-tok-cross-domain | 🟡 Medium | Design change | "First-party" is decided by the eTLD+1 of an unverified, free-text client domain: owner apps on other domains are locked out of self-service, while any client creator can claim the platform's domain (→ TEN-014) | Confirmed |
 | 🔁 Duplicate | [TOK-010](01-tok-cross-domain/TOK-010-http-pdp-and-policy-bundle-unreachable-by-services.md) | 01-tok-cross-domain | 🟡 Medium | Bug | The HTTP PDP (POST /api/v1/authorize) and the policy-bundle endpoint are unreachable by any service principal (→ IAM-007) | Confirmed |
@@ -823,4 +826,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-350](14-frontend/UIX-350-long-names-widen-the-page.md) | 14-frontend | ⚪ Low | Usability | A long name makes the page wider than the screen | Confirmed |
 | ✅ Done | [UIX-351](14-frontend/UIX-351-invitation-names-nobody-gender-required.md) | 14-frontend | ⚪ Low | Usability | An invitation does not say who invites, and signing up demands a gender | Confirmed |
 | ✅ Done | [UIX-352](14-frontend/UIX-352-late-focus-jump.md) | 14-frontend | ⚪ Low | Bug | The jump to the first error interrupts somebody already correcting the form | Confirmed |
+| ✅ Done | [UIX-353](14-frontend/UIX-353-menus-keep-old-rights.md) | 14-frontend | ⚪ Low | Bug | Menus and buttons keep the rights of a role that is gone | Confirmed |
 <!-- index:end -->

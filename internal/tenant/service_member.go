@@ -12,7 +12,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -191,25 +190,8 @@ func (s *tenantMemberService) Create(ctx context.Context, tenantID int64, userID
 	return toTenantMemberServiceDataResult(created), nil
 }
 
-// authorizeAddMember is who may add a member (MTN-006): the tenant's owner or
-// an admin, or root IT granted the tenant. Assigning the owner role is root
-// IT's alone, and only to an ownerless tenant (addMember checks that).
-func (s *tenantMemberService) authorizeAddMember(ctx context.Context, tenantID, actorUserID int64, role string) error {
-	actorMember, rootIT, err := s.authorizeManager(ctx, tenantID, actorUserID)
-	if err != nil {
-		return err
-	}
-	if role == shared.TenantRoleOwner && !rootIT {
-		return apperror.NewForbidden("only root IT can assign a tenant owner")
-	}
-	if !rootIT && !managesMembers(actorMember) {
-		return apperror.NewForbidden("only the tenant owner or an admin can manage members")
-	}
-	return nil
-}
-
-// addMember writes the membership inside tx. An owner also gets the tenant's
-// super-admin role and activates a pending tenant; the root's owner is set by
+// addMember writes the membership inside tx. An owner or an admin also gets the
+// tenant's super-admin role; an owner activates a pending tenant; the root's owner is set by
 // setup only, and a tenant has one owner.
 func (s *tenantMemberService) addMember(ctx context.Context, tx Transaction, tenantID, userID int64, role string) (*TenantMember, error) {
 	repo := tx.TenantMemberRepository()
@@ -237,12 +219,10 @@ func (s *tenantMemberService) addMember(ctx context.Context, tx Transaction, ten
 	if err != nil {
 		return nil, err
 	}
+	if _, err := s.syncSuperAdmin(ctx, tenantID, userID, "", role); err != nil {
+		return nil, err
+	}
 	if role == shared.TenantRoleOwner {
-		if s.ownerRoles != nil {
-			if err := s.ownerRoles.GrantRoleByName(ctx, userID, tenantID, shared.RoleSuperAdmin); err != nil {
-				return nil, apperror.NewInternal("failed to assign super-admin role to owner", err)
-			}
-		}
 		if tenantRecord.Status == shared.StatusPending {
 			tenantRecord.Status = shared.StatusActive
 			if _, err = tx.TenantRepository().CreateOrUpdate(ctx, tenantRecord); err != nil {
@@ -441,6 +421,9 @@ func (s *tenantMemberService) createAudited(ctx context.Context, tenantID, userI
 		result = created
 		return nil
 	})
+	if err == nil && holdsSuperAdmin(role) {
+		err = s.invalidateAccess(ctx, userID)
+	}
 	return result, err
 }
 
@@ -547,6 +530,11 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 	if !isOwner(actorMember) && !actorIsSystem {
 		return nil, apperror.NewForbidden("only the tenant owner can change member roles")
 	}
+	if role == shared.TenantRoleAdmin {
+		if err := authorizeMakeAdmin(ctx, actorMember, actorIsSystem); err != nil {
+			return nil, err
+		}
+	}
 
 	var result *TenantMemberServiceDataResult
 	var affected []int64
@@ -635,6 +623,15 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 			}
 		}
 
+		if !ownershipTransferred {
+			changed, err := s.syncSuperAdmin(txCtx, tenantID, tu.UserID, tu.Role, role)
+			if err != nil {
+				return err
+			}
+			if changed {
+				affected = []int64{tu.UserID}
+			}
+		}
 		tu.Role = role
 		updated, err := repo.CreateOrUpdate(txCtx, tu)
 		if err != nil {
@@ -726,6 +723,10 @@ func (s *tenantMemberService) DeleteByUUID(ctx context.Context, tenantID int64, 
 		if err := tx.DeactivateRemovedMember(txCtx, tenantID, tu.UserID); err != nil {
 			return err
 		}
+		// Or the account would administer the tenant again once reactivated.
+		if _, err := s.syncSuperAdmin(txCtx, tenantID, tu.UserID, tu.Role, ""); err != nil {
+			return err
+		}
 
 		if err := emitTenantEvent(txCtx, s.eventService, tx, tenantID, func(id int64) *event.IntegrationEvent {
 			return event.NewIntegrationEvent(event.EventTypeTenantMemberRemoved, 1, id).SetSubject(&tenantMemberUUID, "tenant_member")
@@ -757,128 +758,6 @@ func (s *tenantMemberService) ResolveUserID(ctx context.Context, userUUID uuid.U
 		return 0, apperror.NewNotFound("user")
 	}
 	return user.UserID, nil
-}
-
-// authorizeManager verifies the actor is a member of the target tenant or is
-// root IT acting on it (middleware.RootITOn: the cross-tenant rule granted
-// this call on tenantID, or a root-tenant caller on the root tenant). It
-// returns the actor's membership row in the target tenant (nil for root IT
-// that is not a member) and whether the actor is root IT, which the platform-
-// only member rules (adding members, assigning an owner) check.
-func (s *tenantMemberService) authorizeManager(ctx context.Context, tenantID, actorUserID int64) (*TenantMember, bool, error) {
-	if actorUserID <= 0 {
-		return nil, false, apperror.NewForbidden("actor user is required")
-	}
-	targetMember, err := s.tenantMemberRepo.FindByTenantAndUser(ctx, tenantID, actorUserID)
-	if err != nil {
-		return nil, false, apperror.NewInternal("failed to verify tenant membership", err)
-	}
-	rootIT := middleware.RootITOn(ctx, tenantID)
-	if targetMember == nil && !rootIT {
-		return nil, false, apperror.NewForbidden("actor cannot manage this tenant")
-	}
-	return targetMember, rootIT, nil
-}
-
-// authorizeTenantManagement is the one tenant-management gate for REST and
-// gRPC (MTN-004). A caller acting on its own tenant is judged by the
-// same-tenant rules: a user must be a member of it, and a bare service only
-// passes on the root tenant (the control plane managing its own tenant). Any
-// other tenant goes through the cross-tenant rule, middleware.AuthorizeCrossTenant.
-// The returned context carries the target's scope; pass it on to the service.
-func authorizeTenantManagement(ctx context.Context, ms TenantMemberService, action string, target *TenantServiceDataResult, actorUserID int64) (context.Context, error) {
-	scope := tenancy.FromContext(ctx)
-	if scope == nil {
-		return ctx, apperror.NewUnauthorized("authenticated actor is required")
-	}
-	if target.TenantID != scope.ActorTenant {
-		return middleware.AuthorizeCrossTenant(ctx, action, target.TenantID)
-	}
-	if actorUserID <= 0 {
-		if root, err := middleware.IsRootActor(ctx); err == nil && root {
-			return ctx, nil
-		}
-		return ctx, apperror.NewForbidden("only root-tenant principals or tenant members can manage this tenant")
-	}
-	member, err := ms.CanManageTenant(ctx, actorUserID, target.TenantUUID)
-	if err != nil {
-		return ctx, err
-	}
-	if !member {
-		return ctx, apperror.NewForbidden("you do not have access to manage this tenant")
-	}
-	return ctx, nil
-}
-
-// authorizeTenantDelete is the one delete rule for REST and gRPC (MTN-008):
-// the owner deletes its own tenant, root IT deletes another through the
-// cross-tenant rule. confirmName must repeat the tenant's name. The root
-// tenant is refused by the service (refuseSystemTenantChange).
-func authorizeTenantDelete(ctx context.Context, ms TenantMemberService, action string, target *TenantServiceDataResult, actorUserID int64, confirmName string) (context.Context, error) {
-	scope := tenancy.FromContext(ctx)
-	if scope == nil {
-		return ctx, apperror.NewUnauthorized("authenticated actor is required")
-	}
-	if target.TenantID != scope.ActorTenant {
-		granted, err := middleware.AuthorizeCrossTenant(ctx, action, target.TenantID)
-		if err != nil {
-			return ctx, err
-		}
-		ctx = granted
-	} else {
-		owner := false
-		if actorUserID > 0 {
-			var err error
-			if owner, err = ms.IsTenantOwner(ctx, actorUserID, target.TenantID); err != nil {
-				return ctx, err
-			}
-		}
-		if !owner {
-			return ctx, apperror.NewForbidden("only the tenant owner can delete the tenant")
-		}
-	}
-	if confirmName != target.Name {
-		return ctx, apperror.NewValidation("confirm_name must repeat the tenant's name to confirm the deletion")
-	}
-	return ctx, nil
-}
-
-func isOwner(m *TenantMember) bool { return m != nil && m.Role == shared.TenantRoleOwner }
-
-// managesMembers is what the admin role means (MTN-006): the owner and admins
-// add, invite and remove members. Role changes, ownership and the tenant's
-// lifecycle stay the owner's.
-func managesMembers(m *TenantMember) bool {
-	return m != nil && (m.Role == shared.TenantRoleOwner || m.Role == shared.TenantRoleAdmin)
-}
-
-// authorizeTenantLifecycleChange enforces TEN-003 on a tenant update, shared by
-// REST and gRPC. Renaming (name is the DNS slug, the tenant's identity) and
-// changing status (deactivate/reactivate) are owner actions: a plain member
-// holding tenant:update may still edit display name and description. Suspension
-// and pending are platform lifecycle states that only a system-tenant actor sets
-// or lifts, so a suspended tenant cannot reactivate itself. name "" means the
-// caller is not changing the name.
-func authorizeTenantLifecycleChange(ctx context.Context, ms TenantMemberService, actorIsSystem bool, actorUserID int64, current *TenantServiceDataResult, name, status string) error {
-	if current == nil {
-		return apperror.NewNotFound("tenant")
-	}
-	nameChanged := name != "" && name != current.Name
-	statusChanged := status != current.Status
-	if actorIsSystem || (!nameChanged && !statusChanged) {
-		return nil
-	}
-	if statusChanged && (current.Status == shared.StatusSuspended || status == shared.StatusSuspended || status == shared.StatusPending) {
-		return apperror.NewForbidden("only the platform operator can suspend a tenant or lift a suspension")
-	}
-	owner, err := ms.IsTenantOwner(ctx, actorUserID, current.TenantID)
-	if err != nil {
-		return err
-	}
-	if !owner {
-		return apperror.NewForbidden("only the tenant owner can rename the tenant or change its status")
-	}
-	return nil
 }
 
 // IsTenantOwner reports whether the user holds the owner role in the tenant

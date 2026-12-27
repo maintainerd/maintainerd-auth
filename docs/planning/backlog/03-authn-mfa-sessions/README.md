@@ -38,6 +38,7 @@ The serious problems are concentrated in two places. First, the MFA challenge to
 | ✅ Done | [AUN-031](AUN-031-wrong-code-is-sent-twice.md) | 🟡 Medium | Bug | A wrong current password or code is sent twice by the login app | Confirmed |
 | ✅ Done | [AUN-032](AUN-032-current-session-not-marked.md) | 🟡 Medium | Usability | The session list does not say which one is this browser | Confirmed |
 | ✅ Done | [AUN-033](AUN-033-code-sent-that-was-not-sent.md) | 🟡 Medium | Bug | "Code sent" is shown when the message could not be sent | Confirmed |
+| ✅ Done | [AUN-035](AUN-035-admin-resets-the-owners-second-factor.md) | 🟡 Medium | Security | An administrator can remove the tenant owner's second factor | Confirmed |
 | ✅ Done | [AUN-013](AUN-013-lockout-counter-keyed-on-identifier-as-typed.md) | ⚪ Low | Security | The account-lockout counter is keyed on the identifier exactly as typed, so username and email are two separate budgets for one account | Confirmed |
 | ✅ Done | [AUN-014](AUN-014-trusted-device-row-not-keyed-by-tenant.md) | ⚪ Low | Bug | A trusted-device row is keyed by (user, device) without the tenant, so trusting a browser in one tenant silently drops the trust granted in another | Confirmed |
 | ✅ Done | [AUN-020](AUN-020-refresh-ignores-disabled-client.md) | ⚪ Low | Bug | First-party refresh keeps working after the client is disabled | Confirmed |

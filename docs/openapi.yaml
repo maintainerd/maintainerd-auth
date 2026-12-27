@@ -4632,8 +4632,9 @@ paths:
         Requires a step-up (acr 2) session. Emails an invite to join the tenant; the
         invitee registers an account of this tenant (nothing is copied from the root
         tenant) and becomes a member with `role` on acceptance. The owner and admins
-        invite `admin` and `member`; root IT (cross-tenant rule) invites the first
-        `owner` of an ownerless tenant, which activates a pending tenant. When no
+        invite a `member`. Only the owner or root IT (cross-tenant rule) invites an
+        `admin`, who gets the tenant's `super-admin` role (MTN-024). Root IT invites
+        the first `owner` of an ownerless tenant, which activates a pending tenant. When no
         email delivery is configured for the tenant (nor the system tenant) the
         answer is a 400 that says so and nothing is created (TEN-030).
       requestBody:
@@ -4683,7 +4684,9 @@ paths:
         Requires a step-up (acr 2) session. `role: owner` transfers ownership: the
         current owner transfers it, or root IT granted this tenant reassigns it to
         recover a tenant whose owner lost access, with a required `reason`; the
-        previous owner is notified. The root tenant's owner never changes.
+        previous owner is notified. The root tenant's owner never changes. `role: admin`
+        gives the member the tenant's `super-admin` role and `member` takes it back
+        (MTN-024).
       requestBody:
         required: true
         content:

@@ -31,7 +31,7 @@ function ListingItemContent({
             <Icon className="size-4" />
           </ListingItemIcon>
         )}
-        <div className="min-w-0 flex-1">{children}</div>
+        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">{children}</div>
       </div>
       {action && <div className={cn("shrink-0", actionClassName)}>{action}</div>}
     </>

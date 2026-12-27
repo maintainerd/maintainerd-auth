@@ -40,7 +40,8 @@ export function DetailHeaderCard({
   const Heading = `h${headingLevel}` as const
   return (
     <Card>
-      <CardContent>
+      {/* A name may be one long word: break it rather than widen the page (UIX-350). */}
+      <CardContent className="[overflow-wrap:anywhere]">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-center gap-4">
             {leading}
@@ -52,7 +53,7 @@ export function DetailHeaderCard({
               {subtitle && <div className="text-sm text-muted-foreground break-words">{subtitle}</div>}
             </div>
           </div>
-          {actions && <div className="flex items-center gap-2">{actions}</div>}
+          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </div>
 
         {attributes && attributes.length > 0 && (
@@ -72,7 +73,7 @@ export function DetailHeaderCard({
 
 function DetailAttributeItem({ icon: Icon, label, value }: DetailAttribute) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1">
       <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
         <Icon className="size-3.5" />
         {label}

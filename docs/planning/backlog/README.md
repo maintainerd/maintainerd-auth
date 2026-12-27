@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 16 | 96 | 75 | 187 | 185/187 | 0 |
-| **Total** | **17** | **111** | **290** | **190** | **608** | **571/608** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 16 | 96 | 76 | 188 | 186/188 | 0 |
+| **Total** | **17** | **111** | **290** | **191** | **609** | **572/609** | **27** |
 
 ### All tickets (most severe first)
 
@@ -817,4 +817,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-343](14-frontend/UIX-343-card-titles-are-headings.md) | 14-frontend | ⚪ Low | Accessibility | Sections of a console page are not headings | Confirmed |
 | ✅ Done | [UIX-348](14-frontend/UIX-348-settings-forms-and-decimals.md) | 14-frontend | ⚪ Low | Usability | Settings forms accept decimals the server refuses, and the focus stays far from the first error | Confirmed |
 | ✅ Done | [UIX-349](14-frontend/UIX-349-duplicates-order-and-emails-in-lists.md) | 14-frontend | ⚪ Low | Usability | A new record is on the last page, users are listed without their email, and duplicate names are worded oddly | Confirmed |
+| ✅ Done | [UIX-350](14-frontend/UIX-350-long-names-widen-the-page.md) | 14-frontend | ⚪ Low | Usability | A long name makes the page wider than the screen | Confirmed |
 <!-- index:end -->

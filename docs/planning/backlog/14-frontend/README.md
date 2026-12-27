@@ -202,4 +202,5 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-343](UIX-343-card-titles-are-headings.md) | ⚪ Low | Accessibility | Sections of a console page are not headings | Confirmed |
 | ✅ Done | [UIX-348](UIX-348-settings-forms-and-decimals.md) | ⚪ Low | Usability | Settings forms accept decimals the server refuses, and the focus stays far from the first error | Confirmed |
 | ✅ Done | [UIX-349](UIX-349-duplicates-order-and-emails-in-lists.md) | ⚪ Low | Usability | A new record is on the last page, users are listed without their email, and duplicate names are worded oddly | Confirmed |
+| ✅ Done | [UIX-350](UIX-350-long-names-widen-the-page.md) | ⚪ Low | Usability | A long name makes the page wider than the screen | Confirmed |
 <!-- index:end -->

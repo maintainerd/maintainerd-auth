@@ -55,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings forms ask for whole numbers, and a refused form puts the focus on its first error (UIX-348).
 - Lists start with the newest record, the user list shows emails, and a taken name is worded clearly
   (UIX-349).
+- Long names, identifiers and emails wrap instead of widening the page (UIX-350).
 
 ### Added
 - The session list marks the browser you are using (AUN-032).

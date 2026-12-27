@@ -56,6 +56,8 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 26 | PLT-065 | High | Text messages through Vonage or Amazon SNS can never be sent: the keys that were saved do not reach the service. A setup without a number or a key is saved and shown as active. "Test mode" does nothing, messages go to real people. | Each service gets its own settings, incomplete setups are refused on the field, the switch is gone. | `provider_config_test.go` (stand-ins for both services), C-MSG-47; the form tried again. **Not proven with a real account** | af4a6b70 |
 | 27 | PLT-066 | Low | Text with an invisible NUL character: "server error" (500) on the SMS form. | A clear refusal (400). | `classify_test.go` | af4a6b70 |
 | 28 | UIX-348 | Low | "1.5" in the session, token, lockout, threat and MFA settings: "Invalid request body". "totp_issuer is a required field". The focus stays on the last field instead of the first error. | Whole numbers are asked for on the field, the focus goes to the first error. | Form robot, 7 settings forms again: every value refused on its field, focus on the first | af4a6b70 |
+| 29 | UIX-349 | Low | With more than ten records the one just created is not on the page. The user list has no emails. A taken name says "Billing auth client already exists", and an API called "billing-service" marks the Service field. | Newest first, emails shown, "A client named billing already exists" on the name. | `serverErrors.test.ts`; seen again | 119febe0 |
+| 30 | UIX-350 | Low | The longest allowed names make the detail and edit pages up to 2,000 pixels too wide. | They wrap. | All tabs of five record types at 1280 and 390 pixels | see `git log --grep UIX-350` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -70,6 +72,10 @@ By hand, and working after the fixes above.
 **Console:** email and SMS delivery, roles, users, role and profile assignment, services, APIs, permissions, four client types, a token for a machine client, every security settings page, an IP rule, the signing keys page.
 
 **Bad input:** a robot (`tools/fz.mjs`) opened 26 console forms and sent each one empty, only spaces, 5,000 letters, emoji with Arabic, Hebrew and Japanese, code (`<img onerror>`, SQL, templates), zero, and a NUL character with 1e5. 182 tries: no crash, no page wider than the screen, code never ran, one server error (bug 27).
+
+**Extreme but valid input:** role, service, API, client and user with the longest allowed values, emoji, Arabic, Japanese and markup; saved once on a double click; the same name again is refused on the field.
+
+**Deleting:** role, service (with its APIs), API, client and user: the button works only after the exact name is typed, Enter works, a second factor is asked for when due, the row is gone.
 
 **Look and accessibility:** 74 console pages at 1440, 820 and 390 pixels, and at 1280 in the dark theme. 47 pages of the identity app at 1280, 820 and 390 pixels.
 
@@ -100,3 +106,4 @@ By hand, and working after the fixes above.
 | 00:05 | Dark theme: the faint text | Bug 24 |
 | 00:20 | Identity app, 47 addresses in three widths, twice | Bug 25. No request was refused by the rate limit this time (bug 23 confirmed fixed) |
 | 00:40 | 26 console forms, 7 kinds of bad input each | Bugs 26 to 28 |
+| 01:25 | Longest values, duplicates, double clicks, deletes | Bugs 29 and 30 |

@@ -83,7 +83,7 @@ export function UserActivity({ userId }: UserActivityProps) {
                   <div data-md-listing-icon className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                     <Activity className="size-4" />
                   </div>
-                  <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="min-w-0 flex-1 space-y-1.5 [overflow-wrap:anywhere]">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-medium">{humanizeEventType(event.event_type)}</p>
                       <ResultBadge result={event.result} />

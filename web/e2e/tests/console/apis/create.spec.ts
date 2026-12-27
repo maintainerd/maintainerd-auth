@@ -171,7 +171,7 @@ test.describe('create api', () => {
     const form = new ApiForm(page)
     await form.openCreate()
     await form.fillValid({ displayName: existing.serviceDisplayName }, { identifier: existing.identifier })
-    const res = await expectExactlyOneWrite(page, CREATE, () => form.create.click(), () => expect(toast(page, /identifier already exists/)).toBeVisible())
+    const res = await expectExactlyOneWrite(page, CREATE, () => form.create.click(), () => expect(toast(page, /identifier already exists/i)).toBeVisible())
     expect(res.status()).toBe(409)
     await expect(form.error('Identifier')).toContainText(/already exists/)
   })

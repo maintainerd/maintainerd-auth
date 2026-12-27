@@ -172,7 +172,12 @@ axiosInstance.interceptors.response.use(
     const requestUrl = original?.url || ''
     const isAuthEndpoint = NO_REFRESH_ENDPOINTS.some((endpoint) => requestUrl.includes(endpoint))
 
-    if (error.response?.status === 401 && original && !original._retry && !isAuthEndpoint) {
+    // Another code than invalid_token is about what was sent, such as a wrong
+    // current password: a retry would count as a second wrong try (AUN-031).
+    const code = (error.response?.data as { code?: string } | undefined)?.code
+    const sessionProblem = !code || code === 'invalid_token'
+
+    if (error.response?.status === 401 && sessionProblem && original && !original._retry && !isAuthEndpoint) {
       original._retry = true
       try {
         await refreshSession()

@@ -78,7 +78,7 @@ test.describe('email verification', () => {
     await openVerification(page, tenant, email)
     await code(page).fill(emailed === '000000' ? '111111' : '000000')
     await verify(page).click()
-    await expect(page.getByRole('alert').filter({ hasText: /invalid or expired/ })).toBeVisible()
+    await expect(page.getByRole('alert').filter({ hasText: /invalid or expired/i })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible()
     await code(page).fill(emailed)
     await verify(page).click()

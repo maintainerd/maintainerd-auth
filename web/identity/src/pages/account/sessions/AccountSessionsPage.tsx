@@ -104,11 +104,13 @@ function SessionRow({
       )}
     >
       <div className="min-w-0">
-        {/* No "Current" badge: /account/sessions does not return an
-            is_current flag, and the previous truthiness check on a
-            non-existent field marked nothing while implying it did. */}
         <div className="flex flex-wrap items-center gap-2">
           <p className="truncate text-sm font-medium">{label}</p>
+          {session.is_current && (
+            <span className="inline-flex items-center rounded-full bg-info-subtle px-2 py-0.5 text-xs font-medium text-info-text">
+              {t('account.devices.thisDevice')}
+            </span>
+          )}
         </div>
         <ListingItemMeta>
           <span className="break-all">{session.ip_address ?? t('account.sessions.unknownIp')}</span>
@@ -128,7 +130,9 @@ export default function AccountSessionsPage() {
   const { showError, showSuccess } = useToast()
   const [confirmingAll, setConfirmingAll] = useState(false)
 
-  const { data: sessions = [], isLoading } = useSessions()
+  const { data, isLoading } = useSessions()
+  // This browser first, then as the server orders them.
+  const sessions = [...(data ?? [])].sort((a, b) => Number(b.is_current ?? false) - Number(a.is_current ?? false))
 
   const revokeMutation = useRevokeSession({
     onSuccess: () => showSuccess(t('account.sessions.revoked')),

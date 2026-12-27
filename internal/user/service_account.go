@@ -278,7 +278,7 @@ func (s *accountService) InitiateEmailChange(ctx context.Context, userID int64, 
 		return apperror.NewValidation("account has no password set")
 	}
 	if !security.ComparePassword([]byte(*user.Password), []byte(currentPassword)) {
-		return apperror.NewUnauthorized("invalid current password")
+		return apperror.NewUnauthorizedWithCode(apperror.CodeInvalidPassword, "invalid current password")
 	}
 
 	// Check new email is not already taken within the user's tenant
@@ -386,7 +386,7 @@ func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, ot
 	expectedHash := crypto.HashAuthorizationCode(otp)
 	if subtle.ConstantTimeCompare([]byte(otpRecord.OTPHash), []byte(expectedHash)) != 1 {
 		_ = s.smsOtpRepo.RecordFailure(ctx, otpRecord.UserOTPID, emailChangeMaxFailed)
-		return apperror.NewUnauthorized("invalid OTP")
+		return apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid OTP")
 	}
 
 	var meta map[string]string
@@ -424,7 +424,7 @@ func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, ot
 	// Single-use.
 	if err := s.smsOtpRepo.MarkUsed(ctx, otpRecord.UserOTPID); err != nil {
 		if errors.Is(err, notifier.ErrOTPAlreadyUsed) {
-			return apperror.NewUnauthorized("invalid or expired code")
+			return apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid or expired code")
 		}
 		return apperror.NewInternal("failed to mark OTP used", err)
 	}
@@ -502,7 +502,7 @@ func (s *accountService) ChangeUsername(ctx context.Context, userID int64, newUs
 		return apperror.NewValidation("account has no password set")
 	}
 	if !security.ComparePassword([]byte(*user.Password), []byte(currentPassword)) {
-		return apperror.NewUnauthorized("invalid current password")
+		return apperror.NewUnauthorizedWithCode(apperror.CodeInvalidPassword, "invalid current password")
 	}
 
 	if err := valid.UsernameOwnsEmail(newUsername, user.Email); err != nil {
@@ -570,7 +570,7 @@ func (s *accountService) ChangePassword(
 	}
 	if !security.ComparePassword([]byte(*user.Password), []byte(currentPassword)) {
 		s.logPasswordChangeEvent(ctx, user, false, "current password did not match")
-		return nil, apperror.NewUnauthorized("invalid current password")
+		return nil, apperror.NewUnauthorizedWithCode(apperror.CodeInvalidPassword, "invalid current password")
 	}
 
 	// Reject a no-op rotation explicitly. A tenant with HistoryCount = 0 would
@@ -1214,16 +1214,16 @@ func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, c
 
 	otpRecord, lerr := s.smsOtpRepo.FindValid(ctx, userID, phoneVerifyChannel, phone)
 	if lerr != nil || otpRecord == nil {
-		return apperror.OnMiss(lerr, apperror.NewUnauthorized("invalid or expired verification code"))
+		return apperror.OnMiss(lerr, apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid or expired verification code"))
 	}
 
 	if subtle.ConstantTimeCompare([]byte(otpRecord.OTPHash), []byte(crypto.HashAuthorizationCode(code))) != 1 {
 		_ = s.smsOtpRepo.RecordFailure(ctx, otpRecord.UserOTPID, phoneVerifyMaxFailed)
-		return apperror.NewUnauthorized("invalid verification code")
+		return apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid verification code")
 	}
 	if err := s.smsOtpRepo.MarkUsed(ctx, otpRecord.UserOTPID); err != nil {
 		if errors.Is(err, notifier.ErrOTPAlreadyUsed) {
-			return apperror.NewUnauthorized("invalid or expired verification code")
+			return apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid or expired verification code")
 		}
 		return apperror.NewInternal("failed to mark verification code used", err)
 	}

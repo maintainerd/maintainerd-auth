@@ -14,6 +14,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   different ones (UIX-332).
 - The console returns to the setup wizard when it was left before its last step, and a wrong setup
   token is explained on its field (UIX-333).
+- An owner without a second factor can save sensitive settings: the dialog offers to set one up
+  instead of freezing the form (UIX-335).
+- The console signs in silently when you are already signed in. Its security header blocked that, so
+  every visit waited five seconds (OAU-048).
+- A sign-in that asks for an email verification code now also sends it (UIX-336).
+- After completing a profile you return to the app you came from, also in a new tab (OAU-049).
+- Error messages are red under every theme and worded for people (UIX-334).
+- The first click on Save is no longer lost when the last field is wrong (UIX-338).
+- A wrong current password or code is sent, and counted, once (AUN-031).
+- An app's display name may be short, and two switches that did nothing are gone (UIX-339).
+- The dashboard links only to pages your role can open (UIX-337).
+
+### Added
+- The session list marks the browser you are using (AUN-032).
 
 ## [0.2.0] — 2026-12-27
 

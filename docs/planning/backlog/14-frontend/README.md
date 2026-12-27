@@ -28,6 +28,9 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-325](UIX-325-log-out-signs-the-user-back-in-when-a-request-is-running.md) | 🟠 High | Bug | The console's "Log out" signs the user back in when a request is still running | Confirmed |
 | ✅ Done | [UIX-328](UIX-328-solid-destructive-buttons-have-an-invisible-label.md) | 🟠 High | Bug | Solid destructive buttons have an invisible label | Confirmed |
 | ✅ Done | [UIX-333](UIX-333-unfinished-setup-and-refused-token.md) | 🟠 High | Bug | A setup left half-way cannot be finished, and a wrong setup token is not explained | Confirmed |
+| ✅ Done | [UIX-334](UIX-334-sign-in-errors-look-like-notes.md) | 🟠 High | Usability | Error messages are grey and worded for developers | Confirmed |
+| ✅ Done | [UIX-335](UIX-335-no-second-factor-freezes-the-form.md) | 🟠 High | Bug | An admin without a second factor cannot save sensitive settings and is not told why | Confirmed |
+| ✅ Done | [UIX-336](UIX-336-verification-code-never-sent.md) | 🟠 High | Bug | Sign-in asks for a verification code that was never sent | Confirmed |
 | ✅ Done | [UIX-004](UIX-004-one-error-model-codes-404-vs-403-and-limits.md) | 🟡 Medium | Bug | The console branches on one backend error code; 403, 5xx and the new codes all read as "not found" or a generic toast | Confirmed |
 | ✅ Done | [UIX-005](UIX-005-suspended-tenant-and-oauth-callback-errors-have-no-screen.md) | 🟡 Medium | Bug | A suspended or unavailable tenant and OAuth callback errors have no screen: admins bounce through SSO or land on "No access" | Confirmed |
 | ✅ Done | [UIX-006](UIX-006-signing-key-lifecycle-has-no-console-page.md) | 🟡 Medium | Feature gap | The signing-key lifecycle (list, rotate, retire, mark compromised) has no console page | Confirmed |
@@ -116,6 +119,8 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-324](UIX-324-select-all-takes-rows-the-search-has-filtered-out.md) | 🟡 Medium | Bug | Select All picks the rows of the previous search while the new results are loading | Confirmed |
 | ✅ Done | [UIX-326](UIX-326-closed-sign-up-drops-the-applications-request.md) | 🟡 Medium | Bug | A sign-up link to an app whose sign-up is closed loses the app's request | Confirmed |
 | ✅ Done | [UIX-332](UIX-332-a-sign-in-shows-up-to-eight-different-loading-screens.md) | 🟡 Medium | Usability | A sign-in shows up to eight different loading screens | Confirmed |
+| ✅ Done | [UIX-338](UIX-338-first-click-on-save-is-lost.md) | 🟡 Medium | Bug | The first click on Save does nothing when the last field is wrong | Confirmed |
+| ✅ Done | [UIX-339](UIX-339-client-form-limits-and-dead-switches.md) | 🟡 Medium | Bug | The client form refuses short names and has two switches that do nothing | Confirmed |
 | ✅ Done | [UIX-014](UIX-014-console-data-access-one-service-style-and-hooks-only.md) | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
 | ✅ Done | [UIX-015](UIX-015-console-dead-code-after-the-identity-split.md) | ⚪ Low | Tech debt | Dead console code left by the move of self-service and sign-in to the identity app | Confirmed |
 | ✅ Done | [UIX-016](UIX-016-oversized-forms-and-copied-server-error-mapping.md) | ⚪ Low | Maintainability | Two forms are thousands of lines of `useState`, and the server-field-error mapping is copied into ten forms | Confirmed |
@@ -186,4 +191,5 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-329](UIX-329-search-shortcut-hint-is-a-white-chip-and-shows-a-mac-key.md) | ⚪ Low | Design | The search shortcut hint is a white chip and shows a Mac key to everyone | Confirmed |
 | ⬜ Todo | [UIX-330](UIX-330-identity-app-entry-chunk-over-budget.md) | ⚪ Low | Performance | The hosted login app's entry chunk is over its 500 KB budget | Confirmed |
 | ✅ Done | [UIX-331](UIX-331-error-message-covers-the-submit-button.md) | ⚪ Low | Usability | An error message covers the form's submit button | Confirmed |
+| ✅ Done | [UIX-337](UIX-337-links-without-access.md) | ⚪ Low | Usability | The dashboard links to pages the role cannot open | Confirmed |
 <!-- index:end -->

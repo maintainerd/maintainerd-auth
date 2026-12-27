@@ -539,7 +539,7 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 	case "totp":
 		ok, verr := s.VerifyTOTP(ctx, userID, code)
 		if verr != nil || !ok {
-			return nil, apperror.NewUnauthorized("invalid TOTP code")
+			return nil, apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid TOTP code")
 		}
 		return []string{"pwd", "otp"}, nil
 
@@ -561,7 +561,7 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 			}
 		}
 		security.RecordFailedAttempt(ctx, backupRateLimitKey)
-		return nil, apperror.NewUnauthorized("invalid backup code")
+		return nil, apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid backup code")
 
 	case "sms":
 		smsRateLimitKey := security.RateLimitKey(fmt.Sprintf("sms_step_up:%d", userID), "verify")
@@ -585,11 +585,11 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 		if subtle.ConstantTimeCompare([]byte(record.OTPHash), []byte(crypto.HashAuthorizationCode(code))) != 1 {
 			_ = s.smsOtpRepo.RecordFailure(ctx, record.UserOTPID, smsStepUpMaxFailed)
 			security.RecordFailedAttempt(ctx, smsRateLimitKey)
-			return nil, apperror.NewUnauthorized("invalid SMS code")
+			return nil, apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid SMS code")
 		}
 		if err := s.smsOtpRepo.MarkUsed(ctx, record.UserOTPID); err != nil {
 			if errors.Is(err, notifier.ErrOTPAlreadyUsed) {
-				return nil, apperror.NewUnauthorized("invalid or expired SMS code")
+				return nil, apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid or expired SMS code")
 			}
 			return nil, apperror.NewInternal("failed to mark SMS OTP used", err)
 		}
@@ -614,11 +614,11 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 		if subtle.ConstantTimeCompare([]byte(record.OTPHash), []byte(crypto.HashAuthorizationCode(code))) != 1 {
 			_ = s.smsOtpRepo.RecordFailure(ctx, record.UserOTPID, smsStepUpMaxFailed)
 			security.RecordFailedAttempt(ctx, emailRateLimitKey)
-			return nil, apperror.NewUnauthorized("invalid email code")
+			return nil, apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid email code")
 		}
 		if err := s.smsOtpRepo.MarkUsed(ctx, record.UserOTPID); err != nil {
 			if errors.Is(err, notifier.ErrOTPAlreadyUsed) {
-				return nil, apperror.NewUnauthorized("invalid or expired email code")
+				return nil, apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid or expired email code")
 			}
 			return nil, apperror.NewInternal("failed to mark email OTP used", err)
 		}

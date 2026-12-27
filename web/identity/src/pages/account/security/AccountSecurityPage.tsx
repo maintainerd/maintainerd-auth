@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { SettingsCard } from '@/components/card'
 import { SettingsActionRow } from '@/components/settings'
+import { useAuth } from '@/hooks/useAuth'
 
 /**
  * Security hub.
@@ -17,6 +18,7 @@ import { SettingsActionRow } from '@/components/settings'
 export default function AccountSecurityPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { account } = useAuth()
 
   return (
     <AccountLayout title={t('account.security.title')}>
@@ -30,7 +32,7 @@ export default function AccountSecurityPage() {
           <SettingsActionRow
             icon={Mail}
             title={t('account.security.hub.email.title')}
-            description={t('account.security.hub.email.description')}
+            description={account?.email || t('account.security.hub.email.description')}
             actionLabel={t('account.security.hub.change')}
             onAction={() => navigate('/account/security/email')}
           />

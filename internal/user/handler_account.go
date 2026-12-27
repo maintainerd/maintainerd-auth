@@ -509,7 +509,27 @@ func (h *AccountHandler) ListSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if caller := callerSession(r); caller != uuid.Nil {
+		for _, s := range sessions {
+			s.IsCurrent = s.SessionID == caller.String()
+		}
+	}
+
 	resp.Success(w, sessions, "Sessions retrieved successfully")
+}
+
+// callerSession is the session this request arrived on, read from the SIGNED
+// `sid` claim rather than any request-supplied value, or uuid.Nil.
+func callerSession(r *http.Request) uuid.UUID {
+	claims := middleware.JWTClaimsFromRequest(r)
+	if claims == nil {
+		return uuid.Nil
+	}
+	id, err := uuid.Parse(claims.SessionID)
+	if err != nil {
+		return uuid.Nil
+	}
+	return id
 }
 
 // RevokeSession revokes a single session by UUID for the authenticated user.
@@ -572,17 +592,7 @@ func (h *AccountHandler) RevokeOtherSessions(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// The caller's own session, read from the SIGNED `sid` claim rather than any
-	// request-supplied value — otherwise a caller could nominate someone else's
-	// session as the one to spare.
-	var callerSession uuid.UUID
-	if claims := middleware.JWTClaimsFromRequest(r); claims != nil && claims.SessionID != "" {
-		if parsed, err := uuid.Parse(claims.SessionID); err == nil {
-			callerSession = parsed
-		}
-	}
-
-	if err := h.accountService.RevokeOtherSessions(r.Context(), user.UserID, callerSession); err != nil {
+	if err := h.accountService.RevokeOtherSessions(r.Context(), user.UserID, callerSession(r)); err != nil {
 		resp.HandleServiceError(w, r, "Failed to revoke other sessions", err)
 		return
 	}

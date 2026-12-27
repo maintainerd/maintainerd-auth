@@ -112,20 +112,20 @@ test.describe('tenant step', () => {
     await expectNoRawTranslationKeys(page, 'setup tenant, server error')
   })
 
-  test('C-SET-08 a real 4xx from the server: a wrong setup token is refused 401 and its message is shown; the form stays', async ({ page }) => {
+  test('C-SET-08 a real 4xx from the server: a wrong setup token is refused 401 and explained on its field; the form stays', async ({ page }) => {
     const step = new TenantStep(page)
     await step.open()
     await step.fill({ token: 'not-the-setup-token', name: 'acme-corp', displayName: 'Acme Corporation' })
-    const res = await expectExactlyOneWrite(page, CREATE_TENANT, () => step.submit.click(), () => expect(toast(page, /setup token/i)).toBeVisible())
+    const res = await expectExactlyOneWrite(page, CREATE_TENANT, () => step.submit.click(), () => expect(page.getByText('This is not the setup token of this instance')).toBeVisible())
     expect(res.status()).toBe(401)
     await expect(page).toHaveURL(/\/setup\/tenant$/)
     await expect(step.name).toHaveValue('acme-corp')
   })
 
-  test('C-SET-09 a status that says the tenant exists sends the visitor on to the sign-in page; an instance with no setup token asks for none', async ({ page }) => {
+  test('C-SET-09 a status that says the tenant exists sends the visitor on to the step that is left (UIX-333); an instance with no setup token asks for none', async ({ page }) => {
     await stubStatus(page, { is_tenant_setup: true })
     await page.goto('/setup/tenant')
-    await expect(page).toHaveURL(/\/$|\/login$/)
+    await expect(page).toHaveURL(/\/setup\/admin$/)
     const step = new TenantStep(page)
     await stubStatus(page, { is_tenant_setup: false, setup_token_required: false })
     await page.goto('/setup/tenant')

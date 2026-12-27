@@ -428,7 +428,7 @@ test.describe('tenant members', () => {
     const dialog = page.getByRole('dialog', { name: 'Invite member' })
     await dialog.getByRole('textbox', { name: /Email/ }).fill(`${uniqueName('qa-nomail')}@e2e.test`)
     await dialog.getByRole('button', { name: 'Send invitation' }).click()
-    await expect(toast(page, /email delivery is not set up/)).toBeVisible()
+    await expect(toast(page, /email delivery is not set up/i)).toBeVisible()
   })
 
   // UIX-226 / UIX-219 put the submit-once guard on the role and client dialogs; the tenant member dialogs

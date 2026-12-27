@@ -440,7 +440,7 @@ test.describe('magic link', () => {
     await page.goto(tampered.toString())
     await expect(page.getByText(/invalid or expired|invalid or incomplete/i)).toBeVisible()
     await page.goto(`${IDENTITY}/magic-link`)
-    await expect(page.getByText(/invalid or incomplete/)).toBeVisible()
+    await expect(page.getByText(/invalid or incomplete/i)).toBeVisible()
     await expectNoRawTranslationKeys(page, '/magic-link invalid')
     await expectAccessible(page, '/magic-link invalid')
   })

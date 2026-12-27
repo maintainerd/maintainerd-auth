@@ -71,7 +71,7 @@ func (s *accountService) DeleteAccount(ctx context.Context, userID int64, curren
 		return nil, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 	if user.Password != nil && !security.ComparePassword([]byte(*user.Password), []byte(currentPassword)) {
-		return nil, apperror.NewUnauthorized("invalid current password")
+		return nil, apperror.NewUnauthorizedWithCode(apperror.CodeInvalidPassword, "invalid current password")
 	}
 	if s.anonymizer == nil || s.erasureRepo == nil || s.db == nil {
 		return nil, apperror.NewInternal("account deletion is unavailable", nil)

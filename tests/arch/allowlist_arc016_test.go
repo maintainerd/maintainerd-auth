@@ -109,7 +109,7 @@ var deadcodeAllowList = []string{
 	"internal/webui/webui.go: consoleConfigJS",                                           // ARC-018
 	"internal/webui/webui.go: formPostBridge",                                            // ARC-018
 	"internal/webui/webui.go: identityConfigJS",                                          // ARC-018
-	"internal/webui/webui.go: identityFrameAncestors",                                    // ARC-018
+	"internal/webui/webui.go: sameDeploymentFrames",                                    // ARC-018
 	"internal/webui/webui.go: identityMounts",                                            // ARC-018
 	"internal/webui/webui.go: serveIndex",                                                // ARC-018
 	"internal/webui/webui.go: setStaticSecurityHeaders",                                  // ARC-018

@@ -164,7 +164,7 @@ test.describe('password sign-in', () => {
     await form.fill(user.username, 'definitely-the-wrong-one-1')
     const response = await expectExactlyOneWrite(page, LOGIN, () => form.submit.click(), () => expect(form.alert).toBeVisible())
     expect(response.status()).toBe(401)
-    await expect(form.alert).toHaveText(/invalid (credentials|email or password)/i)
+    await expect(form.alert).toHaveText(/email, username or password is incorrect/)
     await expect(form.password).toHaveValue('definitely-the-wrong-one-1')
     await expect(form.submit).toBeEnabled()
     await expectNoRawTranslationKeys(page, '/login after bad credentials')
@@ -215,7 +215,7 @@ test.describe('password sign-in', () => {
     const id = found.rows.find((c) => c.identifier === client)!.client_id
     await operator.api('PUT', `/api/v1/clients/${id}/status`, { status: 'inactive' })
     await page.goto(loginUrlFor(client))
-    await expect(page.getByRole('alert')).toContainText(/inactive client/)
+    await expect(page.getByRole('alert')).toContainText(/inactive client/i)
     await expect(page.getByLabel('Email or username')).toBeHidden()
     // The API refuses it as well, with the answer an unknown client gets.
     const direct = await (await apiFromRandomIp(IDENTITY_API)).post(`/api/v1/login?client_id=${client}`, { data: { username: user.username, password: user.password } })

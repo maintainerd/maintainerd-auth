@@ -111,6 +111,21 @@ describe('API error model', () => {
     }
   })
 
+  it('401 about what was sent, not the session, is not sent again (AUN-031)', async () => {
+    const seen: string[] = []
+    const original = axiosInstance.defaults.adapter
+    axiosInstance.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      seen.push(config.url ?? '')
+      throw new AxiosError('wrong', 'ERR_BAD_RESPONSE', config, null, { status: 401, statusText: '', data: { success: false, error: 'invalid current password', code: 'invalid_password' }, headers: {}, config })
+    }
+    try {
+      await expect(get('/account/password')).rejects.toMatchObject({ code: 'invalid_password' })
+      expect(seen).toEqual(['/account/password'])
+    } finally {
+      axiosInstance.defaults.adapter = original
+    }
+  })
+
   // UIX-118: a step_up_required refusal runs the step-up once and retries.
   // UIX-114: the elevated token rides the session cookie, so the retry carries
   // no Authorization header and page script never holds the token.

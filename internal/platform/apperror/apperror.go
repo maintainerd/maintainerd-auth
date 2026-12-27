@@ -267,6 +267,14 @@ func NewTooManyRequestsAfter(reason string, retryAfter time.Duration) *TooManyRe
 	return &TooManyRequestsError{Reason: reason, RetryAfter: retryAfter}
 }
 
+// Codes of a 401 about the password or one-time code that was sent, not about
+// the session: a browser app must not refresh its token and send it again, which
+// would count as a second wrong try (AUN-031).
+const (
+	CodeInvalidPassword = "invalid_password"
+	CodeInvalidCode     = "invalid_code"
+)
+
 // CodeAccountLocked is the code of a sign-in refused because the account is
 // locked out, whichever store noticed it (AUN-025).
 const CodeAccountLocked = "account_locked"

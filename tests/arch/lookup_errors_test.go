@@ -11,7 +11,7 @@ import (
 // forbidden directly: a failed lookup would read as "it does not exist" or
 // "sign in again". Pass the error through apperror.OnMiss.
 func TestFailedLookupIsNotAMiss(t *testing.T) {
-	missing := map[string]bool{"NewNotFound": true, "NewNotFoundWithReason": true, "NewUnauthorized": true, "NewForbidden": true}
+	missing := map[string]bool{"NewNotFound": true, "NewNotFoundWithReason": true, "NewUnauthorized": true, "NewForbidden": true, "NewUnauthorizedWithCode": true, "NewForbiddenWithCode": true}
 	got := map[string]bool{}
 	for _, f := range parseInternal(t) {
 		for _, d := range f.ast.Decls {

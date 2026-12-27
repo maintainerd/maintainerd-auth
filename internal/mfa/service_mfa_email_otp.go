@@ -111,16 +111,16 @@ func (s *mfaService) VerifyEmailOTP(ctx context.Context, userID int64, emailAddr
 
 	otpRecord, lerr := s.smsOtpRepo.FindValid(ctx, userID, "email", emailAddr)
 	if lerr != nil || otpRecord == nil {
-		return apperror.OnMiss(lerr, apperror.NewUnauthorized("invalid or expired email code"))
+		return apperror.OnMiss(lerr, apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid or expired email code"))
 	}
 
 	if subtle.ConstantTimeCompare([]byte(otpRecord.OTPHash), []byte(crypto.HashAuthorizationCode(code))) != 1 {
 		_ = s.smsOtpRepo.RecordFailure(ctx, otpRecord.UserOTPID, smsStepUpMaxFailed)
-		return apperror.NewUnauthorized("invalid email code")
+		return apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid email code")
 	}
 	if err := s.smsOtpRepo.MarkUsed(ctx, otpRecord.UserOTPID); err != nil {
 		if errors.Is(err, notifier.ErrOTPAlreadyUsed) {
-			return apperror.NewUnauthorized("invalid or expired email code")
+			return apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid or expired email code")
 		}
 		return apperror.NewInternal("failed to mark email OTP used", err)
 	}

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { FormPasswordField, applyServerErrors } from '@/components/form'
 import { FormCodeField, FormEmailField } from '@/components/inputs'
+import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
 import { useInitiateEmailChange, useVerifyEmailChange } from '@/hooks/useAccount'
@@ -23,6 +24,7 @@ export default function ChangeEmailPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, parseError } = useToast()
+  const { refreshAccount } = useAuth()
   const [sent, setSent] = useState(false)
   const [pendingEmail, setPendingEmail] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
@@ -64,6 +66,7 @@ export default function ChangeEmailPage() {
   const verifyMutation = useVerifyEmailChange({
     onSuccess: () => {
       showSuccess(t('account.security.email.success'))
+      void refreshAccount()
       navigate(SECURITY_ROUTE)
     },
     onError: (err) => {

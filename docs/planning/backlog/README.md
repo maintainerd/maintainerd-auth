@@ -163,8 +163,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | Area | 🔴 Critical | 🟠 High | 🟡 Medium | ⚪ Low | Open total | ✅ Done | 🔁 Merged dupes |
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
-| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 9 | 17 | 13 | 41 | 41/41 | 6 |
-| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 15 | 5 | 29 | 29/29 | 1 |
+| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 10 | 18 | 13 | 43 | 43/43 | 6 |
+| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 17 | 5 | 31 | 31/31 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 21 | 11 | 46 | 45/46 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 21 | 15 | 43 | 43/43 | 8 |
@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 13 | 88 | 70 | 171 | 169/171 | 0 |
-| **Total** | **17** | **105** | **277** | **183** | **582** | **545/582** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 16 | 90 | 71 | 177 | 175/177 | 0 |
+| **Total** | **17** | **109** | **282** | **184** | **592** | **555/592** | **27** |
 
 ### All tickets (most severe first)
 
@@ -272,6 +272,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | 🔁 Duplicate | [OAU-012](02-oauth-oidc-flows/OAU-012-grpc-introspect-always-inactive.md) | 02-oauth-oidc-flows | 🟠 High | Bug | gRPC OAuthIntrospectionService.Introspect reports every token as inactive (→ TOK-007) | Confirmed |
 | ✅ Done | [OAU-041](02-oauth-oidc-flows/OAU-041-refresh-grant-deadlocks-the-connection-pool-under-load.md) | 02-oauth-oidc-flows | 🟠 High | Bug | The refresh grant reads through a second pool connection inside its own transaction, so as many concurrent refreshes as the pool has connections wedge the server | Confirmed |
 | ✅ Done | [OAU-047](02-oauth-oidc-flows/OAU-047-a-client-on-another-domain-cannot-finish-a-hosted-sign-in.md) | 02-oauth-oidc-flows | 🟠 High | Bug | A client on another domain cannot finish a hosted sign-in | Confirmed |
+| ✅ Done | [OAU-048](02-oauth-oidc-flows/OAU-048-console-silent-sign-in-blocked.md) | 02-oauth-oidc-flows | 🟠 High | Bug | The console's silent sign-in is blocked by its own security header | Confirmed |
 | 🔁 Duplicate | [PLT-001](07-platform-infra/PLT-001-pre-auth-ip-restriction-keyed-on-request-host-not-authenticated-tenant.md) | 07-platform-infra | 🟠 High | Security | Pre-auth tenant IP allowlist is enforced for the tenant named by the request host/Origin, not the tenant being authenticated, so it is bypassable (→ TEN-001) | Confirmed |
 | ✅ Done | [PLT-002](07-platform-infra/PLT-002-gitleaks-config-disables-all-detection-rules.md) | 07-platform-infra | 🟠 High | Security | Repository `.gitleaks.toml` replaces the default ruleset with zero rules, so the CI and pre-commit leak scans can never fail | Confirmed |
 | ✅ Done | [PLT-003](07-platform-infra/PLT-003-sms-send-cost-controls-are-inert.md) | 07-platform-infra | 🟠 High | Security | SMS send cost/abuse controls are inert: the per-phone send throttle is never recorded and the daily SMS budget reads a non-existent tenant 0 | Confirmed |
@@ -315,6 +316,9 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-325](14-frontend/UIX-325-log-out-signs-the-user-back-in-when-a-request-is-running.md) | 14-frontend | 🟠 High | Bug | The console's "Log out" signs the user back in when a request is still running | Confirmed |
 | ✅ Done | [UIX-328](14-frontend/UIX-328-solid-destructive-buttons-have-an-invisible-label.md) | 14-frontend | 🟠 High | Bug | Solid destructive buttons have an invisible label | Confirmed |
 | ✅ Done | [UIX-333](14-frontend/UIX-333-unfinished-setup-and-refused-token.md) | 14-frontend | 🟠 High | Bug | A setup left half-way cannot be finished, and a wrong setup token is not explained | Confirmed |
+| ✅ Done | [UIX-334](14-frontend/UIX-334-sign-in-errors-look-like-notes.md) | 14-frontend | 🟠 High | Usability | Error messages are grey and worded for developers | Confirmed |
+| ✅ Done | [UIX-335](14-frontend/UIX-335-no-second-factor-freezes-the-form.md) | 14-frontend | 🟠 High | Bug | An admin without a second factor cannot save sensitive settings and is not told why | Confirmed |
+| ✅ Done | [UIX-336](14-frontend/UIX-336-verification-code-never-sent.md) | 14-frontend | 🟠 High | Bug | Sign-in asks for a verification code that was never sent | Confirmed |
 | ✅ Done | [ARC-007](10-architecture-consistency/ARC-007-error-contract-differs-per-transport-and-leaks-internals.md) | 10-architecture-consistency | 🟡 Medium | Consistency | The error contract is applied unevenly — raw errors from services, handlers deciding HTTP status from `err.Error()`, internals echoed to clients | Confirmed |
 | ✅ Done | [ARC-008](10-architecture-consistency/ARC-008-context-tracing-logging-and-transactions-drop-the-request-context.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Context, tracing, logging and transactions drop the request context by convention | Confirmed |
 | ✅ Done | [ARC-009](10-architecture-consistency/ARC-009-layer-responsibilities-leak-across-handler-service-repository.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Layer responsibilities leak — handlers call repositories and enforce isolation, services hold HTTP handlers, transport builds services | Confirmed |
@@ -341,6 +345,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [AUN-025](03-authn-mfa-sessions/AUN-025-lockout-answer-carries-no-account-locked-code.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | A locked-out sign-in is shown as a generic throttle; the lockout code and the reset and backup-code links never appear | Confirmed |
 | ✅ Done | [AUN-027](03-authn-mfa-sessions/AUN-027-signup-reveals-which-emails-are-registered.md) | 03-authn-mfa-sessions | 🟡 Medium | Design change | Sign-up answers 409 for an email that has an account and 201 for one that has not | Confirmed |
 | ✅ Done | [AUN-028](03-authn-mfa-sessions/AUN-028-reset-link-is-mailed-to-inactive-suspended-and-pending-accounts.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | Forgot-password mails a reset link to inactive, suspended and pending accounts | Confirmed |
+| ✅ Done | [AUN-031](03-authn-mfa-sessions/AUN-031-wrong-code-is-sent-twice.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | A wrong current password or code is sent twice by the login app | Confirmed |
+| ✅ Done | [AUN-032](03-authn-mfa-sessions/AUN-032-current-session-not-marked.md) | 03-authn-mfa-sessions | 🟡 Medium | Usability | The session list does not say which one is this browser | Confirmed |
 | ✅ Done | [DAT-010](09-data-models-performance/DAT-010-append-only-and-attempt-tables-have-no-retention.md) | 09-data-models-performance | 🟡 Medium | Performance | Seven tables grow without bound — audit/history tables have no retention job, and `user_lockouts` / `account_link_requests` keep one row per attacker-chosen identifier or link attempt forever | Confirmed |
 | ✅ Done | [DAT-011](09-data-models-performance/DAT-011-hot-path-writes-and-list-queries-scale-with-table-size.md) | 09-data-models-performance | 🟡 Medium | Performance | Query cost grows with table size on hot and public paths — a session write on every request, an uncached PDP, `/setup/status` loading every tenant, full-history audit scans, and keyset pages that skip rows when sorted | Confirmed |
 | ✅ Done | [DAT-012](09-data-models-performance/DAT-012-repositories-drop-the-request-context.md) | 09-data-models-performance | 🟡 Medium | Best practice | The data layer drops the request context — 459 of 464 repository methods and ~100 transactions run without `ctx`, so cancelled requests keep their DB work and DB spans are detached from the request trace | Confirmed |
@@ -455,6 +461,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [OAU-040](02-oauth-oidc-flows/OAU-040-token-endpoint-per-client-budget-is-hard-coded.md) | 02-oauth-oidc-flows | 🟡 Medium | Performance | The token endpoint's per-client budget (600 a minute) and per-IP failure budget are hard-coded | Confirmed |
 | ✅ Done | [OAU-045](02-oauth-oidc-flows/OAU-045-a-client-that-rotates-its-signing-key-is-refused-for-five-minutes.md) | 02-oauth-oidc-flows | 🟡 Medium | Bug | A client that rotates its signing key is refused for up to five minutes, and the cached key sets are never dropped | Confirmed |
 | ✅ Done | [OAU-046](02-oauth-oidc-flows/OAU-046-revoke-and-logout-answer-success-when-they-failed.md) | 02-oauth-oidc-flows | 🟡 Medium | Bug | Revoke, logout and "sign out everywhere" answer success when they failed | Confirmed |
+| ✅ Done | [OAU-049](02-oauth-oidc-flows/OAU-049-profile-step-loses-the-app.md) | 02-oauth-oidc-flows | 🟡 Medium | Bug | Finishing the profile step after an app's request ends on the account page | Confirmed |
 | ✅ Done | [PLT-004](07-platform-infra/PLT-004-login-bcrypt-double-compare-timing-oracle.md) | 07-platform-infra | 🟡 Medium | Security | Wrong-credential logins for existing users cost two bcrypt operations, unknown users cost one: a timing oracle for user enumeration and a 2x CPU amplifier | Confirmed |
 | ✅ Done | [PLT-005](07-platform-infra/PLT-005-default-trusted-proxy-ranges-allow-x-forwarded-for-spoofing.md) | 07-platform-infra | 🟡 Medium | Security | Default trusted-proxy set covers all RFC1918/ULA space, and the right-to-left XFF walk skips private client IPs, so private-network clients can spoof their IP | Confirmed |
 | ✅ Done | [PLT-006](07-platform-infra/PLT-006-sms-log-provider-writes-otp-codes-to-logs.md) | 07-platform-infra | 🟡 Medium | Security | Tenant-selectable `log` SMS provider writes full SMS bodies (OTP codes) and phone numbers to INFO logs in any environment | Confirmed |
@@ -606,6 +613,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-324](14-frontend/UIX-324-select-all-takes-rows-the-search-has-filtered-out.md) | 14-frontend | 🟡 Medium | Bug | Select All picks the rows of the previous search while the new results are loading | Confirmed |
 | ✅ Done | [UIX-326](14-frontend/UIX-326-closed-sign-up-drops-the-applications-request.md) | 14-frontend | 🟡 Medium | Bug | A sign-up link to an app whose sign-up is closed loses the app's request | Confirmed |
 | ✅ Done | [UIX-332](14-frontend/UIX-332-a-sign-in-shows-up-to-eight-different-loading-screens.md) | 14-frontend | 🟡 Medium | Usability | A sign-in shows up to eight different loading screens | Confirmed |
+| ✅ Done | [UIX-338](14-frontend/UIX-338-first-click-on-save-is-lost.md) | 14-frontend | 🟡 Medium | Bug | The first click on Save does nothing when the last field is wrong | Confirmed |
+| ✅ Done | [UIX-339](14-frontend/UIX-339-client-form-limits-and-dead-switches.md) | 14-frontend | 🟡 Medium | Bug | The client form refuses short names and has two switches that do nothing | Confirmed |
 | ✅ Done | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |
@@ -791,4 +800,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-329](14-frontend/UIX-329-search-shortcut-hint-is-a-white-chip-and-shows-a-mac-key.md) | 14-frontend | ⚪ Low | Design | The search shortcut hint is a white chip and shows a Mac key to everyone | Confirmed |
 | ⬜ Todo | [UIX-330](14-frontend/UIX-330-identity-app-entry-chunk-over-budget.md) | 14-frontend | ⚪ Low | Performance | The hosted login app's entry chunk is over its 500 KB budget | Confirmed |
 | ✅ Done | [UIX-331](14-frontend/UIX-331-error-message-covers-the-submit-button.md) | 14-frontend | ⚪ Low | Usability | An error message covers the form's submit button | Confirmed |
+| ✅ Done | [UIX-337](14-frontend/UIX-337-links-without-access.md) | 14-frontend | ⚪ Low | Usability | The dashboard links to pages the role cannot open | Confirmed |
 <!-- index:end -->

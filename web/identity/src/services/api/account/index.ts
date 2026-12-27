@@ -163,15 +163,11 @@ export const verifyEmailChange = (otp: string): Promise<void> =>
 // Sessions
 // ---------------------------------------------------------------------------
 
-// Mirrors user.SessionDataResult on the wire (internal/user/types.go). The
-// field names previously guessed at were session_id / last_active_at plus an
-// is_current flag: the first made every revoke call POST `undefined` (the
-// backend rejected it as an invalid UUID, so revoke silently never worked), the
-// second meant "Last active" never rendered, and the third does not exist on
-// the response at all — so `!is_current` was always true and the page offered
-// to revoke the session the user is currently sitting in.
+// Mirrors user.SessionDataResult on the wire (internal/user/types.go).
 export interface UserSession {
   session_id: string
+  /** The session this browser is using. */
+  is_current?: boolean
   ip_address?: string
   user_agent?: string
   created_at: string

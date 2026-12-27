@@ -5,7 +5,24 @@ All notable changes to maintainerd-auth will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.2.0] — 2026-12-27
+## [0.2.1] — 2026-12-27
+
+The first release of 0.2 on Docker Hub. The build of v0.2.0 stopped at the security scan
+before it published an image, so use 0.2.1 instead; everything listed under 0.2.0 is in it.
+
+### Security
+- **PostgreSQL driver `pgx` 5.10.0 → 5.14.1.** Fixes CVE-2026-160082: with
+  `sslmode=verify-ca` and no root certificate, the driver accepted any publicly trusted
+  certificate without checking the host name. `verify-full`, which the guides recommend, was
+  not affected. The update also fixes flaws in features this server does not use (the
+  simple protocol, `CopyFrom`).
+- **gRPC 1.83.2 → 1.84.1** (GHSA-c8wq-grc8-qgrw, memory exhaustion). The gRPC port is off
+  unless you turn it on.
+
+### Changed
+- Pull requests scan the Docker image for known vulnerabilities, as a release does.
+
+## [0.2.0] — 2026-12-27 (no Docker image)
 
 The summary by area of everything since 0.1.0 is in the
 [v0.2.0 release notes](docs/releases/v0.2.0.md); each closed ticket is in the

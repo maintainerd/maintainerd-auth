@@ -60,11 +60,11 @@ Next: [connect an app](../../docs/integration.md).
 | Start again | `docker compose up -d` |
 | Read the server's log | `docker compose logs -f auth` |
 | Upgrade to the newest release | `bash setup.sh` |
-| Use one version | set `image: xreyc/maintainerd-auth:0.2.0` in `docker-compose.yml`, then `docker compose up -d` |
+| Use one version | set `image: xreyc/maintainerd-auth:0.2.1` in `docker-compose.yml`, then `docker compose up -d` |
 | Start over (**deletes all data**) | `docker compose down -v`, then `docker compose up -d` |
 
 Read the [release notes](https://github.com/maintainerd/maintainerd-auth/releases) before you
-upgrade. **From v0.1.0 to v0.2.0 you have to start over:** v0.2.0 does not start on a v0.1.0 database.
+upgrade. **From v0.1.0 to v0.2 you have to start over:** v0.2 does not start on a v0.1.0 database.
 
 ## If something goes wrong
 

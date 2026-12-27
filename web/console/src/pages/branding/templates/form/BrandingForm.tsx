@@ -9,11 +9,11 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Separator,
   Skeleton,
   StatusMessage,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
 import {

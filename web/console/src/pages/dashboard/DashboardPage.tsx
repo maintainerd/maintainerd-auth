@@ -6,11 +6,11 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
   Alert,
   AlertDescription,
   Skeleton,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import {
   Users,
   Shield,

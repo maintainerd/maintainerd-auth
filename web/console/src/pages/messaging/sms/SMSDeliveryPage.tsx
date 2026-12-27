@@ -68,6 +68,7 @@ export default function SMSDeliveryPage({ standalone = true }: { standalone?: bo
 
       {!isLoading && data && isConfigured && (
         <DetailHeaderCard
+          headingLevel={2}
           leading={
             <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <MessageSquare className="size-6" />

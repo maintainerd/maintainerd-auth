@@ -118,6 +118,9 @@ describe('unfinishedSetupQuery', () => {
     expect(await client().fetchQuery(unfinishedSetupQuery)).toBe('/setup/admin')
     vi.mocked(getSetupStatus).mockResolvedValue({ success: true, data: { ...data, is_setup_complete: true } } as never)
     expect(await client().fetchQuery(unfinishedSetupQuery)).toBeNull()
+    // An admin without the completion mark: the wizard would send the visitor straight back.
+    vi.mocked(getSetupStatus).mockResolvedValue({ success: true, data: { ...data, is_admin_setup: true } } as never)
+    expect(await client().fetchQuery(unfinishedSetupQuery)).toBeNull()
   })
 })
 

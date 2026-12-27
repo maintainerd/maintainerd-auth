@@ -168,15 +168,15 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 21 | 11 | 46 | 45/46 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 21 | 15 | 43 | 43/43 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 10 | 27 | 22 | 59 | 58/59 | 2 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 10 | 28 | 22 | 60 | 59/60 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 9/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 16 | 92 | 72 | 180 | 178/180 | 0 |
-| **Total** | **17** | **109** | **285** | **186** | **597** | **560/597** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 16 | 93 | 73 | 182 | 180/182 | 0 |
+| **Total** | **17** | **109** | **287** | **187** | **600** | **563/600** | **27** |
 
 ### All tickets (most severe first)
 
@@ -491,6 +491,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-053](07-platform-infra/PLT-053-branding-template-name-is-neither-required-nor-unique.md) | 07-platform-infra | 🟡 Medium | Bug | POST /branding accepts a template with no name, and any number of templates with the same name, in any letter case | Confirmed |
 | ✅ Done | [PLT-058](07-platform-infra/PLT-058-a-clients-own-branding-never-shows.md) | 07-platform-infra | 🟡 Medium | Bug | An application's own branding never shows on the hosted pages | Confirmed |
 | ✅ Done | [PLT-059](07-platform-infra/PLT-059-an-explicit-zero-is-stored-as-the-column-default.md) | 07-platform-infra | 🟡 Medium | Bug | An explicit 0 is stored as the column default: webhooks lose a retry, "no SMS limit" becomes 1,000 | Confirmed |
+| ✅ Done | [PLT-063](07-platform-infra/PLT-063-quickstart-after-a-taken-port.md) | 07-platform-infra | 🟡 Medium | Bug | Setup script cannot recover from a taken port | Confirmed |
 | ✅ Done | [TEN-006](04-tenancy-clients-setup/TEN-006-system-client-redirect-uris-and-connections-are-editable.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | The seeded system clients (the management console and hosted login) can have redirect URIs, CORS origins and IdP connections added or removed by any admin holding `client:uri:*` | Confirmed |
 | ✅ Done | [TEN-007](04-tenancy-clients-setup/TEN-007-grpc-updatetenant-bypasses-suspend-step-up-gate.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | gRPC `UpdateTenant` accepts a `status` change without the step-up gate that `SetTenantStatus` requires, so an M2M credential can suspend any tenant, including the system tenant | Confirmed |
 | ✅ Done | [TEN-008](04-tenancy-clients-setup/TEN-008-audit-trail-and-ip-rules-writable-without-step-up.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | The auth-event audit trail can be switched off or truncated, and IP allow/deny rules changed, without step-up; the orchestrator's default policy can also switch off any tenant's trail, against the policy's own stated intent | Confirmed |
@@ -618,6 +619,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-339](14-frontend/UIX-339-client-form-limits-and-dead-switches.md) | 14-frontend | 🟡 Medium | Bug | The client form refuses short names and has two switches that do nothing | Confirmed |
 | ✅ Done | [UIX-341](14-frontend/UIX-341-console-page-structure.md) | 14-frontend | 🟡 Medium | Accessibility | Tabs without names, dead help links and a page structure screen readers trip over | Confirmed |
 | ✅ Done | [UIX-342](14-frontend/UIX-342-console-on-a-phone.md) | 14-frontend | 🟡 Medium | Usability | The console breaks in places on a phone | Confirmed |
+| ✅ Done | [UIX-344](14-frontend/UIX-344-setup-redirect-loop.md) | 14-frontend | 🟡 Medium | Bug | The console can go round in a circle after the admin step | Confirmed |
 | ✅ Done | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |
@@ -806,4 +808,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-331](14-frontend/UIX-331-error-message-covers-the-submit-button.md) | 14-frontend | ⚪ Low | Usability | An error message covers the form's submit button | Confirmed |
 | ✅ Done | [UIX-337](14-frontend/UIX-337-links-without-access.md) | 14-frontend | ⚪ Low | Usability | The dashboard links to pages the role cannot open | Confirmed |
 | ✅ Done | [UIX-340](14-frontend/UIX-340-open-tab-out-of-view.md) | 14-frontend | ⚪ Low | Usability | The open tab can be out of view | Confirmed |
+| ✅ Done | [UIX-343](14-frontend/UIX-343-card-titles-are-headings.md) | 14-frontend | ⚪ Low | Accessibility | Sections of a console page are not headings | Confirmed |
 <!-- index:end -->

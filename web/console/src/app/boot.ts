@@ -83,7 +83,9 @@ export const bootKeys = {
 async function detectSetupRoute(): Promise<string | null> {
   try {
     const status = (await getSetupStatus()).data
-    if (!status || status.is_setup_complete) return null
+    // With an admin the wizard has nothing left to ask and sends its visitor back
+    // here: answering its address again would go round in a circle.
+    if (!status || status.is_setup_complete || (status.is_tenant_setup && status.is_admin_setup)) return null
     return status.is_tenant_setup ? '/setup/admin' : '/setup/tenant'
   } catch {
     return null

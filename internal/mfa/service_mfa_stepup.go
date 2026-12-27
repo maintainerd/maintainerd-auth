@@ -105,26 +105,11 @@ func (s *mfaService) SendStepUpSMS(ctx context.Context, userID int64) error {
 	}
 
 	tenantID := mfaUserTenantID(ctx, s.users, userID)
-	provider, smsErr := sms.NewProviderFromConfig(ctx, s.messenger, tenantID)
-	if smsErr != nil {
-		slog.WarnContext(ctx, "SMS provider init failed; MFA step-up OTP not delivered", "error", smsErr, "phone", phoneRecord.Phone, "otp", security.RedactedOTP(otpCode))
-		if err := security.OTPUndelivered(); err != nil {
-			return err
-		}
-	} else if provider != nil {
-		data := struct{ OTP string }{OTP: otpCode}
-		msg, tplErr := sms.RenderTemplate(ctx, s.messenger, "sms:mfa:stepup", tenantID, data)
-		if tplErr != nil {
-			slog.WarnContext(ctx, "SMS template render failed, using fallback", "error", tplErr)
-			msg = fmt.Sprintf("Your step-up code is: %s", otpCode)
-		}
-		if sendErr := provider.Send(ctx, phoneRecord.Phone, msg); sendErr != nil {
-			slog.ErrorContext(ctx, "SMS step-up send failed", "error", sendErr)
-			if err := security.OTPUndelivered(); err != nil {
-				return err
-			}
-		}
-	} else if err := security.OTPUndelivered(); err != nil {
+	provider, providerErr := sms.NewProviderFromConfig(ctx, s.messenger, tenantID)
+	if err := sms.SendOTP(ctx, s.messenger, provider, providerErr, sms.OTPMessage{
+		TenantID: tenantID, Phone: phoneRecord.Phone, Code: otpCode,
+		Template: "sms:mfa:stepup", Fallback: "Your step-up code is: ", Purpose: "MFA step-up",
+	}); err != nil {
 		return err
 	}
 

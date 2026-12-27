@@ -6,11 +6,11 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Alert,
   AlertDescription,
   AlertTitle,
 } from '@maintainerd/maintainerd-ui'
+import { CardTitle } from '@/components/card/CardTitle'
 import { PasswordRequirements } from '@/components/inputs'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'

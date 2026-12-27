@@ -4,7 +4,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
   Table,
   TableBody,
   TableCell,
@@ -12,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 
 interface TemplateParametersCardProps {
   description: string

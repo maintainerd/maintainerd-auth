@@ -91,7 +91,7 @@ export function DataTable<TData>({
             <TableRow>
               <TableCell
                 colSpan={columnCount}
-                className="h-24 text-center"
+                className="min-h-24 text-center md:h-24"
               >
                 <p className="text-destructive">{t("components.dataTable.loadFailed")}</p>
               </TableCell>
@@ -163,7 +163,7 @@ export function DataTable<TData>({
             <TableRow className="hover:bg-transparent">
               <TableCell
                 colSpan={columnCount}
-                className="h-24 text-center"
+                className="min-h-24 text-center md:h-24"
               >
                 {emptyState ?? emptyMessage ?? t("components.dataTable.noResults")}
               </TableCell>

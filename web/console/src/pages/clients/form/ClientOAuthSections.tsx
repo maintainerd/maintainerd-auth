@@ -1,6 +1,7 @@
 import { Trans, useTranslation } from "react-i18next"
 import { useFormContext } from "react-hook-form"
-import { Card, CardContent, CardHeader, CardTitle, Label } from "@maintainerd/maintainerd-ui"
+import { Card, CardContent, CardHeader, Label } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import {
   FormInputField,
   FormCheckboxField,

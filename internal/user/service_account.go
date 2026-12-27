@@ -18,7 +18,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -1182,30 +1181,12 @@ func (s *accountService) SendPhoneVerification(ctx context.Context, userID int64
 	}
 
 	tenantID := user.TenantID
-	provider, smsErr := accountNewSMSProvider(ctx, s.messenger, tenantID)
-	if smsErr != nil {
-		slog.WarnContext(ctx, "SMS provider init failed; phone-verification OTP not delivered", "error", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
-		if err := security.OTPUndelivered(); err != nil {
-			return err
-		}
-	} else if provider != nil {
-		data := struct{ OTP string }{OTP: otpCode}
-		msg, tplErr := sms.RenderTemplate(ctx, s.messenger, "sms:phone:verify", tenantID, data)
-		if tplErr != nil {
-			slog.WarnContext(ctx, "SMS template render failed, using fallback", "error", tplErr)
-			msg = fmt.Sprintf("Your phone verification code is: %s", otpCode)
-		}
-		if sendErr := provider.Send(ctx, phone, msg); sendErr != nil {
-			slog.ErrorContext(ctx, "SMS phone verification send failed", "error", sendErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
-			if err := security.OTPUndelivered(); err != nil {
-				return err
-			}
-		}
-	} else {
-		slog.WarnContext(ctx, "no SMS provider configured; phone-verification OTP not delivered", "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
-		if err := security.OTPUndelivered(); err != nil {
-			return err
-		}
+	provider, providerErr := accountNewSMSProvider(ctx, s.messenger, tenantID)
+	if err := sms.SendOTP(ctx, s.messenger, provider, providerErr, sms.OTPMessage{
+		TenantID: tenantID, Phone: phone, Code: otpCode,
+		Template: "sms:phone:verify", Fallback: "Your phone verification code is: ", Purpose: "phone verification",
+	}); err != nil {
+		return err
 	}
 
 	span.SetStatus(codes.Ok, "")

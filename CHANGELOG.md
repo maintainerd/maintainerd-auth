@@ -34,6 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Browser tabs are named after their page, the help links work, and screen readers get a cleaner
   page structure (UIX-341).
 - The console's lists and forms fit a phone (UIX-342).
+- Sections of a console page are headings a screen reader can list (UIX-343).
+- The console no longer goes round between the setup wizard and the start page when setup has an admin
+  but was not marked complete (UIX-344).
+- `setup.sh` recovers when it is run again after port 80 or 443 was in use (PLT-063).
 
 ### Added
 - The session list marks the browser you are using (AUN-032).

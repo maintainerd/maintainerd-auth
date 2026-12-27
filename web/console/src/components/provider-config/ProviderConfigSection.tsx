@@ -16,10 +16,10 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Alert,
   AlertDescription,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { FormInputField, FormPasswordField, FormSwitchField, FormTextareaField } from "@/components/form"
 import { FormUrlField, FormScopeField } from "@/components/inputs"
 import { PROVIDER_LABELS } from "./providerConfigSchemas"

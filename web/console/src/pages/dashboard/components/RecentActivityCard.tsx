@@ -7,10 +7,10 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
   Skeleton,
   cn,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { EmptyState } from "@/components/details"
 import { useRecentActivity } from "@/hooks/useUsers"
 import type { AuthEvent } from "@/services/api/users/types"

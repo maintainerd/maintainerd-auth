@@ -1,0 +1,87 @@
+# Hands-on test, 2026-12-27: bugs, fixes and evidence
+
+This is the running record of the hands-on test of the console and the identity app that leads to v0.2.1. **It is updated and pushed after every round**, so the work can be picked up from here on any machine. Times are Manila time.
+
+- Branch `oau-047-third-party-sign-in`, pull request #245. All fixes ship together as v0.2.1.
+- What was tested: a build of the branch behind nginx on an empty database, one tenant (Acme), five users, an app on another domain (Pinelog), a mail sink and an SMS provider that refuses every message.
+- How: a real browser (Chromium) driven step by step, each page looked at as a picture, plus an automatic accessibility and layout check of every page.
+- Pictures stay in the test workspace, to keep the repository small. What a picture showed is written down here.
+
+## Where we are
+
+| Round | Subject | State |
+|---|---|---|
+| 1 | Every main feature once, as a normal user would | Partly done, see [Tested](#tested) and [Not tested yet](#not-tested-yet) |
+| 2 | Look and accessibility of every page | Console at 1440 and 390 pixels done; tablet, dark theme and the identity app to do |
+| 3 | Break every form | To do |
+| 4 | Odd situations: two tabs, back, refresh, expired session, no connection | To do |
+| 5 | Permissions and other tenants' data | To do |
+| 6 | Release v0.2.1, check it, update the demo | To do |
+
+The scripts that drive the browser are in [tools/](tools/). They are kept as they are, with the paths of the test workspace, so that the test can be set up again.
+
+**Next step:** see the last entry of the [Diary](#diary).
+
+## Bugs
+
+Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what shows the fix works. "Seen again" means the same steps were repeated by hand on a new build.
+
+| # | Ticket | Severity | What went wrong, and how to see it | Fix | Proof | Commit |
+|---|---|---|---|---|---|---|
+| 1 | OAU-047 | High | Sign in for an app on another domain: the password is accepted, then the login page is back. | The browser session belongs to the tenant's login app; the outside app gets its own tokens. | `session_client_test.go`, `cross_site_test.go`, `other-domain.spec.ts`; seen again with Pinelog | 0e55dbba |
+| 2 | UIX-332 | Medium | One sign-in shows up to eight different loading screens (reported by the owner). | One loading screen in both apps. | Recorded frame by frame before and after | 0e55dbba |
+| 3 | UIX-333 | High | Close the setup wizard after the tenant step and open the console again: a sign-in page, and no account to sign in with. A wrong setup token shows a message for programmers. | The wizard continues where it stopped; the token error is on its field. | `boot.test.ts`, C-SET cases; seen again | d721f0c8 |
+| 4 | OAU-048 | High | The console waits five seconds on every session renewal. The browser refuses the hidden renewal page because of the console's own security header. | The header allows the login app of the same deployment. | `internal/webui` tests; seen again, no wait | ec80c21e |
+| 5 | OAU-049 | Medium | An app sends a user without a profile to sign in; after the profile step they are on the account page, not in the app. | The app's request is kept. | `postAuthRoute` tests; seen again | ec80c21e |
+| 6 | UIX-334 | High | Every error box of the login app is grey, like a note. "invalid credentials" in lower case. | Red errors, amber warnings, plain sentences. | Unit tests; seen again | ec80c21e, 52ab2d27 |
+| 7 | UIX-335 | High | A new owner saves a sensitive setting: the dialog closes and the form stays busy until a reload. | The dialog says a second factor is needed and links to it. | Unit tests of both apps; seen again | 6047a4b1 |
+| 8 | UIX-336 | High | A user made by an admin signs in: "Enter the code sent to …", but no email was sent. | The code is sent; the page asks for the address after a username. | `VerifyEmailPage` tests; the email arrived in the mail sink | 52ab2d27 |
+| 9 | UIX-337 | Low | A user without console rights sees dashboard links that end in "You don't have access". | Links follow the role. | Dashboard tests; seen again as noah.lee | 9c467c88 |
+| 10 | UIX-338 | Medium | Leave a field wrong and press Save: nothing happens the first time, because the button moves away. | The press keeps its place. The browser's own pop-ups are gone too. | `submitClicks` tests; seen again | 6a1d79d9 |
+| 11 | UIX-339 | Medium | "Slack" is refused as an app name (eight letters needed). Four switches do nothing. The issuer shows "Lula", an old name. | Two letters are enough, the switches are gone. | Client and MFA form tests; seen again | 6a1d79d9, 2884c810 |
+| 12 | AUN-031 | Medium | One wrong current password counts as two wrong tries. | It is sent once. | Client tests of the identity app; request list of the browser | dbd0dde8 |
+| 13 | AUN-032 | Medium | Two sessions look the same; revoking "the other one" can sign you out. | "This device" is marked and first. | Session tests; seen again | dbd0dde8 |
+| 14 | AUN-033 | Medium | "Code sent" although the SMS provider refused it. | "The code could not be sent." Phone numbers need a country code. | `sms/otp_test.go`, account and MFA tests; seen again with the refusing provider | 2884c810 |
+| 15 | PLT-062 | Low | "Last used" is eight hours in the future on a server in Manila time. | Times are written in UTC. | Unit tests; database and page compared | 2884c810 |
+| 16 | UIX-340 | Low | Open Security › Signing Keys from a link: the open tab is out of sight. | The open tab scrolls into view. | `DetailTabs.test.tsx`; seen again | 2884c810 |
+| 17 | UIX-341 | Medium | Every browser tab is called "Maintainerd"; three help links go nowhere; two main regions, unnamed menu; blank member names. | Named tabs, working links, one page structure, names shown. | `PageTitle` tests; the automatic check of 74 pages has no serious finding | d9b77d61 |
+| 18 | UIX-342 | Medium | On a phone (390 pixels): the menu of a list row floats in the middle, filter and new buttons have no name (20 pages), "Mark compromised" covers the key's name, the provider form is 58 pixels too wide. | The layouts stack and fill the screen. | The check of 74 pages again: 0 critical findings, none too wide; 14 pages looked at | 6a88ef0c |
+| 19 | UIX-343 | Low | A screen reader cannot list the sections of a console page. | Card titles are headings. | See the diary | this commit |
+| 20 | UIX-344 | Medium | An admin exists but setup is not marked complete: the wizard and the console send the visitor to each other for ever. Caused by the fix of UIX-333 and caught by browser test C-SET-30. | The console stays on the sign-in page. | `boot.test.ts`, C-SET-30 | this commit |
+| 21 | PLT-063 | Medium | Port 443 is in use, setup.sh says to free it and run it again; the second run starts everything and nothing answers. Found in CI run 52125225496. | The leftover container is removed. | CI job "Docker image", which meets the taken port now and then | this commit |
+
+Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
+
+## Tested
+
+By hand, and working after the fixes above.
+
+**Setup:** empty fields, bad values, wrong token, leaving and coming back, closed after completion.
+
+**Identity app:** sign-in with a right, wrong and unknown account; active, inactive and suspended accounts; forced password change; email verification; forgotten password with a used link and an unknown address; profile step; sign-up (empty, weak, not matching, existing email, new); authenticator app (add, sign in, wrong code); trusted device; backup codes (use, use again, new ones); passkey (add, sign in); email code; adding a phone; magic link and its second use; consent allow, deny and withdraw; sign-in for an app on another domain; profile edit and second profile; change of password, username and email; ending sessions; preferences; data export.
+
+**Console:** email and SMS delivery, roles, users, role and profile assignment, services, APIs, permissions, four client types, a token for a machine client, every security settings page, an IP rule, the signing keys page.
+
+**Look and accessibility:** 74 console pages at 1440 and at 390 pixels.
+
+## Not tested yet
+
+- [ ] Identity app: SMS sign-in, backup-code recovery page, device sign-in, approval on another device (CIBA), sign-out and end of session, lockout after three tries and unlock, invitations (send, accept, resend, expired), account deletion and its cancellation.
+- [ ] Console: erase a user, every delete, tenants (create, owner, members, transfer, status), tenant settings (rate limits, audit, maintenance), registration flows, identity providers, policies, workload identity, themes and message templates, webhooks, event routes and types, monitoring, audit log and export, key rotation, search, Create menu, filters, columns, pages and sorting.
+- [ ] Look: tablet widths, dark theme, long names, the identity app at every width.
+- [ ] Accessibility: keyboard only, focus after dialogs, 200 % zoom.
+- [ ] Every form with bad and strange input: too long, emoji, right-to-left text, markup, negative and decimal numbers, only spaces, double click, Enter, server errors.
+- [ ] Two tabs, back in the middle, refresh, session that ends while typing, no connection, links used twice, records deleted while being edited.
+- [ ] A read-only role, a second tenant, direct calls to the API.
+
+**Cannot be tested from here:** real text messages, real social sign-in providers, a real screen reader, real phones.
+
+## Diary
+
+| Time | What | Result |
+|---|---|---|
+| 21:10 to 22:47 | Setup, sign-in, account and console basics | Bugs 1 to 16 |
+| 22:50 | 74 console pages at 1440 pixels | Bug 17 |
+| 23:06 | 74 console pages at 390 pixels | Bug 18 |
+| 23:15 | Load test with 1,000,000 users, old and new code on the same day: runs 52120566208 (old, f6740a68) and 52120574418 (new, 15d9876d) | New passed (token p95 5 ms), old failed its limits (152 ms). The failures before were a slow test machine, not our code |
+| 23:20 | CI of 2884c810 (run 52125225496) read | Bugs 20 and 21; three browser tests expected the old behaviour and were corrected; two functions were too long and now share `sms.SendOTP` |

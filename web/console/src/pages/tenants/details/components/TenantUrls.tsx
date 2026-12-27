@@ -5,9 +5,9 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
   Label,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { CopyableCode } from "@/components/inputs"
 import { useTranslation } from "react-i18next"
 

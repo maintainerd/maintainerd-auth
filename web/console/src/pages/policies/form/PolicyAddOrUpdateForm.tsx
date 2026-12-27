@@ -9,10 +9,10 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Skeleton,
   StatusMessage,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
 import {
@@ -322,7 +322,7 @@ export default function PolicyAddOrUpdateForm() {
 
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <CardTitle className="text-base">{t("policies.form.statementsTitle")}</CardTitle>
                   <p className="mt-1.5 text-sm text-muted-foreground">

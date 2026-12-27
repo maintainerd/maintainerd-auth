@@ -8,9 +8,9 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Skeleton,
 } from '@maintainerd/maintainerd-ui'
+import { CardTitle } from '@/components/card/CardTitle'
 import { DetailsContainer } from '@/components/container'
 import { FormPageHeader } from '@/components/header'
 import { FormInputField, FormSelectField, FormCheckboxField, FormSubmitButton, applyServerErrors, FormErrorSummary } from '@/components/form'

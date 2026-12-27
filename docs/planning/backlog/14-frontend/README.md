@@ -123,6 +123,7 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-339](UIX-339-client-form-limits-and-dead-switches.md) | 🟡 Medium | Bug | The client form refuses short names and has two switches that do nothing | Confirmed |
 | ✅ Done | [UIX-341](UIX-341-console-page-structure.md) | 🟡 Medium | Accessibility | Tabs without names, dead help links and a page structure screen readers trip over | Confirmed |
 | ✅ Done | [UIX-342](UIX-342-console-on-a-phone.md) | 🟡 Medium | Usability | The console breaks in places on a phone | Confirmed |
+| ✅ Done | [UIX-344](UIX-344-setup-redirect-loop.md) | 🟡 Medium | Bug | The console can go round in a circle after the admin step | Confirmed |
 | ✅ Done | [UIX-014](UIX-014-console-data-access-one-service-style-and-hooks-only.md) | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
 | ✅ Done | [UIX-015](UIX-015-console-dead-code-after-the-identity-split.md) | ⚪ Low | Tech debt | Dead console code left by the move of self-service and sign-in to the identity app | Confirmed |
 | ✅ Done | [UIX-016](UIX-016-oversized-forms-and-copied-server-error-mapping.md) | ⚪ Low | Maintainability | Two forms are thousands of lines of `useState`, and the server-field-error mapping is copied into ten forms | Confirmed |
@@ -195,4 +196,5 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-331](UIX-331-error-message-covers-the-submit-button.md) | ⚪ Low | Usability | An error message covers the form's submit button | Confirmed |
 | ✅ Done | [UIX-337](UIX-337-links-without-access.md) | ⚪ Low | Usability | The dashboard links to pages the role cannot open | Confirmed |
 | ✅ Done | [UIX-340](UIX-340-open-tab-out-of-view.md) | ⚪ Low | Usability | The open tab can be out of view | Confirmed |
+| ✅ Done | [UIX-343](UIX-343-card-titles-are-headings.md) | ⚪ Low | Accessibility | Sections of a console page are not headings | Confirmed |
 <!-- index:end -->

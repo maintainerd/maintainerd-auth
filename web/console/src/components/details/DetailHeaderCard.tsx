@@ -12,6 +12,8 @@ interface DetailHeaderCardProps {
   /** Optional leading visual — an avatar tile for users, an icon tile, or nothing. */
   leading?: ReactNode
   title: ReactNode
+  /** 2 on a page that has its own title above the card. */
+  headingLevel?: 1 | 2
   /** A status pill or similar shown next to the title. */
   badge?: ReactNode
   subtitle?: ReactNode
@@ -29,11 +31,13 @@ interface DetailHeaderCardProps {
 export function DetailHeaderCard({
   leading,
   title,
+  headingLevel = 1,
   badge,
   subtitle,
   actions,
   attributes,
 }: DetailHeaderCardProps) {
+  const Heading = `h${headingLevel}` as const
   return (
     <Card>
       <CardContent>
@@ -42,7 +46,7 @@ export function DetailHeaderCard({
             {leading}
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
+                <Heading className="text-lg font-semibold tracking-tight">{title}</Heading>
                 {badge}
               </div>
               {subtitle && <div className="text-sm text-muted-foreground break-words">{subtitle}</div>}

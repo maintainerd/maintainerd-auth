@@ -46,8 +46,7 @@ test.describe('forgot password', () => {
     for (const bad of ['not-an-email', 'a@@e2e.test', 'spaces in@e2e.test']) {
       await form.email.fill(bad)
       await expectNoWrite(page, FORGOT, () => form.submit.click(), () => expect(form.submit).toBeEnabled())
-      // The browser's own email check stops these before the form's; either way nothing is sent and the field is flagged.
-      expect(await form.email.evaluate((e: HTMLInputElement) => e.validity.valid || e.getAttribute('aria-invalid') === 'true'), bad).toBe(false)
+      await expect(form.fieldError(), bad).toBeVisible()
     }
   })
 

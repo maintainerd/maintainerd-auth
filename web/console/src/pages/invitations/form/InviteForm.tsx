@@ -10,11 +10,11 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
 import { FormSelectField, FormSubmitButton, type SelectOption, applyServerErrors, FormErrorSummary } from "@/components/form"

@@ -14,6 +14,7 @@ Every case is recorded, and every run's report is committed.
 | [inventory.md](inventory.md) | Every console and identity route, form (fields, validation, server rule), action and public endpoint, derived from the code |
 | This file | The case taxonomy, the per-area checklists, the harness and the report format |
 | [reports/](reports/) | One folder per run: `summary.md`, `summary.json`, the Playwright HTML report |
+| [Hands-on test of 2026-12-27](reports/2026-12-27-hands-on/log.md) | The running record of the test by hand before v0.2.1: every bug, its fix and proof, and what is still to test |
 | [`web/e2e`](../../web/e2e/README.md) | The Playwright suite and the harness (`lib/qa`) |
 | [Backlog](../planning/backlog/README.md) | Where a case that finds a bug files its ticket |
 

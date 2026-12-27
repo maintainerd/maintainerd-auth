@@ -6,8 +6,8 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import type { EmailTemplate } from "@/services/api/email-templates/types"
 
 interface EmailTemplatePreviewProps {

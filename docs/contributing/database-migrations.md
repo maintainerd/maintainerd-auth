@@ -88,19 +88,18 @@ that both carry frozen, checksummed migrations (PLT-037).
   `MIGRATIONS_VALIDATE=warn` downgrades that to error logs; it is dangerous and only for
   incident triage (see [environment variables](environment-variables.md)).
 
-### Local workflow when you edit a create migration
+### While you write a new migration
 
-Because applied versions are recorded in `schema_migrations`, **editing a migration that your
-local DB has already applied will NOT re-run it** — and the next boot refuses to start with
-"migration NNN_… was applied with different SQL". Reset your local database so the edited SQL
-is applied to a fresh schema:
+A migration your local database has already applied does not run again, and the next boot
+refuses to start with "migration NNN_… was applied with different SQL". So while a **new**,
+unreleased migration is still changing, recreate your local database after each edit:
 
 ```bash
 # drop & recreate the dev database (e.g. via docker compose volume reset), then:
-go run ./cmd/server   # migrations re-run from scratch against the empty DB
+go run ./cmd/server   # migrations run from scratch against the empty DB
 ```
 
-CI always starts from an empty database, so it always reflects the edited migrations.
+Never do this to change a released migration: CI compares those with their recorded checksums.
 
 ---
 

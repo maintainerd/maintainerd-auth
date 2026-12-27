@@ -23,16 +23,14 @@ authentication screens are treated as the highest-priority path for conformance.
 
 ## Automated verification
 
-Automated accessibility testing (axe scanning of the auth screens) is **deferred
-to the upcoming Playwright end-to-end suite**, which will be added by a Playwright
-specialist. Until then, accessibility is maintained through the in-code measures
-above plus manual review, and can be spot-checked with any browser axe extension
-(scan at minimum `/login`, `/register`, `/forgot-password`).
+The browser suite ([`web/e2e`](../../e2e/README.md)) runs [axe](https://github.com/dequelabs/axe-core)
+with the WCAG 2.1 A and AA rules on the sign-in, sign-up, recovery, consent and account
+screens, against the real server (`expectAccessible` in `web/e2e/lib/qa/a11y.ts`). It also
+covers keyboard use and focus. CI runs it on every pull request and a violation blocks the merge.
 
 ## Known exceptions / gaps
 
-- No automated a11y gate runs in CI yet — it is planned as part of the Playwright
-  suite (see the frontend v0.1.0 tracker items G5/K4).
+- Nobody has checked the app with a screen reader yet; axe cannot replace that.
 - Third-party WebAuthn browser prompts are outside the app's control.
 
 Report accessibility issues via the process in [`../SECURITY.md`](../SECURITY.md)

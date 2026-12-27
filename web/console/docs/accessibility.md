@@ -19,18 +19,14 @@ screen.
 
 ## Automated verification
 
-Automated accessibility testing (axe scanning) is **deferred to the upcoming
-Playwright browser test suite**, to be added by a specialist. Until then,
-accessibility is maintained through the measures above plus manual review, and
-can be spot-checked with any browser axe extension (start with `/login`).
+The browser suite ([`web/e2e`](../../e2e/README.md)) runs [axe](https://github.com/dequelabs/axe-core)
+with the WCAG 2.1 A and AA rules on the console's screens, signed in, against the real server
+(`expectAccessible` in `web/e2e/lib/qa/a11y.ts`). It also covers keyboard use and focus after a
+dialog closes. CI runs it on every pull request and a violation blocks the merge.
 
 ## Known exceptions / gaps
 
-- No automated a11y gate runs in CI yet — planned as part of the Playwright suite
-  (frontend v0.1.0 tracker items G5/K4).
-- **The authenticated app** lives under the `/:tenantId` `PrivateLayout` (requires
-  a session + tenant), so it needs a live-stack or manual run to audit; it reuses
-  the same shared UI primitives as the login landing.
+- Nobody has checked the app with a screen reader yet; axe cannot replace that.
 - Third-party WebAuthn / passkey browser prompts are outside the app's control.
 
 Report accessibility issues via the process in [`../SECURITY.md`](../SECURITY.md)

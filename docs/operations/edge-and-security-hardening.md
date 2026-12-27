@@ -53,8 +53,8 @@ proxy_busy_buffers_size 16k;
 (`max_request_headers_kb`, `tune.http.maxhdr`, etc.) — raise the **response**
 header limit the same way.
 
-> Root-cause option (see §3): shrinking the tokens (ES256 signing, minimal
-> claims) reduces cookie size and makes the default buffers sufficient. Sizing
+> Root-cause option (see §3): shrinking the tokens (a 2048-bit key,
+> minimal claims) reduces cookie size and makes the default buffers sufficient. Sizing
 > the buffer is the operational fix; shrinking the token is the design fix. Do
 > both if you can.
 
@@ -100,7 +100,7 @@ the public one (see the port/security model in the README):
 
 ### 1d. Timeouts & keep-alive
 
-Login does bcrypt + DB + rate-limit work; keep the edge's `proxy_read_timeout`
+Login does password hashing + DB + rate-limit work; keep the edge's `proxy_read_timeout`
 at the default 60s (the app's own request timeout is 60s). No WebSocket upgrade
 is needed by the release image (the SPAs are static; HMR is dev-only).
 
@@ -169,7 +169,8 @@ secrets rather than bind mounts.
 
 maintainerd already follows the browser-security consensus (OWASP Session
 Management, IETF *OAuth 2.0 for Browser-Based Apps*): tokens are delivered as
-**`httpOnly; Secure; SameSite=Strict` cookies**, never exposed to JavaScript /
+**`httpOnly; Secure; SameSite=Lax` cookies** (`COOKIE_SAMESITE`; `Strict` would drop them
+on the way back from an external identity provider), never exposed to JavaScript /
 `localStorage`, with CSRF protection on cookie-authenticated state-changing
 endpoints. That is the recommended model — keep it.
 
@@ -178,10 +179,8 @@ The tradeoff of that model is **cookie/header size**: browsers cap a cookie at
 headers (§1a). A large JWT eats into both. To stay comfortably within limits and
 reduce edge-buffer pressure:
 
-- **Prefer ES256 (or EdDSA) signing over RS256** for new deployments — an ES256
-  signature is ~64 bytes vs ~256–512 bytes for RS256/RSA-4096, cutting token
-  size substantially. (The app validates `RS256` today; ES-family is the smaller
-  option when you choose keys.)
+- **Use a 2048-bit RSA key.** The server signs with RS256 or PS256 only; a 4096-bit key
+  doubles the signature (512 bytes instead of 256) in every token.
 - **Keep claims minimal** — don't pack large role/permission lists into the
   access token; resolve them server-side or via the userinfo endpoint.
 - **If tokens ever approach the 4KB cookie limit**, move to opaque/reference
@@ -198,27 +197,32 @@ industry default recommendation for any cookie-based auth service.
 For a non-Kubernetes deployment, a minimal hardened edge in front of the image:
 
 ```nginx
-# Public edge — identity (:3001) + data API (:8081). Terminate TLS here.
-map $http_upgrade $connection_upgrade { default upgrade; "" close; }
+# Public edge: the hosted login (:3001) and the public API (:8081). Terminate TLS here.
 
 # REQUIRED: auth sets JWTs as Set-Cookie; default buffers overflow -> 502 on login.
 proxy_buffer_size       16k;
 proxy_buffers         8 16k;
 proxy_busy_buffers_size 16k;
 
+proxy_set_header Host              $host;
+proxy_set_header X-Real-IP         $remote_addr;
+proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-Proto $scheme;   # REQUIRED for Secure cookies + issuer scheme
+
 server {
   listen 443 ssl;
-  server_name identity.example.com;         # the OIDC issuer + login UI
+  server_name identity.example.com;         # hosted login: APP_FRONTEND_IDENTITY_HOSTNAME
   ssl_certificate     /etc/tls/tls.crt;
   ssl_certificate_key /etc/tls/tls.key;
+  location / { proxy_pass http://auth-upstream:3001; }   # the login app and its /api
+}
 
-  location / {                              # identity SPA + its /api + /.well-known
-    proxy_pass http://auth-upstream:3001;
-    proxy_set_header Host              $host;
-    proxy_set_header X-Real-IP         $remote_addr;
-    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;   # REQUIRED for Secure cookies + issuer scheme
-  }
+server {
+  listen 443 ssl;
+  server_name auth.example.com;             # the OIDC issuer: APP_PUBLIC_HOSTNAME
+  ssl_certificate     /etc/tls/tls.crt;
+  ssl_certificate_key /etc/tls/tls.key;
+  location / { proxy_pass http://auth-upstream:8081; }   # /api/v1/oauth, /.well-known
 }
 # The console (:3000) + control API (:8080) go behind a SEPARATE, private edge
 # with the same proxy_* settings — never on the public listener.

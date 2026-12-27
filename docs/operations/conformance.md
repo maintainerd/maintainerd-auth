@@ -45,7 +45,7 @@ The OIDC certification profiles send no PKCE. The tenant policy `token.require_p
 
 ## Results
 
-The nightly `conformance-results` artifact holds the latest run. The first full run (2026-12-05, suite release v5.3.5) had 53 modules: 28 `PASSED`, 13 `REVIEW`, 1 `SKIPPED` (`oidcc-unsigned-request-object-…`: request objects are refused with `request_not_supported`, as the module allows), 11 `WARNING` (all allow-listed) and no `FAILED`. The `REVIEW` modules and what their screenshot shows:
+The nightly `conformance-results` artifact holds the latest run. The run for v0.2.0 (2026-12-27, all plans) had 108 modules: 70 passed, 17 `REVIEW`, 12 `WARNING` (all allow-listed), 4 skipped, and 5 failed, all of them the known FAPI 2.0 gaps in [Expected failures](#expected-failures). The first full run (2026-12-05, suite release v5.3.5) had 53 modules: 28 `PASSED`, 13 `REVIEW`, 1 `SKIPPED` (`oidcc-unsigned-request-object-…`: request objects are refused with `request_not_supported`, as the module allows), 11 `WARNING` (all allow-listed) and no `FAILED`. The `REVIEW` modules and what their screenshot shows:
 
 | Module | Screenshot |
 |---|---|
@@ -54,9 +54,7 @@ The nightly `conformance-results` artifact holds the latest run. The first full 
 | `oidcc-rp-initiated-logout-bad-id-token-hint`, `-modified-id-token-hint` | "Sign-out could not be completed"; the session is kept |
 | the other six `oidcc-rp-initiated-logout-*` | signed out, resting on the sign-in page; no redirect to an unregistered or missing `post_logout_redirect_uri` |
 
-The back-channel logout and FAPI 2.0 plans were added on 2026-12-06 and have not run against the suite yet: the suite image could not be pulled where they were written. Their first results come from the nightly job (TST-016, Fix 2026-12-06).
-
-That run found and fixed five OP bugs: UserInfo rejected POST (415); the authorization endpoint rejected POST; `prompt=none` without a session showed a sign-in form instead of returning `login_required`; a `request` object got an OP error page instead of `request_not_supported` at the client; and a tampered `id_token_hint` signed the browser out without asking.
+The first run found five OP bugs, all fixed: UserInfo rejected POST (415); the authorization endpoint rejected POST; `prompt=none` without a session showed a sign-in form instead of returning `login_required`; a `request` object got an OP error page instead of `request_not_supported` at the client; and a tampered `id_token_hint` signed the browser out without asking.
 
 ## Running it locally
 

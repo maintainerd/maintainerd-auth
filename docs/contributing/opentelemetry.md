@@ -88,16 +88,16 @@ The OTel SDK is initialized once at startup (`initTelemetry` in `cmd/server/tele
 | **Package** | `go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp` |
 | **File** | `internal/server/rest.go` |
 | **Integration** | `otelhttp.NewHandler(router, serverName)` wraps each HTTP server |
-| **Servers** | Internal (port 8080, span prefix `"internal"`), Public (port 8081, span prefix `"public"`) |
+| **Servers** | Internal (8080, `"internal"`), Public (8081, `"public"`), Management (8082, `"management"`) |
 
 **Auto-captured attributes:**
 
 | Attribute | Example |
 |---|---|
 | `http.method` | `GET` |
-| `http.route` | `/v1/users` |
+| `http.route` | `/api/v1/users` |
 | `http.status_code` | `200` |
-| `http.target` | `/v1/users?page=1` |
+| `http.target` | `/api/v1/users?page=1` |
 | `http.scheme` | `http` |
 | `net.host.name` | `localhost` |
 
@@ -118,8 +118,8 @@ The OTel SDK is initialized once at startup (`initTelemetry` in `cmd/server/tele
 | Attribute | Example |
 |---|---|
 | `rpc.system` | `grpc` |
-| `rpc.service` | `maintainerd.auth.v1.AuthService` |
-| `rpc.method` | `ValidateToken` |
+| `rpc.service` | `maintainerd.auth.v1.AuthorizationService` |
+| `rpc.method` | `Authorize` |
 | `rpc.grpc.status_code` | `0` (OK) |
 
 ---
@@ -137,9 +137,9 @@ The OTel SDK is initialized once at startup (`initTelemetry` in `cmd/server/tele
 | Attribute | Example |
 |---|---|
 | `db.system` | `postgresql` |
-| `db.statement` | `SELECT * FROM md_users WHERE …` |
+| `db.statement` | `SELECT * FROM users WHERE …` |
 | `db.operation` | `SELECT` / `INSERT` / `UPDATE` / `DELETE` |
-| `db.sql.table` | `md_users` |
+| `db.sql.table` | `users` |
 
 > **Note:** `otelgorm` hooks into GORM callbacks, so every query and transaction is traced automatically — including those inside repository methods.
 
@@ -180,8 +180,9 @@ The OTel SDK is initialized once at startup (`initTelemetry` in `cmd/server/tele
 |---|---|
 | `smtp.host` | `email_config.host` (DB) |
 | `smtp.port` | `email_config.port` (DB) |
-| `email.to` | `params.To` |
 | `email.subject` | `params.Subject` |
+
+The recipient's address is never put on the span.
 
 **Error handling:** On SMTP failure, `span.RecordError(err)` is called and span status is set to `codes.Error`.
 

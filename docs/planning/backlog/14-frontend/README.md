@@ -182,4 +182,5 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-322](UIX-322-assign-policies-dialog-accepts-a-second-click.md) | ⚪ Low | Bug | The Assign Policies dialog accepts a second click while the request is in flight | Confirmed |
 | ✅ Done | [UIX-327](UIX-327-borders-of-inputs-and-outlined-buttons-look-too-heavy.md) | ⚪ Low | Design | Borders of inputs and outlined buttons look too heavy | Confirmed |
 | ✅ Done | [UIX-329](UIX-329-search-shortcut-hint-is-a-white-chip-and-shows-a-mac-key.md) | ⚪ Low | Design | The search shortcut hint is a white chip and shows a Mac key to everyone | Confirmed |
+| ⬜ Todo | [UIX-330](UIX-330-identity-app-entry-chunk-over-budget.md) | ⚪ Low | Performance | The hosted login app's entry chunk is over its 500 KB budget | Confirmed |
 <!-- index:end -->

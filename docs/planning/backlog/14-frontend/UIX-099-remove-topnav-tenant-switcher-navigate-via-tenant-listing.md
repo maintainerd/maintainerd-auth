@@ -48,3 +48,6 @@ MTN-004 (root-IT authorizer), MTN-005 (one tenant per request), MTN-020 (no exis
 - Docs: `web/console/docs/{feature-list,architecture,checklist}.md` no longer mention a switcher.
 - Note: root IT's `/api/v1/admin/tenants/{tenant_uuid}/…` mount covers another tenant's users, clients and IAM; tenant records and members stay on `/tenants/...` (behind `AuthorizeCrossTenant`). The console reaches another tenant by opening its console, so it does not call the admin mount.
 - Tests: `components/layout/PrivateLayout.test.tsx` (tenant label, no switcher; regular tenant has no Tenants item), `pages/tenants/details/components/TenantUrls.test.tsx`, `components/navigation/FeatureSearch.test.tsx` (no Tenants entry on a regular tenant).
+
+## Fix 2026-12-26
+- The owner asked for the label to go as well: the top nav shows no tenant at all (UIX-327 pull request).

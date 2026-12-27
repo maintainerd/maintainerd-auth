@@ -5,7 +5,11 @@ All notable changes to maintainerd-auth will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.2.0] — 2026-12-26
+## [0.2.0] — 2026-12-27
+
+The summary by area of everything since 0.1.0 is in the
+[v0.2.0 release notes](docs/releases/v0.2.0.md); each closed ticket is in the
+[backlog](docs/planning/backlog/README.md). Below are the details an upgrade needs.
 
 ### Upgrade notes — BREAKING
 - **v0.1.0 → v0.2.0 requires a fresh database.** Migrations were edited in place
@@ -13,6 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   upgraded. v0.2.0 refuses to start on one ("v0.2.0 requires a fresh database"). See
   [Upgrading from v0.1.0 to v0.2.0](docs/operations/operator-runbook.md#upgrading-from-v010-to-v020).
 - **Migrations are frozen from v0.2.0** and forward-only after it.
+
+### Security
+- **PostgreSQL driver `pgx` 5.10.0 → 5.14.1.** Fixes CVE-2026-160082: with
+  `sslmode=verify-ca` and no root certificate, the driver accepted any publicly trusted
+  certificate without checking the host name. `verify-full`, which the guides recommend, was
+  not affected. The update also fixes flaws in features this server does not use (the
+  simple protocol, `CopyFrom`).
+- **gRPC 1.83.2 → 1.84.1** (GHSA-c8wq-grc8-qgrw, memory exhaustion). The gRPC port is off
+  unless you turn it on.
 
 ### Added
 - **Importable gRPC stubs (ECO-040).** The generated Go code moved from
@@ -35,6 +48,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   redeemed only with a proof signed by that key.
 
 ### Changed
+- Pull requests scan the Docker image for known vulnerabilities, as a release does.
+- **One-file local setup from Docker Hub.** `examples/quickstart/setup.sh` is the only file to
+  download: it fetches the rest, creates keys and a certificate, adds the hostnames, pulls
+  `xreyc/maintainerd-auth` and starts it. `--no-start` only prepares. The guides no longer ask
+  users to clone or build.
 - A client registered with `dpop_required` that sends no DPoP proof to the token endpoint
   gets `invalid_dpop_proof` instead of `use_dpop_nonce`; the `DPoP-Nonce` header is still
   there for the retry. A proof whose `jwk` contains a private key, or whose `htm` differs
@@ -42,6 +60,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   header. An `htu` that spells out the default port is accepted.
 
 ### Fixed
+- **Your own email works as your username (IDP-051).** Somebody else's email is refused, also
+  by the database (migration 083), and an identifier with an `@` always signs in the owner of
+  that email. Usernames may also contain `+ ! # $ ^ ~`.
+- **Readable delete buttons (UIX-328).** Solid red buttons in both apps showed their label in the
+  same red as the button.
+- **Search shortcut hint (UIX-329).** It blends into the search box and reads `Ctrl K` outside
+  Apple devices.
+- **Lighter borders (UIX-327).** Inputs and outlined buttons have their light border back; the
+  darker one stays for people who ask their system for more contrast. The top navigation no
+  longer shows the tenant's name.
 - **Editing a user no longer undoes a suspension (IAM-046).** `PUT /users/{id}` leaves the
   status alone when it is not sent, and the console sends it only when it was changed.
 - **Requests at the same moment.** One invitation is sent, not several (IDP-050); deleting a

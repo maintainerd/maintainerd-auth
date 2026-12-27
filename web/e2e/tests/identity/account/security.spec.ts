@@ -115,6 +115,17 @@ test.describe('change username', () => {
     }
   })
 
+  test('I-ACC-30b your own email works as your username (IDP-051)', async ({ page, readyUser }) => {
+    const user = await readyUser({ label: 'qa-own' })
+    await signInToIdentity(page, user)
+    await openSecurity(page, 'username')
+    await page.getByRole('textbox', { name: 'New username' }).fill(user.email)
+    await page.getByRole('textbox', { name: 'Current password' }).fill(user.password)
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page).toHaveURL(/\/account\/security$/)
+    expect(await canSignIn(user.email, user.password)).toBe(true)
+  })
+
   test('I-ACC-30 characters the server refuses are explained on the username field, the value kept', async ({ page, readyUser }) => {
     const user = await readyUser({ label: 'qa-unc' })
     await signInToIdentity(page, user)

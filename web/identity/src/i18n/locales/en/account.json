@@ -184,13 +184,14 @@
       "description": "Update the username attached to your account. You will use it to sign in.",
       "newUsername": "New username",
       "required": "Username is required.",
-      "minLength": "Username must be at least {min} characters.",
-      "maxLength": "Username must be at most {max} characters.",
+      "min": "Username must be at least {min} characters.",
+      "max": "Username must be at most {max} characters.",
+      "notOwnEmail": "An email address can only be used as a username if it is your own.",
       "taken": "That username is already taken.",
       "success": "Username updated",
       "error": "Could not update username",
-      "hint": "Letters, digits and . _ - only, 3 to 50 characters.",
-      "charset": "Use only letters, digits and . _ -"
+      "hint": "Your email address, or 3 to 50 letters, digits and . _ - + ! # $ ^ ~",
+      "charset": "Use letters, digits and . _ - + ! # $ ^ ~, or your email address."
     },
     "email": {
       "title": "Change email address",

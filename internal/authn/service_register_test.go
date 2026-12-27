@@ -538,6 +538,20 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
+	t.Run("an email as the username is never reported as taken (AUN-027)", func(t *testing.T) {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		m := defaultRegPublicMocks()
+		m.user.findByUsernameFn = func(string) (*User, error) { return &User{UserID: 9}, nil }
+		m.user.findByEmailFn = func(string) (*User, error) { return nil, errors.New("reached the email check") }
+		svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
+			m.userIdentity, m.role, m.invite, nil, nil, nil, jwt.Minter{})
+		addr := "x@e2e.test"
+		_, err := svc.RegisterPublic(context.Background(), addr, "F", "vault-crimson-ledger-92", &addr, nil, &cid, nil, "")
+		require.ErrorContains(t, err, "reached the email check")
+	})
+
 	t.Run("username lookup failure while deriving", func(t *testing.T) {
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
@@ -1177,7 +1191,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("a username with @ is a validation error", func(t *testing.T) {
+	t.Run("somebody else's email as the username is a validation error", func(t *testing.T) {
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
@@ -1187,7 +1201,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 		m.user.createFn = func(u *User) (*User, error) { created++; return u, nil }
 		svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
 			m.userIdentity, m.role, m.invite, nil, nil, nil, jwt.Minter{})
-		_, err := svc.RegisterInvitePublic(context.Background(), "invite@test.com", "vault-crimson-ledger-92", "c", "", "token")
+		_, err := svc.RegisterInvitePublic(context.Background(), "other@test.com", "vault-crimson-ledger-92", "c", "", "token")
 		var valErr *apperror.ValidationError
 		require.ErrorAs(t, err, &valErr, "must not surface as an internal error")
 		assert.Zero(t, created)

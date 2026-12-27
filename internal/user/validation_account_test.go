@@ -200,16 +200,15 @@ func TestVerifyBackupCodeDTO_Validate(t *testing.T) {
 	}
 }
 
-func TestChangeUsernameDTO_Validate_RejectsEmailShapedUsername(t *testing.T) {
-	// authn.findLoginUser resolves the username column FIRST, so renaming to
-	// another user's email address hijacks their email login — and the
-	// uniqueness pre-check queries usernames alone, so nothing collides.
+func TestChangeUsernameDTO_Validate_Format(t *testing.T) {
+	// Whose address it is, is ChangeUsername's check (TestAccountService_ChangeUsername_Email).
 	tests := []struct {
 		name     string
 		username string
 		wantErr  bool
 	}{
-		{"email-shaped username rejected", "alice@corp.com", true},
+		{"an email address is allowed", "alice@corp.com", false},
+		{"a long email address is allowed", strings.Repeat("x", 60) + "@corp.com", false},
 		{"bare @ rejected", "al@ice", true},
 		{"space rejected", "alice smith", true},
 		{"plain username allowed", "alicesmith", false},

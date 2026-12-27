@@ -72,6 +72,8 @@ test.describe('delete user', () => {
     await headerAction(page, 'Delete User')
     const dialog = page.getByRole('dialog', { name: 'Delete User' })
     await typeConfirmName(dialog)
+    // The label of the enabled red button is readable (UIX-328).
+    await expectAccessible(page, 'delete dialog', { include: '[role="dialog"]' })
     await expectNoWrite(page, del(user.id), () => dialog.getByRole('button', { name: 'Cancel' }).click(), () => expect(dialog).toBeHidden())
     expect((await operator.getUser(user.id)).username).toBe(user.username)
   })

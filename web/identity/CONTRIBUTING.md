@@ -1,7 +1,7 @@
 # Contributing to Maintainerd Auth Identity
 
 Thanks for contributing! This is the hosted identity (public login) UI for
-Maintainerd Auth — a React 19 + Vite + Redux Toolkit single-page app.
+Maintainerd Auth — a React 19 + Vite + TanStack Query single-page app.
 
 ## DCO
 
@@ -39,7 +39,7 @@ npm run dev
 ```
 
 The dev server runs on port 5174 and proxies `/api` to the public auth API
-(`public-api.auth.maintainerd.local`). For the full stack, use the
+(`identity-api.auth.maintainerd.local`). For the full stack, use the
 `maintainerd-dev/` Docker Compose environment.
 
 ## Code conventions

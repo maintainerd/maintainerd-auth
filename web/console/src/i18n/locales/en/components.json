@@ -168,8 +168,6 @@
       "community": "Community"
     },
     "defaultUser": "User",
-    "currentTenant": "Current tenant",
-    "root": "Root",
     "helpResources": "Help & resources",
     "resourcesHeading": "Resources",
     "myAccount": "My account",
@@ -180,7 +178,8 @@
     "placeholder": "Search features…",
     "hint": "Type to search features.",
     "empty": "No feature found.",
-    "shortcut": "⌘K"
+    "shortcut": "Ctrl K",
+    "shortcutMac": "⌘K"
   },
   "loginLayout": {
     "support": "Support",

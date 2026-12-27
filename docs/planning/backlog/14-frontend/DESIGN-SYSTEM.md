@@ -150,7 +150,7 @@ Bold = the owner's value, kept.
 | n150 | oklch(0.935 0.013 255.5) | **`#e4eaf2`** | 1.21 | selected (active nav item) |
 | n200 | oklch(0.908 0.011 256.7) | **`#dce1e8`** | 1.31 | border (cards, dividers; decorative) |
 | n300 | oklch(0.874 0.016 257.2) | **`#cfd6e0`** | 1.46 | strong border (sidebar edge, table outer) |
-| n400 | oklch(0.634 0.022 260.2) | `#838b98` | 3.44 | **input border, switch track off, checkbox border** (new) |
+| n400 | oklch(0.634 0.022 260.2) | `#838b98` | 3.44 | **switch track off** (new); input borders until UIX-327 |
 | n500 | oklch(0.619 0.028 255.6) | **`#7b8797`** | 3.65 | icons, chevrons, neutral status dot |
 | n600 | oklch(0.504 0.030 259.0) | `#5a6576` | 5.90 | muted-foreground (new; replaces `#647084`, `#667085`, `#5b677a`) |
 | n700 | oklch(0.446 0.037 257.3) | **`#475569`** | 7.58 | sidebar item text |
@@ -215,7 +215,7 @@ Status dots: positive → `--success`, in-progress/pending → `--warning`, nega
 | `--selected` (new; active nav) | `#e4eaf2` | `#283040` oklch(0.31 0.03 262) |
 | `--border` | `#dce1e8` | `#2e333b` oklch(0.32 0.015 258) |
 | `--border-strong` (new) | `#cfd6e0` | `#3b4048` |
-| `--input` | `#838b98` | `#656c78` oklch(0.53 0.02 258) |
+| `--input` | `#d1d8e2` (UIX-327; `#838b98` under `prefers-contrast: more`) | `#3b4048` (UIX-327) |
 | `--primary` | `#2563eb` | `#77a4f6` (b400) |
 | `--primary-hover` (new) | `#1d4ed8` | `#8eb4fb` |
 | `--primary-active` (new) | `#1e40af` | `#6593eb` |
@@ -251,7 +251,7 @@ Light: 45/45 pass. Dark: 45/45 pass. Full tables: `python3 -I contrast_check.py`
 | chrome text / top panel; control text / control | 17.85; 10.57 | 16.20; 7.36 |
 | border / card (decorative, kept visible) | 1.31 | 1.38 |
 
-The one visible change the owner will notice is **n400 input borders** (`#d1d8e2` → `#838b98`). WCAG 1.4.11 requires the boundary of a text field to reach 3:1, and the GOV.UK and Atlassian design systems do the same. If the owner wants the lighter look, the AA-conformant fallback is to keep `#d1d8e2` for the resting border and give the input a 1px n400 **bottom** edge. That decision belongs in UIX-201.
+**Reversed by the owner on 2026-12-26 (UIX-327): input and outline-button borders are `#d1d8e2` again.** The original text: the one visible change the owner will notice is **n400 input borders** (`#d1d8e2` → `#838b98`). WCAG 1.4.11 requires the boundary of a text field to reach 3:1, and the GOV.UK and Atlassian design systems do the same. If the owner wants the lighter look, the AA-conformant fallback is to keep `#d1d8e2` for the resting border and give the input a 1px n400 **bottom** edge. That decision belongs in UIX-201.
 
 ### 3.6 Token mapping: current → new (the swap)
 

@@ -91,3 +91,6 @@ Tests: `TestSystemBrandingDefaults_MeetAA` (Go, every rendered pair; dark is ena
 Data: existing tenants' system themes are refreshed only while unedited, by the versioned rule in UIX-211 (no one-off migration).
 
 Auth commit `feat(ui): palette rebalance as a token swap (UIX-201)`. Library patch `04-UIX-201`. Not done: before and after screenshots, and the console "newer default available" hint.
+
+## Note 2026-12-26
+- The owner reversed decision 5: the input border is `#d1d8e2` again (UIX-327).

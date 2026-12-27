@@ -456,7 +456,7 @@ maintainerd-auth/
 │   ├── federation/                 # workload identity federation
 │   ├── invite/                     # invitations
 │   ├── secpolicy/                  # security settings, IP restrictions
-│   ├── branding/                   # branding + email/sms/login templates
+│   ├── branding/                   # branding + email/sms templates
 │   ├── notifier/                   # per-tenant outbound email/SMS provider config
 │   ├── authevent/                  # auth event log + retention
 │   ├── auditlog/                   # management (control-plane) audit log
@@ -532,7 +532,7 @@ maintainerd token). Owns the federation config model and exposes both REST and g
 Representative: `service_workload_identity_federation.go`, `service_workload_exchange.go`,
 `handler_workload_identity_federation_grpc.go`. See [federation](../features/federation.md).
 
-**`invite/`** — Invitations and invite-to-role assignment. Owns `Invite`, `InviteRole`.
+**`invite/`** — Invitations; the registration flow an invite names grants its roles. Owns `Invite`.
 Representative: `service_invite.go`, `handler_invite.go`.
 See [registration and invites](../features/registration-and-invites.md).
 
@@ -541,8 +541,8 @@ to avoid colliding with the platform `security/` package). Owns `SecuritySetting
 `SecuritySettingsAudit`, `IPRestrictionRule`. Representative: `service_setting.go`,
 `service_ip_restriction.go`. See [security settings](../features/security-settings.md).
 
-**`branding/`** — Branding plus email, SMS, and login templates. Owns `Branding`, `EmailTemplate`,
-`SMSTemplate`, `LoginTemplate`. Representative: `service_branding.go`, `service_email_template.go`.
+**`branding/`** — Branding plus email and SMS templates. Owns `Branding`, `EmailTemplate`,
+`SMSTemplate`. Representative: `service_branding.go`, `service_email_template.go`.
 See [branding and templates](../features/branding-and-templates.md).
 
 **`notifier/`** — Per-tenant configuration for *how* email and SMS are sent (provider, sender,
@@ -629,12 +629,13 @@ All cross-cutting infrastructure lives under `internal/platform/`. Domains impor
 each domain's routes. Shared response/pagination helpers live under `platform/`, so domain
 packages can import them without depending on `server`.
 
-**REST (`rest.go`, `router.go`, `handlers.go`)** runs **two separate HTTP servers**:
+**REST (`rest.go`, `router.go`, `handlers.go`)** runs **three separate HTTP servers**:
 
 | Server | Port | Purpose | Access |
 |---|---|---|---|
-| Internal | `:8080` | Admin and management endpoints, token introspection | VPN / private network only |
-| Public | `:8081` | Login, register, password reset, OAuth 2.0 flows, OIDC discovery | Public internet |
+| Internal | `:8080` | Admin and management endpoints | VPN / private network only |
+| Public | `:8081` | Login, register, password reset, OAuth 2.0 flows, token introspection, OIDC discovery | Public internet |
+| Management | `:8082` (`MANAGEMENT_PORT`) | Health probes, `GET /metrics`, `openapi.json` | Private network only |
 
 This enforces a hard trust boundary at the network level. `health.go` serves `/health` and
 `/ready`; `openapi.go` serves `/openapi.json`.
@@ -646,7 +647,8 @@ provision tenants, services, clients, and users. It is deliberately gated:
 - **Opt-in.** The listener binds only when `CONTROL_PLANE_ENABLED=true` (or `GRPC_ENABLED=true`).
   The default deployment is standalone, and the socket is never opened — a caller against a
   disabled instance gets connection-refused, and the reason is logged once at startup.
-- **mTLS-gated.** When enabled, the server requires client certificates; interceptors enforce
+- **mTLS-gated.** With `CONTROL_PLANE_ENABLED` the server requires client certificates (a runtime-only
+  listener does when `GRPC_REQUIRE_MTLS=true`); interceptors enforce
   per-RPC permissions and write an audit trail for every call.
 - **Bind address `:50051`** (`shared.DefaultGRPCAddr`); it drains in-flight RPCs via `GracefulStop`
   on context cancellation.
@@ -706,8 +708,8 @@ Tenant
 4. **Repositories** scope all data access with `WHERE tenant_id = ?` (joining tenant membership
    where needed).
 
-A user can belong to **multiple tenants** via the `UserIdentity` model, each with separate roles
-and permissions. See [multi-tenancy](../features/multi-tenancy.md).
+A user account belongs to exactly **one tenant**. A `UserIdentity` links it to the ways it signs in
+(the built-in provider, Google, a SAML IdP). The same person in two tenants has two accounts. See [multi-tenancy](../features/multi-tenancy.md).
 
 ---
 
@@ -719,7 +721,7 @@ and permissions. See [multi-tenancy](../features/multi-tenancy.md).
   in a `schema_migrations` table.
 - A PostgreSQL **session-level advisory lock** (key `7316949`) ensures only one pod runs
   migrations at a time across a multi-pod deployment.
-- **Rule:** never reorder or delete an existing migration — only append new ones.
+- **Rule:** released migrations are frozen. Never edit, reorder or delete one; append a new one.
 - **Seeders** (`internal/setup/seeder`, run by `setup` and `cmd/server`) seed the default data the service needs to
   function (system tenant, roles, permissions, system clients).
 
@@ -733,12 +735,12 @@ See [database migrations](./database-migrations.md).
 
 | Use Case | Key Pattern | TTL |
 |---|---|---|
-| User context (middleware) | `user:{sub}:{client_id}` | ~5 minutes |
+| User context (middleware) | per `sub` and client | 10 minutes |
 | Rate limiting | Identifier-based counters | 15-minute window |
 | JTI denylist / token state | per-token keys | token lifetime |
 
-> **Note:** if a user's roles or permissions change, the cached context may be stale for up to
-> the context TTL.
+> **Note:** a change to a user's roles, permissions or status drops that user's cached context
+> at once; the TTL is only the backstop for a lost invalidation.
 
 ---
 
@@ -788,7 +790,7 @@ existing exceptions are frozen in `tests/arch` (see Dependency Injection above).
 | **Transaction propagation** | Services → `WithTx()` | Ensures atomicity across multi-entity operations. |
 | **DTO boundary** | `types.go` + `validation_*.go` | Decouples API shape from models; sanitizes and validates at the edge. |
 | **Middleware composition** | `internal/platform/middleware` | Separates cross-cutting concerns from business logic. |
-| **Dual-server split** | `internal/server/rest.go` | Hard network-level separation between admin (`:8080`) and public (`:8081`) APIs. |
+| **Dual-server split** | `internal/server/rest.go` | Hard network-level separation between admin and public APIs. |
 | **Opt-in mTLS control plane** | `internal/server/grpc.go` | The machine API is off unless an orchestrator needs it; when on, it is cert-gated and audited. |
 | **Advisory-locked migrations** | `internal/platform/runner` | Safe for multi-pod deployments — only one pod migrates at a time. |
 | **Transactional outbox** | `internal/event` | Integration events are relayed to RabbitMQ atomically with the state change that produced them. |
@@ -806,9 +808,9 @@ existing exceptions are frozen in `tests/arch` (see Dependency Injection above).
 | ORM | GORM (`gorm.io/gorm`) |
 | HTTP router | chi (`github.com/go-chi/chi/v5`) |
 | gRPC | `google.golang.org/grpc` + protobuf (opt-in control plane) |
-| JWT | `github.com/golang-jwt/jwt/v5` (RSA-256; issuer derived from `APP_PUBLIC_HOSTNAME`) |
+| JWT | `github.com/golang-jwt/jwt/v5` (RS256 or PS256; the issuer is `APP_PUBLIC_HOSTNAME`) |
 | Validation | ozzo-validation (`github.com/go-ozzo/ozzo-validation/v4`) |
-| Crypto | `golang.org/x/crypto` (bcrypt cost 12, argon2) |
+| Crypto | `golang.org/x/crypto` (argon2id by default, bcrypt cost 12) |
 | UUID | `github.com/google/uuid` |
 | Email | SMTP (`gopkg.in/gomail.v2`) |
 | SMS | SNS / Twilio / Vonage adapters |
@@ -822,8 +824,8 @@ existing exceptions are frozen in `tests/arch` (see Dependency Injection above).
 |---|---|---|
 | Access token | 15 minutes | API authentication |
 | ID token | 1 hour | OIDC user identity claims |
-| Refresh token | 7 days | Family-based rotation with reuse detection |
-| OAuth refresh token | 7 days (configurable per client) | Opaque; rotated with reuse detection |
+| Refresh token (first-party apps) | 30 days (`refresh_token_ttl_days`), never past its session | Family-based rotation with reuse detection |
+| OAuth refresh token | 30 days (per tenant, shorter per client) | Opaque; rotated with reuse detection |
 | Authorization code | ~10 minutes | Single-use, stored as a SHA-256 hash; PKCE (S256) required |
 
 Session cookies are `HttpOnly` and `Secure`, with `SameSite=Lax` by default (configurable via

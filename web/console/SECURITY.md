@@ -4,8 +4,8 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.1.x   | ✅ Active support   |
-| < 0.1   | ❌ Development only |
+| 0.2.x   | ✅ Active support   |
+| < 0.2   | ❌ Not supported    |
 
 ## Reporting a Vulnerability
 
@@ -25,7 +25,7 @@ We aim to acknowledge reports within 48 hours and provide a fix timeline within
 ## Scope
 
 This repository is the **internal admin console** for Maintainerd Auth. It is a
-static SPA served by nginx and talks to the Maintainerd Auth internal management
+static SPA, embedded in the maintainerd-auth binary, and talks to the Maintainerd Auth internal management
 API (port 8080) over HTTPS, plus the public API (port 8081) for OAuth bootstrap.
 It holds no server-side secrets; authentication state is delivered as httpOnly
 cookies by the backend.

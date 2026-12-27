@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@maintainerd/maintainerd-ui/styles.css";
+@import "../../platform/src/styles/controls.css";
 
 /* Tailwind skips node_modules when it looks for class names; the workspace
    hoists the package to web/node_modules. The platform package is outside

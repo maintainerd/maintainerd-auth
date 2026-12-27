@@ -6,7 +6,7 @@
 |---|---|
 | **Status** | Implemented (grace-period fields are loaded into policy but enforced by the login flow, not this package — see [Configuration](#configuration)) |
 | **Code** | `internal/mfa` (service, WebAuthn, handlers, repos, models); `internal/secpolicy/mfa_policy.go` (effective policy); `internal/notifier` (OTP store); `internal/platform/sms`, `internal/platform/email` (delivery) |
-| **Endpoints** | `/mfa/*` mounted on both the internal console (`:8080`) and public identity (`:8081`) surfaces — see [Implementation](#implementation) |
+| **Endpoints** | `/mfa/*` mounted on both the internal console and public identity surfaces — see [Implementation](#implementation) |
 | **Storage** | `user_mfa_totp_secrets`, `user_mfa_webauthn_credentials`, `webauthn_challenges`, `user_mfa_phones`, `user_mfa_emails`, `user_mfa_backup_codes`, `user_otps`, `user_trusted_devices`; boolean flags on `users` |
 | **Config** | `WEBAUTHN_RP_ID` (override), `AppPublicHostname` (RP-ID/issuer source); per-tenant `security_settings.mfa_config` (JSONB) |
 
@@ -24,7 +24,7 @@ MFA lets a user prove possession of a second factor after a password. The `inter
 
 Two ceremonies consume those factors:
 
-- **Login second step** — after a correct password, `internal/authn` challenges for a factor and, on success, elevates the freshly issued session to `acr=2`. The mfa package exposes `VerifyFactor` / `SendSMSChallenge` / `SendEmailOTPChallenge` / `BeginWebAuthnLogin` / `EnrolledMFAMethods` to authn via the `MFAFactorAuthenticator` interface (`internal/authn/service_login.go:58`) so authn never imports mfa.
+- **Login second step** — after a correct password, `internal/authn` challenges for a factor and, on success, elevates the freshly issued session to `acr=2`. The mfa package exposes `VerifyFactor` / `SendSMSChallenge` / `SendEmailOTPChallenge` / `BeginWebAuthnLogin` / `EnrolledMFAMethods` to authn via the `MFAFactorAuthenticator` interface (`internal/authn/service_login.go`) so authn never imports mfa.
 - **Step-up** — an already-authenticated session proves a factor *right now* to reach `acr=2` for a sensitive action (admin operation, email/password change). `IssueStepUpChallenge` → complete a factor → `VerifyStepUp` mints a new `acr=2` access token.
 
 Every factor and both ceremonies are filtered through the tenant's effective MFA policy (`secpolicy.LoadMFAPolicy`); a factor the tenant disabled is refused end to end.
@@ -33,14 +33,14 @@ Every factor and both ceremonies are filtered through the tenant's effective MFA
 
 ### TOTP enrollment (`POST /mfa/totp/enroll` → `POST /mfa/totp/verify`)
 
-1. `BeginTOTPEnrollment` checks the tenant permits `totp`, generates a secret via `pquerna/otp` with the tenant's issuer/digits/period, encrypts it with `crypto.EncryptAtRest`, and upserts a **pending** (`is_enabled=false`) row. It returns the base32 secret, the `otpauth://` URI (for QR rendering), and the digits/period so the client sizes its input (`service_mfa.go:248`).
-2. `FinishTOTPEnrollment` validates the first code, sets `is_enabled=true`, stamps `users.is_totp_enabled` + `first_mfa_enrolled_at`, and issues a fresh set of backup codes returned once in plaintext (`service_mfa.go:332`).
-3. Verification (`validateTOTPAndStep`, `service_mfa.go:464`) accepts the current step and ±1 step (±30 s skew), then `MarkStepUsed(userID, step)` records `last_used_step` so a code cannot be replayed within its own window.
+1. `BeginTOTPEnrollment` checks the tenant permits `totp`, generates a secret via `pquerna/otp` with the tenant's issuer/digits/period, encrypts it with `crypto.EncryptAtRest`, and upserts a **pending** (`is_enabled=false`) row. It returns the base32 secret, the `otpauth://` URI (for QR rendering), and the digits/period so the client sizes its input (`service_mfa.go`).
+2. `FinishTOTPEnrollment` validates the first code, sets `is_enabled=true`, stamps `users.is_totp_enabled` + `first_mfa_enrolled_at`, and issues a fresh set of backup codes returned once in plaintext (`service_mfa.go`).
+3. Verification (`validateTOTPAndStep`, `service_mfa.go`) accepts the current step and ±1 step (±30 s skew), then `MarkStepUsed(userID, step)` records `last_used_step` so a code cannot be replayed within its own window.
 
 ### WebAuthn (`/mfa/webauthn/register/{begin,finish}`, `/mfa/webauthn/auth/{begin,finish}`)
 
 1. Begin stores the ceremony `SessionData` in the cache (`webauthn:session:` prefix, 5-min TTL) **and** a `webauthn_challenges` row (single-use, server-issued).
-2. Finish re-loads the session, `Consume`s the challenge (invalid/expired/reused → error), then validates against a **per-request** verifier built from the ceremony's actual origin (`waForOrigin`, `service_webauthn.go:542`). The origin is accepted only when its host equals the RP ID or is a subdomain of it — so any tenant subdomain under the RP ID passes, with no static origin list. On registration the credential (public key, sign count, transports, backup-eligible/active flags) is persisted and `users.is_webauthn_enabled` is set. On authentication the sign count is checked for regression (clone detection) and updated.
+2. Finish re-loads the session, `Consume`s the challenge (invalid/expired/reused → error), then validates against a **per-request** verifier built from the ceremony's actual origin (`waForOrigin`, `service_webauthn.go`). The origin is accepted only when its host equals the RP ID or is a subdomain of it — so any tenant subdomain under the RP ID passes, with no static origin list. On registration the credential (public key, sign count, transports, backup-eligible/active flags) is persisted and `users.is_webauthn_enabled` is set. On authentication the sign count is checked for regression (clone detection) and updated.
 
 ### SMS / Email OTP enrollment (`/mfa/sms/*`, `/mfa/email-otp/*`)
 
@@ -49,17 +49,17 @@ Every factor and both ceremonies are filtered through the tenant's effective MFA
 
 ### Login second step & step-up
 
-`verifyFactor` (`service_mfa.go:1602`) is the single factor-verification switch shared by both ceremonies. For step-up, `VerifyStepUp` first validates the challenge token, confirms its `sub` matches the authenticated user, checks the method is in the token's `allowed_methods` (fails **closed** on a missing/malformed claim, `stepUpMethodAllowed`), verifies the factor, then re-mints the current session's access token with `acr=2` and the factor's `amr` — preserving `sub`, `client_id`, `provider_id`, `scope`, `session_id` (`service_mfa.go:1499`).
+`verifyFactor` (`service_mfa.go`) is the single factor-verification switch shared by both ceremonies. For step-up, `VerifyStepUp` first validates the challenge token, confirms its `sub` matches the authenticated user, checks the method is in the token's `allowed_methods` (fails **closed** on a missing/malformed claim, `stepUpMethodAllowed`), verifies the factor, then re-mints the current session's access token with `acr=2` and the factor's `amr` — preserving `sub`, `client_id`, `provider_id`, `scope`, `session_id` (`service_mfa.go`).
 
 ### Trusted devices
 
-`IssueTrustedDevice` records the current device as trusted for N days via an atomic upsert on a `(user_id, device_fingerprint)` partial unique index, returning a one-time opaque secret; only its hash (`device_token_hash`) is stored. `TrustedDeviceValid` matches on `user_id + tenant_id + hash + not-expired` — the **tenant predicate is load-bearing** so trust granted in a lax tenant cannot skip MFA in a strict tenant on the same account (`service_mfa.go:1769`).
+`IssueTrustedDevice` records the current device as trusted for N days via an atomic upsert on a `(user_id, device_fingerprint)` partial unique index, returning a one-time opaque secret; only its hash (`device_token_hash`) is stored. `TrustedDeviceValid` matches on `user_id + tenant_id + hash + not-expired` — the **tenant predicate is load-bearing** so trust granted in a lax tenant cannot skip MFA in a strict tenant on the same account (`service_mfa.go`).
 
 ## Implementation
 
 ### Routes
 
-Mounted by `MFAInternalRoute` (`:8080`) and `MFAPublicRoute` (`:8081`) in `internal/mfa/routes.go`. All routes require `JWTAuthMiddleware` + `UserContextMiddleware` and a per-route `account:mfa:*:self` (or `user:mfa:reset`) permission. Self-service **enrollment/management** is public-surface only; the console gets step-up + admin reset.
+Mounted by `MFAInternalRoute` and `MFAPublicRoute` in `internal/mfa/routes.go`. All routes require `JWTAuthMiddleware` + `UserContextMiddleware` and a per-route `account:mfa:*:self` (or `user:mfa:reset`) permission. Self-service **enrollment/management** is public-surface only; the console gets step-up + admin reset.
 
 | Method + Path | Handler | Guard beyond permission |
 |---|---|---|
@@ -83,7 +83,7 @@ Mounted by `MFAInternalRoute` (`:8080`) and `MFAPublicRoute` (`:8081`) in `inter
 | `POST /mfa/admin/users/{user_uuid}/reset` | `AdminResetMFA` | `middleware.RequireStepUp` + `user:mfa:reset` |
 | `POST /mfa/admin/users/{user_uuid}/reset/{method}` | `AdminResetMFAMethod` | `middleware.RequireStepUp` + `user:mfa:reset` |
 
-`{method}` for the single-factor admin reset is `totp` \| `webauthn` \| `sms` \| `email_otp` \| `backup_code` (`service_mfa.go:918`).
+`{method}` for the single-factor admin reset is `totp` \| `webauthn` \| `sms` \| `email_otp` \| `backup_code` (`service_mfa.go`).
 
 ### Step-up guards (`handler_mfa.go`)
 
@@ -95,15 +95,15 @@ Mounted by `MFAInternalRoute` (`:8080`) and `MFAPublicRoute` (`:8081`) in `inter
 
 | Area | Location |
 |---|---|
-| Factor verification switch (shared by login + step-up) | `verifyFactor`, `service_mfa.go:1602` |
-| TOTP validate + step (±1 window) | `validateTOTPAndStep`, `service_mfa.go:464` |
-| Backup-code count (bcrypt-only, filters stale SHA-256 rows) | `GetBackupCodesCount`, `service_mfa.go:545` |
-| Effective per-tenant policy | `secpolicy.LoadMFAPolicy`, `mfa_policy.go:39` |
-| Policy method gate | `methodAllowed`, `service_mfa.go:1994` |
-| Per-request WebAuthn origin verifier | `waForOrigin`, `service_webauthn.go:542` |
-| RP-ID derivation | `rpIDFromHostname`, `service_webauthn.go:522` |
-| Trusted-device issue/validate | `IssueTrustedDevice` / `TrustedDeviceValid`, `service_mfa.go:1803` / `:1769` |
-| OTP send throttle | `checkAndRecordOTPSend`, `service_mfa.go:80` |
+| Factor verification switch (shared by login + step-up) | `verifyFactor`, `service_mfa.go` |
+| TOTP validate + step (±1 window) | `validateTOTPAndStep`, `service_mfa.go` |
+| Backup-code count (bcrypt-only, filters stale SHA-256 rows) | `GetBackupCodesCount`, `service_mfa.go` |
+| Effective per-tenant policy | `secpolicy.LoadMFAPolicy`, `mfa_policy.go` |
+| Policy method gate | `methodAllowed`, `service_mfa.go` |
+| Per-request WebAuthn origin verifier | `waForOrigin`, `service_webauthn.go` |
+| RP-ID derivation | `rpIDFromHostname`, `service_webauthn.go` |
+| Trusted-device issue/validate | `IssueTrustedDevice` / `TrustedDeviceValid`, `service_mfa.go` |
+| OTP send throttle | `checkAndRecordOTPSend`, `service_mfa.go` |
 
 ### Storage / migrations
 
@@ -127,7 +127,7 @@ Tables created under `internal/platform/database/migration/`:
 | Var | Effect |
 |---|---|
 | `WEBAUTHN_RP_ID` | Overrides the WebAuthn RP ID. When unset, the RP ID is derived from `AppPublicHostname` (`rpIDFromHostname` strips scheme/port). Origin validation is **per-request**: any origin whose host is the RP ID or a subdomain of it is accepted (covers all tenant subdomains). `WEBAUTHN_EXTRA_ORIGINS` no longer exists — origin allow-listing is dynamic, not config. |
-| `AppPublicHostname` | Source of both the WebAuthn RP ID (fallback) and the step-up access-token **issuer** (`config.AppPublicHostname`, `service_mfa.go:1559`). Step-up tokens are RS256, signed by the `jwt` package. |
+| `AppPublicHostname` | Source of both the WebAuthn RP ID (fallback) and the step-up access-token **issuer** (`config.AppPublicHostname`, `service_mfa.go`). Step-up tokens are signed by the `jwt` package like every other token. |
 
 ### Per-tenant policy — `security_settings.mfa_config` (JSONB)
 
@@ -136,8 +136,8 @@ Read by `secpolicy.LoadMFAPolicy` and validated on write in `internal/secpolicy/
 | Key | Type | Effect | Enforced by mfa pkg |
 |---|---|---|:---:|
 | `mode` | `disabled`\|`optional`\|`enforced` | `disabled` → no method allowed; `enforced` → MFA required at login | yes / login |
-| `allowed_methods` | `[]string` | Whitelist (`totp`, `webauthn`, `sms`, `email_otp`, `backup_code`). Empty = all allowed | yes |
-| `totp_issuer` | string | Issuer shown in authenticator apps (default `maintainerd-auth`) | yes |
+| `allowed_methods` | `[]string` | Whitelist (`totp`, `webauthn`, `sms`, `email_otp`, `recovery_code`). Empty = all allowed | yes |
+| `totp_issuer` | string | Issuer shown in authenticator apps (seeded as `Maintainerd-Auth`) | yes |
 | `totp_digits` | `6`\|`8` | Code length; surfaced on enroll + status so clients size input | yes |
 | `totp_period_seconds` | `30`–`90` | TOTP rotation window | yes |
 | `allow_sms` | bool | Extra gate on the `sms` method | yes |

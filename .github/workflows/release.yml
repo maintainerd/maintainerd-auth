@@ -3,6 +3,9 @@ name: Release
 on:
   push:
     tags: ['v*']
+  # A rehearsal: every step except the two that publish (the release tags on
+  # Docker Hub, the GitHub release) and the api/ tag. Run it before a release.
+  workflow_dispatch:
 
 env:
   REGISTRY: docker.io
@@ -26,6 +29,12 @@ jobs:
       security-events: write  # upload the Trivy SARIF to Code Scanning
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The GitHub Release carries docs/releases/<tag>.md as its notes (last step).
+      # Stop here, before anything is built or pushed, when they were not written.
+      - name: Check that the release notes exist
+        if: github.event_name == 'push'
+        run: test -s "docs/releases/${GITHUB_REF_NAME}.md"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
@@ -80,6 +89,7 @@ jobs:
           format: sarif
           output: trivy-amd64.sarif
           severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true  # else SARIF, and so the exit code, counts every severity
           ignore-unfixed: true
           exit-code: '1'
 
@@ -92,24 +102,37 @@ jobs:
           format: sarif
           output: trivy-arm64.sarif
           severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true  # else SARIF, and so the exit code, counts every severity
           ignore-unfixed: true
           exit-code: '1'
 
+      # The SARIF steps above write their findings to a file; name them in the log.
+      - name: Show what Trivy found
+        if: failure() && steps.build.outcome == 'success'
+        uses: aquasecurity/trivy-action@2736533278103862a861f4a35ebac3e97854d956 # master
+        with:
+          image-ref: ${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '0'
+
       - name: Upload Trivy results (amd64) to Code Scanning
         uses: github/codeql-action/upload-sarif@5595ccaf912efad79be6eef63a5619ff05969be3 # v4
-        if: always()
+        if: always() && hashFiles('trivy-amd64.sarif') != ''
         with:
           sarif_file: trivy-amd64.sarif
           category: trivy-amd64
 
       - name: Upload Trivy results (arm64) to Code Scanning
         uses: github/codeql-action/upload-sarif@5595ccaf912efad79be6eef63a5619ff05969be3 # v4
-        if: always()
+        if: always() && hashFiles('trivy-arm64.sarif') != ''
         with:
           sarif_file: trivy-arm64.sarif
           category: trivy-arm64
 
       - name: Promote the scanned digest to the release tags
+        if: github.event_name == 'push'
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -123,9 +146,7 @@ jobs:
       - name: Generate SBOM (SPDX) for the GitHub release
         uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
         with:
-          # Use the resolved semver tag (e.g. 0.1.0), NOT github.ref_name (v0.1.0):
-          # docker/metadata-action strips the leading "v", so :v0.1.0 was never pushed.
-          image: ${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.version }}
+          image: ${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
           format: spdx-json
           output-file: sbom.spdx.json
           # Generate the file ONLY. The softprops step below does the attach and
@@ -160,9 +181,11 @@ jobs:
             --output-certificate sbom.spdx.json.pem \
             sbom.spdx.json
 
-      - name: Attach SBOM + signatures to the GitHub release
+      - name: Put the notes, SBOM + signatures on the GitHub release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228 # v3.0.2
         with:
+          body_path: docs/releases/${{ github.ref_name }}.md
           files: |
             sbom.spdx.json
             sbom.spdx.json.sig
@@ -174,6 +197,7 @@ jobs:
   # which Go versions by tags prefixed with its directory (ECO-040). Tag api/vX.Y.Z
   # on the same commit so `go get .../api@vX.Y.Z` follows each auth release.
   tag-api-module:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write        # push the api/vX.Y.Z tag

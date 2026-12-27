@@ -1,4 +1,5 @@
 import * as yup from 'yup'
+import { USERNAME_MAX, USERNAME_MIN, usernameProblem, type UsernameProblem } from '@maintainerd/auth-platform/lib/username'
 import { lazyT } from '@/i18n'
 import { isValidEmail, isValidPhone } from './regex'
 import type { PasswordConfigPublic } from '@/services/api/tenants/types'
@@ -32,19 +33,21 @@ function buildPasswordValidation(cfg?: PasswordConfigPublic) {
   return schema
 }
 
+const USERNAME_MESSAGES: Record<UsernameProblem, ReturnType<typeof lazyT>> = {
+  min: lazyT('validation.user.usernameMin', { min: USERNAME_MIN }),
+  max: lazyT('validation.user.usernameMax', { max: USERNAME_MAX }),
+  charset: lazyT('validation.user.usernamePattern'),
+}
+
 export function buildUserSchema(cfg?: PasswordConfigPublic) {
   return yup.object({
     username: yup
       .string()
       .required(lazyT('validation.user.usernameRequired'))
-      .test(minChars(3, lazyT('validation.user.usernameMin', { min: 3 })))
-      .test(maxChars(50, lazyT('validation.user.usernameMax', { max: 50 })))
-      .matches(
-        // No @: the server refuses email-shaped usernames (they would capture
-        // that address's login).
-        /^[a-zA-Z0-9._-]+$/,
-        lazyT('validation.user.usernamePattern')
-      ),
+      .test('username', (value, ctx) => {
+        const problem = value ? usernameProblem(value) : null
+        return problem ? ctx.createError({ message: USERNAME_MESSAGES[problem] }) : true
+      }),
     email: yup
       .string()
       .required(lazyT('validation.user.emailRequired'))

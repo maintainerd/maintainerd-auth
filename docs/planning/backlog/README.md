@@ -167,16 +167,16 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 15 | 5 | 29 | 29/29 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 21 | 11 | 46 | 45/46 | 0 |
-| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 20 | 15 | 42 | 42/42 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 9 | 27 | 21 | 57 | 56/57 | 2 |
+| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 21 | 15 | 43 | 43/43 | 8 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 10 | 27 | 21 | 58 | 57/58 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 9/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 11 | 87 | 66 | 164 | 163/164 | 0 |
-| **Total** | **17** | **101** | **275** | **179** | **572** | **536/572** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 12 | 87 | 70 | 169 | 166/169 | 0 |
+| **Total** | **17** | **103** | **276** | **183** | **579** | **541/579** | **27** |
 
 ### All tickets (most severe first)
 
@@ -281,6 +281,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-055](07-platform-infra/PLT-055-unreadable-security-settings-turn-off-required-mfa.md) | 07-platform-infra | 🟠 High | Security | When a tenant's security settings cannot be read, required MFA is not required | Confirmed |
 | ✅ Done | [PLT-056](07-platform-infra/PLT-056-a-burst-of-admin-writes-freezes-the-server.md) | 07-platform-infra | 🟠 High | Bug | A burst of admin writes freezes the server: a transaction waits for a second database connection | Confirmed |
 | ✅ Done | [PLT-057](07-platform-infra/PLT-057-database-errors-are-logged-with-the-bound-values.md) | 07-platform-infra | 🟠 High | Bug | The database library logs statements with their values, outside the server's logger | Confirmed |
+| ✅ Done | [PLT-061](07-platform-infra/PLT-061-the-image-does-not-read-the-mounted-env-file.md) | 07-platform-infra | 🟠 High | Bug | The image does not read the `.env` mounted at `/.env`, so the quickstart does not start | Confirmed |
 | ✅ Done | [TEN-001](04-tenancy-clients-setup/TEN-001-tenant-gates-keyed-on-request-host-are-bypassable.md) | 04-tenancy-clients-setup | 🟠 High | Security | Tenant IP allow-list, suspension and maintenance gates are keyed on the request host, so any caller not on the tenant's subdomain (and the whole token endpoint) bypasses them | Confirmed |
 | ✅ Done | [TEN-002](04-tenancy-clients-setup/TEN-002-any-tenant-admin-can-list-and-copy-system-tenant-users.md) | 04-tenancy-clients-setup | 🟠 High | Design change | Any tenant's admin can list every system-tenant user (email, username, name) and copy any of them, including their password hash and profile, into their own tenant | Confirmed |
 | ✅ Done | [TEN-003](04-tenancy-clients-setup/TEN-003-tenant-admins-can-lift-platform-suspension-and-rename-slug.md) | 04-tenancy-clients-setup | 🟠 High | Security | A tenant's own admins can lift a platform suspension and rename the tenant's DNS slug | Confirmed |
@@ -311,6 +312,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-292](14-frontend/UIX-292-replay-on-one-endpoint-replays-to-every-active-endpoint.md) | 14-frontend | 🟠 High | Bug | Replay on a webhook's Deliveries tab replays the event to every active endpoint of the tenant | Confirmed |
 | ✅ Done | [UIX-295](14-frontend/UIX-295-a-failed-write-is-sent-twice-mutations-retry-on-5xx.md) | 14-frontend | 🟠 High | Bug | A failed write is sent twice: the console retries every mutation once on a 5xx | Confirmed |
 | ✅ Done | [UIX-325](14-frontend/UIX-325-log-out-signs-the-user-back-in-when-a-request-is-running.md) | 14-frontend | 🟠 High | Bug | The console's "Log out" signs the user back in when a request is still running | Confirmed |
+| ✅ Done | [UIX-328](14-frontend/UIX-328-solid-destructive-buttons-have-an-invisible-label.md) | 14-frontend | 🟠 High | Bug | Solid destructive buttons have an invisible label | Confirmed |
 | ✅ Done | [ARC-007](10-architecture-consistency/ARC-007-error-contract-differs-per-transport-and-leaks-internals.md) | 10-architecture-consistency | 🟡 Medium | Consistency | The error contract is applied unevenly — raw errors from services, handlers deciding HTTP status from `err.Error()`, internals echoed to clients | Confirmed |
 | ✅ Done | [ARC-008](10-architecture-consistency/ARC-008-context-tracing-logging-and-transactions-drop-the-request-context.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Context, tracing, logging and transactions drop the request context by convention | Confirmed |
 | ✅ Done | [ARC-009](10-architecture-consistency/ARC-009-layer-responsibilities-leak-across-handler-service-repository.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Layer responsibilities leak — handlers call repositories and enforce isolation, services hold HTTP handlers, transport builds services | Confirmed |
@@ -417,6 +419,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IDP-042](06-idp-users-privacy/IDP-042-create-identity-provider-ignores-allow-registration-false.md) | 06-idp-users-privacy | 🟡 Medium | Bug | POST /identity_providers ignores allow_registration=false: the provider is created with registration allowed | Confirmed |
 | ✅ Done | [IDP-048](06-idp-users-privacy/IDP-048-post-account-consent-answers-500-when-the-same-consent-type-and-versio.md) | 06-idp-users-privacy | 🟡 Medium | Bug | POST /account/consent answers 500 when the same consent type and version is recorded twice | Confirmed |
 | ✅ Done | [IDP-049](06-idp-users-privacy/IDP-049-admin-profile-device-and-consent-changes-skip-the-privilege-rule.md) | 06-idp-users-privacy | 🟡 Medium | Security | Admin changes to a user's profiles, trusted devices and consents skip the privilege rule, and gRPC SetDefaultUserProfile changes nothing | Confirmed |
+| ✅ Done | [IDP-051](06-idp-users-privacy/IDP-051-your-own-email-is-refused-as-a-username.md) | 06-idp-users-privacy | 🟡 Medium | Bug | Your own email address is refused as a username | Confirmed |
 | ✅ Done | [MTN-004](13-multi-tenancy/MTN-004-one-cross-tenant-root-it-authorizer-for-rest-and-grpc.md) | 13-multi-tenancy | 🟡 Medium | Design change | Root-IT cross-tenant access is decided by three different rules, and REST and gRPC disagree on what root IT may do and how narrowly it can be granted | Confirmed |
 | ✅ Done | [MTN-005](13-multi-tenancy/MTN-005-one-tenant-resolution-and-scoping-mechanism-with-arch-test.md) | 13-multi-tenancy | 🟡 Medium | Design change | The request tenant is resolved five different ways and every repository scopes by hand, with no architecture test or real-Postgres test that fails on unscoped tenant access | Confirmed |
 | ✅ Done | [MTN-006](13-multi-tenancy/MTN-006-tenant-owners-and-members-are-copies-of-root-accounts.md) | 13-multi-tenancy | 🟡 Medium | Design change | Tenant owners and members can only be copies of root-tenant accounts (password hash included), the `admin` member role means nothing, and any member holding `tenant:update` can remove other members | Confirmed |
@@ -781,4 +784,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-320](14-frontend/UIX-320-console-form-length-limits-count-utf-16-units.md) | 14-frontend | ⚪ Low | Bug | The console forms count length limits in UTF-16 units, so an emoji counts twice and a limit the server allows is refused | Confirmed |
 | ✅ Done | [UIX-321](14-frontend/UIX-321-service-api-policy-and-permission-pages-offer-actions-the-role-cannot-perform.md) | 14-frontend | ⚪ Low | Bug | Service, API, policy and permission menus, headers and tabs offer actions the caller's role cannot perform | Confirmed |
 | ✅ Done | [UIX-322](14-frontend/UIX-322-assign-policies-dialog-accepts-a-second-click.md) | 14-frontend | ⚪ Low | Bug | The Assign Policies dialog accepts a second click while the request is in flight | Confirmed |
+| ✅ Done | [UIX-327](14-frontend/UIX-327-borders-of-inputs-and-outlined-buttons-look-too-heavy.md) | 14-frontend | ⚪ Low | Design | Borders of inputs and outlined buttons look too heavy | Confirmed |
+| ✅ Done | [UIX-329](14-frontend/UIX-329-search-shortcut-hint-is-a-white-chip-and-shows-a-mac-key.md) | 14-frontend | ⚪ Low | Design | The search shortcut hint is a white chip and shows a Mac key to everyone | Confirmed |
+| ⬜ Todo | [UIX-330](14-frontend/UIX-330-identity-app-entry-chunk-over-budget.md) | 14-frontend | ⚪ Low | Performance | The hosted login app's entry chunk is over its 500 KB budget | Confirmed |
+| ⬜ Todo | [UIX-331](14-frontend/UIX-331-error-message-covers-the-submit-button.md) | 14-frontend | ⚪ Low | Usability | An error message covers the form's submit button | Confirmed |
 <!-- index:end -->

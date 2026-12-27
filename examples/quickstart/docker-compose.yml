@@ -3,7 +3,7 @@
 #
 #  nginx terminates HTTPS on the .local hostnames and forwards to the single
 #  released image, so you browse clean URLs with no ports. Config comes from
-#  ./.env and TLS certs from ./certs — run ./setup.sh first.
+#  ./.env and TLS certs from ./certs; setup.sh creates both and starts this.
 #  Guide: https://github.com/maintainerd/maintainerd-auth#quick-start
 # =============================================================================
 services:
@@ -23,7 +23,7 @@ services:
     image: redis:7-alpine
 
   auth:
-    image: xreyc/maintainerd-auth:latest   # or pin the exact version, :0.2.0
+    image: xreyc/maintainerd-auth:latest   # Docker Hub; pin a version with :0.2.0
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_started }

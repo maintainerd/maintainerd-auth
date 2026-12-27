@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the internal architecture of **Maintainerd Auth Console** — the management/admin SPA for the [`maintainerd-auth`](https://github.com/maintainerd/auth) identity service. If you are new to the codebase, read this first to understand how the pieces fit together before diving into any specific module.
+This document describes the internal architecture of **Maintainerd Auth Console** — the management/admin SPA for the [`maintainerd-auth`](https://github.com/maintainerd/maintainerd-auth) identity service. If you are new to the codebase, read this first to understand how the pieces fit together before diving into any specific module.
 
 ---
 
@@ -50,20 +50,16 @@ Each layer only depends on the layer directly below it. Pages never call the HTT
 
 ## Relationship to the Backend
 
-`maintainerd-auth` exposes two HTTP servers behind an Nginx proxy:
+`maintainerd-auth` exposes two HTTP servers behind your TLS proxy:
 
 | Port  | Surface                | Audience                                       |
 | ----- | ---------------------- | ---------------------------------------------- |
 | 8080  | **Management API**     | Admins, internal tooling, **this console**     |
 | 8081  | **Public Auth API**    | End users, external client apps (login, OAuth) |
 
-This console targets **only port 8080**. It is the operator-facing dashboard — the equivalent of the Auth0 / Okta / Keycloak admin console. End-user authentication flows (login widget, consent screen, OAuth2 redirects) are handled by a separate public-facing frontend that talks to port 8081.
+The console manages everything through port `8080`. It uses port `8081` for one thing: signing its own admins in, as any OAuth client does. End users never see it; they use the [hosted sign-in app](../../identity/docs/architecture.md).
 
-Practical consequences for this codebase:
-
-- All endpoints under `src/services/api/` resolve against the management base URL (`VITE_AUTH_API_BASE_URL`, defaulting to `http://api.maintainerd.auth/api/v1`).
-- The console's own login uses the management `/login` endpoint, not the OAuth2 `/oauth/authorize` flow.
-- Routes such as `/oauth/token`, `/oauth/authorize`, `/.well-known/*`, and per-client login screens are intentionally **not** part of this app.
+In the release image the Go server embeds the built console, serves it on port `3000`, and answers `/api` (management) and `/public-api` (public) on the same origin. Those addresses come from `/config.js` at runtime (`window.__ENV__`), so one image fits every deployment.
 
 ---
 
@@ -91,9 +87,6 @@ Practical consequences for this codebase:
                         │  withCredentials: true (cookie auth)
                         ▼
         maintainerd-auth — Management Port :8080
-                        │
-                        ▼
-              PostgreSQL · Redis · RabbitMQ
 ```
 
 ---
@@ -102,9 +95,9 @@ Practical consequences for this codebase:
 
 A typical `GET /users` page render flows like this:
 
-1. The user navigates to `/:tenantId/users`.
-2. `App.tsx` matches the route and renders `UsersPage` inside `PrivateLayout`.
-3. `UsersPage` calls the `useUsers(params)` hook from `src/hooks/useUsers.ts`.
+1. The user navigates to `/users`.
+2. The router (`src/app/routes.tsx`) renders the page inside `PrivateLayout`.
+3. The page calls the `useUsers(params)` hook from `src/hooks/useUsers.ts`.
 4. The hook returns a `useQuery` result keyed by `userKeys.list(params)`.
 5. On first render, `queryFn` invokes `fetchUsers(params)` from `src/services/api/users/index.ts`.
 6. `fetchUsers` builds the URL with `URLSearchParams` and calls `get<ApiResponse<UserListResponseInterface>>(endpoint)`.
@@ -147,34 +140,19 @@ sidebar and top bar. Both clear on navigation.
 
 ### Routing
 
-Routes live in a single `<Routes>` block in `App.tsx` and follow a tenant-scoped pattern:
+The route table is `src/app/routes.tsx`. Paths are flat and mean "this tenant's page" on every tenant host:
 
 ```
-/login                     → public
-/register                  → public
-/forgot-password           → public
-/reset-password            → public
-/setup/:step               → first-run bootstrap
-/:tenantId/dashboard       → private (tenant-scoped)
-/:tenantId/users           → private
-/:tenantId/security/*      → private
-/:tenantId/branding/*      → private
-…
+/login, /auth/callback, /logout     → signing in and out
+/setup/tenant, /setup/admin         → first run
+/dashboard, /users, /roles, …       → signed in
+/users/create, /users/:userId, …    → a resource's form and details
+/security/*, /branding, /monitoring → signed in
 ```
-
-Two `PrivateLayout` mount points exist: a default-width one (dashboard, profile) and a `fullWidth` one for management pages with dense tables.
 
 ### Pages
 
-`src/pages/<resource>/` follows a consistent shape per CRUD resource:
-
-```
-src/pages/users/
-├── index.tsx          # list page (table + filters)
-├── details.tsx        # read view
-├── form.tsx           # create / edit form
-└── profile-form.tsx   # nested resource form (where applicable)
-```
+Each resource has its own folder under `src/pages/`, usually with a list, a `details/` folder and a `form/` folder.
 
 Pages are declarative — they consume hooks and render UI. They do **not** import from `services/` directly.
 
@@ -184,10 +162,9 @@ Pages are declarative — they consume hooks and render UI. They do **not** impo
 
 | Folder       | Purpose                                                            |
 | ------------ | ------------------------------------------------------------------ |
-| `ui/`        | shadcn-style primitives wrapping Radix UI (Button, Dialog, etc.)   |
 | `layout/`    | `PrivateLayout`, page shells, sidebar/header composition           |
 | `sidebar/`   | Navigation entries and user menu                                   |
-| `header/`    | Top bar, current-tenant label, breadcrumbs                         |
+| `header/`    | Page headers and breadcrumbs                                       |
 | `data-table/`| Generic table built on `@tanstack/react-table`                     |
 | `form/`      | Reusable form fields wired to `react-hook-form` + `yup` resolvers  |
 | `dialog/`    | Confirmation and form modals                                       |
@@ -196,7 +173,10 @@ Pages are declarative — they consume hooks and render UI. They do **not** impo
 | `auth/`      | Auth-specific composites (e.g. profile dropdown)                   |
 | `icon/`      | App-specific icon wrappers                                         |
 | `container/` | Containerized layout helpers                                       |
-| `navigation/`| Tabs, breadcrumb, navigation primitives                            |
+| `navigation/`| Top bar, feature search, navigation primitives                     |
+| `stepup/`    | Asks for a fresh second factor before a sensitive change           |
+
+Buttons, inputs, dialogs and other basics come from `@maintainerd/maintainerd-ui`; code shared with the hosted sign-in app is in `web/platform`.
 
 ### Hooks
 
@@ -324,12 +304,11 @@ Relative imports (`../../services/...`) are reserved for sibling files inside th
 | HTTP             | axios 1                                              |
 | Forms            | react-hook-form 7 + yup 1 (`@hookform/resolvers`)    |
 | Tables           | `@tanstack/react-table` 8                            |
-| UI primitives    | Radix UI, Tailwind CSS 4, `tw-animate-css`           |
+| UI primitives    | `@maintainerd/maintainerd-ui` (Radix UI), Tailwind CSS 4 |
 | Icons            | `lucide-react`, `@tabler/icons-react`                |
-| Charts           | recharts                                             |
 | Messages         | `i18next` + `react-i18next` + `i18next-icu` (ICU)    |
-| Dates, numbers   | `Intl` via `src/lib/format.ts`; `date-fns` for date math, `react-day-picker` |
+| Dates, numbers   | `Intl` via `src/lib/format.ts`; `date-fns` for date math |
 | Toasts           | `react-toastify`                                     |
 | Lint             | ESLint 9 + `typescript-eslint`                       |
 
-For the development workflow, environment variables, and proxy setup see [`getting-started.md`](./getting-started.md). For the gap analysis vs. the backend feature set see [`feature-list.md`](./feature-list.md).
+For the development workflow, environment variables, and proxy setup see [`getting-started.md`](./getting-started.md). Every screen is listed in [`feature-list.md`](./feature-list.md).

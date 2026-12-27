@@ -24,7 +24,7 @@ func metadataObject(value any) error {
 
 func (dto UserCreateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&dto,
-		validation.Field(&dto.Username, validation.Required, validation.RuneLength(3, 50)),
+		validation.Field(&dto.Username, validation.Required, validation.By(valid.UsernameLength)),
 		validation.Field(&dto.Email, validation.When(dto.Email != nil,
 			validation.By(func(value interface{}) error {
 				if email, _ := value.(*string); email != nil && *email != "" {
@@ -56,7 +56,7 @@ func (dto UserCreateRequestDTO) Validate() error {
 
 func (dto UserUpdateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&dto,
-		validation.Field(&dto.Username, validation.Required, validation.RuneLength(3, 50)),
+		validation.Field(&dto.Username, validation.Required, validation.By(valid.UsernameLength)),
 		validation.Field(&dto.Email, validation.When(dto.Email != nil,
 			validation.By(func(value interface{}) error {
 				if email, _ := value.(*string); email != nil && *email != "" {

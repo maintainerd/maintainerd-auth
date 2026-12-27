@@ -42,13 +42,13 @@ API and is **not** for core.
 
 Probes: HTTP `GET :8082/livez` (liveness) and `GET :8082/readyz` (readiness),
 and gRPC `grpc.health.v1.Health/Check` with service `""` (overall: database,
-Redis and signing keys, refreshed every 5 s; `internal/server/grpc.go:282-297`).
+Redis and signing keys, refreshed every 5 s; `internal/server/grpc.go`).
 Route traffic only to replicas that are ready.
 
 ## 2. Connect
 
 - **Address:** `<auth-host>:50051`, TLS 1.2 or later, presenting core's client
-  certificate (mutual TLS is mandatory, `internal/server/grpc.go:319-326`).
+  certificate (mutual TLS is mandatory, `internal/server/grpc.go`).
 - **Protos:** `proto/maintainerd/auth/v1/*.proto` in this repository, package
   `maintainerd.auth.v1`, published two ways (ECO-040), both pinned to an auth
   release tag:
@@ -65,9 +65,9 @@ Route traffic only to replicas that are ready.
   the pinned tag.
 - **Metadata:** `authorization: Bearer <token>` on every call except bootstrap.
   Send `x-request-id` to correlate logs; auth echoes it in the trailer
-  (`internal/server/grpc_interceptors.go:168-177`).
+  (`internal/server/grpc_interceptors.go`).
 - **Deadlines:** set one on every call, at most 60 s; the server cancels at 60 s
-  (`grpc_interceptors.go:34`).
+  (`grpc_interceptors.go`).
 
 ```go
 import authv1 "github.com/maintainerd/maintainerd-auth/api/gen/maintainerd/auth/v1"
@@ -84,7 +84,7 @@ setup := authv1.NewSetupServiceClient(conn)
 
 Bootstrap uses the `x-setup-token` metadata, not a JWT. It opens only
 `SetupService`. It closes for good when the system tenant becomes active, or
-when `SETUP_WINDOW_TTL` passes (`internal/setup/service_setup.go:674-733`).
+when `SETUP_WINDOW_TTL` passes (`internal/setup/service_setup.go`).
 Every step is safe to repeat: `Ensure*` and `RegisterControlService` are
 get-or-create and return `already_existed`.
 
@@ -125,11 +125,11 @@ Rules:
 
 - `grant_type=client_credentials`, **with no `audience` or `resource`**. gRPC
   accepts only a token whose `aud` equals its `client_id`
-  (`grpc_interceptors.go:624-633`). A token minted for an API is that API's
+  (`grpc_interceptors.go`). A token minted for an API is that API's
   credential and is refused.
 - The token carries `svc=core` and `sub_type=service`, plus the root tenant's
   `tenant_id`. It is a bearer token over mTLS. DPoP-bound tokens are refused on
-  gRPC (`grpc_interceptors.go:619-622`).
+  gRPC (`grpc_interceptors.go`).
 - The control client is bound to core's certificate (RFC 8705). By default
   `EnsureControlClient` stores the thumbprint of the verified client
   certificate the bootstrap call arrived with, and returns it as
@@ -186,7 +186,7 @@ security.
 Some actions must be owned by a human: deleting a tenant or setting a status
 other than a billing suspension or reactivation,
 membership changes, the audit config, deleting roles and assigning user roles
-(`internal/server/grpc_permissions.go:136-149`, `:182-191`, `:229-239`). For
+(`internal/server/grpc_permissions.go`). For
 these, core exchanges the operator's token (RFC 8693):
 
 ```
@@ -198,7 +198,7 @@ actor_token=<core's control token>        actor_token_type=urn:ietf:params:oauth
 ```
 
 The result has `sub` = the operator and `act.sub` = core's client. The
-operator must hold the permission themselves (`grpc_interceptors.go:350-353`).
+operator must hold the permission themselves (`grpc_interceptors.go`).
 For step-up methods, the operator's token must be `acr=2` from a fresh MFA
 step-up.
 
@@ -309,7 +309,7 @@ maintainerd.auth.v1.AuthorizationService/Authorize
   = user UUID), the caller needs `policy:decision:query` on
   `mrn:auth:<slug>::service/<name>` or `::user/<uuid>`.
 - Semantics: default deny, explicit deny wins, no conditions
-  (`internal/iam/policy_evaluator.go:56-117`).
+  (`internal/iam/policy_evaluator.go`).
 - A user is judged on the policies attached to their roles **and** on the
   role permissions their access token's `permissions` claim is built from
   (IAM-029), in one evaluation. Each active permission an active role holds
@@ -387,7 +387,7 @@ platform binds to it.
 
 ## 7. Errors
 
-gRPC status codes (`internal/platform/apperror/grpc.go:60-72`). Every error
+gRPC status codes (`internal/platform/apperror/grpc.go`). Every error
 carries `google.rpc.ErrorInfo{reason, domain:"maintainerd.auth"}`. Validation
 errors add `google.rpc.BadRequest`, and throttling adds `google.rpc.RetryInfo`.
 
@@ -406,9 +406,9 @@ errors add `google.rpc.BadRequest`, and throttling adds `google.rpc.RetryInfo`.
 | `Internal` | Bug | No; report it with the `x-request-id` |
 
 The token endpoint answers RFC 6749 errors: `{"error":"invalid_client","error_description":"…"}`
-(`internal/platform/apperror/oauth_error.go:13-26`). The REST PDP uses the
+(`internal/platform/apperror/oauth_error.go`). The REST PDP uses the
 envelope `{"success":false,"error":"…","code":"…"}`
-(`internal/platform/response/response.go:36-43`).
+(`internal/platform/response/response.go`).
 
 ## 8. Idempotency
 
@@ -479,7 +479,7 @@ Every step converges (ECO-037, Google AIP-155):
 ## 10. Versioning
 
 - The package is `maintainerd.auth.v1`. Only additive changes are made to it;
-  `buf breaking` runs on every PR (`Makefile:27-31`). New fields are optional.
+  `buf breaking` runs on every PR (`Makefile`). New fields are optional.
   Unknown enum values and fields must be ignored by core.
 - A breaking change ships as `maintainerd.auth.v2` beside `v1`. `v1` is served
   for at least one minor release after `v2` is announced in `CHANGELOG.md`.

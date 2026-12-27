@@ -351,11 +351,15 @@ func (r *userRepository) SetForcePasswordChange(ctx context.Context, userUUID uu
 // unverified one stayed blocked by enforceLoginEmailVerification with no way
 // forward — the verification they had just completed did not count. Atomic
 // because a half-applied change is exactly the state that strands the account.
+//
+// A username that is the old address moves with it: an email-shaped username is
+// always the account's own email (chk_users_username_own_email).
 func (r *userRepository) UpdateEmail(ctx context.Context, userUUID uuid.UUID, email string) error {
 	return r.Conn(ctx).Model(&User{}).
 		Where("user_uuid = ?", userUUID).
 		Updates(map[string]any{
 			"email":             email,
+			"username":          gorm.Expr("CASE WHEN lower(username) = lower(email) THEN ? ELSE username END", email),
 			"is_email_verified": true,
 			"email_verified_at": time.Now(),
 		}).Error

@@ -57,7 +57,7 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 		if e := tx.Unscoped().Model(&User{}).Where("user_id = ?", userID).Updates(map[string]any{
 			"status":              shared.StatusInactive,
 			"email":               placeholder,
-			"username":            "deleted_" + erasedID, // no '@': chk_users_username_no_at
+			"username":            "deleted_" + erasedID, // no '@': chk_users_username_own_email
 			"phone":               nil,
 			"password":            nil,
 			"is_email_verified":   false,

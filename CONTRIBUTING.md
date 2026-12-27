@@ -17,7 +17,7 @@ All contributions are accepted under the Apache-2.0 license. You certify you hav
 Before opening a PR, run:
 
 ```bash
-gofmt ./...
+gofmt -l .              # prints nothing when all is formatted
 go build ./...
 go test ./... -race
 golangci-lint run
@@ -28,7 +28,7 @@ CI blocks merge if any of these fail.
 
 ## Running the stack locally
 
-See the [README](README.md) Quick Start section, or use `maintainerd-dev/` Docker Compose:
+The [quick start](examples/quickstart/README.md) runs the released image from Docker Hub. To run your own changes, follow [Getting started](docs/contributing/getting-started.md), or use the `maintainerd-dev/` Docker Compose environment, which reloads the server and both web apps as you edit:
 
 ```bash
 cd ../maintainerd-dev

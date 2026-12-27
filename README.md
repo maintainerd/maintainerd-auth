@@ -18,7 +18,11 @@ It ships as **one all-in-one image**: the Go backend plus the admin console and 
 
 </br>
 
-<img width="1914" height="1010" alt="Screenshot from 2026-08-10 19-45-55" src="https://github.com/user-attachments/assets/476b3a33-ef0e-422c-8240-835ed94d9317" />
+<img width="1440" alt="The admin console's dashboard" src="docs/images/console-dashboard.png" />
+
+| Manage users, roles and invitations | The hosted sign-in page |
+|---|---|
+| <img alt="User management in the console" src="docs/images/console-users.png" /> | <img alt="The hosted sign-in page" src="docs/images/sign-in.png" /> |
 
 ---
 
@@ -26,7 +30,7 @@ It ships as **one all-in-one image**: the Go backend plus the admin console and 
 
 - **Full OAuth 2.0 + OIDC** — authorization code (PKCE), client credentials, device, token exchange, PAR, CIBA, dynamic client registration, and DPoP
 - **JWT (RS256/PS256)** with multi-key JWKS and on-demand key rotation, compromise and retirement shared by every replica
-- **Multi-factor authentication** — TOTP, WebAuthn/passkeys, SMS OTP, backup codes, and step-up auth
+- **Multi-factor authentication** — TOTP, WebAuthn/passkeys, SMS OTP, email OTP, backup codes, and step-up auth
 - **Federation** — broker sign-in over **OIDC, OAuth 2.0, and SAML 2.0**: Google, Microsoft, GitHub, GitLab, LinkedIn, Facebook, X (Twitter), Auth0, Cognito, any standards-compliant IdP, and maintainerd-to-maintainerd. Includes JIT provisioning, identity linking, and home-realm discovery
 - **Fine-grained access control** — RBAC with granular permissions, plus IAM services, APIs, policies, service-token policy bundles, and service-to-service authorization
 - **Multi-tenant** — full tenant isolation, per-tenant configuration, and invite flows
@@ -41,26 +45,17 @@ It ships as **one all-in-one image**: the Go backend plus the admin console and 
 
 ## Quick Start
 
-Run the released image locally behind nginx — clean HTTPS hostnames, **no ports** — with PostgreSQL + Redis. For local testing; in production you front it with your own TLS.
-
-**1. Download these four files** into one empty folder:
-
-[`docker-compose.yml`](https://raw.githubusercontent.com/maintainerd/maintainerd-auth/main/examples/quickstart/docker-compose.yml) · [`.env.example`](https://raw.githubusercontent.com/maintainerd/maintainerd-auth/main/examples/quickstart/.env.example) · [`nginx.conf`](https://raw.githubusercontent.com/maintainerd/maintainerd-auth/main/examples/quickstart/nginx.conf) · [`setup.sh`](https://raw.githubusercontent.com/maintainerd/maintainerd-auth/main/examples/quickstart/setup.sh)
-
-**2. Run:**
+Run the released image from [Docker Hub](https://hub.docker.com/r/xreyc/maintainerd-auth) on your machine. You need **Docker with Compose v2**, `curl` and `openssl`, and free ports 80 and 443. There is nothing to clone and nothing to build.
 
 ```bash
-cp .env.example .env
-chmod +x setup.sh && ./setup.sh          # generates your keys + a local TLS cert
-
-sudo tee -a /etc/hosts >/dev/null <<'EOF'
-127.0.0.1 console.auth.maintainerd.local identity.auth.maintainerd.local console-api.auth.maintainerd.local identity-api.auth.maintainerd.local
-EOF
-
-docker compose up -d
+mkdir maintainerd-auth && cd maintainerd-auth
+curl -fsSLO https://raw.githubusercontent.com/maintainerd/maintainerd-auth/main/examples/quickstart/setup.sh
+bash setup.sh
 ```
 
-**3. Open the setup wizard 👉 https://console.auth.maintainerd.local/setup/tenant** and create your first **tenant** and **admin** (accept the one-time self-signed-cert warning).
+The script downloads the Compose file, creates your keys and a local TLS certificate, adds four `.local` hostnames to `/etc/hosts` (it asks for your password), then pulls and starts maintainerd-auth, PostgreSQL, Redis and nginx.
+
+**When it says it is running, open 👉 https://console.auth.maintainerd.local/setup/tenant** and create your first **tenant** and **admin** (accept the one-time self-signed-cert warning).
 
 | | URL |
 |---|---|
@@ -68,6 +63,8 @@ docker compose up -d
 | Admin console | https://console.auth.maintainerd.local |
 | Hosted login (end users) | https://identity.auth.maintainerd.local |
 | OIDC discovery | https://identity-api.auth.maintainerd.local/.well-known/openid-configuration |
+
+Stop it with `docker compose down`, and upgrade by running `bash setup.sh` again: your keys and data stay. More, such as pinning a version or Windows, is in the [quick-start guide](examples/quickstart/README.md).
 
 > This is a **local** setup for trying it out. In production, front it with your own TLS + real hostnames, keep `APP_ENV=production` and `DB_SSLMODE=verify-full`, and source secrets from a manager. See [Environment Variables](docs/contributing/environment-variables.md).
 
@@ -79,7 +76,7 @@ The image serves each surface on its own port so browser origins stay isolated a
 
 | Port | Surface | Expose publicly? |
 |------|---------|------------------|
-| `3000` | Admin console SPA | Yes — operators |
+| `3000` | Admin console SPA | To operators only — a private network or VPN |
 | `3001` | Hosted login / identity SPA | Yes — end users |
 | `8081` | Data plane — OAuth2/OIDC issuer + public API | Yes — where the issuer must resolve |
 | `8080` | Control plane — management API | **No** — keep internal (the console reaches it in-process) |
@@ -91,6 +88,7 @@ The image serves each surface on its own port so browser origins stay isolated a
 
 | Document | |
 |----------|---|
+| [**Quick-start guide**](examples/quickstart/README.md) | Local setup from the Docker Hub image: what the script does, upgrading, resetting, troubleshooting |
 | [**Features**](docs/features.md) | The feature map — each links to its implementation doc (flow, files, config, security) |
 | [**Integrate your app**](docs/integration.md) | Register a client, discovery and the issuer, `audience` for your API, verifying tokens, introspection, DPoP, SDKs |
 | [System Overview](docs/overview.md) | Conceptual model: tenants, clients, identities, the two-plane architecture |
@@ -105,7 +103,7 @@ The image serves each surface on its own port so browser origins stay isolated a
 
 ## Building from source
 
-You only need this for development — the released image is the supported way to run maintainerd-auth.
+You only need this to work on maintainerd-auth itself. To run it, use the [released image](#quick-start).
 
 ```bash
 git clone https://github.com/maintainerd/maintainerd-auth.git
@@ -118,8 +116,7 @@ go build ./cmd/server        # API-only binary (no console or hosted-login UI)
 The two SPAs live under `web/console` and `web/identity`. The all-in-one binary embeds their built output with `go:embed` under the `embedassets` tag, so build them first (this is what the `Dockerfile` does):
 
 ```bash
-(cd web/console  && npm ci --ignore-scripts && npm run build)
-(cd web/identity && npm ci --ignore-scripts && npm run build)
+(cd web && npm ci --ignore-scripts && npm run build --workspace console && npm run build --workspace identity)
 rm -rf internal/webui/console internal/webui/identity
 cp -r web/console/dist  internal/webui/console
 cp -r web/identity/dist internal/webui/identity

@@ -22,9 +22,11 @@ func TestUsernameCharset(t *testing.T) {
 		{"uppercase letters", "ALICE", false},
 		{"digits", "user123", false},
 		{"dot underscore hyphen", "a.b_c-d", false},
-		{"at sign rejected (email look-alike)", "alice@corp.com", true},
+		{"an email address", "alice+1@corp.com", false},
+		{"other symbols", "a+b!#$^~", false},
+		{"at sign that is no email rejected", "al@ice", true},
 		{"space rejected", "alice smith", true},
-		{"plus rejected", "alice+1", true},
+		{"markup rejected", "<b>", true},
 		{"unicode letter rejected", "ålice", true},
 		{"fullwidth at sign rejected", "alice＠corp.com", true},
 	}
@@ -34,11 +36,29 @@ func TestUsernameCharset(t *testing.T) {
 			err := UsernameCharset(tc.value)
 			if tc.wantErr {
 				require.Error(t, err)
-				assert.Contains(t, err.Error(), "letters, digits")
 				return
 			}
 			assert.NoError(t, err)
 		})
+	}
+}
+
+func TestUsername_EmailMustBeOwn(t *testing.T) {
+	t.Parallel()
+	assert.NoError(t, Username("alice", ""))
+	assert.NoError(t, Username("Alice@corp.com", "alice@corp.com"))
+	require.Error(t, Username("alice@corp.com", ""), "no email on the account")
+	require.Error(t, Username("alice@corp.com", "eve@corp.com"))
+	require.Error(t, Username("alice smith", "alice@corp.com"))
+}
+
+func TestUsernameLength(t *testing.T) {
+	t.Parallel()
+	for _, ok := range []string{"", "abc", strings.Repeat("x", 50), strings.Repeat("x", 60) + "@corp.com"} {
+		assert.NoError(t, UsernameLength(ok), ok)
+	}
+	for _, bad := range []string{"ab", strings.Repeat("x", 51), strings.Repeat("x", 250) + "@corp.com"} {
+		assert.Error(t, UsernameLength(bad), bad)
 	}
 }
 

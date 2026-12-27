@@ -1,418 +1,284 @@
 # Maintainerd Auth — System Overview
 
-This document is the conceptual entry point for **maintainerd-auth**. Read this before diving into the architecture, API, or contributing guides.
+This is the conceptual entry point for **maintainerd-auth**. Read it before the
+[feature docs](./features.md), the [architecture](./contributing/architecture.md) or the
+[integration guide](./integration.md).
 
 ---
 
 ## Table of Contents
 
 - [What it is](#what-it-is)
-- [Deployment Modes](#deployment-modes)
-- [Two-Port Architecture](#two-port-architecture)
-- [Frontends](#frontends)
-- [Data Hierarchy](#data-hierarchy)
-- [Tenant](#tenant)
-- [Identity Providers](#identity-providers)
+- [Deployment modes](#deployment-modes)
+- [Ports](#ports)
+- [The two web apps](#the-two-web-apps)
+- [Data hierarchy](#data-hierarchy)
+- [Tenants](#tenants)
+- [Users and identities](#users-and-identities)
+- [Identity providers](#identity-providers)
 - [Clients](#clients)
-- [Roles and Permissions](#roles-and-permissions)
-- [Users and Identities](#users-and-identities)
-- [Services, APIs, and Permissions](#services-apis-and-permissions)
+- [Services, APIs, permissions and roles](#services-apis-permissions-and-roles)
 - [Policies](#policies)
-- [Registration Flows](#registration-flows)
-- [Invites](#invites)
-- [Branding and Templates](#branding-and-templates)
+- [Registration flows and invites](#registration-flows-and-invites)
+- [Branding and messages](#branding-and-messages)
 - [Settings](#settings)
-- [Tokens and JWT](#tokens-and-jwt)
-- [Admin Users vs External Users](#admin-users-vs-external-users)
-- [Known Limitations and Planned Work](#known-limitations-and-planned-work)
+- [Tokens](#tokens)
+- [Known limits](#known-limits)
 
 ---
 
 ## What it is
 
-**Maintainerd Auth** is a self-contained authentication and authorization service. It is designed to do what Keycloak, Auth0, AWS Cognito, and Google Identity do — issue tokens, manage users and roles, enforce permissions, and serve as the identity backbone for one or more applications.
+**Maintainerd Auth** is a self-hosted identity provider: it signs people in, issues OAuth 2.0
+and OpenID Connect tokens, and manages users, roles and permissions for one or many
+applications. It does the job of Keycloak, Auth0 or Amazon Cognito.
 
-Key characteristics:
+- **Multi-tenant.** One instance serves many tenants. Each has its own login address
+  (`{tenant}.identity…`), users, clients, identity providers and settings.
+- **One image.** The server, the admin console and the hosted login pages ship as one Docker
+  image, [`xreyc/maintainerd-auth`](https://hub.docker.com/r/xreyc/maintainerd-auth). It needs
+  PostgreSQL and Redis. RabbitMQ is optional.
+- **Your sign-in methods.** Passwords, magic links and SMS codes, with passkeys, an authenticator app,
+  SMS or email as the second factor. Google, Microsoft, GitHub, SAML and others can be connected.
+- **Standalone or managed.** It runs on its own, or is driven over gRPC by the maintainerd
+  platform's control plane.
 
-- **Multi-tenant.** One instance serves many tenants, each on its own login subdomain (`{tenant}.identity…`), with its own users, clients, identity providers and settings. The system tenant operates the instance. See [Multi-Tenancy](./features/multi-tenancy.md).
-- **Standalone or ecosystem.** It can run as an independent auth microservice inside any stack, or be provisioned and managed by the **maintainerd-core** control plane (see [Deployment Modes](#deployment-modes)).
-- **Pluggable identity providers.** Authentication can be handled by the built-in provider or delegated to any external provider (Google, GitHub, Cognito, Auth0, etc.).
-- **Multiple applications.** A single tenant can register many clients (apps) across one or more identity providers, sharing the tenant's users, roles, and settings.
-
----
-
-## Deployment Modes
-
-The decision, the core-only settings and their defaults, and the availability requirements are in [ADR-0006](./adr/0006-standalone-and-ecosystem-modes.md). The contract core codes against is [integration/core.md](./integration/core.md).
-
-### Standalone
-
-The service runs as a single process with its own PostgreSQL database and Redis instance. A developer drops it into their microservice stack the same way they would any other service. There is no dependency on any external control plane.
-
-Appropriate for:
-- Teams building a product that needs auth but do not want to build it themselves.
-- Organizations that want to self-host and own their identity layer.
-
-### Maintainerd Ecosystem
-
-When deployed as part of the broader **maintainerd** platform, each instance of maintainerd-auth is provisioned, configured, and monitored by **maintainerd-core** — the control plane analogous to AWS itself. Core handles:
-
-- Provisioning new auth instances per organization.
-- Database and infrastructure lifecycle.
-- Health monitoring, scaling, and inter-service connectivity.
-- Connecting auth to other maintainerd services (storage, notifications, etc.).
-
-In this mode, maintainerd-auth is one of many services an organization can provision — similar to how Firebase provides Auth, Storage, and Firestore as separate but connected services.
+To try it, follow the [quick start](../examples/quickstart/README.md).
 
 ---
 
-## Two-Port Architecture
+## Deployment modes
 
-The service exposes two completely isolated HTTP servers on different ports. They share the same database and Redis, but serve entirely different user populations, have separate route sets, and run separate middleware chains.
+**Standalone** (the default). The service runs in your own stack with its own PostgreSQL and
+Redis, and depends on nothing else. The gRPC port is closed.
 
-| Port | Name | Access | Consumer | Purpose |
-|---|---|---|---|---|
-| `:8080` | Internal / Admin | VPN-only | **console** (`web/console`) | Administrative management of the entire auth instance: tenant config, users, roles, permissions, clients, identity providers, templates, security settings. Has its own private login endpoint for admin users. |
-| `:8081` | Public / Identity | Internet | **identity** (`web/identity`) | End-user flows: login, registration, password reset, token refresh, user self-service. Used as the redirect target in OAuth flows (`redirect_uri`). |
-
-These two ports have nothing to do with each other beyond accessing the same data store. A request that arrives on `:8080` is never routed through any `:8081` handler and vice versa.
-
----
-
-## Frontends
-
-### Console — `web/console` (port 8080)
-
-The admin frontend. Used by the operator of the auth instance to manage everything: create and configure identity providers, clients, roles, permissions, users, templates, and security settings. Equivalent to the AWS Cognito or Auth0 management dashboard.
-
-On boot, it calls `GET :8080/tenant/` to retrieve the system tenant and verify it is active before rendering the UI.
-
-Access is VPN-only. Admin users log in through a private login endpoint on port 8080 itself.
-
-### Identity — `web/identity` (port 8081)
-
-The public-facing identity frontend. This is the login and registration page that end-users interact with — the equivalent of Google's sign-in page. Applications redirect their users here to authenticate, then receive the user back at their `redirect_uri`.
-
-On boot, it extracts the tenant identifier from the subdomain and calls `GET :8081/tenant/{identifier}/config` to validate the tenant is active and retrieve everything needed to render the login page: branding, enabled identity providers, security settings, and signup configuration.
-
-This frontend is fully customizable per tenant through `login_templates`.
+**Ecosystem.** In the maintainerd platform, a control plane called **maintainerd core** sets up
+and drives auth over mutual-TLS gRPC. Core is not built yet; auth's side of the contract is
+ready and documented in [integration/core.md](./integration/core.md). The decision and the
+settings that differ are in [ADR-0006](./adr/0006-standalone-and-ecosystem-modes.md).
 
 ---
 
-## Data Hierarchy
+## Ports
+
+The image opens several ports with different audiences. They share the database and Redis but
+have separate routes and middleware.
+
+| Port | Audience | What it serves |
+|---|---|---|
+| `:8080` | Private network | The management API the console calls |
+| `:8081` | Internet | The public API: sign-in, sign-up, OAuth/OIDC, account self-service. `APP_PUBLIC_HOSTNAME` points here and is the token issuer |
+| `:8082` | Private network | Health probes, Prometheus `/metrics`, `openapi.json` |
+| `:3000` | Private network | The admin console |
+| `:3001` | Internet | The hosted login app |
+| `:50051` | Private network, mTLS | gRPC, off unless `GRPC_ENABLED` or `CONTROL_PLANE_ENABLED` is set |
+
+Put TLS in front of them; see
+[Production edge and security hardening](./operations/edge-and-security-hardening.md).
+
+---
+
+## The two web apps
+
+### Console (`web/console`)
+
+Where administrators manage tenants, users, roles, clients, identity providers, templates,
+security settings and logs. The console has **no login form of its own**. It is an OAuth client
+of auth itself: it sends the administrator to the hosted login app and gets the session back.
+
+### Hosted login (`web/identity`)
+
+Where people sign in, sign up, reset a password, approve an app and manage their own account.
+Applications redirect their users here and get them back at a registered `redirect_uri`.
+
+Both apps start with `GET /tenant?domain=<host>`: the server turns the address into a tenant and
+returns what the page needs before sign-in (name, branding, password rules, sign-in options).
+
+---
+
+## Data hierarchy
 
 ```
-TENANT  (one record per running instance)
+TENANT  (many per instance; one of them is the root tenant)
 │
-├── branding                — auth-console UI identity (logo, colors, URLs)
-├── tenant_settings         — rate limits, audit/compliance, maintenance mode
-├── email_config            — SMTP / transactional email delivery
-├── sms_config              — SMS delivery provider
-├── webhook_endpoints       — outbound event notifications (many per tenant)
-├── ip_restriction_rules    — instance-wide IP allow/block rules
-├── TenantMembers           — admin users (port 8080 consumers)
+├── Users                    accounts, unique inside the tenant
+│   ├── user_identities      each way the user signs in (built-in, Google, SAML…)
+│   ├── profiles, user_settings, user_consents
+│   ├── MFA factors          TOTP, passkeys, phones, emails, backup codes
+│   ├── user_sessions        signed-in browsers and devices
+│   └── user_roles → Roles
+├── tenant_members           users who own or administer the tenant
 │
-├── Services → APIs → Permissions
-│   └── ServicePolicies → Policies
+├── Services → APIs → Permissions      what can be accessed
+├── Roles → Permissions, Policies      what a user may do
+├── Policies                           rules for services and roles
 │
-├── Policies                — JSONB authorization policy documents
+├── Identity providers       the built-in one, and any you connect
+├── Clients                  applications (spa, mobile, traditional, m2m)
+│   ├── client_uris          redirect, logout and CORS addresses
+│   ├── client_identity_providers      which providers its login page offers
+│   ├── client_apis → client_permissions
+│   └── client_roles         roles of a machine client
+├── Workload identity federations      keyless access for CI and cloud workloads
 │
-├── IdentityProviders   — built-in or external (Google, GitHub, Cognito, Auth0…)
-│   └── Clients         — OAuth/OIDC app registrations (spa, mobile, m2m, traditional)
-│       ├── ClientURIs  — redirect, logout, CORS, origin URIs
-│       └── ClientAPIs → ClientPermissions
+├── Registration flows → Roles
+├── Invites
 │
-├── Roles   → RolePermissions → Permissions
-├── RegistrationFlows → RegistrationFlowRoles → Roles
-├── Invites → InviteRoles → Roles
-├── login_templates     — auth-identity UI branding
-├── email_templates     — transactional email content
-├── sms_templates       — SMS content
-├── security_settings   — password policy, MFA, session, lockout, threat, registration
-│   └── security_settings_audit
-│
-└── Users
-    ├── UserIdentities  — links user to a client/provider (stores JWT sub)
-    ├── UserTokens      — email verification and password reset tokens
-    ├── UserSettings    — i18n, consent, contact preferences, privacy
-    └── Profiles        — personal info, avatar, address, timezone
+├── Branding, email_templates, sms_templates
+├── security_settings, ip_restriction_rules, tenant_settings
+├── email_config, sms_config
+├── webhook_endpoints, event_routes
+└── auth_events, management_audit_log
 ```
 
-> The tables `branding`, `tenant_settings`, `email_config`, `sms_config`, and `webhook_endpoints` are implemented with full migrations, models, repositories, services, handlers, and routes. `security_settings` is scoped to the tenant (one row per tenant).
+---
+
+## Tenants
+
+A **tenant** is an isolated user pool with its own configuration, like a Keycloak realm or a
+Cognito user pool. Nothing is shared between two tenants: a role, a client or a user of one is
+"not found" to the other.
+
+Exactly one tenant is the **root tenant** (`is_system = true`). First-run setup creates it. It
+belongs to the team that runs the instance, can never be deleted or suspended, and is closed to
+public sign-up by default. Its administrators create the other tenants and can manage them.
+
+A new tenant starts `pending` and becomes `active` when its first owner accepts the invitation.
+Its members are an **owner** (one), **admins** and **members**, all with accounts in that tenant.
+
+A tenant's name is its address: `acme` signs in at `acme.identity.example.com`. More in
+[Multi-Tenancy](./features/multi-tenancy.md).
 
 ---
 
-## Tenant
+## Users and identities
 
-The **tenant** is the root entity — there is exactly one tenant record per running instance. It does not represent a user or an application. It represents the organization that owns the deployment.
+A **user** belongs to one tenant. The same person in two tenants has two accounts. A user signs
+in with an email address. The username is optional: it is derived from the email when nobody
+picks one, and it may be the account's own email address.
 
-Everything in the system lives under the tenant. The tenant record holds the instance identity (`identifier`, `name`, `display_name`, `status`) and owns all application-level configuration directly: users, roles, permissions, identity providers, clients, registration flows, invites, branding/templates, and security settings.
-
-The tenant also owns instance-wide concerns: IP restrictions, email and SMS delivery, branding for the admin console, rate limits, audit configuration, webhooks, and maintenance mode.
-
-The system tenant (`is_system = true`) cannot be deleted and contains the admin users who operate the auth console (port 8080), linked via `tenant_members`. It has a default built-in identity provider and a default client identifying the console frontend (`web/console`).
+A **user identity** is one way that user signs in: the built-in provider, or an outside one such
+as Google. Its `sub` is the subject in the tokens apps receive. A user can link several.
 
 ---
 
-## Identity Providers
+## Identity providers
 
-An **identity provider (IDP)** defines *where* authentication happens for users in the tenant.
+An **identity provider** says where a sign-in happens.
 
-### Built-in Provider
+- **Built-in** (`maintainerd`). Auth checks the password, code and second factor itself. Every tenant
+  has it.
+- **Connected.** Cognito, Auth0, Google, Microsoft, GitLab, LinkedIn, GitHub, Facebook,
+  X/Twitter, another maintainerd instance, or any SAML 2.0 provider. The outside provider checks
+  the person; auth keeps the account, roles and permissions, and issues its own tokens.
 
-The default provider. Authentication (credential verification, MFA, token issuance) is handled entirely within this service. This is the mode that works out of the box with no external dependencies.
-
-### External Providers
-
-Developers who prefer to delegate authentication to a third-party service — or who already have users in another system — can configure an external provider:
-
-| Provider type | Examples |
-|---|---|
-| Social / OIDC | Google, GitHub, Apple, Microsoft |
-| Managed auth services | AWS Cognito, Auth0, Okta, Firebase Auth |
-| Enterprise SSO | SAML-based, LDAP-backed providers |
-
-When an external provider is configured:
-- Authentication (credential check, MFA) happens at the external provider.
-- This service receives the identity assertion (OAuth code / OIDC token) from the external provider.
-- It creates or updates a `UserIdentity` record mapping the external `sub` to a local user.
-- It manages that user's **roles and permissions** going forward — authorization still lives here.
-
-The IDP record stores the provider type, credentials (client ID, client secret), and any provider-specific configuration in a JSONB `config` field.
+An unknown person is created on first sign-in only when the provider allows it. An email that
+already has an account is never merged silently: its owner has to confirm. More in
+[Federation](./features/federation.md).
 
 ---
 
 ## Clients
 
-A **client** is an application registration within an identity provider — the same concept as an OAuth 2.0 client, a Cognito App Client, or an Auth0 Application.
+A **client** is an application registered in a tenant.
 
-Each client belongs to an identity provider (and therefore the tenant) and has a type:
-
-| Type | Use case |
+| Type | Use |
 |---|---|
-| `spa` | Single-page application (public client, PKCE) |
-| `mobile` | Native mobile app (public client, PKCE) |
-| `traditional` | Server-rendered web app (confidential client) |
-| `m2m` | Machine-to-machine (client credentials) |
+| `spa` | Single-page app in the browser (public, PKCE, no secret) |
+| `mobile` | Native app (public, PKCE, no secret) |
+| `traditional` | Server-rendered web app (confidential) |
+| `m2m` | Machine to machine (`client_credentials`) |
 
-A client holds:
-- Redirect URIs (`ClientURIs`) — validated on OAuth flows.
-- Allowed APIs and permissions (`ClientAPIs`, `ClientPermissions`).
-- A `secret` (for confidential clients).
-- A `config` JSONB for provider-specific settings.
-
-The system tenant's built-in IDP has at least one pre-seeded client that represents **console** (`web/console`) (the admin frontend on port 8080).
+A client lists its exact redirect addresses, the identity providers its login page offers, the
+APIs it may call, and overrides such as token lifetimes. Two system clients, the console and the
+hosted login app, are created with each tenant. More in [Clients](./features/clients.md).
 
 ---
 
-## Roles and Permissions
-
-### Roles
-
-A **role** is a named collection of permissions scoped to the tenant. Roles are assigned to users directly (`user_roles`) or automatically via registration flows.
-
-Each role has:
-- A name and description.
-- A status (`active` / `inactive`).
-- An `is_system` flag for roles that are pre-seeded and cannot be deleted (e.g., `super-admin`, `registered`).
-- An `is_default` flag to automatically assign the role to all newly registered users in the tenant.
-- A set of permissions via `role_permissions`.
-
-### Permissions
-
-A **permission** is a named operation scoped to an API (e.g., `user:read`, `user:create`). Permissions come from the service/API/permission registry and are assigned to roles. A user's effective permissions are the union of permissions across all their assigned roles.
-
-Permissions are also assigned directly to clients (`client_permissions`) to restrict which operations an OAuth client can request on behalf of its users.
-
----
-
-## Users and Identities
-
-### Users
-
-A `User` record is a global entity — it is not scoped to a tenant directly. It holds the canonical identity: `email`, `username`, `phone`, `password` (nullable for external-provider users), verification flags, and account status.
-
-Associated with each user:
-- **Profile** — extended personal information: name, bio, avatar, address, timezone, language, gender.
-- **UserSettings** — per-user preferences: timezone, language, locale, social links, contact method preference, marketing consent, privacy settings, terms acceptance.
-- **UserTokens** — short-lived tokens for email verification and password reset flows.
-
-### User Identities
-
-A `UserIdentity` record is the bridge that places a user inside a specific client/provider context. One user can have multiple identities — for example, the same person authenticated via the built-in provider and via Google.
-
-Each identity stores:
-- `user_id` — which user.
-- `tenant_id` / `client_id` — which app context.
-- `provider` — which identity provider.
-- `sub` — the stable subject identifier from that provider (used as the JWT `sub` claim).
-
----
-
-## Services, APIs, and Permissions
-
-These three tables form the **resource registry** — a catalog of what APIs and operations exist within this auth instance.
+## Services, APIs, permissions and roles
 
 ```
-Service  (a top-level product or microservice)
-  └── API  (a specific API surface: REST, gRPC, GraphQL, etc.)
-        └── Permission  (a named operation: user:read, user:create, etc.)
+Service     a product or microservice
+  └── API          one protected surface; its identifier is the token audience
+        └── Permission    one operation, such as order:read
 ```
 
-Permissions from this registry are assigned to roles and to clients, forming the basis of all authorization checks.
+A **role** is a set of permissions given to users (or to machine clients). Two roles come with
+each tenant: `registered`, which every new user gets, and `super-admin`. An administrator can
+only grant permissions they hold themselves.
 
 ---
 
 ## Policies
 
-**Policies** are JSONB-document-based authorization rules attached to services. They allow expressing complex access control logic beyond simple role-permission checks — similar to AWS IAM policies. Each policy has a `document` (the rule set), a `version`, and a `status`.
+A **policy** is a JSON document of allow and deny rules, like an AWS IAM policy. It is attached
+to a service or a role. A service asks `POST /authorize` "may this caller do this on that
+resource?", or downloads its rules and decides locally. Deny always wins, and anything not
+allowed is denied. More in [IAM & Authorization](./features/iam-authorization.md).
 
 ---
 
-## Service-to-Service Authorization
+## Registration flows and invites
 
-OAuth `client_credentials` clients can be linked to IAM services through `clients.service_id`. When linked, their access tokens carry service-principal claims (`sub_type=service`, `svc`) and can fetch a scoped policy bundle from `GET /api/v1/services/me/policy-bundle`.
+A **registration flow** is a named sign-up link for one client. It can require extra fields,
+require email verification, and give roles to whoever signs up through it.
 
-Services evaluate those bundles locally with the shared IAM evaluator, or call `POST /api/v1/authorize/` when they need a central authorization decision. Policy updates and service-policy assignment changes emit IAM webhook events so consumers can refresh cached bundles immediately.
-
-See [IAM & Authorization](./features/iam-authorization.md) for the integration guide.
-
----
-
-## Registration Flows
-
-A **registration flow** defines a specialized registration experience for a specific client within the tenant. Different flows can enforce different registration fields and assign different roles.
-
-Each registration flow has:
-- A name and identifier tied to a specific client.
-- Explicit self-registration, verification, and required-field policy (`allow_registration`, `verification_required`, `required_fields`).
-- An assigned set of roles automatically granted to users who register through this flow (`registration_flow_roles`).
+An **invite** is an emailed link for one address. It may use a registration flow, and it works
+even when public sign-up is closed. More in
+[Registration & Invites](./features/registration-and-invites.md).
 
 ---
 
-## Invites
+## Branding and messages
 
-The **invite system** provides controlled user onboarding. An admin or authorized user sends an invite to an email address. The recipient registers using the invite token and is automatically placed into the tenant with the pre-assigned roles.
-
-Each invite stores:
-- The invited email, the inviting user, and the client context.
-- A unique, hashed invite token with an expiry.
-- A status: `pending`, `accepted`, `revoked`, or `expired`.
-- Roles to assign on acceptance (`invite_roles`).
-
----
-
-## Branding and Templates
-
-Branding operates at two levels to serve two different audiences.
-
-### Tenant Branding (`branding`)
-
-Consumed by **auth-console** (port 8080). Covers the operator's experience inside the admin dashboard: company name, logo, favicon, primary color, support URLs, privacy policy, and terms of service links. One record per tenant.
-
-### Login Template (`login_templates`)
-
-Consumed by **auth-identity** (port 8081). Defines what end-users see on the login and registration page. The tenant's login template defines the end-user login and registration UI.
-
-Covers: layout choice, logo, primary and background colors, custom CSS, and other UI configuration. This is the equivalent of Cognito's hosted UI customization.
-
-### Email Templates (`email_templates`)
-
-Per-tenant HTML and plain-text templates for all transactional emails sent by the auth system: email verification, password reset, invite, welcome, and lockout notifications.
-
-### SMS Templates (`sms_templates`)
-
-Per-tenant SMS message templates for one-time passwords and phone verification messages.
+A **branding theme** sets the logo, colours, fonts and layout of the console and the hosted
+pages. A tenant has one active theme, and a client can have its own. The **email and SMS
+templates** hold the wording of each message auth sends. More in
+[Branding & Templates](./features/branding-and-templates.md).
 
 ---
 
 ## Settings
 
-### Tenant-level settings
+| Settings | What they decide |
+|---|---|
+| Security | Password rules, MFA, sessions, lockout, registration, threat detection, token options |
+| IP rules | Addresses that may or may not sign in |
+| Tenant | Rate limits, audit retention, maintenance mode |
+| Email and SMS | The tenant's own SMTP server and SMS provider. Without them the root tenant's are used |
+| Webhooks and event routes | Which changes are sent to your own systems |
 
-Settings at the tenant level cover concerns shared across the entire instance. They are split into focused tables by concern and lifecycle so that different teams can own different records without contention.
-
-**`tenant_settings`** — Core operational flags: global rate limits, audit/compliance settings (log retention, GDPR mode, PII masking, data deletion strategy), maintenance mode (with per-IP bypass list), and feature toggles (invite system, webhooks).
-
-**`email_config`** — Transactional email delivery: SMTP relay configuration, sender identity (from address, from name, reply-to), TLS mode, and test mode.
-
-**`sms_config`** — SMS delivery: provider selection (Twilio, SNS, Vonage, MessageBird), sender number, sender ID, and test mode.
-
-**`branding`** — Admin console visual identity. See [Branding and Templates](#branding-and-templates).
-
-**`webhook_endpoints`** — Outbound event notifications. One row per endpoint. Each endpoint has its own URL, HMAC signing secret, event filter list, retry count, timeout, and enabled/disabled status.
-
-**`ip_restriction_rules`** — IP allow/block rules applied instance-wide before any tenant-level logic runs.
+All of them are per tenant and changed in the console or the management API. What belongs to the
+whole deployment is an [environment variable](./contributing/environment-variables.md).
 
 ---
 
-### Security Settings (`security_settings`)
+## Tokens
 
-Per-tenant configuration. The tenant can have entirely different values. Stored as named JSONB columns — one per concern — on a single row per tenant.
-
-**Password policy** — minimum and maximum length, complexity requirements (uppercase, lowercase, numbers, symbols), common password rejection, compromised password check (HaveIBeenPwned), password history (prevent reuse of last N), maximum age and expiry, temporary password window.
-
-**MFA config** — mode (disabled / optional / enforced), allowed methods (TOTP authenticator app, SMS, email OTP), authenticator issuer name, trusted device period, grace period for enforcement rollout on existing users.
-
-**Session config** — access token TTL, refresh token TTL, maximum concurrent sessions, idle timeout, absolute session timeout, refresh token rotation, reuse interval for concurrent requests.
-
-**Lockout config** — enable/disable, maximum failed login attempts, lockout duration, progressive lockout (duration doubles on repeat offences), auto-unlock vs. admin-required, reset failed count on success.
-
-**Registration config** — open registration or invite-only, email verification required, phone verification required, allowed and blocked email domains, auto-confirm bypass.
-
-**Threat config** — brute-force detection, impossible travel detection, new device login notification, velocity checks (too many new accounts from the same IP), risk-based step-up auth, compromised credential monitoring.
-
-**Token config** — JWT clock-skew leeway, additional claims to include in the ID token, additional claims to include in the access token.
-
----
-
-## Tokens and JWT
-
-The service issues three types of JWT:
-
-| Token | TTL | Purpose |
+| Token | Default lifetime | Form |
 |---|---|---|
-| Access token | 15 minutes | Authorizes API requests. Short-lived by design. |
-| ID token | 1 hour | Carries user identity claims for the client application. |
-| Refresh token | 30 days (tenant token policy `refresh_token_ttl_days`) | Exchanges for a new access/id token pair without re-authentication. |
+| Access token | 15 minutes | Signed JWT |
+| ID token | 1 hour | Signed JWT |
+| Refresh token | 30 days, never past its session | Random string stored as a hash for apps; a signed JWT for auth's own two web apps. Replaced on every use |
 
-All tokens are signed with RSA-256 using a minimum 2048-bit key pair. The key pair is loaded from environment variables at startup and is the same key used for both ports.
+Tokens are signed with RS256, or PS256 if the tenant chooses it. Every token's `iss` is
+`APP_PUBLIC_HOSTNAME`, the same for all tenants; `tenant_id` says which tenant it belongs to.
+The public keys are at `/.well-known/jwks.json`. The first signing key comes from the
+environment; later ones are created by rotation and kept encrypted in the database.
 
-Each access token carries: `sub` (the `UserIdentity.sub`), `scope`, `aud`, `iss`, `jti`, `client_id`, `provider_id`.
-
-The `iss` (issuer) claim is set from the `APP_PUBLIC_HOSTNAME` configuration and must match the value in the OIDC discovery document.
-
-Refresh tokens are hashed before storage in `user_tokens` and are bound to the client and user agent that requested them.
-
----
-
-## Admin Users vs External Users
-
-| | Admin users | External / end users |
-|---|---|---|
-| **Port** | `:8080` | `:8081` |
-| **Frontend** | console (`web/console`) | identity (`web/identity`) |
-| **Linked via** | `tenant_members` | `user_identities` |
-| **Purpose** | Manage the auth instance | Authenticate into developer apps |
-
-Admin users log in through a private login endpoint on port 8080 (VPN-only). External users log in through the public login endpoint on port 8081, which is also the landing page for all OAuth redirect flows initiated by third-party applications.
+How to check a token in your own API is in
+[integration.md](./integration.md#5-verify-tokens-in-your-api). How keys rotate is in
+[Cryptography & Keys](./features/cryptography-and-keys.md).
 
 ---
 
-## Known Limitations and Planned Work
+## Known limits
 
-The following are known gaps between the intended design and the current implementation. They are not bugs — they are scoped to future milestones.
+- FAPI 2.0, mutual-TLS client authentication and signed request objects (JAR) are not
+  supported. See [conformance](./operations/conformance.md#expected-failures).
+- There is no LDAP or SCIM connector.
+- SMS from a tenant's own settings works with Twilio. SNS and Vonage are not fully wired
+  ([details](./features/email-and-sms.md#sms-provider-gaps)).
+- Sign-up CAPTCHA is not available in the hosted pages yet.
 
-| Item | Status | Notes |
-|---|---|---|
-| `security_settings` scoping | Done | Tenant-scoped (`tenant_id`). Columns: `mfa_config`, `password_config`, `session_config`, `threat_config`, `lockout_config`, `registration_config`, `token_config`. |
-| `tenant_settings` table | Done | Migration 004, model `TenantSetting`. |
-| `email_config` table | Done | Migration 005, model `EmailConfig`. |
-| `sms_config` table | Done | Migration 006, model `SMSConfig`. |
-| `branding` table | Done | Migration 003, model `Branding`. Tenant-level admin console branding. |
-| `webhook_endpoints` table | Done | Migration 007, model `WebhookEndpoint`, dispatcher, HMAC delivery, retry, and IAM invalidation events. |
-| OIDC provider (JWKS + discovery) | Done | `/.well-known/jwks.json` and `/.well-known/openid-configuration` on port 8081. See [OAuth 2.0 & OpenID Connect](./features/oauth2-oidc.md). |
-| Frontend init endpoint | Done | `GET /tenant/{name}` on port 8081. See [Multi-Tenancy](./features/multi-tenancy.md). |
-| Health and readiness endpoints | Done | `/healthz`, `/readyz`, `/livez` on every port. |
-| CORS on public port | Done | Origins of registered redirect URIs plus `cors_origin_uri` rows; see [Clients](./features/clients.md). |
-| gRPC layer | Active | Setup and tenant management services are exposed over gRPC for private service-to-service use. |
+Open work is in the [backlog](./planning/backlog/README.md).

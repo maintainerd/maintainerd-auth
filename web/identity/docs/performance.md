@@ -16,26 +16,22 @@ raw byte size; gzipped transfer sizes are far smaller (see below).
 
 ## Current measured chunk sizes
 
-Measured from `npm run build` (production, no source maps). Largest chunks:
+Measured from `npm run build` for v0.2.0 (production, no source maps). Largest files:
 
-| Chunk | Raw | Gzip |
+| File | Raw | Gzip |
 |-------|-----|------|
-| `index-*.js` (app entry) | 421.8 KB | 140.1 KB |
-| `index.esm-*.js` (vendor) | 118.6 KB | 42.3 KB |
-| `index-*.css` (styles) | 66.1 KB | — |
-| `react-vendor-*.js` | 48.1 KB | 17.5 KB |
+| `index-*.js` (app entry) | 565.8 KB | 179.3 KB |
+| `index-*.css` (styles) | 184.4 KB | 25.0 KB |
 | `i18n-vendor-*.js` (i18next / react-i18next / ICU) | 118.4 KB | 38.8 KB |
-| `i18n-catalog-*.js` (en messages, UIX-117) | 61.2 KB | 17.1 KB |
+| `react-vendor-*.js` | 96.5 KB | 32.6 KB |
+| `i18n-catalog-*.js` (English messages) | 61.6 KB | 17.2 KB |
 
-All other chunks are lazily-loaded route/component chunks under 10 KB each.
+Every other chunk belongs to one route and is under 40 KB.
 
-**No chunk exceeds 500 KB raw** — the largest is the app entry at ~422 KB raw
-(~140 KB gzip). Budget is met.
+**The app entry is 66 KB over the budget** (UIX-330). Nothing in CI enforces the budget; Vite
+prints a warning.
 
 ## Lighthouse
 
-Automated Lighthouse (performance + accessibility) auditing is **deferred to the
-upcoming Playwright/browser test suite**, to be added by a specialist. For now the
-bundle budget above is the tracked performance gate; Lighthouse can be run
-manually against the production preview (`npm run build && npm run preview`, then
-audit `/login`).
+There is no automated Lighthouse run. Run it by hand against the production preview
+(`npm run build && npm run preview`, then audit `/login`).

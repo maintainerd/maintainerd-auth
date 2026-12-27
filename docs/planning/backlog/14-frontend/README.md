@@ -26,6 +26,7 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-292](UIX-292-replay-on-one-endpoint-replays-to-every-active-endpoint.md) | 🟠 High | Bug | Replay on a webhook's Deliveries tab replays the event to every active endpoint of the tenant | Confirmed |
 | ✅ Done | [UIX-295](UIX-295-a-failed-write-is-sent-twice-mutations-retry-on-5xx.md) | 🟠 High | Bug | A failed write is sent twice: the console retries every mutation once on a 5xx | Confirmed |
 | ✅ Done | [UIX-325](UIX-325-log-out-signs-the-user-back-in-when-a-request-is-running.md) | 🟠 High | Bug | The console's "Log out" signs the user back in when a request is still running | Confirmed |
+| ✅ Done | [UIX-328](UIX-328-solid-destructive-buttons-have-an-invisible-label.md) | 🟠 High | Bug | Solid destructive buttons have an invisible label | Confirmed |
 | ✅ Done | [UIX-004](UIX-004-one-error-model-codes-404-vs-403-and-limits.md) | 🟡 Medium | Bug | The console branches on one backend error code; 403, 5xx and the new codes all read as "not found" or a generic toast | Confirmed |
 | ✅ Done | [UIX-005](UIX-005-suspended-tenant-and-oauth-callback-errors-have-no-screen.md) | 🟡 Medium | Bug | A suspended or unavailable tenant and OAuth callback errors have no screen: admins bounce through SSO or land on "No access" | Confirmed |
 | ✅ Done | [UIX-006](UIX-006-signing-key-lifecycle-has-no-console-page.md) | 🟡 Medium | Feature gap | The signing-key lifecycle (list, rotate, retire, mark compromised) has no console page | Confirmed |
@@ -179,4 +180,8 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-320](UIX-320-console-form-length-limits-count-utf-16-units.md) | ⚪ Low | Bug | The console forms count length limits in UTF-16 units, so an emoji counts twice and a limit the server allows is refused | Confirmed |
 | ✅ Done | [UIX-321](UIX-321-service-api-policy-and-permission-pages-offer-actions-the-role-cannot-perform.md) | ⚪ Low | Bug | Service, API, policy and permission menus, headers and tabs offer actions the caller's role cannot perform | Confirmed |
 | ✅ Done | [UIX-322](UIX-322-assign-policies-dialog-accepts-a-second-click.md) | ⚪ Low | Bug | The Assign Policies dialog accepts a second click while the request is in flight | Confirmed |
+| ✅ Done | [UIX-327](UIX-327-borders-of-inputs-and-outlined-buttons-look-too-heavy.md) | ⚪ Low | Design | Borders of inputs and outlined buttons look too heavy | Confirmed |
+| ✅ Done | [UIX-329](UIX-329-search-shortcut-hint-is-a-white-chip-and-shows-a-mac-key.md) | ⚪ Low | Design | The search shortcut hint is a white chip and shows a Mac key to everyone | Confirmed |
+| ⬜ Todo | [UIX-330](UIX-330-identity-app-entry-chunk-over-budget.md) | ⚪ Low | Performance | The hosted login app's entry chunk is over its 500 KB budget | Confirmed |
+| ⬜ Todo | [UIX-331](UIX-331-error-message-covers-the-submit-button.md) | ⚪ Low | Usability | An error message covers the form's submit button | Confirmed |
 <!-- index:end -->

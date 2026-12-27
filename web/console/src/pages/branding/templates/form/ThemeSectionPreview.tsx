@@ -19,11 +19,11 @@ import type { LoginPagePreview } from "@/lib/branding/loginPageContent"
 import { TablePreview, IconContainersPreview } from "./ComponentPreviews"
 import { LoginTemplateThemePreview } from "./LoginTemplatePreview"
 import { styleForComponent, componentValue, type TopPanelPreviewBranding } from "./previewStyles"
+import { SEARCH_SHORTCUT_KEY } from "@/components/navigation/searchShortcut"
 
 // Product name, sample initials and glyphs: not copy.
 const PRODUCT_NAME = "Maintainerd-Auth"
 const SAMPLE_INITIALS = "US"
-const SEARCH_SHORTCUT = "⌘K"
 const CHEVRON_GLYPH = "›"
 
 export function ThemeSectionPreview({
@@ -150,8 +150,8 @@ function TopPanelPreview({
           <span className="hidden min-w-0 flex-1 truncate text-left font-medium md:inline">
             {t("branding.themes.previews.topPanel.search")}
           </span>
-          <span className="hidden h-5 items-center gap-0.5 rounded border bg-[var(--md-top-search-hover)] px-1.5 font-sans text-[10px] opacity-60 md:inline-flex">
-            {SEARCH_SHORTCUT}
+          <span className="hidden h-5 items-center gap-0.5 rounded border border-current/25 px-1.5 font-sans text-[10px] md:inline-flex">
+            {t(SEARCH_SHORTCUT_KEY)}
           </span>
         </span>
         <span className="ml-auto flex h-10 items-center gap-2 px-5 text-sm font-medium" style={topCreateStyle}>
@@ -200,8 +200,8 @@ function TopPanelPreview({
           <span className="hidden min-w-0 flex-1 truncate text-left font-medium md:inline">
             {t("branding.themes.previews.topPanel.search")}
           </span>
-          <span className="hidden h-5 items-center gap-0.5 rounded border bg-[var(--md-top-search-hover)] px-1.5 font-sans text-[10px] opacity-60 md:inline-flex">
-            {SEARCH_SHORTCUT}
+          <span className="hidden h-5 items-center gap-0.5 rounded border border-current/25 px-1.5 font-sans text-[10px] md:inline-flex">
+            {t(SEARCH_SHORTCUT_KEY)}
           </span>
         </span>
         <span className="ml-auto flex h-10 items-center gap-2 px-5 text-sm font-medium" style={{ ...topCreateStyle, backgroundColor: componentValue(tokens, "topPanelCreateButton", "hoverColor") }}>

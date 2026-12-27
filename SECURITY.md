@@ -4,10 +4,10 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.1.x (pre-release) | ✅ Supported — fixes land on the latest `0.1.x` |
-| older builds | ❌ Not supported — upgrade to the latest `0.1.x` |
+| 0.2.x | ✅ Supported: fixes land on the latest `0.2.x` |
+| 0.1.x and older | ❌ Not supported: move to the latest `0.2.x` (it needs a new database) |
 
-There is no 1.0 release yet. Until there is, only the newest `0.1.x` build gets security fixes.
+There is no 1.0 release yet. Until there is, only the newest `0.2.x` release gets security fixes.
 
 ## Reporting a Vulnerability
 
@@ -42,11 +42,11 @@ We aim to acknowledge reports within 48 hours and provide a fix timeline within 
 | Asset | Sensitivity | Protection |
 |-------|-------------|------------|
 | JWT signing keys | Critical | Loaded through `SECRET_PROVIDER` (env, file, AWS, GCP, Azure, Vault). The default is `env`; use a secret manager in production |
-| User passwords | High | Bcrypt cost 12 by default; a tenant may choose argon2id, scrypt or PBKDF2 instead |
+| User passwords | High | Argon2id by default; a tenant may choose bcrypt (cost 12), scrypt or PBKDF2 instead |
 | Client secrets | High | Bcrypt cost 12 at rest, shown once at creation |
 | MFA backup codes | High | Bcrypt cost 10 (`bcrypt.DefaultCost`) at rest, shown once |
 | Refresh tokens | High | SHA-256 hashed at rest, rotated on use by default |
-| Access tokens | Medium | Short-lived (15 min by default, tenant-configurable), revocation denylist in Redis |
+| Access tokens | Medium | Short-lived (15 min by default, tenant-configurable), revocation denylist in Redis, with the records in Postgres when Redis fails |
 | Encryption key (AES-256) | Critical | Loaded through `SECRET_PROVIDER`, exactly 32 bytes |
 | Audit logs | High | `auth_events` is append-only (a database trigger blocks UPDATE and ad-hoc DELETE), PII-redacted |
 
@@ -54,7 +54,7 @@ We aim to acknowledge reports within 48 hours and provide a fix timeline within 
 
 | Vector | Mitigation |
 |--------|------------|
-| Brute-force login | Rate limiting (Redis-backed), account lockout, dummy bcrypt |
+| Brute-force login | Rate limiting (Redis-backed), account lockout, a dummy hash check for unknown users |
 | Token theft (bearer) | DPoP binding, short-lived access tokens, refresh token rotation |
 | Algorithm confusion (JWT) | Only RS256 and PS256 accepted, `kid` header validated |
 | CSRF | Double-submit `__Host-csrf` cookie (itself SameSite=Strict) on cookie-authenticated routes; session cookies are SameSite=Lax by default (`COOKIE_SAMESITE`) |
@@ -68,7 +68,7 @@ We aim to acknowledge reports within 48 hours and provide a fix timeline within 
 
 | Feature | Implementation |
 |---------|---------------|
-| Password hashing | Bcrypt cost 12 by default; argon2id, scrypt or PBKDF2 per tenant policy. The stored format is detected first, so verification runs one algorithm family |
+| Password hashing | Argon2id by default; bcrypt (cost 12), scrypt or PBKDF2 per tenant policy. The stored format is detected first, so verification runs one algorithm family |
 | Client secret hashing | Bcrypt cost 12, rotation with grace period |
 | MFA backup code hashing | Bcrypt cost 10 |
 | Token hashing | SHA-256 for refresh tokens and authorization codes |

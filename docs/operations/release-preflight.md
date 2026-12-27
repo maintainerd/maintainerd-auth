@@ -1,12 +1,16 @@
 # Release Pre-Flight & Sign-Off
 
-Run this checklist immediately before the manual `git tag` + Docker image build/publish. It covers checklist items **K3** (clean-DB migration proof), **K4** (end-to-end smoke), and **K7** (security & scale sign-off). Automated gates (K1 build/test/lint, K2 frontend build, K5 image build, K6 secret scan) run in CI; this document is the human gate.
+Run this checklist immediately before publishing the GitHub release. Publishing it creates the `vX.Y.Z` tag, and the tag starts `.github/workflows/release.yml`, which scans, signs and pushes the image to Docker Hub and puts `docs/releases/vX.Y.Z.md` on the release as its notes. It covers checklist items **K3** (clean-DB migration proof), **K4** (end-to-end smoke), and **K7** (security & scale sign-off). Automated gates (K1 build/test/lint, K2 frontend build, K5 image build, K6 secret scan) run in CI; this document is the human gate.
+
+## First: rehearse the release
+
+Run the **Release** workflow by hand on `main` (`gh workflow run release.yml --ref main`). It builds, scans and signs as a release does, and publishes neither a version tag nor `latest` nor the GitHub release. Create the tag only after it is green: a release that stops halfway leaves a tag without an image.
 
 ## K3 — Migrations apply cleanly from an empty database
 
 ```bash
 # Throwaway Postgres, fresh volume:
-docker run --rm -e POSTGRES_PASSWORD=pw -e POSTGRES_DB=auth -p 5433:5432 postgres:16-alpine &
+docker run --rm -e POSTGRES_PASSWORD=pw -e POSTGRES_DB=auth -p 5433:5432 postgres:17-alpine &
 # Point the app at it and start once; migrations run at boot (advisory-locked, ordered).
 DB_HOST=localhost DB_PORT=5433 DB_NAME=auth DB_USER=postgres DB_PASSWORD=pw \
   <other required env> go run ./cmd/server &
@@ -14,7 +18,7 @@ DB_HOST=localhost DB_PORT=5433 DB_NAME=auth DB_USER=postgres DB_PASSWORD=pw \
 curl -fsS http://localhost:8080/readyz && echo "MIGRATIONS + READY OK"
 ```
 
-Pass criteria: `/readyz` returns 200 from a fresh, empty database — proving every migration (including the partitioned `auth_events` in 048 and the in-place-edited create migrations) applies from zero with no manual surgery.
+Pass criteria: `/readyz` returns 200 from a fresh, empty database — proving every migration (including the partitioned `auth_events`) applies from zero with no manual surgery.
 
 ## K3b — The previous release runs on this release's schema (from the release after v0.2.0)
 
@@ -22,10 +26,10 @@ Migrations are expand/contract from v0.2.0 ([database-migrations.md](../contribu
 
 ```bash
 # Schema N: this release's migrate step on a database the previous release created.
-docker run --rm --env-file prod.env <org>/maintainerd-auth:<previous> &   # creates schema N-1; stop it once /readyz is 200
-docker run --rm --env-file prod.env <org>/maintainerd-auth:<candidate> migrate
+docker run --rm --env-file prod.env xreyc/maintainerd-auth:<previous> &   # creates schema N-1; stop it once /readyz is 200
+docker run --rm --env-file prod.env xreyc/maintainerd-auth:<candidate> migrate
 # Release N-1 on schema N, as an old replica mid-rollout:
-docker run --rm --env-file prod.env -e MIGRATE_ON_BOOT=false <org>/maintainerd-auth:<previous> &
+docker run --rm --env-file prod.env -e MIGRATE_ON_BOOT=false xreyc/maintainerd-auth:<previous> &
 curl -fsS http://localhost:8080/readyz && echo "N-1 ON SCHEMA N OK"
 ```
 
@@ -38,9 +42,9 @@ Exercise each path via the local hosts (`console.auth.maintainerd.local`, `ident
 - [ ] Identity: password login, registration (normal + `screen_hint=signup` + invite), MFA enroll then login, OAuth `authorize → token` (with PKCE), logout, lockout/429 screens.
 - [ ] Console: login (cookie-based), and one create/read/update/delete on each admin domain (tenants, clients, APIs, roles, permissions, users, identity providers, registration flows, invites, webhooks, audit events).
 - [ ] Admin operability: IdP test-connection, webhook delivery list + replay, audit export, client↔IdP connection edit.
-- [ ] Branding renders per-client; `/openapi.json` served on the control-plane port (`:8080`).
+- [ ] Branding renders per-client; `/openapi.json` served on the control-plane port.
 
-The browser suite (`web/e2e`) covers most of this without nginx. Run by hand: sign-up from a link (`screen_hint=signup`, sign-up open and closed), a webhook that reaches a real HTTPS endpoint and its replay and retries (`OUTBOUND_ALLOWED_HOSTS` opens an internal one), a client with its own theme through sign-in and consent, and sign-in to both apps through nginx.
+The browser suite (`web/e2e`) covers most of this without nginx. Run by hand: sign-up from a link (`screen_hint=signup`, sign-up open and closed), a webhook that reaches a real HTTPS endpoint and its replay and retries (`OUTBOUND_ALLOWED_HOSTS` opens an internal one), a client with its own theme through sign-in and consent, and sign-in to both apps through nginx. CI's *Docker image* job starts the quickstart with the built image; the binary alone does not prove the image (PLT-061).
 
 ## K7 — Security & scale sign-off
 

@@ -16,7 +16,7 @@ Postgres is the only state to back up. It is useless without the keys that seal 
 
 Keep the secrets in a secret manager that versions them (see [secret management](../features/secret-management.md)), and record which version was live at each backup: a point-in-time restore needs the key versions of that time.
 
-**Redis needs no backup.** It holds caches, rate-limit counters, replay caches and the logout denylist. A restore starts it empty. The authoritative revocation records (RFC 7009) are in Postgres. Until PLT-034 is done, a cold Redis forgets logout revocations of access tokens that have not expired yet (see the note at the end of the restore runbook).
+**Redis needs no backup.** It holds caches, rate-limit counters, replay caches and the logout denylist. A restore starts it empty. The authoritative revocation records (RFC 7009) are in Postgres. A cold Redis forgets nothing that matters: revocation checks fall back to those records.
 
 ## Targets
 

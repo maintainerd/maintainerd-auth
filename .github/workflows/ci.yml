@@ -367,10 +367,44 @@ jobs:
         with:
           context: .
           push: false
+          load: true
+          # The name in examples/quickstart/docker-compose.yml, so the step below
+          # runs this build with the file as users download it.
+          tags: xreyc/maintainerd-auth:latest
           build-args: |
             VERSION=ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # The same scan that release.yml and edge.yml run before they publish. Here a
+      # HIGH or CRITICAL with a fix shows up before a release, and the log names it.
+      - name: Scan the image with Trivy (fails on HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@2736533278103862a861f4a35ebac3e97854d956 # master
+        with:
+          image-ref: xreyc/maintainerd-auth:latest
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      # Nothing else starts the image the way users do: with .env mounted at /.env
+      # (PLT-061).
+      - name: Quickstart comes up with this image
+        run: |
+          # As a user does: only setup.sh in an empty folder, which fetches the
+          # rest, pulls and starts. The override keeps the image built above.
+          export QUICKSTART_URL="file://$PWD/examples/quickstart"
+          mkdir "$RUNNER_TEMP/quickstart" && cp examples/quickstart/setup.sh "$RUNNER_TEMP/quickstart/" && cd "$RUNNER_TEMP/quickstart"
+          printf 'services:\n  auth:\n    pull_policy: never\n' > docker-compose.override.yml
+          bash setup.sh
+          get() { curl -fsSk --max-time 5 --resolve "$1:443:127.0.0.1" "https://$1$2"; }
+          get identity-api.auth.maintainerd.local /.well-known/openid-configuration | grep -q '"issuer":"https://identity-api.auth.maintainerd.local"'
+          get console.auth.maintainerd.local /setup/tenant | grep -qi '<!doctype html>'
+          get console.auth.maintainerd.local /api/v1/setup/status | grep -q '"is_setup_complete":false'
+
+      - name: Quickstart logs
+        if: failure()
+        run: cd "$RUNNER_TEMP/quickstart" && docker compose ps -a && docker compose logs --no-color --tail 60 auth nginx
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Frontend — the CI the console + identity repos carried before they were

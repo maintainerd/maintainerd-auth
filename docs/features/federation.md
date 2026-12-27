@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Status** | Implemented. OIDC + generic-OAuth2 + SAML 2.0 (incl. SP-initiated Single Logout) are all live. |
-| **Code** | `internal/idp` (external-IdP brokering — this doc). Sibling package `internal/federation` is a **separate** subsystem: [Workload Identity Federation](./federation.md). |
+| **Code** | `internal/idp` (external-IdP brokering — this doc). The sibling package `internal/federation` is a **separate** subsystem, workload identity federation: a workload trades its platform's token for a maintainerd token ([token exchange](./oauth2-oidc.md#other-grants-brief)). |
 | **Endpoints** | `POST /federation/token`, `GET /federation/hrd`, `GET/POST /federation/saml/*`, `GET/POST/DELETE /account/identities*`, `GET/POST/PUT/DELETE /identity_providers*`, `POST /identity_providers/test` |
 | **Storage** | `identity_providers`, `identity_provider_email_domains`, `identity_provider_allowed_audiences`, `client_identity_providers`, `user_identities` (migrations 016–018, 023, 030) |
 | **Config** | Env: `APP_PUBLIC_HOSTNAME`, at-rest encryption key, HMAC secret key. Per-provider row + `config` JSONB (see [Configuration](#configuration)) |
@@ -108,21 +108,21 @@ Given an email + `client_id`, resolve the tenant from the client, then return th
 | Concern | File | Notes |
 |---------|------|-------|
 | Service interface + all flows | `internal/idp/service_federation.go` | `FederationService`; token exchange, provisioning, HRD, token validation, `generateTokens` |
-| Broker code exchange | `internal/idp/service_federation.go:1076` | `exchangeUpstreamCode` (shared by sign-in + linking; nonce checked when the provider echoes it) |
-| JIT + collision | `internal/idp/service_federation.go:1499` | `provisionUser`; `resolveFederatedEmailVerified:1482` |
-| OIDC token verify | `internal/idp/service_federation.go:1337` | `validateOIDCToken`; Azure multi-tenant `{tenantid}` re-validation `:1388`; slash-tolerant discovery `:1433`; 1-min clock-skew leeway `:45` |
+| Broker code exchange | `internal/idp/service_federation.go` | `exchangeUpstreamCode` (shared by sign-in + linking; nonce checked when the provider echoes it) |
+| JIT + collision | `internal/idp/service_federation.go` | `provisionUser`; `resolveFederatedEmailVerified` |
+| OIDC token verify | `internal/idp/service_federation.go` | `validateOIDCToken`; Azure multi-tenant `{tenantid}` re-validation; slash-tolerant discovery; 1-min clock-skew leeway |
 | Federated principal (token federation) | `internal/idp/service_federated_principal.go` | `ResolveFederatedPrincipal`, audience validation |
 | Provider registry / quirks | `internal/idp/provider_profiles.go` | `profileFor`; GitHub/Facebook/Twitter claim normalization + email augmentation; LinkedIn `client_secret_post` |
 | Identity link store + flow | `internal/idp/service_identity_link.go` | `StartIdentityLink` / `CompleteIdentityLink`; single-use `IdentityLinkRequestStore` |
 | SAML SSO | `internal/idp/service_saml.go` | initiate / ACS / exchange / metadata |
 | SAML SLO | `internal/idp/service_saml_slo.go`, `saml_slo.go` | SP-initiated + IdP-honoring logout |
-| SAML SP/RelayState | `internal/idp/saml_provider.go` | HMAC-signed RelayState (`signRelayState` `:51`), SP URLs, attribute extraction |
+| SAML SP/RelayState | `internal/idp/saml_provider.go` | HMAC-signed RelayState (`signRelayState`), SP URLs, attribute extraction |
 | Provider CRUD | `internal/idp/service_provider.go`, `handler_provider.go` | create/update/status/delete; `callback_url` derived from `APP_PUBLIC_HOSTNAME` (`idpCallbackURL`) |
 | Secret encryption | `internal/idp/encryption.go`, `model_provider.go` | write-only secret (`***REDACTED***` sentinel); `DecryptedProviderClientSecretStrict` fails closed |
 | SSRF-safe HTTP | `internal/idp/http_client.go` | blocks RFC-1918/loopback/link-local/metadata; dials the validated IP, not the hostname |
 | Handlers / routes | `internal/idp/handler_federation.go`, `routes.go` | public `/federation/*`; authenticated `/account/identities/*`; step-up-gated `/identity_providers/*` |
-| Test connection | `internal/idp/service_federation.go:2132` | OIDC discovery + JWKS probe over the SSRF-safe client |
-| Provider by issuer (token federation) | `internal/platform/middleware/multi_issuer_middleware.go:140` | `allow_token_federation` gate + audience allow-list |
+| Test connection | `internal/idp/service_federation.go` | OIDC discovery + JWKS probe over the SSRF-safe client |
+| Provider by issuer (token federation) | `internal/platform/middleware/multi_issuer_middleware.go` | `allow_token_federation` gate + audience allow-list |
 | Broker driver (redirect login) | `internal/oauth/service_broker.go`, `handler_callback.go` | calls `ResolveBrokerProvider` / `ResolveBrokerUser` |
 
 **Provider constants** (`internal/shared/constants.go`): providers `maintainerd, cognito, auth0, google, facebook, github, microsoft, linkedin, twitter, gitlab, saml`; types `system, social, enterprise, saml`.
@@ -179,13 +179,9 @@ The `config` JSONB holds the polymorphic fields only — `OIDCProviderConfig` (`
 - **Open-redirect prevention.** Every redirect target (`redirect_uri`) is validated by exact-match against the client's registered URIs (shared `MatchClientRedirectURI`) before any authorization code / one-time SAML code is appended.
 - **No silent account merges.** An upstream email that collides with an existing account is always surfaced for explicit, re-authenticated confirmation via account linking — never merged automatically. The built-in system identity can never be unlinked.
 - **Privileged mutations are step-up gated.** All `/identity_providers` create/update/status/delete require `RequireStepUp` — an IdP row is an authentication trust anchor, so a stolen non-elevated session must not be able to repoint an issuer or flip a provider active. External identities carry a `sub` unique per issuer; a subject already owned by a different provider in the tenant is refused rather than guessed.
-- **Issued tokens** are maintainerd's standard RS256 JWTs (access + ID + refresh) with a session; federation does not introduce a separate token format.
+- **Issued tokens** are maintainerd's standard JWTs with a session; federation does not introduce a separate token format.
 
 ## Related
 
 - [OAuth Authorization](./oauth2-oidc.md) — the authorization-code server that drives brokered redirect login and mints first-party tokens.
-- [Workload Identity Federation](./federation.md) — the separate `internal/federation` subsystem for machine/workload token exchange.
-- [Account Linking](./federation.md) — the confirmation-request service invoked on an email collision.
-- [Sessions](./sessions.md) · [JWT & Tokens](./cryptography-and-keys.md) — session policy and the RS256 tokens federation issues.
-</content>
-</invoke>
+- [Sessions](./sessions.md) · [JWT & Tokens](./cryptography-and-keys.md) — session policy and the tokens federation issues.

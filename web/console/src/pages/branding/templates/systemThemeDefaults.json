@@ -104,7 +104,7 @@
       },
       "datePicker": {
         "background": "#151a21",
-        "borderColor": "#656c78",
+        "borderColor": "#3b4048",
         "borderRadius": "3px",
         "borderThickness": "1px",
         "hoverColor": "#0d1117",
@@ -140,7 +140,7 @@
       },
       "input": {
         "background": "#151a21",
-        "borderColor": "#656c78",
+        "borderColor": "#3b4048",
         "borderRadius": "3px",
         "borderThickness": "1px",
         "hoverColor": "#0d1117",
@@ -194,7 +194,7 @@
       },
       "outlineButton": {
         "background": "#151a21",
-        "borderColor": "#656c78",
+        "borderColor": "#3b4048",
         "borderRadius": "3px",
         "borderThickness": "1px",
         "hoverColor": "#262c34",
@@ -322,7 +322,7 @@
       },
       "textarea": {
         "background": "#151a21",
-        "borderColor": "#656c78",
+        "borderColor": "#3b4048",
         "borderRadius": "3px",
         "borderThickness": "1px",
         "hoverColor": "#0d1117",
@@ -496,7 +496,7 @@
       },
       "datePicker": {
         "background": "#ffffff",
-        "borderColor": "#838b98",
+        "borderColor": "#d1d8e2",
         "borderRadius": "3px",
         "borderThickness": "1px",
         "hoverColor": "#f6f7f9",
@@ -532,7 +532,7 @@
       },
       "input": {
         "background": "#ffffff",
-        "borderColor": "#838b98",
+        "borderColor": "#d1d8e2",
         "borderRadius": "3px",
         "borderThickness": "1px",
         "hoverColor": "#f6f7f9",
@@ -586,7 +586,7 @@
       },
       "outlineButton": {
         "background": "#ffffff",
-        "borderColor": "#838b98",
+        "borderColor": "#d1d8e2",
         "borderRadius": "3px",
         "borderThickness": "1px",
         "hoverColor": "#e9edf3",
@@ -714,7 +714,7 @@
       },
       "textarea": {
         "background": "#ffffff",
-        "borderColor": "#838b98",
+        "borderColor": "#d1d8e2",
         "borderRadius": "3px",
         "borderThickness": "1px",
         "hoverColor": "#f6f7f9",
@@ -888,7 +888,7 @@
       },
       "datePicker": {
         "background": "#ffffff",
-        "borderColor": "#838b98",
+        "borderColor": "#d1d8e2",
         "borderRadius": "3px",
         "borderThickness": "1px",
         "hoverColor": "#f6f7f9",
@@ -924,7 +924,7 @@
       },
       "input": {
         "background": "#ffffff",
-        "borderColor": "#838b98",
+        "borderColor": "#d1d8e2",
         "borderRadius": "3px",
         "borderThickness": "1px",
         "hoverColor": "#f6f7f9",
@@ -978,7 +978,7 @@
       },
       "outlineButton": {
         "background": "#ffffff",
-        "borderColor": "#838b98",
+        "borderColor": "#d1d8e2",
         "borderRadius": "3px",
         "borderThickness": "1px",
         "hoverColor": "#e9edf3",
@@ -1106,7 +1106,7 @@
       },
       "textarea": {
         "background": "#ffffff",
-        "borderColor": "#838b98",
+        "borderColor": "#d1d8e2",
         "borderRadius": "3px",
         "borderThickness": "1px",
         "hoverColor": "#f6f7f9",

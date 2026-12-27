@@ -32,7 +32,9 @@ func contrastRatio(t *testing.T, a, b string) float64 {
 }
 
 // TestSystemBrandingDefaults_MeetAA checks the pairs the system themes render
-// (DESIGN-SYSTEM.md 3.5): text 4.5:1, input borders and status dots 3:1.
+// (DESIGN-SYSTEM.md 3.5): text 4.5:1, switches and status dots 3:1. The
+// borders of inputs and outlined buttons are lighter than 3:1 by the owner's
+// decision (UIX-327); prefers-contrast: more brings the darker ones back.
 func TestSystemBrandingDefaults_MeetAA(t *testing.T) {
 	for _, theme := range SystemBrandingThemeDefaults() {
 		t.Run(theme.Name, func(t *testing.T) {
@@ -63,7 +65,6 @@ func TestSystemBrandingDefaults_MeetAA(t *testing.T) {
 				{"destructive button text", component("destructiveButton")["textColor"], component("destructiveButton")["background"], 4.5},
 				{"destructive button text on hover", component("destructiveButton")["textColor"], component("destructiveButton")["hoverColor"], 4.5},
 				{"table header text / header", component("tableHeader")["textColor"], component("tableHeader")["background"], 4.5},
-				{"input border / input", component("input")["borderColor"], component("input")["background"], 3},
 				{"switch off / card", component("switch")["uncheckedBackground"], c["cardBackground"], 3},
 				{"switch thumb / switch off", component("switch")["thumbColor"], component("switch")["uncheckedBackground"], 3},
 			}

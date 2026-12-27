@@ -12,13 +12,13 @@
 
 ## Overview
 
-A client row represents a **downstream** application that talks to this authorization server — the same concept as an OAuth 2.0 client, a Cognito App Client, or an Auth0 Application. It is **not** where an external provider's own credentials are stored: upstream federation credentials (Cognito/Auth0/Google `client_id`/`secret`) live on `identity_providers` and are enabled per client through the `client_identity_providers` join table (`internal/client/model_client.go:43`). The OAuth columns on a client always describe how *this* app authenticates to *our* token endpoint, regardless of provider.
+A client row represents a **downstream** application that talks to this authorization server — the same concept as an OAuth 2.0 client, a Cognito App Client, or an Auth0 Application. It is **not** where an external provider's own credentials are stored: upstream federation credentials (Cognito/Auth0/Google `client_id`/`secret`) live on `identity_providers` and are enabled per client through the `client_identity_providers` join table (`internal/client/model_client.go`). The OAuth columns on a client always describe how *this* app authenticates to *our* token endpoint, regardless of provider.
 
-Each client belongs to exactly one tenant (`tenant_id`, `ON DELETE CASCADE`). Its login options come entirely from its identity-provider connections; a client is not tied to a single IDP (the legacy `IdentityProvider`/`IdentityProviderID` fields are an unpersisted read projection — `model_client.go:66`).
+Each client belongs to exactly one tenant (`tenant_id`, `ON DELETE CASCADE`). Its login options come entirely from its identity-provider connections; a client is not tied to a single IDP (the legacy `IdentityProvider`/`IdentityProviderID` fields are an unpersisted read projection — `model_client.go`).
 
 ### Client types
 
-`client_type` (`internal/shared/constants.go:42`, DB CHECK `chk_clients_client_type`):
+`client_type` (`internal/shared/constants.go`, DB CHECK `chk_clients_client_type`):
 
 | Type | Class | Secret | Default auth method | Notes |
 |------|-------|--------|---------------------|-------|
@@ -27,33 +27,32 @@ Each client belongs to exactly one tenant (`tenant_id`, `ON DELETE CASCADE`). It
 | `mobile` | **Public** | No | `none` (+ PKCE) | Native app; custom & loopback redirect schemes |
 | `m2m` | Confidential | Yes | `client_secret_basic` | Machine-to-machine; only type bindable to a service |
 
-`IsPublicClientType` (`internal/client/client_matrix.go:27`) = `spa` or `mobile`. Public clients are structurally incapable of keeping a secret (their code is readable), so the DB forbids a stored secret on them (`chk_clients_public_has_no_secret`) and forces PKCE + exact redirect matching instead.
+`IsPublicClientType` (`internal/client/client_matrix.go`) = `spa` or `mobile`. Public clients are structurally incapable of keeping a secret (their code is readable), so the DB forbids a stored secret on them (`chk_clients_public_has_no_secret`) and forces PKCE + exact redirect matching instead.
 
 ## How it works
 
-### Creation (`clientService.Create`, `internal/client/service_client.go:574`)
+### Creation (`clientService.Create`, `internal/client/service_client.go`)
 
-1. Resolve the initial identity provider (the named IDP for the tenant, else the tenant's built-in `maintainerd` system provider) — `service_client.go:779`.
+1. Resolve the initial identity provider (the named IDP for the tenant, else the tenant's built-in `maintainerd` system provider) — `service_client.go`.
 2. Resolve + authorize the actor against the tenant (`ValidateTenantAccess`); reject a duplicate client name within the tenant.
-3. Mint a globally-unique OAuth `client_id` (`identifier`): 12 symbols (~71 bits) from a 62-symbol alphabet, retried against active/inactive/soft-deleted rows (`generateUniqueClientIdentifier`, `service_client.go:349`).
-4. If `serviceUUID` is set, resolve the service binding — same tenant, `active`, `m2m` only (`resolveServiceBinding`, `internal/client/service_binding.go:40`).
+3. Mint a globally-unique OAuth `client_id` (`identifier`): 12 symbols (~71 bits) from a 62-symbol alphabet, retried against active/inactive/soft-deleted rows (`generateUniqueClientIdentifier`, `service_client.go`).
+4. If `serviceUUID` is set, resolve the service binding — same tenant, `active`, `m2m` only (`resolveServiceBinding`, `internal/client/service_binding.go`).
 5. **Confidential clients only**: generate a 64-symbol secret, bcrypt-hash it into `secret_hash`, keep the plaintext for the one-time response. Public clients get no secret and default `token_endpoint_auth_method` to `none`.
-6. Register the client `domain` as a valid token issuer before any token can be minted (`registerIssuer`, `service_client.go:646`).
-7. `applyConfigToClientColumns` mirrors the OAuth/security settings from the `config` blob into first-class columns (see [Config mapping](#config-mapping)).
-8. If the resolved method is `client_secret_jwt`, additionally store an AES-encrypted (reversible) copy of the secret in `secret_encrypted` — that method HMACs the client assertion with the plaintext, so the server must hold it. No other method stores `secret_encrypted`.
-9. `ValidateClientOAuthMatrix` enforces the cross-field rules (see [Security considerations](#security-considerations)).
-10. Persist, attach the built-in identity-provider connection (default + enabled), emit `client.created`, write an audit event.
-11. Return the client plus a **one-time** `credentials` block (`client_id` + plaintext `client_secret`). The secret is never stored in plaintext and cannot be retrieved again.
+6. `applyConfigToClientColumns` mirrors the OAuth/security settings from the `config` blob into first-class columns (see [Config mapping](#config-mapping-internalclientconfig_mappinggo)).
+7. If the resolved method is `client_secret_jwt`, additionally store an AES-encrypted (reversible) copy of the secret in `secret_encrypted` — that method HMACs the client assertion with the plaintext, so the server must hold it. No other method stores `secret_encrypted`.
+8. `ValidateClientOAuthMatrix` enforces the cross-field rules (see [Security considerations](#security-considerations)).
+9. Persist, attach the built-in identity-provider connection (default + enabled), emit `client.created`, write an audit event.
+10. Return the client plus a **one-time** `credentials` block (`client_id` + plaintext `client_secret`). The secret is never stored in plaintext and cannot be retrieved again.
 
 ### Config mapping (`internal/client/config_mapping.go`)
 
-The admin console persists OAuth/security settings inside the free-form `config` JSONB, but the authorization, token-issuance, login, and session paths read them from **dedicated columns**. `applyConfigToClientColumns` (`config_mapping.go:61`) copies them across on every write:
+The admin console persists OAuth/security settings inside the free-form `config` JSONB, but the authorization, token-issuance, login, and session paths read them from **dedicated columns**. `applyConfigToClientColumns` (`config_mapping.go`) copies them across on every write:
 
 | `config` key (aliases) | Column | Semantics |
 |------------------------|--------|-----------|
 | `grant_types` | `grant_types` | leave-unchanged if absent (NOT NULL, DB default) |
 | `response_types` | `response_types` | leave-unchanged if absent |
-| `allowed_scopes` | `allowed_scopes` | leave-unchanged if absent; empty = every scope |
+| `allowed_scopes` | `allowed_scopes` | leave-unchanged if absent; empty = the baseline OIDC scopes only |
 | `token_endpoint_auth_method` | `token_endpoint_auth_method` | ignored unless in the implemented allowlist |
 | `require_consent` (`consent_required`) | `require_consent` | leave-unchanged if absent |
 | `require_pkce` (`pkce_required`) | `require_pkce` | leave-unchanged if absent |
@@ -69,17 +68,17 @@ The admin console persists OAuth/security settings inside the free-form `config`
 
 Keys with **no column** (`cors_enabled`, `refresh_token_rotation`, `multi_resource_refresh_token`, operator metadata) pass through the blob untouched.
 
-Reads return the **effective** config, not the raw blob: `effectiveClientConfig` (`config_mapping.go:304`) strips every mirrored key and re-emits the canonical spelling from the authoritative column, so `GET /clients/{uuid}/config` can never show a stale value the runtime rejected, and a round-trip save cannot silently revert a column changed by the seeder/gRPC/SQL.
+Reads return the **effective** config, not the raw blob: `effectiveClientConfig` (`config_mapping.go`) strips every mirrored key and re-emits the canonical spelling from the authoritative column, so `GET /clients/{uuid}/config` can never show a stale value the runtime rejected, and a round-trip save cannot silently revert a column changed by the seeder/gRPC/SQL.
 
-### Secret rotation (`clientService.RotateSecret`, `service_client.go:847`)
+### Secret rotation (`clientService.RotateSecret`, `service_client.go`)
 
-1. Grace period capped at **168h (7 days)** — enforced in the service so both REST and gRPC transports are covered (`maxSecretGracePeriodHours`, `validation_client.go:224`).
+1. Grace period capped at **168h (7 days)** — enforced in the service so both REST and gRPC transports are covered (`maxSecretGracePeriodHours`, `validation_client.go`).
 2. Refuses system clients (would break the seeded console/login UI) and public clients (no secret to rotate).
 3. Current `secret_hash`/`secret_encrypted` move to `previous_secret_*`. With `grace_period_hours > 0`, `previous_secret_expires_at` is set; with `0`, the previous secret is dropped immediately.
 4. New secret hashed into `secret_hash`; `secret_encrypted` written only if the client is on `client_secret_jwt`, else cleared.
 5. Emit `client.secret_rotated`, write a `Warn`-severity audit event. Returns the new plaintext once.
 
-During the grace window the token endpoint accepts either secret: `internal/oauth/foundation.go:104` checks the previous hash while `previous_secret_expires_at` is still in the future.
+During the grace window the token endpoint accepts either secret: `internal/oauth/foundation.go` checks the previous hash while `previous_secret_expires_at` is still in the future.
 
 ## Implementation
 
@@ -127,7 +126,7 @@ Managed, `ClientRoute` — all require `JWTAuthMiddleware` + `UserContextMiddlew
 | GET/POST/DELETE | `/clients/{uuid}/apis/{api}/permissions[...]` | `client:api:permission:{read,create,delete}` |
 | GET/POST/DELETE | `/clients/{uuid}/roles[...]` | `client:role:{read,create,delete}` |
 
-There is **deliberately no** `GET /{uuid}/secret`: secrets are bcrypt-hashed at rest and unrecoverable. The gRPC `GetClientSecret` returns `Unimplemented` for the same reason (`handler_client_grpc.go:97`); rotation is the only way to obtain a secret after creation.
+There is **deliberately no** `GET /{uuid}/secret`: secrets are bcrypt-hashed at rest and unrecoverable. The gRPC `GetClientSecret` returns `Unimplemented` for the same reason (`handler_client_grpc.go`); rotation is the only way to obtain a secret after creation.
 
 ### gRPC surface (`internal/client/handler_client_grpc.go`)
 
@@ -151,14 +150,14 @@ There is **deliberately no** `GET /{uuid}/secret`: secrets are bcrypt-hashed at 
 
 Client behavior is per-client and stored in the DB, not env vars. Governing inputs:
 
-- **Per-client columns** (via the `config` blob, [table above](#config-mapping)): `token_endpoint_auth_method`, `grant_types`, `response_types`, `allowed_scopes`, `require_consent`, `require_pkce`, `access_token_ttl`, `refresh_token_ttl`, `required_acr`, `session_idle_timeout`, `session_absolute_timeout`, `jwks`/`jwks_uri`, `mtls_bound_cert_thumbprint`, `scope_claim_mappings`, `claim_mappers`. Nullable override columns mean "inherit the tenant `security_settings`/`token_config` default".
+- **Per-client columns** (via the `config` blob, [table above](#config-mapping-internalclientconfig_mappinggo)): `token_endpoint_auth_method`, `grant_types`, `response_types`, `allowed_scopes`, `require_consent`, `require_pkce`, `access_token_ttl`, `refresh_token_ttl`, `required_acr`, `session_idle_timeout`, `session_absolute_timeout`, `jwks`/`jwks_uri`, `mtls_bound_cert_thumbprint`, `scope_claim_mappings`, `claim_mappers`. Nullable override columns mean "inherit the tenant `security_settings`/`token_config` default".
 - **Per-client toggles**: `allow_registration` (default true), `allow_magic_link` (default **false**, opt-in passwordless email sign-in), `dpop_required`, back/front-channel logout URIs, `branding_id`, `service_id`.
-- **`config` blob cap**: 16 KB (`maxClientConfigBytes`, `validation_client.go:14`).
+- **`config` blob cap**: 16 KB (`maxClientConfigBytes`, `validation_client.go`).
 - **Deployment-level**: `AppPublicHostname` (first-party same-site boundary, below) and `CORS_ALLOWED_ORIGINS` (operator-owned origins, separate from per-client `cors_origin_uri` rows).
 
 ## Security considerations
 
-- **OAuth matrix validation** (`ValidateClientOAuthMatrix`, `client_matrix.go:59`), run on create & update after per-field allowlists:
+- **OAuth matrix validation** (`ValidateClientOAuthMatrix`, `client_matrix.go`), run on create & update after per-field allowlists:
   - `token_endpoint_auth_method=none` is valid **only** for public clients — accepting it on a confidential/m2m client would make the token endpoint unauthenticated (the `client_id` is public).
   - A public client may not use a secret-based method (`client_secret_basic/_post/_jwt`) — the secret ships in readable code.
   - Secret-based methods require a stored secret; `private_key_jwt` requires `jwks`/`jwks_uri`.
@@ -168,7 +167,7 @@ Client behavior is per-client and stored in the DB, not env vars. Governing inpu
 - **Redirect-URI matching** (`redirect_match.go`): exact match per OAuth 2.0 Security BCP §4.1.3 — no wildcards/prefix/subdomain — with the RFC 8252 §7.3 loopback-port exception for native apps (IP literals only). Registration-time validation forbids fragments, embedded credentials, and plain `http` except to `127.0.0.1`/`[::1]`, or `localhost` for non-mobile clients (exact match); custom reverse-domain schemes are `mobile`-only. Setup's `EnsureConsoleClient` uses the same validator.
 - **CORS** (`cors_origins.go`, public plane only): an origin is allowed when it is the origin of an active non-m2m client's `redirect_uri`, or listed as a `cors_origin_uri` (extra origins; legacy `origin_uri` rows count too). Never credentialed, so the deployment-wide list is safe. Origins compare normalized (default ports dropped). `cors_origin_uri` must be a bare origin at write time. The internal and management planes honour only `CORS_ALLOWED_ORIGINS`.
 - **URI types**: writable types are `redirect_uri`, `logout_uri`, `cors_origin_uri`. `origin_uri` and `login_uri` stay in the CHECK constraint for existing rows but are refused at write time. URIs of `is_system` clients cannot be created, changed or deleted through the API (setup and the seeder own them).
-- **First-party boundary** (`IsFirstPartyClient`, `service_client.go:308`): the account self-service surface is gated on whether the client's registered `domain` **and every registered redirect URI** (at least one) share a registrable domain (eTLD+1) with `AppPublicHostname` — decided by domain, **not** by `is_system`, so a third-party token can't reach the user's account-management APIs. Native apps are third-party by this rule and go through consented OAuth.
+- **First-party boundary** (`IsFirstPartyClient`, `service_client.go`): the account self-service surface is gated on whether the client's registered `domain` **and every registered redirect URI** (at least one) share a registrable domain (eTLD+1) with `AppPublicHostname` — decided by domain, **not** by `is_system`, so a third-party token can't reach the user's account-management APIs. Native apps are third-party by this rule and go through consented OAuth.
 - **Service binding** (`service_binding.go`): only an `active`, same-tenant `m2m` client may bind to a service; the binding puts the `svc` claim in its tokens, which the policy bundle and gRPC authorizer resolve as the principal — a privilege grant, not a label.
 - **Protected clients**: `is_system` and `is_default` clients cannot be updated, status-toggled, deleted, or (system) secret-rotated; both flags are platform-owned and can't be set via the create/update API.
 - **Optimistic concurrency**: `ClientUpdateRequestDTO.ExpectedUpdatedAt` guards against two operators clobbering each other on a full-object update.

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { FormInputField, FormPasswordField, applyServerErrors } from '@/components/form'
 import { useToast } from '@/hooks/useToast'
+import { USERNAME_MAX, USERNAME_MIN, usernameProblem } from '@maintainerd/auth-platform/lib/username'
 import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
 import { useChangeUsername } from '@/hooks/useAccount'
 import { isRateLimitError, rateLimitMessage } from '@/services/api/rateLimit'
@@ -42,7 +43,10 @@ export default function ChangeUsernamePage() {
       // "already taken" is about this input and the user needs to edit it.
       // The API names the field new_username (ChangeUsernameDTO) (UIX-313).
       const fields = { new_username: 'username', current_password: 'current_password' } as const
-      if (applyServerErrors(parseError(err), form.setError, fields, [['already taken', 'username', t('account.security.username.taken')]])) return
+      if (applyServerErrors(parseError(err), form.setError, fields, [
+        ['already taken', 'username', t('account.security.username.taken')],
+        ["account's own email", 'username', t('account.security.username.notOwnEmail')],
+      ])) return
       setFormError(err instanceof Error && err.message ? err.message : t('account.security.username.error'))
     },
   })
@@ -70,10 +74,10 @@ export default function ChangeUsernamePage() {
         {...form.register('username', {
           required: t('account.security.username.required'),
           // Mirrors the backend rule so the user is told before a round trip.
-          minLength: { value: 3, message: t('account.security.username.minLength', { min: 3 }) },
-          maxLength: { value: 50, message: t('account.security.username.maxLength', { max: 50 }) },
-          // The server's UsernameCharset rule: letters, digits and . _ - only.
-          pattern: { value: /^[A-Za-z0-9._-]+$/, message: t('account.security.username.charset') },
+          validate: (value) => {
+            const problem = usernameProblem(value.trim())
+            return !problem || t(`account.security.username.${problem}`, { min: USERNAME_MIN, max: USERNAME_MAX })
+          },
         })}
       />
       {/* Required by user.ChangeUsernameDTO — the service re-checks it against

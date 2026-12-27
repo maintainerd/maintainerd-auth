@@ -74,11 +74,23 @@ test.describe('create user', () => {
     // The seeded tenant's policy is length-only (12–128): the checklist under the field lists it.
     await form.fill({ username: 'has@sign', email: 'not-an-email', phone: '12', password: 'Short-1!' })
     await expectNoWrite(page, CREATE, () => form.create.click(), () => expect(form.summary).toBeVisible())
-    await expect(form.error('Username')).toHaveText('Username must contain only letters, numbers, dots, underscores and hyphens')
+    await expect(form.error('Username')).toHaveText('Use letters, numbers and . _ - + ! # $ ^ ~, or the user\'s email address')
     await expect(form.error('Email')).toHaveText('Invalid email address')
     await expect(form.error('Phone')).toHaveText('Invalid phone number format')
     await expect(form.error('Password')).toHaveText(/Password must be at least \d+ characters/)
     await expect(form.summary).toContainText('4 fields need attention')
+  })
+
+  test('C-USR-03b the username may be the user\'s own email, never somebody else\'s (IDP-051)', async ({ page }) => {
+    const form = new UserForm(page)
+    await form.openCreate()
+    const email = `${uniqueName('qa-own')}@e2e.test`
+    await form.fill({ username: email, email: `other-${email}`, password: STRONG_PASSWORD })
+    await form.create.click()
+    await expect(form.error('Username')).toHaveText('A username that is an email address must be the user\'s own email')
+    await form.email.fill(email)
+    await form.create.click()
+    await expect(page).toHaveURL(/\/users(\?|$)/)
   })
 
   test('C-USR-04 boundaries: username 2/3/50/51, unicode, whitespace-only; email 255', async ({ page }) => {
@@ -89,9 +101,9 @@ test.describe('create user', () => {
       ['abc', null],
       ['a'.repeat(50), null],
       ['a'.repeat(51), 'Username must not exceed 50 characters'],
-      ['józef', 'Username must contain only letters, numbers, dots, underscores and hyphens'],
-      ['   ', 'Username must contain only letters, numbers, dots, underscores and hyphens'],
-      [' padded ', 'Username must contain only letters, numbers, dots, underscores and hyphens'],
+      ['józef', 'Use letters, numbers and . _ - + ! # $ ^ ~, or the user\'s email address'],
+      ['   ', 'Use letters, numbers and . _ - + ! # $ ^ ~, or the user\'s email address'],
+      [' padded ', 'Use letters, numbers and . _ - + ! # $ ^ ~, or the user\'s email address'],
     ]
     for (const [value, message] of cases) {
       await form.username.fill(value)

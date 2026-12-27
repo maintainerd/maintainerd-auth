@@ -13,19 +13,25 @@
 The all-in-one image serves four HTTP ports — `:8080` control API, `:8081` public
 data API (OAuth2/OIDC), `:3000` console SPA, `:3001` identity SPA — plus `:8082`
 metrics and `:50051` gRPC. It serves plain HTTP; terminate TLS at the edge, and
-expose only the **public** ports (`:8081`, `:3001`) to the internet while keeping
-the **private** ports (`:8080`, `:3000`, `:8082`) internal/VPN-only.
+expose only the **public** ports to the internet while keeping
+the **private** ports internal/VPN-only.
 
 ### Docker
 
+Run the released image from [Docker Hub](https://hub.docker.com/r/xreyc/maintainerd-auth),
+pinned to a version. The private ports are bound to the host's loopback here; publish them only
+on an internal network.
+
 ```bash
-docker build -t maintainerd-auth .
 docker run -d \
   --name auth \
-  -p 8080:8080 -p 8081:8081 -p 3000:3000 -p 3001:3001 -p 8082:8082 \
+  -p 8081:8081 -p 3001:3001 \
+  -p 127.0.0.1:8080:8080 -p 127.0.0.1:3000:3000 -p 127.0.0.1:8082:8082 \
   --env-file .env \
-  maintainerd-auth
+  xreyc/maintainerd-auth:0.2.0
 ```
+
+To try it on your own machine, use the [quick start](../../examples/quickstart/README.md) instead.
 
 The image runs as non-root (uid 65532); any bind-mounted secret/cert must be
 readable by that uid — prefer `--env-file` / a secret manager over bind mounts.
@@ -33,16 +39,15 @@ readable by that uid — prefer `--env-file` / a secret manager over bind mounts
 ### Docker Compose
 
 ```yaml
-version: "3.9"
 services:
   auth:
-    build: .
+    image: xreyc/maintainerd-auth:0.2.0
     ports:
-      - "8080:8080"
       - "8081:8081"
-      - "3000:3000"
       - "3001:3001"
-      - "8082:8082"
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:8082:8082"
     env_file: .env
     depends_on:
       postgres:
@@ -50,7 +55,7 @@ services:
       redis:
         condition: service_healthy
   postgres:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     environment:
       POSTGRES_USER: maintainerd
       POSTGRES_PASSWORD: changeme
@@ -68,6 +73,9 @@ services:
 volumes:
   pgdata:
 ```
+
+This PostgreSQL has no TLS, and `APP_ENV=production` refuses to start without it. Point `DB_*` at a
+database with TLS in production.
 
 ### Kubernetes
 
@@ -105,7 +113,7 @@ Set `SIGNING_KEY_ROTATION_DAYS` (off by default; 90 is a reasonable value) and t
 
 1. Once the signer has signed for the period, the replica holding the rotation lock stores the next key with a `created_at` **1 h 1 min ahead**. JWKS publishes it at once, so relying parties that cache JWKS for an hour (`Cache-Control: max-age=3600`) hold it before the first token it signs.
 2. When that time passes, each replica's key sync (every minute) makes it the signer. The previous key keeps verifying and stays in JWKS.
-3. A superseded key stays published for **7 days and 1 minute** after it stopped signing (the refresh-token lifetime, the longest a token can live, plus clock skew). The next rotation retires it after that.
+3. A superseded key stays published for **7 days and 1 minute** after it stopped signing (longer than any access or ID token lives, plus clock skew). The next rotation retires it after that.
 
 Each step is written to the audit log as `signing_key.scheduled_rotate`, with no actor. The worker checks every 10 minutes.
 
@@ -129,10 +137,12 @@ The replica that handles the call applies it at once; the others reload the key 
 The service is stateless — all state is in Postgres and Redis. Horizontal scaling:
 
 ```bash
-docker compose up -d --scale auth=3
+kubectl scale deployment auth --replicas=3
 ```
 
-Or in Kubernetes: `kubectl scale deployment auth --replicas=3`
+With Docker Compose, `docker compose up -d --scale auth=3` works only when the service
+publishes no fixed host ports: put a load balancer on the same network in front of it. The
+quickstart publishes fixed ports, so it runs one replica.
 
 ### Connection pooling with PgBouncer
 
@@ -204,11 +214,13 @@ empty:
 
 ### Lost JWT keys
 
-If JWT signing keys are lost:
-1. Generate new keys: `./scripts/generate-jwt-keys.sh`
-2. Set `JWT_PRIVATE_KEY` and `JWT_PUBLIC_KEY` environment variables
-3. Restart the service
-4. All existing tokens become invalid — users must re-authenticate
+`JWT_PRIVATE_KEY` is only the first key. Keys created by a rotation are in Postgres,
+encrypted with `APP_ENCRYPTION_KEY`, and come back with the database. If the key in the
+environment is lost:
+1. Generate a new pair: `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt.key` and `openssl pkey -in jwt.key -pubout -out jwt.pub`
+2. Set `JWT_PRIVATE_KEY` and `JWT_PUBLIC_KEY`, and give `JWT_KEY_ID` a **new** value (startup refuses a known id with another key)
+3. Restart the service. The new key signs from then on
+4. Tokens signed by the old key keep working until they expire, because its public half is still in `signing_keys`. If the key may have leaked, mark it compromised in the console (Security → Signing keys)
 
 ### Lost encryption key
 
@@ -240,8 +252,11 @@ Prometheus endpoint: `GET /metrics` on the dedicated management listener, port 8
 
 Key metrics:
 - `build_info` — version, commit, build date
-- `http_server_request_duration_seconds` — request latency
-- `http_server_requests_total` — request count by method/status
+- `http_server_request_duration_seconds` — request latency; its `_count` series is the request count by method, route and status
+- `auth_events_total` — sign-ins, tokens, lockouts and other security events, by result
+- `security_denials_total` — permission denials, rate limits and blocked IPs
+- `audit_write_failures_total` — alert on any increase: the audit trail has a gap
+- `jti_denylist_fallbacks_total` — Redis failed and Postgres answered revocation checks
 
 ### Health endpoints
 
@@ -270,7 +285,7 @@ Maintainerd Auth follows semantic versioning; images are published to Docker Hub
 
 1. **Read the release notes** in [`CHANGELOG.md`](../../CHANGELOG.md) for the target version and note any `BREAKING` entries.
 2. **Back up the database** (see Backups above) before any upgrade.
-3. **Pull the new image** by its immutable version tag (never rely on `:latest` in production), e.g. `docker pull <org>/maintainerd-auth:<version>`.
+3. **Pull the new image** by its immutable version tag (never rely on `:latest` in production), e.g. `docker pull xreyc/maintainerd-auth:<version>`.
 4. **Apply migrations.** By default (`MIGRATE_ON_BOOT=true`) they run when the server starts (ordered registry in `internal/platform/runner/migration.go`, guarded by a Postgres advisory lock and the `schema_migrations` table, so concurrent replicas are safe). For a rolling or ecosystem deployment, run **`auth migrate`** once as a pre-upgrade job with the deployment's environment (for example a Kubernetes Job or Helm `pre-upgrade` hook: `command: ["/usr/local/bin/auth", "migrate"]`), and run the replicas with `MIGRATE_ON_BOOT=false`: they then only check the schema and never queue on the lock, and the old release keeps serving on the expanded schema. `auth migrate` exits non-zero on any failure, which stops the rollout. Before applying anything, boot and `auth migrate` check every applied migration's checksum against the code (see [Migration checksums](#migration-checksums)). From v0.2.0, migrations are forward-only and expand/contract ([database migrations](../contributing/database-migrations.md#from-the-v020-tag-expandcontract)).
 5. **Roll instances** one at a time behind the load balancer; readiness is gated by `/readyz`, and graceful shutdown drains in-flight requests, so rolling restarts drop no traffic.
 6. **Verify** `/livez`, `/readyz`, and the reported version (`APP_VERSION` or the build-injected value) after the roll.

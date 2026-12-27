@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - People behind one internet address no longer lock each other out of signing in: only failed attempts
   count per address. New settings `PUBLIC_RATE_PER_MINUTE`, `AUTH_FAIL_RATE_PER_MINUTE` and
   `AUTH_RATE_PER_MINUTE` (PLT-064).
+- Small text and icons of list cards follow the theme, so they can be read on a dark one (UIX-346).
 
 ### Added
 - The session list marks the browser you are using (AUN-032).

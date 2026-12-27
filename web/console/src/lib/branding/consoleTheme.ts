@@ -242,6 +242,13 @@ export function consoleThemeVariablesFromBranding(branding?: Pick<BrandingPublic
   for (const component of Object.keys(COMPONENT_PREFIXES)) {
     setComponentVars(vars, tokens, component)
   }
+  // The icon and the small text of a list card have no setting of their own. They
+  // follow the theme's icon box and muted text, not the light defaults: on a dark
+  // theme that text could not be read (UIX-346).
+  for (const [field, suffix] of Object.entries(COMPONENT_FIELD_SUFFIXES)) {
+    set(vars, `--md-listing-icon-${suffix}`, tokens[`components.iconContainer.${field}`])
+  }
+  set(vars, "--md-listing-meta-text", tokens["colors.textMuted"])
   setStatusVars(vars, tokens)
 
   return vars

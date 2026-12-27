@@ -14,6 +14,9 @@ type ProviderConfig struct {
 	TwilioToken     string
 	TwilioFrom      string
 	SNSRegion       string
+	SNSAccessKey    string
+	SNSSecretKey    string
+	SNSSenderID     string
 	VonageAPIKey    string
 	VonageAPISecret string
 	VonageFrom      string

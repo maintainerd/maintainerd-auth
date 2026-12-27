@@ -11,3 +11,19 @@ export function keepSubmitClicks(): void {
     if (button?.form && focused !== button && button.form.contains(focused)) event.preventDefault()
   })
 }
+
+/**
+ * After a submit that was refused, puts the focus on the first field with an
+ * error (UIX-348). Forms whose fields react-hook-form does not hold a reference
+ * to left it on the last field typed in, often far below the first error.
+ */
+export function focusFirstError(): void {
+  document.addEventListener("submit", (event) => {
+    const form = event.target as HTMLFormElement
+    window.setTimeout(() => {
+      const invalid = form.querySelector<HTMLElement>('[aria-invalid="true"]')
+      const field = invalid?.matches("input,textarea,button,select") ? invalid : invalid?.querySelector<HTMLElement>("input,textarea,button,select")
+      if (field && field !== document.activeElement) field.focus()
+    }, 100)
+  })
+}

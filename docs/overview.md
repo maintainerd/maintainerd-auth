@@ -277,8 +277,8 @@ How to check a token in your own API is in
 - FAPI 2.0, mutual-TLS client authentication and signed request objects (JAR) are not
   supported. See [conformance](./operations/conformance.md#expected-failures).
 - There is no LDAP or SCIM connector.
-- SMS from a tenant's own settings works with Twilio. SNS and Vonage are not fully wired
-  ([details](./features/email-and-sms.md#sms-provider-gaps)).
+- SMS goes out through Twilio, Vonage or Amazon SNS only
+  ([details](./features/email-and-sms.md#sms-providers)).
 - Sign-up CAPTCHA is not available in the hosted pages yet.
 
 Open work is in the [backlog](./planning/backlog/README.md).

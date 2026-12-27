@@ -15,7 +15,6 @@ export interface EmailConfig {
   reply_to: string
   encryption: string
   logo_url: string
-  test_mode: boolean
   status: string
   created_at: string
   updated_at: string
@@ -32,7 +31,6 @@ export interface EmailConfigUpdate {
   reply_to?: string
   encryption?: string
   logo_url?: string
-  test_mode?: boolean
 }
 
 export async function fetchEmailConfig(): Promise<EmailConfig> {
@@ -66,8 +64,8 @@ export interface SMSConfig {
   account_sid: string
   from_number: string
   sender_id: string
+  region?: string
   daily_send_limit: number
-  test_mode: boolean
   status: string
   /** Providers this deployment accepts ("log" only in development, PLT-006). */
   allowed_providers?: string[]
@@ -81,8 +79,8 @@ export interface SMSConfigUpdate {
   auth_token?: string
   from_number?: string
   sender_id?: string
+  region?: string
   daily_send_limit?: number
-  test_mode?: boolean
 }
 
 export async function fetchSMSConfig(): Promise<SMSConfig> {

@@ -2,7 +2,7 @@ import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
-import { ConfigForm, HEADER_KBD, NO_SMS_CONFIG, pageText, secretValue, SERVER_ERROR, SERVER_ERROR_TEXT, SMS_API, stubGet, withSmsConfig, type SmsConfig } from './messaging'
+import { ConfigForm, HEADER_KBD, NO_SMS_CONFIG, pageText, secretValue, SERVER_ERROR, SERVER_ERROR_TEXT, SMS_API, stubGet, twilioBody, withSmsConfig, type SmsConfig } from './messaging'
 
 // Console › Messaging › SMS delivery configure form
 // (docs/qa/README.md, console/messaging C-MSG-31…). One row per tenant: no
@@ -27,12 +27,11 @@ test.describe('SMS delivery form', () => {
       await form.text('Auth Token').fill(secretValue('sms'))
       await form.text('From Number').fill('2025550143')
       await form.number('Daily Send Limit').fill('250')
-      await form.testMode.click()
       await form.save.click()
       await expect(toast(page, SAVED)).toBeVisible()
       await expect(page).toHaveURL(/\/messaging\?tab=sms$/)
       const saved = await operator.api<SmsConfig>('GET', SMS_API)
-      expect(saved).toMatchObject({ provider: 'twilio', account_sid: 'ACqa0123456789', daily_send_limit: 250, test_mode: true })
+      expect(saved).toMatchObject({ provider: 'twilio', account_sid: 'ACqa0123456789', daily_send_limit: 250 })
       expect(saved.from_number.replace(/\D/g, '')).toBe('12025550143')
       await expect(page.getByText('ACqa0123456789').first()).toBeVisible()
       await expect(page.getByText('250').first()).toBeVisible()
@@ -106,7 +105,7 @@ test.describe('SMS delivery form', () => {
 
   test('C-MSG-35 B switching provider needs the new provider\'s secret: its own message on the field, no PUT', async ({ page, operator }) => {
     await withSmsConfig(operator, async () => {
-      await operator.api('PUT', SMS_API, { provider: 'twilio', account_sid: 'ACswitch', auth_token: secretValue('sms') })
+      await operator.api('PUT', SMS_API, { ...twilioBody(), account_sid: 'ACswitch' })
       const form = new ConfigForm(page, 'sms')
       await form.open()
       await form.choose(form.select('SMS Provider *'), 'Vonage')
@@ -135,7 +134,7 @@ test.describe('SMS delivery form', () => {
     await expect(form.error('From Number')).toHaveText('Invalid phone number format')
   })
 
-  test('C-MSG-38 D Account SID 255/256, Sender ID 50/51 (Vonage), daily limit 0 and -1', async ({ page, operator }) => {
+  test('C-MSG-38 D Account SID 255/256, Sender ID 11/12 (Vonage), daily limit 0 and -1', async ({ page, operator }) => {
     await withSmsConfig(operator, async () => {
       const form = new ConfigForm(page, 'sms')
       await form.open()
@@ -146,31 +145,39 @@ test.describe('SMS delivery form', () => {
       await expect(form.error('Account SID')).toHaveCount(0)
       await form.choose(form.select('SMS Provider *'), 'Vonage')
       await form.text('API Secret').fill(secretValue('sms'))
-      await form.text('Sender ID').fill('s'.repeat(51))
-      await form.text('Sender ID').blur()
-      await expect(form.error('Sender ID')).toHaveText('Must not exceed 50 characters')
-      await form.text('Sender ID').fill('s'.repeat(50))
-      await expect(form.error('Sender ID')).toHaveCount(0)
+      await form.text('Sender ID').fill('s'.repeat(12))
+      await expectNoWrite(page, SAVE, () => form.save.click(), () => expect(form.error('Sender ID')).toBeVisible())
+      await expect(form.error('Sender ID')).toHaveText('Use 1 to 11 letters and digits, with at least one letter')
+      await form.text('Sender ID').fill('s'.repeat(11))
       await form.number('Daily Send Limit').fill('0')
       await form.save.click()
       await expect(toast(page, SAVED)).toBeVisible()
       const saved = await operator.api<SmsConfig>('GET', SMS_API)
       expect(saved).toMatchObject({ provider: 'vonage', daily_send_limit: 0 })
       expect(saved.account_sid).toHaveLength(255)
-      expect(saved.sender_id).toHaveLength(50)
+      expect(saved.sender_id).toHaveLength(11)
     })
   })
 
-  test('C-MSG-47 D a Sender ID of 40 accented letters (80 bytes, 40 characters) is saved as typed; the limit is 50 characters', async ({ page, operator }) => {
+  test('C-MSG-47 C a configuration that can never send is refused on the field that is missing, by the form and by the server (PLT-065)', async ({ page, operator }) => {
     await withSmsConfig(operator, async () => {
       const form = new ConfigForm(page, 'sms')
       await form.open()
-      await form.choose(form.select('SMS Provider *'), 'Vonage')
-      await form.text('API Secret').fill(secretValue('sms'))
-      await form.text('Sender ID').fill('é'.repeat(40))
+      await form.text('Account SID').fill('')
+      await form.text('From Number').fill('')
+      await expectNoWrite(page, SAVE, () => form.save.click(), () => expect(form.error('Account SID')).toHaveText('Account SID is required'))
+      await expect(form.error('From Number')).toHaveText('From Number is required')
+      await form.choose(form.select('SMS Provider *'), 'AWS SNS')
+      await form.text('Access Key ID').fill('AKIAQA')
+      await form.text('Secret Access Key').fill(secretValue('sms'))
+      await expectNoWrite(page, SAVE, () => form.save.click(), () => expect(form.error('Region')).toHaveText('Enter an AWS region, e.g. us-east-1'))
+      await form.text('Region').fill('ap-southeast-1')
       await form.save.click()
       await expect(toast(page, SAVED)).toBeVisible()
-      expect((await operator.api<SmsConfig>('GET', SMS_API)).sender_id).toBe('é'.repeat(40))
+      expect(await operator.api<SmsConfig>('GET', SMS_API)).toMatchObject({ provider: 'sns', account_sid: 'AKIAQA', region: 'ap-southeast-1' })
+      for (const body of [{ ...twilioBody(), account_sid: '' }, { ...twilioBody(), from_number: '' }, { provider: 'sns' }, { provider: 'vonage', account_sid: 'k', auth_token: 'x' }]) {
+        expect((await operator.raw('PUT', SMS_API, body)).status(), JSON.stringify(body)).toBe(400)
+      }
     })
   })
 
@@ -178,20 +185,20 @@ test.describe('SMS delivery form', () => {
     const bad: Record<string, unknown>[] = [
       { provider: 'bogus' },
       { provider: '' },
-      { provider: 'twilio', account_sid: 'a'.repeat(256) },
-      { provider: 'twilio', from_number: '1'.repeat(51) },
-      { provider: 'vonage', sender_id: 's'.repeat(51) },
+      { ...twilioBody(), account_sid: 'a'.repeat(256) },
+      { ...twilioBody(), from_number: '1'.repeat(51) },
+      { provider: 'vonage', account_sid: 'k', auth_token: 'x', sender_id: 's'.repeat(12) },
     ]
     for (const body of bad) expect((await operator.raw('PUT', SMS_API, body)).status(), JSON.stringify(body).slice(0, 60)).toBe(400)
   })
 
   test('C-MSG-40 D the server refuses a negative daily send limit, a From Number that is not a phone number and a provider switch without the new secret', async ({ operator }) => {
     await withSmsConfig(operator, async () => {
-      await operator.api('PUT', SMS_API, { provider: 'twilio', account_sid: 'ACa', auth_token: secretValue('sms') })
+      await operator.api('PUT', SMS_API, { ...twilioBody(), account_sid: 'ACa' })
       const statuses = [
-        (await operator.raw('PUT', SMS_API, { provider: 'twilio', daily_send_limit: -5 })).status(),
-        (await operator.raw('PUT', SMS_API, { provider: 'twilio', from_number: 'abc' })).status(),
-        (await operator.raw('PUT', SMS_API, { provider: 'vonage', account_sid: 'k' })).status(),
+        (await operator.raw('PUT', SMS_API, { ...twilioBody(), daily_send_limit: -5 })).status(),
+        (await operator.raw('PUT', SMS_API, { ...twilioBody(), from_number: 'abc' })).status(),
+        (await operator.raw('PUT', SMS_API, { provider: 'vonage', account_sid: 'k', sender_id: 'Acme' })).status(),
       ]
       expect(statuses).toEqual([400, 400, 400])
     })
@@ -211,6 +218,8 @@ test.describe('SMS delivery form', () => {
     const form = new ConfigForm(page, 'sms')
     await form.open()
     await form.number('Daily Send Limit').fill('4242')
+    await form.text('Account SID').fill('ACqa')
+    await form.text('From Number').fill('2025550143')
     await form.text('Auth Token').fill('kept-secret')
     await form.save.click()
     await expect(toast(page, SERVER_ERROR_TEXT)).toBeVisible()
@@ -230,6 +239,7 @@ test.describe('SMS delivery form', () => {
       // is fine, so reach the server's rule with a Sender ID on a provider that hides it.
       await form.choose(form.select('SMS Provider *'), 'Vonage')
       await form.text('API Secret').fill(secretValue('sms'))
+      await form.text('Sender ID').fill('Acme')
       await page.route(`**${SMS_API}`, async (route) => {
         if (route.request().method() !== 'PUT') return route.fallback()
         return route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), provider: 'bogus' }) })
@@ -291,6 +301,7 @@ test.describe('SMS delivery form', () => {
       await expect(form.select('SMS Provider *')).toHaveText('AWS SNS')
       await expect(form.select('SMS Provider *')).toBeFocused()
       await form.text('Secret Access Key').fill(secretValue('sms'))
+      await form.text('Region').fill('us-east-1')
       await form.number('Daily Send Limit').fill('12')
       await form.number('Daily Send Limit').press('Enter')
       await expect(toast(page, SAVED)).toBeVisible()
@@ -306,7 +317,7 @@ test.describe('SMS delivery form', () => {
     await expectNoRawTranslationKeys(page, 'sms delivery, not configured')
     await page.unroute(`**${SMS_API}`)
     await withSmsConfig(operator, async () => {
-      await operator.api('PUT', SMS_API, { provider: 'twilio', account_sid: 'ACscan', auth_token: secretValue('sms'), daily_send_limit: 100 })
+      await operator.api('PUT', SMS_API, { ...twilioBody(), account_sid: 'ACscan', daily_send_limit: 100 })
       await page.goto('/messaging?tab=sms')
       await expect(page.getByText('ACscan').first()).toBeVisible()
       await expectAccessible(page, 'sms delivery tab', HEADER_KBD)

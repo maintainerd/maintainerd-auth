@@ -22,7 +22,7 @@ import {
   FormErrorSummary,
   applyServerErrors,
 } from "@/components/form"
-import { FormPhoneFieldWithCountry, FormSwitchSubContainer } from "@/components/inputs"
+import { FormPhoneFieldWithCountry } from "@/components/inputs"
 import { isValidPhone } from "@/lib/validations/regex"
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
@@ -33,6 +33,9 @@ import { lazyT } from "@/i18n"
 import { SMS_PROVIDERS, smsCredentialLabels, smsProviderLabel, smsProviderOptions } from "./smsProviders"
 
 
+// A value, not copy.
+const SAMPLE_REGION = "us-east-1"
+
 const schema = yup.object({
   provider: yup.string().required(lazyT("messaging.smsConfig.validation.providerRequired")),
   account_sid: yup.string().max(255, lazyT("messaging.smsConfig.validation.maxLength", { max: 255 })),
@@ -42,8 +45,8 @@ const schema = yup.object({
     .max(50, lazyT("messaging.smsConfig.validation.maxLength", { max: 50 }))
     .test("phone-format", lazyT("messaging.smsConfig.validation.phoneFormat"), (value) => !value || isValidPhone(value)),
   sender_id: yup.string().max(50, lazyT("messaging.smsConfig.validation.maxLength", { max: 50 })),
-  daily_send_limit: yup.number().transform((v) => (isNaN(v) ? undefined : v)).min(0, lazyT("messaging.smsConfig.validation.nonNegative")),
-  test_mode: yup.boolean(),
+  daily_send_limit: yup.number().transform((v) => (isNaN(v) ? undefined : v)).integer(lazyT("validation.number.wholeNumber")).min(0, lazyT("messaging.smsConfig.validation.nonNegative")),
+  region: yup.string().trim().max(50, lazyT("messaging.smsConfig.validation.maxLength", { max: 50 })),
 })
 
 type FormData = yup.InferType<typeof schema>
@@ -57,11 +60,14 @@ const BACKEND_FIELD_MAP: Record<string, keyof FormData> = {
   from_number: "from_number",
   sender_id: "sender_id",
   daily_send_limit: "daily_send_limit",
-  test_mode: "test_mode",
+  region: "region",
 }
 
 const BACKEND_HINTS: [string, keyof FormData][] = [
   ["account sid", "account_sid"],
+  ["account_sid", "account_sid"],
+  ["api key", "account_sid"],
+  ["auth_token", "auth_token"],
   ["from number", "from_number"],
   ["sender id", "sender_id"],
   ["daily send limit", "daily_send_limit"],
@@ -87,7 +93,7 @@ export default function SMSConfigPage() {
     formState: { errors, isSubmitting, isDirty },
   } = useForm<FormData>({
     resolver: yupResolver(schema) as Resolver<FormData>,
-    defaultValues: { provider: "twilio", daily_send_limit: 1000, test_mode: false },
+    defaultValues: { provider: "twilio", daily_send_limit: 1000 },
     mode: "onTouched",
     reValidateMode: "onChange",
   })
@@ -101,7 +107,7 @@ export default function SMSConfigPage() {
       from_number: data.from_number || "",
       sender_id: data.sender_id || "",
       daily_send_limit: data.daily_send_limit ?? 1000,
-      test_mode: data.test_mode ?? false,
+      region: data.region || "",
     })
   }, [data, reset])
 
@@ -120,21 +126,46 @@ export default function SMSConfigPage() {
 
   const mutation = useUpdateSMSConfig()
 
+  const missingFields = (form: FormData): [keyof FormData, string][] => {
+    if (!credentials) return []
+    const required = (field: string) => t("messaging.smsConfig.validation.required", { field })
+    const hasSecret = Boolean(form.auth_token) || (isConfigured && !providerChanged)
+    const missing: [keyof FormData, string][] = []
+    if (meta.value === "sns") {
+      if (form.auth_token && !form.account_sid) missing.push(["account_sid", t("messaging.smsConfig.validation.bothKeys")])
+      if (!/^[a-z]{2}(-[a-z]+)+-\d$/.test(form.region?.trim() ?? "")) missing.push(["region", t("messaging.smsConfig.validation.region")])
+    } else {
+      if (!form.account_sid?.trim()) missing.push(["account_sid", required(credentials.accountSid)])
+      if (!hasSecret) missing.push(["auth_token", required(credentials.authToken)])
+      if (!form.from_number && (meta.value === "twilio" || !form.sender_id)) {
+        missing.push(["from_number", meta.value === "twilio" ? required(t("messaging.smsConfig.fromNumber")) : t("messaging.smsConfig.validation.senderOrNumber")])
+      }
+    }
+    if (meta.showSenderId && form.sender_id && !(/^[A-Za-z0-9]{1,11}$/.test(form.sender_id) && /[A-Za-z]/.test(form.sender_id))) {
+      missing.push(["sender_id", t("messaging.smsConfig.validation.senderId")])
+    }
+    return missing
+  }
+
   const onSubmit: SubmitHandler<FormData> = async (formData) => {
-    if (providerChanged && credentials && !formData.auth_token) {
+    if (providerChanged && credentials && !formData.auth_token && (meta.value !== "sns" || formData.account_sid)) {
       setError("auth_token", {
         type: "manual",
         message: t("messaging.smsConfig.secretRequired", { secret: credentials.authTokenInSentence, provider: providerLabel }),
       })
       return
     }
+    // What this provider cannot send without (PLT-065).
+    const missing = missingFields(formData)
+    for (const [field, message] of missing) setError(field, { type: "manual", message }, { shouldFocus: field === missing[0][0] })
+    if (missing.length > 0) return
     const payload: SMSConfigUpdate = {
       provider: formData.provider,
       daily_send_limit: formData.daily_send_limit,
-      test_mode: formData.test_mode,
       ...(credentials ? { account_sid: formData.account_sid } : {}),
       ...(meta.showFromNumber ? { from_number: formData.from_number } : {}),
       ...(meta.showSenderId ? { sender_id: formData.sender_id } : {}),
+      ...(meta.showRegion ? { region: formData.region } : {}),
       ...(credentials && formData.auth_token ? { auth_token: formData.auth_token } : {}),
     }
     try {
@@ -232,6 +263,8 @@ export default function SMSConfigPage() {
                 <div className="grid gap-4 md:grid-cols-2">
                   <FormInputField
                     label={credentials.accountSid}
+                    required={meta.value !== "sns"}
+                    description={meta.value === "sns" ? t("messaging.smsConfig.snsCredentials") : undefined}
                     placeholder={credentials.accountSid}
                     disabled={isBusy}
                     error={errors.account_sid?.message}
@@ -241,7 +274,7 @@ export default function SMSConfigPage() {
                     label={credentials.authToken}
                     placeholder={isConfigured && !providerChanged ? t("messaging.shared.secretUnchanged") : t("messaging.smsConfig.secretPlaceholder", { secret: credentials.authTokenInSentence })}
                     description={secretDescription}
-                    required={providerChanged}
+                    required={meta.value !== "sns" && (providerChanged || !isConfigured)}
                     disabled={isBusy}
                     error={errors.auth_token?.message}
                     {...register("auth_token")}
@@ -268,6 +301,7 @@ export default function SMSConfigPage() {
                       render={({ field }) => (
                         <FormPhoneFieldWithCountry
                           label={t("messaging.smsConfig.fromNumber")}
+                          required={meta.value === "twilio"}
                           description={t("messaging.smsConfig.fromNumberDescription")}
                           disabled={isBusy}
                           error={errors.from_number?.message}
@@ -279,7 +313,18 @@ export default function SMSConfigPage() {
                     />
                   )}
                   {meta.showSenderId && (
-                    <FormInputField label={t("messaging.smsConfig.senderId")} placeholder={t("messaging.smsConfig.senderIdPlaceholder")} disabled={isBusy} error={errors.sender_id?.message} {...register("sender_id")} />
+                    <FormInputField label={t("messaging.smsConfig.senderId")} description={t("messaging.smsConfig.senderIdDescription")} placeholder={t("messaging.smsConfig.senderIdPlaceholder")} disabled={isBusy} error={errors.sender_id?.message} {...register("sender_id")} />
+                  )}
+                  {meta.showRegion && (
+                    <FormInputField
+                      label={t("messaging.smsConfig.region")}
+                      placeholder={SAMPLE_REGION}
+                      description={t("messaging.smsConfig.regionDescription")}
+                      required
+                      disabled={isBusy}
+                      error={errors.region?.message}
+                      {...register("region")}
+                    />
                   )}
                 </div>
               )}
@@ -295,20 +340,6 @@ export default function SMSConfigPage() {
                   {...register("daily_send_limit")}
                 />
               </div>
-
-              <Controller
-                name="test_mode"
-                control={control}
-                render={({ field }) => (
-                  <FormSwitchSubContainer
-                    label={t("messaging.shared.testMode")}
-                    description={t("messaging.shared.testModeDescription")}
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                    disabled={isBusy}
-                  />
-                )}
-              />
             </CardContent>
           </Card>
 

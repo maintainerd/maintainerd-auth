@@ -81,6 +81,19 @@ func Classify(err error) Classified {
 	case errors.Is(err, gorm.ErrForeignKeyViolated):
 		return Classified{Kind: KindValidation, Message: "A referenced record does not exist"}
 	}
+	// A value the database refuses is the caller's, whatever form let it pass:
+	// a NUL character, which no text column can hold, answered 500 (PLT-066).
+	var refused interface{ SQLState() string }
+	if errors.As(err, &refused) {
+		switch refused.SQLState() {
+		case "22021", "22P05":
+			return Classified{Kind: KindValidation, Message: "The text contains a character that cannot be stored"}
+		case "22001":
+			return Classified{Kind: KindValidation, Message: "A value is too long"}
+		case "22003":
+			return Classified{Kind: KindValidation, Message: "A number is out of range"}
+		}
+	}
 	return Classified{Kind: KindInternal}
 }
 

@@ -4364,7 +4364,7 @@ paths:
       tags: [Notifications]
       summary: Update (SMS Config)
       operationId: notifierSMSConfigUpdate
-      description: '`daily_send_limit` may not be negative and `from_number` must be a phone number (400). Changing the provider needs the new provider''s `auth_token`: without one the answer is 400 (PLT-047).'
+      description: '`daily_send_limit` may not be negative and `from_number` must be a phone number (400). Each provider is refused without what it needs to send: `twilio` account_sid, auth_token and from_number; `vonage` account_sid (API key), auth_token (API secret) and from_number or sender_id; `sns` region, and account_sid with auth_token or neither, to use the server''s own AWS credentials. An `auth_token` that is stored need not be sent again, but changing the provider needs the new provider''s own (PLT-047, PLT-065). `test_mode` is accepted and has no effect.'
       responses:
         '2XX':
           description: Success

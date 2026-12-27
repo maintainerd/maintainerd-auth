@@ -40,6 +40,7 @@ type SMSConfigResponseDTO struct {
 	AccountSID     string `json:"account_sid"`
 	FromNumber     string `json:"from_number"`
 	SenderID       string `json:"sender_id"`
+	Region         string `json:"region"`
 	TestMode       bool   `json:"test_mode"`
 	DailySendLimit int    `json:"daily_send_limit"`
 	Status         string `json:"status"`
@@ -56,6 +57,7 @@ type SMSConfigUpdateRequestDTO struct {
 	AuthToken      string `json:"auth_token"`
 	FromNumber     string `json:"from_number"`
 	SenderID       string `json:"sender_id"`
+	Region         string `json:"region"`
 	DailySendLimit *int   `json:"daily_send_limit"`
 	TestMode       *bool  `json:"test_mode"`
 }

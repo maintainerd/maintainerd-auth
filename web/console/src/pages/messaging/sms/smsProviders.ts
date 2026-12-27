@@ -7,11 +7,12 @@ export type SMSProviderMeta = {
   value: SMSProviderId
   showFromNumber: boolean
   showSenderId: boolean
+  showRegion?: boolean
 }
 
 export const SMS_PROVIDERS: SMSProviderMeta[] = [
   { value: "twilio", showFromNumber: true, showSenderId: false },
-  { value: "sns", showFromNumber: false, showSenderId: true },
+  { value: "sns", showFromNumber: false, showSenderId: true, showRegion: true },
   { value: "vonage", showFromNumber: true, showSenderId: true },
   { value: "log", showFromNumber: false, showSenderId: false },
 ]

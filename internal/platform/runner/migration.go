@@ -115,6 +115,7 @@ var migrations = []migrationEntry{
 	{"081_create_role_policies_table", migration.CreateRolePoliciesTable},
 	{"082_create_tenant_slug_history_table", migration.CreateTenantSlugHistoryTable},
 	{"083_allow_own_email_as_username", migration.AllowOwnEmailAsUsername},
+	{"084_add_sms_config_region", migration.AddSMSConfigRegion},
 }
 
 // RunMigrations bootstraps the schema_migrations tracking table, acquires a

@@ -46,7 +46,6 @@ test.describe('email delivery form', () => {
       await form.open()
       await fillAll(form, secretValue('smtp'))
       await form.choose(form.select('Encryption'), 'SSL')
-      await form.testMode.click()
       await form.save.click()
       await expect(toast(page, SAVED)).toBeVisible()
       await expect(page).toHaveURL(/\/messaging\?tab=email$/)
@@ -61,12 +60,10 @@ test.describe('email delivery form', () => {
         reply_to: VALID.reply_to,
         encryption: 'ssl',
         logo_url: VALID.logo_url,
-        test_mode: true,
       })
       for (const shown of [VALID.host, '2525', VALID.username, VALID.from_address, VALID.from_name, VALID.reply_to]) {
         await expect(page.getByText(shown, { exact: false }).first(), shown).toBeVisible()
       }
-      await expect(page.getByText(/test mode/i).first()).toBeVisible()
     })
   })
 

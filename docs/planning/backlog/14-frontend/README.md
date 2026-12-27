@@ -200,4 +200,5 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-337](UIX-337-links-without-access.md) | ⚪ Low | Usability | The dashboard links to pages the role cannot open | Confirmed |
 | ✅ Done | [UIX-340](UIX-340-open-tab-out-of-view.md) | ⚪ Low | Usability | The open tab can be out of view | Confirmed |
 | ✅ Done | [UIX-343](UIX-343-card-titles-are-headings.md) | ⚪ Low | Accessibility | Sections of a console page are not headings | Confirmed |
+| ✅ Done | [UIX-348](UIX-348-settings-forms-and-decimals.md) | ⚪ Low | Usability | Settings forms accept decimals the server refuses, and the focus stays far from the first error | Confirmed |
 <!-- index:end -->

@@ -28,7 +28,6 @@ export interface EmailConfig {
   reply_to: string
   encryption: string
   logo_url: string
-  test_mode: boolean
 }
 
 export interface SmsConfig {
@@ -37,7 +36,7 @@ export interface SmsConfig {
   account_sid: string
   from_number: string
   sender_id: string
-  test_mode: boolean
+  region: string
   daily_send_limit: number
   allowed_providers: string[]
 }
@@ -56,16 +55,6 @@ export const emailBody = (c: EmailConfig) => ({
   reply_to: c.reply_to,
   encryption: c.encryption,
   logo_url: c.logo_url,
-  test_mode: c.test_mode,
-})
-
-export const smsBody = (c: SmsConfig) => ({
-  provider: c.provider || 'twilio',
-  account_sid: c.account_sid,
-  from_number: c.from_number,
-  sender_id: c.sender_id,
-  daily_send_limit: c.daily_send_limit,
-  test_mode: c.test_mode,
 })
 
 /** Holds the email-config lock, runs `fn` with the row as it was, and puts it back. */
@@ -80,16 +69,17 @@ export function withEmailConfig<T>(operator: Operator, fn: (original: EmailConfi
   })
 }
 
+/** A complete Twilio configuration: an incomplete one is refused (PLT-065). */
+export const twilioBody = () => ({ provider: 'twilio', account_sid: 'ACqa', auth_token: secretValue('sms'), from_number: '+12025550100', daily_send_limit: 1000 })
+
+/** Holds the sms-config lock and runs `fn` on a complete Twilio row, which is also what it leaves behind. */
 export function withSmsConfig<T>(operator: Operator, fn: (original: SmsConfig) => Promise<T>): Promise<T> {
   return withLock('sms-config', async () => {
-    const original = await operator.api<SmsConfig>('GET', SMS_API)
+    await operator.api('PUT', SMS_API, twilioBody())
     try {
-      return await fn(original)
+      return await fn(await operator.api<SmsConfig>('GET', SMS_API))
     } finally {
-      // A provider change needs a new auth_token (PLT-047); the stored one cannot be read back, so a placeholder goes in.
-      const current = await operator.api<SmsConfig>('GET', SMS_API)
-      const switched = current.provider !== (original.provider || 'twilio')
-      await operator.api('PUT', SMS_API, switched ? { ...smsBody(original), auth_token: secretValue('sms-restore') } : smsBody(original))
+      await operator.api('PUT', SMS_API, twilioBody())
     }
   })
 }
@@ -106,7 +96,6 @@ export const NO_EMAIL_CONFIG: EmailConfig = {
   reply_to: '',
   encryption: '',
   logo_url: '',
-  test_mode: false,
 }
 
 export const NO_SMS_CONFIG: SmsConfig = {
@@ -115,7 +104,7 @@ export const NO_SMS_CONFIG: SmsConfig = {
   account_sid: '',
   from_number: '',
   sender_id: '',
-  test_mode: false,
+  region: '',
   daily_send_limit: 1000,
   allowed_providers: ['twilio', 'sns', 'vonage', 'log'],
 }
@@ -150,7 +139,6 @@ export class ConfigForm {
   }
   get save() { return this.page.getByRole('button', { name: 'Save Changes' }) }
   get cancel() { return this.page.getByRole('button', { name: 'Cancel' }) }
-  get testMode() { return this.page.getByRole('switch', { name: 'Test mode' }) }
   get summary() { return this.page.getByRole('alert').filter({ hasText: /need attention|needs attention/ }) }
 
   /** The inline error under a field (found by the textbox or spinbutton inside the group). */

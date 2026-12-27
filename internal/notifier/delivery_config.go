@@ -60,6 +60,7 @@ func (s *smsConfigService) ActiveConfig(ctx context.Context, tenantID int64) (*s
 	return &sms.Config{
 		TenantID: c.TenantID, Provider: c.Provider, AccountSID: c.AccountSID,
 		AuthTokenEncrypted: c.AuthTokenEncrypted, FromNumber: c.FromNumber,
+		SenderID: c.SenderID, Region: c.Region,
 		DailySendLimit: c.DailySendLimit,
 	}, nil
 }

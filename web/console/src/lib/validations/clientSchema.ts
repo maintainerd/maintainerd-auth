@@ -250,10 +250,12 @@ export const clientSchema = yup.object({
   // ── Tokens (chk_clients_token_ttl_order) ──
   accessTokenLifetime: yup
     .number()
+    .integer(lazyT('validation.number.wholeNumber'))
     .defined()
     .moreThan(0, lazyT('validation.client.accessTokenTtlPositive')),
   refreshTokenLifetime: yup
     .number()
+    .integer(lazyT('validation.number.wholeNumber'))
     .defined()
     // A refresh token shorter than the access token can never be used.
     .test('refresh-after-access', lazyT('validation.client.refreshTokenTtlOrder'), function (ttl) {

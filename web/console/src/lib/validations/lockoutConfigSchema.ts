@@ -7,12 +7,14 @@ export const lockoutConfigSchema = yup.object({
     .number()
     .typeError(lazyT('validation.number.required'))
     .required(lazyT('validation.number.required'))
+    .integer(lazyT('validation.number.wholeNumber'))
     .min(1, lazyT('validation.number.atLeast', { min: 1 }))
     .max(100, lazyT('validation.number.cannotExceed', { max: 100 })),
   lockout_duration_minutes: yup
     .number()
     .typeError(lazyT('validation.number.required'))
     .required(lazyT('validation.number.required'))
+    .integer(lazyT('validation.number.wholeNumber'))
     .min(1, lazyT('validation.number.atLeast', { min: 1 }))
     .max(525600, lazyT('validation.number.cannotExceed', { max: 525600 })),
   progressive_lockout: yup.boolean().required(),
@@ -22,12 +24,14 @@ export const lockoutConfigSchema = yup.object({
     .number()
     .typeError(lazyT('validation.number.required'))
     .required(lazyT('validation.number.required'))
+    .integer(lazyT('validation.number.wholeNumber'))
     .min(1, lazyT('validation.number.atLeast', { min: 1 }))
     .max(525600, lazyT('validation.number.cannotExceed', { max: 525600 })),
   max_lockout_duration_minutes: yup
     .number()
     .typeError(lazyT('validation.number.required'))
     .required(lazyT('validation.number.required'))
+    .integer(lazyT('validation.number.wholeNumber'))
     .min(1, lazyT('validation.number.atLeast', { min: 1 }))
     .max(525600, lazyT('validation.number.cannotExceed', { max: 525600 }))
     .test('not-below-duration', function (value) {
@@ -39,6 +43,7 @@ export const lockoutConfigSchema = yup.object({
     .number()
     .typeError(lazyT('validation.number.required'))
     .required(lazyT('validation.number.required'))
+    .integer(lazyT('validation.number.wholeNumber'))
     .min(1, lazyT('validation.number.atLeast', { min: 1 }))
     .max(8760, lazyT('validation.number.cannotExceed', { max: 8760 })),
   notify_user_on_lockout: yup.boolean().required(),

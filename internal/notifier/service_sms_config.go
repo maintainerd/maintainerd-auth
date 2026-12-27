@@ -26,11 +26,21 @@ type SMSConfigServiceDataResult struct {
 	AccountSID     string
 	FromNumber     string
 	SenderID       string
+	Region         string
 	TestMode       bool
 	DailySendLimit int
 	Status         string
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+}
+
+// SMSConfigInput is one save of the SMS settings. An empty AuthToken keeps the
+// stored one; a nil DailySendLimit or TestMode keeps the stored value.
+type SMSConfigInput struct {
+	Provider, AccountSID, AuthToken, FromNumber, SenderID, Region string
+
+	DailySendLimit *int
+	TestMode       *bool
 }
 
 // SMSConfigService defines business operations on the tenant SMS delivery
@@ -39,7 +49,7 @@ type SMSConfigService interface {
 	sms.ConfigSource
 	Get(ctx context.Context, tenantID int64) (*SMSConfigServiceDataResult, error)
 	GetStatus(ctx context.Context, tenantID int64) (*ConfigStatusResult, error)
-	Update(ctx context.Context, tenantID int64, provider, accountSID, authToken, fromNumber, senderID string, dailySendLimit *int, testMode *bool) (*SMSConfigServiceDataResult, error)
+	Update(ctx context.Context, tenantID int64, in SMSConfigInput) (*SMSConfigServiceDataResult, error)
 }
 
 type smsConfigService struct {
@@ -66,7 +76,7 @@ func smsConfigSnapshot(sc *SMSConfig) map[string]any {
 	}
 	return map[string]any{
 		"provider": sc.Provider, "account_sid": sc.AccountSID, "from_number": sc.FromNumber,
-		"sender_id": sc.SenderID, "test_mode": sc.TestMode, "daily_send_limit": sc.DailySendLimit,
+		"sender_id": sc.SenderID, "region": sc.Region, "test_mode": sc.TestMode, "daily_send_limit": sc.DailySendLimit,
 		"status": sc.Status,
 	}
 }
@@ -78,6 +88,7 @@ func toSMSConfigServiceDataResult(sc *SMSConfig) *SMSConfigServiceDataResult {
 		AccountSID:     sc.AccountSID,
 		FromNumber:     sc.FromNumber,
 		SenderID:       sc.SenderID,
+		Region:         sc.Region,
 		TestMode:       sc.TestMode,
 		DailySendLimit: sc.DailySendLimit,
 		Status:         sc.Status,
@@ -111,8 +122,9 @@ func (s *smsConfigService) Get(ctx context.Context, tenantID int64) (*SMSConfigS
 }
 
 // GetStatus reports whether SMS delivery is configured well enough to send:
-// a record exists, is active, has a provider, a sender (from number or sender
-// id), and credentials.
+// a record exists, is active, and has a provider, a sender (from number or
+// sender id) and credentials, or for SNS a region: it needs no sender, and its
+// credentials can be the server's own.
 func (s *smsConfigService) GetStatus(ctx context.Context, tenantID int64) (*ConfigStatusResult, error) {
 	ctx, span := tracer.Start(ctx, "smsConfig.getStatus")
 	defer span.End()
@@ -127,10 +139,10 @@ func (s *smsConfigService) GetStatus(ctx context.Context, tenantID int64) (*Conf
 		return &ConfigStatusResult{Configured: false}, nil
 	}
 
+	sender := config.FromNumber != "" || config.SenderID != ""
 	configured := config.Status == shared.StatusActive &&
 		config.Provider != "" &&
-		(config.FromNumber != "" || config.SenderID != "") &&
-		config.AuthTokenEncrypted != ""
+		(sender && config.AuthTokenEncrypted != "" || config.Provider == "sns" && config.Region != "")
 
 	return &ConfigStatusResult{
 		Configured: configured,
@@ -161,7 +173,7 @@ func (s *smsConfigService) save(ctx context.Context, config *SMSConfig, before m
 
 // Update upserts the SMS config for a tenant. The auth token is only written
 // when a non-empty value is provided (preserves existing on blank).
-func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider, accountSID, authToken, fromNumber, senderID string, dailySendLimit *int, testMode *bool) (*SMSConfigServiceDataResult, error) {
+func (s *smsConfigService) Update(ctx context.Context, tenantID int64, in SMSConfigInput) (*SMSConfigServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "smsConfig.update")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
@@ -181,36 +193,40 @@ func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider,
 	// A stored token belongs to the provider it was saved for. A switch to another
 	// provider has to bring that provider's own secret: carrying the old one over
 	// pairs a Twilio secret with Vonage, and clearing it silently leaves a config
-	// that cannot send (PLT-047). "log" (development) needs no secret.
+	// that cannot send (PLT-047).
 	previousProvider := config.Provider
-	if authToken == "" && previousProvider != "" && previousProvider != provider && provider != "log" && config.AuthTokenEncrypted != "" {
+	if in.AuthToken == "" && previousProvider != "" && previousProvider != in.Provider && needsSMSSecret(in) && config.AuthTokenEncrypted != "" {
 		return nil, apperror.NewValidation("auth_token is required when the provider changes: the stored token belongs to " + previousProvider)
 	}
-	config.Provider = provider
-	config.AccountSID = accountSID
-	config.FromNumber = fromNumber
-	config.SenderID = senderID
-	if dailySendLimit != nil {
-		config.DailySendLimit = *dailySendLimit
+	if missing := missingSMSSecret(in, config.AuthTokenEncrypted != ""); missing != "" {
+		return nil, apperror.NewValidation(missing)
+	}
+	config.Provider = in.Provider
+	config.AccountSID = in.AccountSID
+	config.FromNumber = in.FromNumber
+	config.SenderID = in.SenderID
+	config.Region = in.Region
+	if in.DailySendLimit != nil {
+		config.DailySendLimit = *in.DailySendLimit
 	}
 
-	if authToken != "" {
-		enc, encErr := crypto.EncryptAtRest(authToken, crypto.AtRestContext(crypto.PurposeSMSAuthToken, config.TenantID))
+	if in.AuthToken != "" {
+		enc, encErr := crypto.EncryptAtRest(in.AuthToken, crypto.AtRestContext(crypto.PurposeSMSAuthToken, config.TenantID))
 		if encErr != nil {
 			span.RecordError(encErr)
 			span.SetStatus(codes.Error, "encrypt sms auth token failed")
 			return nil, apperror.NewInternal("credential encryption failed", encErr)
 		}
 		config.AuthTokenEncrypted = enc
-	} else if previousProvider != "" && previousProvider != provider {
-		// Switched to a provider that takes no secret ("log"): drop the old one.
+	} else if !needsSMSSecret(in) {
+		// The old secret belongs to nothing any more.
 		config.AuthTokenEncrypted = ""
 	}
-	if testMode != nil {
-		config.TestMode = *testMode
+	if in.TestMode != nil {
+		config.TestMode = *in.TestMode
 	}
 
-	updated, err := s.save(ctx, config, before, authToken != "")
+	updated, err := s.save(ctx, config, before, in.AuthToken != "")
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update sms config failed")
@@ -219,4 +235,23 @@ func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider,
 
 	span.SetStatus(codes.Ok, "")
 	return toSMSConfigServiceDataResult(updated), nil
+}
+
+// needsSMSSecret reports whether in cannot send without a secret. "log" writes to
+// the log, and SNS without an access key uses the server's own AWS credentials,
+// such as an instance role.
+func needsSMSSecret(in SMSConfigInput) bool {
+	return in.Provider != "log" && (in.Provider != "sns" || in.AccountSID != "")
+}
+
+// missingSMSSecret says what is missing when in would leave a configuration
+// that cannot authenticate (PLT-065).
+func missingSMSSecret(in SMSConfigInput, stored bool) string {
+	switch {
+	case in.Provider == "sns" && in.AccountSID == "" && in.AuthToken != "":
+		return "account_sid is required with a secret access key"
+	case needsSMSSecret(in) && in.AuthToken == "" && !stored:
+		return "auth_token is required"
+	}
+	return ""
 }

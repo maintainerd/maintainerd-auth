@@ -47,6 +47,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The account pages fit a phone, Enter sends the second-factor, phone, invitation and confirmation forms,
   the security page shows the username and links to the phone number, and the sign-out page says that you
   are signed out (UIX-347).
+- **SMS through Vonage and Amazon SNS works.** Neither got the credentials that were saved. SNS has a region
+  field, a message that Vonage refuses is reported, and settings that can never send are refused (PLT-065).
+  This adds a column to `sms_config` (migration 084).
+- The "Test mode" switch of email and SMS delivery is gone: it never held a message back (PLT-065).
+- Text with a NUL character is refused with a reason instead of a server error (PLT-066).
+- Settings forms ask for whole numbers, and a refused form puts the focus on its first error (UIX-348).
 
 ### Added
 - The session list marks the browser you are using (AUN-032).

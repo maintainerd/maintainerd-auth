@@ -28,6 +28,7 @@
 | ✅ Done | [PLT-057](PLT-057-database-errors-are-logged-with-the-bound-values.md) | 🟠 High | Bug | The database library logs statements with their values, outside the server's logger | Confirmed |
 | ✅ Done | [PLT-061](PLT-061-the-image-does-not-read-the-mounted-env-file.md) | 🟠 High | Bug | The image does not read the `.env` mounted at `/.env`, so the quickstart does not start | Confirmed |
 | ✅ Done | [PLT-064](PLT-064-an-office-locks-itself-out.md) | 🟠 High | Availability | People behind one internet address lock each other out of signing in | Confirmed |
+| ✅ Done | [PLT-065](PLT-065-vonage-and-sns-cannot-send.md) | 🟠 High | Bug | Text messages can never be sent through Vonage or Amazon SNS | Confirmed |
 | ✅ Done | [PLT-004](PLT-004-login-bcrypt-double-compare-timing-oracle.md) | 🟡 Medium | Security | Wrong-credential logins for existing users cost two bcrypt operations, unknown users cost one: a timing oracle for user enumeration and a 2x CPU amplifier | Confirmed |
 | ✅ Done | [PLT-005](PLT-005-default-trusted-proxy-ranges-allow-x-forwarded-for-spoofing.md) | 🟡 Medium | Security | Default trusted-proxy set covers all RFC1918/ULA space, and the right-to-left XFF walk skips private client IPs, so private-network clients can spoof their IP | Confirmed |
 | ✅ Done | [PLT-006](PLT-006-sms-log-provider-writes-otp-codes-to-logs.md) | 🟡 Medium | Security | Tenant-selectable `log` SMS provider writes full SMS bodies (OTP codes) and phone numbers to INFO logs in any environment | Confirmed |
@@ -79,4 +80,5 @@
 | ✅ Done | [PLT-052](PLT-052-security-settings-without-a-maximum-accept-any-number.md) | ⚪ Low | Bug | Security settings with no maximum accept any number, however large | Confirmed |
 | ✅ Done | [PLT-060](PLT-060-deleting-a-record-twice-at-once-answers-500.md) | ⚪ Low | Bug | Deleting a record twice at once answers 500; two themes can share a name | Confirmed |
 | ✅ Done | [PLT-062](PLT-062-local-times-sent-as-utc.md) | ⚪ Low | Bug | Some times are hours off when the server does not run in UTC | Confirmed |
+| ✅ Done | [PLT-066](PLT-066-unstorable-text-answers-500.md) | ⚪ Low | Bug | Text with an invisible NUL character answers "server error" | Confirmed |
 <!-- index:end -->

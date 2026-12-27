@@ -91,6 +91,7 @@
     "autoConfirmWithVerification": "Auto-confirm cannot be on while email verification is required"
   },
   "securityRules": {
+    "issuerRequired": "Issuer is required",
     "recoveryCodesRange": "Enter 0, or a number from 8 to 16",
     "maxLockoutBelowDuration": "Must be at least the lockout duration ({min})",
     "stepUpAboveBlock": "Must not be above the block threshold ({max})",

@@ -9,8 +9,6 @@
   },
   "shared": {
     "saveChanges": "Save Changes",
-    "testMode": "Test mode",
-    "testModeDescription": "Keep the provider in test mode while you verify the setup. Turn off to deliver to real recipients.",
     "secretUnchanged": "••••••••  (unchanged)",
     "secretKeep": "Leave blank to keep the stored value, or enter a new value to replace it.",
     "secretNew": "Stored encrypted at rest and never shown again after saving.",
@@ -27,7 +25,6 @@
     "emptyTitle": "Email delivery is not configured",
     "emptyDescription": "Connect an email provider so the platform can send verification, password reset, and notification emails.",
     "configure": "Configure",
-    "testMode": "Test mode",
     "provider": "Provider",
     "host": "Host",
     "port": "Port",
@@ -46,7 +43,6 @@
     "emptyTitle": "SMS delivery is not configured",
     "emptyDescription": "Connect an SMS provider so the platform can send one-time codes, phone verification, and security alerts.",
     "configure": "Configure",
-    "testMode": "Test mode",
     "noSender": "No sender configured",
     "provider": "Provider",
     "accountId": "Account / Key ID",
@@ -107,17 +103,26 @@
     "senderTitle": "Sender & Options",
     "senderDescription": "The originator recipients see and delivery controls.",
     "fromNumber": "From Number",
-    "fromNumberDescription": "Optional sender phone number shown to recipients",
+    "fromNumberDescription": "The number your messages come from, with its country code",
     "senderId": "Sender ID",
-    "senderIdPlaceholder": "MyApp",
+    "senderIdPlaceholder": "Acme",
     "dailySendLimit": "Daily Send Limit",
     "dailySendLimitDescription": "Maximum messages per day. Helps cap spend if credentials are misused.",
     "validation": {
       "providerRequired": "Provider is required",
       "maxLength": "Must not exceed {max} characters",
       "phoneFormat": "Invalid phone number format",
-      "nonNegative": "Must be zero or greater"
-    }
+      "nonNegative": "Must be zero or greater",
+      "required": "{field} is required",
+      "senderOrNumber": "Enter a from number or a sender ID",
+      "senderId": "Use 1 to 11 letters and digits, with at least one letter",
+      "region": "Enter an AWS region, e.g. us-east-1",
+      "bothKeys": "Enter both keys, or leave both empty"
+    },
+    "senderIdDescription": "A name shown instead of a number, 1 to 11 letters and digits. Some countries require you to register it.",
+    "region": "Region",
+    "regionDescription": "The AWS region that sends the messages.",
+    "snsCredentials": "Leave both keys empty to use the server's own AWS credentials."
   },
   "smsProviders": {
     "twilio": {

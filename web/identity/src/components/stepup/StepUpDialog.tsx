@@ -174,7 +174,7 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
                         data-state={selected ? "open" : undefined}
                         role="radio"
                         aria-checked={selected}
-                        onClick={() => { setMethod(m); setCode(""); setSmsSent(false); setEmailOtpSent(false) }}
+                        onClick={() => { setMethod(m); setCode(""); setSmsSent(false); setEmailOtpSent(false); verifyMutation.reset(); smsMutation.reset(); emailOtpMutation.reset() }}
                         className={cn(
                           "flex items-center gap-3 rounded-lg border p-3 text-left text-sm transition-colors",
                           selected ? "border-primary bg-accent" : "hover:bg-accent/50",

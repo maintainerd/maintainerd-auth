@@ -315,7 +315,7 @@ export default function WebhookAddOrUpdateForm() {
           }
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={webhookId || "create"}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={webhookId || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("webhooks.form.endpoint.title")}</CardTitle>

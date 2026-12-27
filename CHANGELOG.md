@@ -23,8 +23,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Error messages are red under every theme and worded for people (UIX-334).
 - The first click on Save is no longer lost when the last field is wrong (UIX-338).
 - A wrong current password or code is sent, and counted, once (AUN-031).
+- "Code sent" is no longer shown when the message could not be sent, and a phone number needs its
+  country code (AUN-033).
 - An app's display name may be short, and two switches that did nothing are gone (UIX-339).
 - The dashboard links only to pages your role can open (UIX-337).
+- Trusted devices, consents and connected apps show the right time when the server does not run in
+  UTC (PLT-062).
+- Each second factor has one control in the MFA settings instead of two (UIX-339).
+- The open tab is always in view on narrow windows (UIX-340).
 
 ### Added
 - The session list marks the browser you are using (AUN-032).

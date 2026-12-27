@@ -283,7 +283,7 @@ export default function BrandingForm() {
         />
 
         <FormProvider {...form}>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={brandingId || "create"}>
+          <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={brandingId || "create"}>
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">{t("branding.themes.form.basicTitle")}</CardTitle>

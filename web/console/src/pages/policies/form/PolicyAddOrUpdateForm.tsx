@@ -259,7 +259,7 @@ export default function PolicyAddOrUpdateForm() {
           warningMessage={t("policies.form.systemWarning")}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={policyId || "create"}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={policyId || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("policies.form.basicInfo")}</CardTitle>

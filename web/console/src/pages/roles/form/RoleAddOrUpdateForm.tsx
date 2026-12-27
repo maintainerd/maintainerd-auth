@@ -171,7 +171,7 @@ export default function RoleAddOrUpdateForm() {
           warningMessage={t("roles.form.systemWarning")}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={roleId || "create"}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={roleId || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("roles.form.basicInfo")}</CardTitle>

@@ -130,7 +130,7 @@ export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientI
                   data-state={selected ? "open" : undefined}
                   role="radio"
                   aria-checked={selected}
-                  onClick={() => { setMethod(m); setCode(""); setSmsSent(false); setEmailOtpSent(false) }}
+                  onClick={() => { setMethod(m); setCode(""); setSmsSent(false); setEmailOtpSent(false); setError(null) }}
                   className={cn(
                     "flex items-center gap-3 rounded-lg border p-3 text-left text-sm transition-colors",
                     selected ? "border-primary bg-accent" : "hover:bg-accent/50",

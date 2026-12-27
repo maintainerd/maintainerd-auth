@@ -97,7 +97,7 @@ export default function EventRouteForm() {
           }
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={routeId || "create"}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={routeId || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("eventRoutes.form.card.title")}</CardTitle>

@@ -66,7 +66,7 @@ func consentDTOs(consents []UserConsent) []UserConsentResponseDTO {
 			ConsentType:   c.ConsentType,
 			PolicyVersion: c.PolicyVersion,
 			Accepted:      c.Accepted,
-			CreatedAt:     c.CreatedAt.Format("2006-01-02T15:04:05Z"),
+			CreatedAt:     c.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
 		}
 		if c.IPAddress != nil {
 			dto.IPAddress = *c.IPAddress

@@ -186,7 +186,7 @@ export default function SmsTemplateForm() {
           description={t("branding.smsTemplates.form.description")}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={templateId}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={templateId}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("branding.templateForm.infoTitle")}</CardTitle>

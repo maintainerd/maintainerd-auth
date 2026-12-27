@@ -127,7 +127,7 @@ export default function DeleteAccountPage() {
             </Button>
           </div>
         ) : (
-          <form
+          <form noValidate
             className="w-full space-y-4"
             onSubmit={form.handleSubmit((data) => {
               setFormError(null)

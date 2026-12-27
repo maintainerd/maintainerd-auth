@@ -192,4 +192,5 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ⬜ Todo | [UIX-330](UIX-330-identity-app-entry-chunk-over-budget.md) | ⚪ Low | Performance | The hosted login app's entry chunk is over its 500 KB budget | Confirmed |
 | ✅ Done | [UIX-331](UIX-331-error-message-covers-the-submit-button.md) | ⚪ Low | Usability | An error message covers the form's submit button | Confirmed |
 | ✅ Done | [UIX-337](UIX-337-links-without-access.md) | ⚪ Low | Usability | The dashboard links to pages the role cannot open | Confirmed |
+| ✅ Done | [UIX-340](UIX-340-open-tab-out-of-view.md) | ⚪ Low | Usability | The open tab can be out of view | Confirmed |
 <!-- index:end -->

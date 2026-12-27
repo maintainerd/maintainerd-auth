@@ -225,7 +225,7 @@ export default function ServiceAddOrUpdateForm() {
           warningMessage={t("services.form.systemWarning")}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={serviceId || "create"}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={serviceId || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("services.form.basicInfo.title")}</CardTitle>

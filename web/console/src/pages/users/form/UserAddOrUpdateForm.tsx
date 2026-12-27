@@ -251,7 +251,7 @@ export default function UserAddOrUpdateForm() {
           }
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={userId || 'create'}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={userId || 'create'}>
           {/* Account */}
           <Card>
             <CardHeader>

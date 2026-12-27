@@ -173,7 +173,7 @@ const RegisterForm = () => {
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)}>
+      <form noValidate onSubmit={handleSubmit(onSubmit)}>
         <FieldGroup>
           {registerError && (
             <div

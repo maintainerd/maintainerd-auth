@@ -202,8 +202,8 @@ func toDeviceDTO(d UserTrustedDevice) UserTrustedDeviceResponseDTO {
 	dto := UserTrustedDeviceResponseDTO{
 		UUID:              d.UserTrustedDeviceUUID.String(),
 		DeviceFingerprint: d.DeviceFingerprint,
-		TrustedUntil:      d.TrustedUntil.Format("2006-01-02T15:04:05Z"),
-		CreatedAt:         d.CreatedAt.Format("2006-01-02T15:04:05Z"),
+		TrustedUntil:      d.TrustedUntil.UTC().Format("2006-01-02T15:04:05Z"),
+		CreatedAt:         d.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
 	}
 	if d.DeviceName != nil {
 		dto.DeviceName = *d.DeviceName
@@ -218,7 +218,7 @@ func toDeviceDTO(d UserTrustedDevice) UserTrustedDeviceResponseDTO {
 		dto.UserAgent = *d.UserAgent
 	}
 	if d.LastSeenAt != nil {
-		dto.LastSeenAt = d.LastSeenAt.Format("2006-01-02T15:04:05Z")
+		dto.LastSeenAt = d.LastSeenAt.UTC().Format("2006-01-02T15:04:05Z")
 	}
 	return dto
 }

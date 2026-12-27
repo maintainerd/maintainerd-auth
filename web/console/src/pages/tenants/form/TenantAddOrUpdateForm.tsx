@@ -255,7 +255,7 @@ export default function TenantAddOrUpdateForm() {
             : t("tenants.form.systemWarning")}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={id || "create"}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={id || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("tenants.form.basicInfo.title")}</CardTitle>

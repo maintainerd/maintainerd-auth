@@ -219,7 +219,7 @@ export default function PasswordPoliciesFormPage() {
           description={t('security.passwordPolicy.form.description')}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t('security.passwordPolicy.form.complexity.title')}</CardTitle>

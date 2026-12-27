@@ -79,7 +79,7 @@ const ForgotPasswordForm = () => {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)}>
+      <form noValidate onSubmit={handleSubmit(onSubmit)}>
         <FieldGroup>
           {forgotPasswordError && (
             <div

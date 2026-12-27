@@ -101,7 +101,7 @@ export function RateLimitSettingsPanel({ onDirtyChange }: SettingsPanelProps) {
   if (isError) return <FailedSettings label={t("tenantSettings.rateLimit.loadFailed")} />
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)}>
+    <form noValidate onSubmit={handleSubmit(onSubmit)}>
       {/* A role that may only read the settings sees them, not edits them. */}
       <fieldset disabled={!canUpdate} role="none" className="grid min-w-0 gap-6">
       <SettingsCard title={t("tenantSettings.rateLimit.general.title")} description={t("tenantSettings.rateLimit.general.description")}>
@@ -203,7 +203,7 @@ export function AuditSettingsPanel({ onDirtyChange }: SettingsPanelProps) {
   if (isError) return <FailedSettings label={t("tenantSettings.audit.loadFailed")} />
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)}>
+    <form noValidate onSubmit={handleSubmit(onSubmit)}>
       {/* A role that may only read the settings sees them, not edits them. */}
       <fieldset disabled={!canUpdate} role="none" className="grid min-w-0 gap-6">
       <SettingsCard title={t("tenantSettings.audit.general.title")} description={t("tenantSettings.audit.general.description")}>
@@ -313,7 +313,7 @@ export function MaintenanceSettingsPanel({ onDirtyChange }: SettingsPanelProps) 
   if (isError) return <FailedSettings label={t("tenantSettings.maintenance.loadFailed")} />
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)}>
+    <form noValidate onSubmit={handleSubmit(onSubmit)}>
       {/* A role that may only read the settings sees them, not edits them. */}
       <fieldset disabled={!canUpdate} role="none" className="grid min-w-0 gap-6">
       <SettingsCard title={t("tenantSettings.maintenance.mode.title")} description={t("tenantSettings.maintenance.mode.description")}>

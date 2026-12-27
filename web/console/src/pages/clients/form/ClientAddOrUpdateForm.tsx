@@ -347,7 +347,7 @@ export default function ClientAddOrUpdateForm() {
         />
 
         <FormProvider {...form}>
-          <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6" key={clientId || 'create'}>
+          <form noValidate onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6" key={clientId || 'create'}>
             {/* Basic Information */}
             <Card>
               <CardHeader>

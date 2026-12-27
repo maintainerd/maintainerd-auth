@@ -295,7 +295,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
           warningMessage={t("registrationFlows.form.systemWarning")}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={registrationFlowId || "create"}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={registrationFlowId || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("registrationFlows.form.basicInfo.title")}</CardTitle>

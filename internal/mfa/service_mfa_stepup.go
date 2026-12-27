@@ -108,6 +108,9 @@ func (s *mfaService) SendStepUpSMS(ctx context.Context, userID int64) error {
 	provider, smsErr := sms.NewProviderFromConfig(ctx, s.messenger, tenantID)
 	if smsErr != nil {
 		slog.WarnContext(ctx, "SMS provider init failed; MFA step-up OTP not delivered", "error", smsErr, "phone", phoneRecord.Phone, "otp", security.RedactedOTP(otpCode))
+		if err := security.OTPUndelivered(); err != nil {
+			return err
+		}
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otpCode}
 		msg, tplErr := sms.RenderTemplate(ctx, s.messenger, "sms:mfa:stepup", tenantID, data)
@@ -117,7 +120,12 @@ func (s *mfaService) SendStepUpSMS(ctx context.Context, userID int64) error {
 		}
 		if sendErr := provider.Send(ctx, phoneRecord.Phone, msg); sendErr != nil {
 			slog.ErrorContext(ctx, "SMS step-up send failed", "error", sendErr)
+			if err := security.OTPUndelivered(); err != nil {
+				return err
+			}
 		}
+	} else if err := security.OTPUndelivered(); err != nil {
+		return err
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -187,6 +195,9 @@ func (s *mfaService) SendStepUpEmailOTP(ctx context.Context, userID int64) error
 		BodyPlain: rendered.BodyPlain,
 	}); sendErr != nil {
 		slog.ErrorContext(ctx, "email OTP send failed", "error", sendErr)
+		if err := security.OTPUndelivered(); err != nil {
+			return err
+		}
 	}
 
 	span.SetStatus(codes.Ok, "")

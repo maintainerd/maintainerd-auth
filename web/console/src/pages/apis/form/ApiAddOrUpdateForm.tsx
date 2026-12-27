@@ -269,7 +269,7 @@ export default function ApiAddOrUpdateForm() {
         />
 
         {/* Form */}
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={apiId || 'create'}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={apiId || 'create'}>
           {/* Basic Information */}
           <Card>
             <CardHeader>

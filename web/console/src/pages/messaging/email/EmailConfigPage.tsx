@@ -217,7 +217,7 @@ export default function EmailConfigPage() {
           description={t("messaging.emailConfig.description")}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("messaging.emailConfig.smtpTitle")}</CardTitle>

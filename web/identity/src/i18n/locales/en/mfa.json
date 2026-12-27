@@ -98,7 +98,6 @@
     "removeTitle": "Remove passkey",
     "removeLabel": "Remove passkey {name}",
     "unnamed": "Passkey",
-    "unknownTransport": "Unknown transport",
     "removeDescription": "\"{name}\" will no longer be able to sign in to your account.",
     "removeDescriptionUnnamed": "\"This passkey\" will no longer be able to sign in to your account."
   },
@@ -114,6 +113,7 @@
     "setupDescription": "Verify your phone number to receive sign-in codes by SMS.",
     "phoneLabel": "Phone number",
     "phonePlaceholder": "+1 555 123 4567",
+    "countryCode": "Start with + and the country code, for example +1 555 123 4567.",
     "phoneDescription": "We'll send a 6-digit verification code to this number.",
     "sending": "Sending code…",
     "send": "Send verification code",

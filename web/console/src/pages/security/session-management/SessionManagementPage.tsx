@@ -176,7 +176,7 @@ export default function SessionManagementPage() {
           description={t('security.sessions.form.description')}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t('security.sessions.form.lifetimes.title')}</CardTitle>

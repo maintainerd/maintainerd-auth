@@ -401,7 +401,7 @@ export default function IdentityProviderAddOrUpdateForm() {
         />
 
         {/* Form */}
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={providerId || "create"}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={providerId || "create"}>
           {/* Basic Information */}
           <Card>
             <CardHeader>

@@ -171,7 +171,7 @@ export default function ThreatDetectionPage() {
           description={t('security.threat.form.description')}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t('security.threat.form.engines.title')}</CardTitle>

@@ -27,6 +27,7 @@ export default function SMSSetupPage() {
 
   const [step, setStep] = useState<"idle" | "verify">("idle")
   const [phone, setPhone] = useState("")
+  const [phoneError, setPhoneError] = useState<string>()
   const [code, setCode] = useState("")
   const [showDisable, setShowDisable] = useState(false)
 
@@ -54,6 +55,12 @@ export default function SMSSetupPage() {
   const send = useMutateOnce(sendMutation.mutateAsync)
   const verify = useMutateOnce(verifyMutation.mutateAsync)
   const disable = useMutateOnce(disableMutation.mutateAsync)
+
+  // Without the country code no provider can deliver the message (AUN-033).
+  const requestCode = () => {
+    if (phone.trim().startsWith("+")) void send(phone.trim())
+    else setPhoneError(t("mfa.sms.countryCode"))
+  }
 
   if (isLoading) {
     return <MFASetupShell><MfaSetupSkeleton /></MFASetupShell>
@@ -122,13 +129,13 @@ export default function SMSSetupPage() {
               type="tel"
               placeholder={t("mfa.sms.phonePlaceholder")}
               value={phone}
-              error={sendMutation.error?.message}
-              onChange={(e) => setPhone(e.target.value)}
+              error={phoneError ?? sendMutation.error?.message}
+              onChange={(e) => { setPhone(e.target.value); setPhoneError(undefined) }}
               description={t("mfa.sms.phoneDescription")}
             />
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => navigate(MFA_HUB_ROUTE)}>{t("common.actions.cancel")}</Button>
-              <Button onClick={() => void send(phone.trim())} disabled={!phone.trim() || sendMutation.isPending}>
+              <Button onClick={requestCode} disabled={!phone.trim() || sendMutation.isPending}>
                 <Phone className="mr-2 size-4" />
                 {sendMutation.isPending ? t("mfa.sms.sending") : t("mfa.sms.send")}
               </Button>

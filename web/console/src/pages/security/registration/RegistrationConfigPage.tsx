@@ -169,7 +169,7 @@ export default function RegistrationConfigPage() {
           description={t('security.registration.form.description')}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t('security.registration.form.settings.title')}</CardTitle>

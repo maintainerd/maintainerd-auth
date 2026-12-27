@@ -55,7 +55,7 @@ const SetupAdminForm = ({ tokenRequired = false }: { tokenRequired?: boolean }) 
         </p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)}>
+      <form noValidate onSubmit={handleSubmit(onSubmit)}>
         <FieldGroup>
           {askToken && (
             <FormPasswordField

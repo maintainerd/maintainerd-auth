@@ -188,7 +188,7 @@ export default function VerifyEmailPage() {
             </FieldGroup>
           </form>
         ) : (
-        <form onSubmit={handleSubmit(onSubmit)}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)}>
           <FieldGroup>
             <FormCodeField
               label={t('register.verifyEmail.codeLabel')}

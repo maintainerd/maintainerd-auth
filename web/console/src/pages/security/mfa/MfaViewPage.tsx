@@ -122,8 +122,6 @@ export default function MfaViewPage({ standalone = true }: { standalone?: boolea
               <Attr icon={Clock} label={t("security.mfa.attrs.enrollmentGrace")} value={data.grace_period_days > 0 ? t("security.common.units.days", { count: data.grace_period_days }) : t("security.mfa.values.none")} />
               <Attr icon={KeyRound} label={t("security.mfa.attrs.recoveryCodes")} value={data.recovery_codes_count > 0 ? t("security.mfa.values.codes", { count: data.recovery_codes_count }) : t("security.common.disabled")} />
               <Attr icon={Clock} label={t("security.mfa.attrs.stepUpTtl")} value={t("security.common.units.minutes", { count: data.step_up_ttl_minutes })} />
-              <Attr icon={data.allow_sms ? Check : X} label={t("security.mfa.attrs.allowSms")} value={data.allow_sms ? t("security.common.enabled") : t("security.common.disabled")} />
-              <Attr icon={data.allow_email_otp ? Check : X} label={t("security.mfa.attrs.allowEmailOtp")} value={data.allow_email_otp ? t("security.common.enabled") : t("security.common.disabled")} />
               <Attr icon={data.require_mfa_for_sensitive_actions ? Check : X} label={t("security.mfa.attrs.sensitiveActions")} value={data.require_mfa_for_sensitive_actions ? t("security.mfa.values.stepUpRequired") : t("security.mfa.values.notRequired")} />
             </div>
           </CardContent>

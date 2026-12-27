@@ -14,3 +14,4 @@ Pressing the button takes the focus out of the field, its error appears, and the
 
 ## Acceptance criteria
 - [x] A press on a submit button leaves the focus where it is, and the click saves or shows every error.
+- [x] The browser's own pop-up ("Please include an '@'") no longer replaces the message on the field.

@@ -63,7 +63,7 @@ export default function MfaConfigPage() {
       mode: 'optional',
       allowed_methods: ['totp', 'webauthn', 'recovery_code'],
       preferred_method: 'webauthn',
-      totp_issuer: 'Lula',
+      totp_issuer: 'Maintainerd-Auth',
       totp_digits: 6,
       totp_period_seconds: 30,
       trusted_device_period_days: 14,
@@ -79,7 +79,7 @@ export default function MfaConfigPage() {
       mode: (savedConfig.mode ?? 'optional') as MfaConfigFormData['mode'],
       allowed_methods: savedConfig.allowed_methods ?? ['totp', 'webauthn', 'recovery_code'],
       preferred_method: savedConfig.preferred_method ?? 'webauthn',
-      totp_issuer: savedConfig.totp_issuer ?? 'Lula',
+      totp_issuer: savedConfig.totp_issuer ?? 'Maintainerd-Auth',
       totp_digits: savedConfig.totp_digits ?? 6,
       totp_period_seconds: savedConfig.totp_period_seconds ?? 30,
       trusted_device_period_days: savedConfig.trusted_device_period_days ?? 14,
@@ -204,7 +204,7 @@ export default function MfaConfigPage() {
           description={t('security.mfa.form.description')}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t('security.mfa.form.enforcement.title')}</CardTitle>
@@ -337,8 +337,6 @@ export default function MfaConfigPage() {
                 />
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <FormSwitchSubContainer label={t('security.mfa.form.trust.allowSms')} description={t('security.mfa.form.trust.allowSmsDescription')} checked={formValues.allow_sms} onCheckedChange={(v) => handleUpdate({ allow_sms: v })} disabled={isBusy} />
-                <FormSwitchSubContainer label={t('security.mfa.form.trust.allowEmailOtp')} description={t('security.mfa.form.trust.allowEmailOtpDescription')} checked={formValues.allow_email_otp} onCheckedChange={(v) => handleUpdate({ allow_email_otp: v })} disabled={isBusy} />
                 <FormSwitchSubContainer label={t('security.mfa.form.trust.stepUp')} description={t('security.mfa.form.trust.stepUpDescription')} checked={formValues.require_mfa_for_sensitive_actions} onCheckedChange={(v) => handleUpdate({ require_mfa_for_sensitive_actions: v })} disabled={isBusy} />
               </div>
               <div className="grid gap-4 md:grid-cols-2">

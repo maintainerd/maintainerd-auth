@@ -119,7 +119,7 @@ export default function PasskeySetupPage() {
                   >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{key.name || t("mfa.passkey.unnamed")}</p>
-                      <p className="text-xs capitalize text-muted-foreground">{key.transport || t("mfa.passkey.unknownTransport")}</p>
+                      {key.transport && <p className="text-xs capitalize text-muted-foreground">{key.transport}</p>}
                     </div>
                   </ListingItemCard>
                 ))}

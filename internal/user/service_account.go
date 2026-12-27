@@ -1185,6 +1185,9 @@ func (s *accountService) SendPhoneVerification(ctx context.Context, userID int64
 	provider, smsErr := accountNewSMSProvider(ctx, s.messenger, tenantID)
 	if smsErr != nil {
 		slog.WarnContext(ctx, "SMS provider init failed; phone-verification OTP not delivered", "error", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
+		if err := security.OTPUndelivered(); err != nil {
+			return err
+		}
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otpCode}
 		msg, tplErr := sms.RenderTemplate(ctx, s.messenger, "sms:phone:verify", tenantID, data)
@@ -1194,9 +1197,15 @@ func (s *accountService) SendPhoneVerification(ctx context.Context, userID int64
 		}
 		if sendErr := provider.Send(ctx, phone, msg); sendErr != nil {
 			slog.ErrorContext(ctx, "SMS phone verification send failed", "error", sendErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
+			if err := security.OTPUndelivered(); err != nil {
+				return err
+			}
 		}
 	} else {
 		slog.WarnContext(ctx, "no SMS provider configured; phone-verification OTP not delivered", "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
+		if err := security.OTPUndelivered(); err != nil {
+			return err
+		}
 	}
 
 	span.SetStatus(codes.Ok, "")

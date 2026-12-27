@@ -86,6 +86,9 @@ func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) 
 	provider, smsErr := sms.NewProviderFromConfig(ctx, s.messenger, tenantID)
 	if smsErr != nil {
 		slog.WarnContext(ctx, "SMS provider init failed; MFA enrollment OTP not delivered", "error", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
+		if err := security.OTPUndelivered(); err != nil {
+			return err
+		}
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otpCode}
 		msg, tplErr := sms.RenderTemplate(ctx, s.messenger, "sms:mfa:enroll", tenantID, data)
@@ -95,9 +98,15 @@ func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) 
 		}
 		if sendErr := provider.Send(ctx, phone, msg); sendErr != nil {
 			slog.ErrorContext(ctx, "SMS enrollment send failed", "error", sendErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
+			if err := security.OTPUndelivered(); err != nil {
+				return err
+			}
 		}
 	} else {
 		slog.WarnContext(ctx, "no SMS provider configured; MFA enrollment OTP not delivered", "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
+		if err := security.OTPUndelivered(); err != nil {
+			return err
+		}
 	}
 
 	span.SetStatus(codes.Ok, "")

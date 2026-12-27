@@ -38,6 +38,15 @@ func TestDevOTPEcho_OnlyInDevelopment(t *testing.T) {
 	if got := RedactedOTP("123456"); got != "123456" {
 		t.Fatalf("development with the flag must echo for local debugging, got %q", got)
 	}
+
+	// The echo is the delivery only there; elsewhere the user is told (AUN-033).
+	if err := OTPUndelivered(); err != nil {
+		t.Fatalf("development with the flag: %v", err)
+	}
+	config.AppEnv = "production"
+	if OTPUndelivered() == nil {
+		t.Fatal("an undelivered code must be reported in production")
+	}
 }
 
 // TestRedactedOTP_DefaultRedacts locks in the security invariant: with no

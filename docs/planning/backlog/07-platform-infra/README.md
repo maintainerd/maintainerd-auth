@@ -76,4 +76,5 @@
 | ✅ Done | [PLT-051](PLT-051-token-settings-cannot-be-saved-with-no-additional-claims.md) | ⚪ Low | Bug | The Token settings cannot be saved with no additional claims | Confirmed |
 | ✅ Done | [PLT-052](PLT-052-security-settings-without-a-maximum-accept-any-number.md) | ⚪ Low | Bug | Security settings with no maximum accept any number, however large | Confirmed |
 | ✅ Done | [PLT-060](PLT-060-deleting-a-record-twice-at-once-answers-500.md) | ⚪ Low | Bug | Deleting a record twice at once answers 500; two themes can share a name | Confirmed |
+| ✅ Done | [PLT-062](PLT-062-local-times-sent-as-utc.md) | ⚪ Low | Bug | Some times are hours off when the server does not run in UTC | Confirmed |
 <!-- index:end -->

@@ -164,19 +164,19 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 10 | 18 | 13 | 43 | 43/43 | 6 |
-| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 17 | 5 | 31 | 31/31 | 1 |
+| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 18 | 5 | 32 | 32/32 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 21 | 11 | 46 | 45/46 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 21 | 15 | 43 | 43/43 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 10 | 27 | 21 | 58 | 57/58 | 2 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 10 | 27 | 22 | 59 | 58/59 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 9/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 16 | 90 | 71 | 177 | 175/177 | 0 |
-| **Total** | **17** | **109** | **282** | **184** | **592** | **555/592** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 16 | 90 | 72 | 178 | 176/178 | 0 |
+| **Total** | **17** | **109** | **283** | **186** | **595** | **558/595** | **27** |
 
 ### All tickets (most severe first)
 
@@ -347,6 +347,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [AUN-028](03-authn-mfa-sessions/AUN-028-reset-link-is-mailed-to-inactive-suspended-and-pending-accounts.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | Forgot-password mails a reset link to inactive, suspended and pending accounts | Confirmed |
 | ✅ Done | [AUN-031](03-authn-mfa-sessions/AUN-031-wrong-code-is-sent-twice.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | A wrong current password or code is sent twice by the login app | Confirmed |
 | ✅ Done | [AUN-032](03-authn-mfa-sessions/AUN-032-current-session-not-marked.md) | 03-authn-mfa-sessions | 🟡 Medium | Usability | The session list does not say which one is this browser | Confirmed |
+| ✅ Done | [AUN-033](03-authn-mfa-sessions/AUN-033-code-sent-that-was-not-sent.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | "Code sent" is shown when the message could not be sent | Confirmed |
 | ✅ Done | [DAT-010](09-data-models-performance/DAT-010-append-only-and-attempt-tables-have-no-retention.md) | 09-data-models-performance | 🟡 Medium | Performance | Seven tables grow without bound — audit/history tables have no retention job, and `user_lockouts` / `account_link_requests` keep one row per attacker-chosen identifier or link attempt forever | Confirmed |
 | ✅ Done | [DAT-011](09-data-models-performance/DAT-011-hot-path-writes-and-list-queries-scale-with-table-size.md) | 09-data-models-performance | 🟡 Medium | Performance | Query cost grows with table size on hot and public paths — a session write on every request, an uncached PDP, `/setup/status` loading every tenant, full-history audit scans, and keyset pages that skip rows when sorted | Confirmed |
 | ✅ Done | [DAT-012](09-data-models-performance/DAT-012-repositories-drop-the-request-context.md) | 09-data-models-performance | 🟡 Medium | Best practice | The data layer drops the request context — 459 of 464 repository methods and ~100 transactions run without `ctx`, so cancelled requests keep their DB work and DB spans are detached from the request trace | Confirmed |
@@ -714,6 +715,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-051](07-platform-infra/PLT-051-token-settings-cannot-be-saved-with-no-additional-claims.md) | 07-platform-infra | ⚪ Low | Bug | The Token settings cannot be saved with no additional claims | Confirmed |
 | ✅ Done | [PLT-052](07-platform-infra/PLT-052-security-settings-without-a-maximum-accept-any-number.md) | 07-platform-infra | ⚪ Low | Bug | Security settings with no maximum accept any number, however large | Confirmed |
 | ✅ Done | [PLT-060](07-platform-infra/PLT-060-deleting-a-record-twice-at-once-answers-500.md) | 07-platform-infra | ⚪ Low | Bug | Deleting a record twice at once answers 500; two themes can share a name | Confirmed |
+| ✅ Done | [PLT-062](07-platform-infra/PLT-062-local-times-sent-as-utc.md) | 07-platform-infra | ⚪ Low | Bug | Some times are hours off when the server does not run in UTC | Confirmed |
 | ✅ Done | [TEN-018](04-tenancy-clients-setup/TEN-018-profile-picture-readable-across-tenants.md) | 04-tenancy-clients-setup | ⚪ Low | Security | An admin with `user:read` in any tenant can fetch any other tenant's profile pictures by profile UUID | Confirmed |
 | ✅ Done | [TEN-019](04-tenancy-clients-setup/TEN-019-removing-a-member-leaves-their-tenant-account-active.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | Removing a tenant member deletes only the membership row; the person's copied account in that tenant (password, identity, any roles granted there) keeps working | Confirmed |
 | ✅ Done | [TEN-020](04-tenancy-clients-setup/TEN-020-grpc-setup-skips-request-validation.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | gRPC SetupService `CreateTenant`, `CreateAdmin` and `RegisterControlService` skip the request validation the REST wizard applies, and neither path rejects reserved tenant slugs | Confirmed |
@@ -801,4 +803,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ⬜ Todo | [UIX-330](14-frontend/UIX-330-identity-app-entry-chunk-over-budget.md) | 14-frontend | ⚪ Low | Performance | The hosted login app's entry chunk is over its 500 KB budget | Confirmed |
 | ✅ Done | [UIX-331](14-frontend/UIX-331-error-message-covers-the-submit-button.md) | 14-frontend | ⚪ Low | Usability | An error message covers the form's submit button | Confirmed |
 | ✅ Done | [UIX-337](14-frontend/UIX-337-links-without-access.md) | 14-frontend | ⚪ Low | Usability | The dashboard links to pages the role cannot open | Confirmed |
+| ✅ Done | [UIX-340](14-frontend/UIX-340-open-tab-out-of-view.md) | 14-frontend | ⚪ Low | Usability | The open tab can be out of view | Confirmed |
 <!-- index:end -->

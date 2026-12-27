@@ -68,7 +68,7 @@ function PreferencesFormInner({ initial }: { initial: UserSettings }) {
 
   return (
     <AccountLayout title={t('account.settings.title')}>
-      <form onSubmit={handleSubmit(save)} className="grid gap-6">
+      <form noValidate onSubmit={handleSubmit(save)} className="grid gap-6">
         <SettingsCard
           title={t('account.settings.localization.title')}
           description={t('account.settings.localization.description')}

@@ -68,8 +68,8 @@ func (s *oauthConsentService) ListGrants(ctx context.Context, userID int64) ([]O
 			ClientName:       clientName,
 			ClientUUID:       clientUUID,
 			Scopes:           scopes,
-			GrantedAt:        g.CreatedAt.Format("2006-01-02T15:04:05Z"),
-			UpdatedAt:        g.UpdatedAt.Format("2006-01-02T15:04:05Z"),
+			GrantedAt:        g.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
+			UpdatedAt:        g.UpdatedAt.UTC().Format("2006-01-02T15:04:05Z"),
 		}
 	}
 

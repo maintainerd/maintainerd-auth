@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"go.opentelemetry.io/otel/codes"
 )
 
@@ -78,6 +79,9 @@ func (s *mfaService) EnrollEmailOTP(ctx context.Context, userID int64, emailAddr
 		BodyPlain: rendered.BodyPlain,
 	}); sendErr != nil {
 		slog.ErrorContext(ctx, "email OTP enrollment send failed", "error", sendErr, "email", logging.Sanitize(emailAddr))
+		if err := security.OTPUndelivered(); err != nil {
+			return err
+		}
 	}
 
 	if existing != nil {

@@ -19,6 +19,7 @@ export default function VerifyPhonePage() {
   const { t } = useTranslation()
   const { showSuccess } = useToast()
   const [phone, setPhone] = useState("")
+  const [phoneError, setPhoneError] = useState<string>()
   const [code, setCode] = useState("")
   const [codeSent, setCodeSent] = useState(false)
 
@@ -97,8 +98,8 @@ export default function VerifyPhonePage() {
                 inputMode="tel"
                 autoComplete="tel"
                 value={phone}
-                error={sendMut.error?.message}
-                onChange={(e) => setPhone(e.target.value)}
+                error={phoneError ?? sendMut.error?.message}
+                onChange={(e) => { setPhone(e.target.value); setPhoneError(undefined) }}
                 placeholder="+15551234567"
                 disabled={codeSent || sendMut.isPending}
               />
@@ -106,7 +107,11 @@ export default function VerifyPhonePage() {
               {!codeSent ? (
                 <Button
                   className="w-full"
-                  onClick={() => void send(phone)}
+                  onClick={() => {
+                    // Without the country code no provider can deliver it (AUN-033).
+                    if (phone.trim().startsWith("+")) void send(phone.trim())
+                    else setPhoneError(t("mfa.sms.countryCode"))
+                  }}
                   disabled={sendMut.isPending || !phone}
                 >
                   {sendMut.isPending ? t("mfa.phone.sending") : t("mfa.phone.send")}

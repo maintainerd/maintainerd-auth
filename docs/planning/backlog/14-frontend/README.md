@@ -127,6 +127,7 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-345](UIX-345-console-on-a-tablet.md) | 🟡 Medium | Usability | Console lists run off the screen on a tablet | Confirmed |
 | ✅ Done | [UIX-346](UIX-346-dark-theme-faint-text.md) | 🟡 Medium | Accessibility | Small text in list cards cannot be read on a dark theme | Confirmed |
 | ✅ Done | [UIX-347](UIX-347-account-pages-on-a-phone.md) | 🟡 Medium | Usability / Accessibility | The account pages break on a phone, Enter does nothing in some forms, and the phone page cannot be found | Confirmed |
+| ✅ Done | [UIX-356](UIX-356-tab-left-open-after-sign-out.md) | 🟡 Medium | Bug | A tab left open after signing out keeps showing the account | Confirmed |
 | ✅ Done | [UIX-014](UIX-014-console-data-access-one-service-style-and-hooks-only.md) | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
 | ✅ Done | [UIX-015](UIX-015-console-dead-code-after-the-identity-split.md) | ⚪ Low | Tech debt | Dead console code left by the move of self-service and sign-in to the identity app | Confirmed |
 | ✅ Done | [UIX-016](UIX-016-oversized-forms-and-copied-server-error-mapping.md) | ⚪ Low | Maintainability | Two forms are thousands of lines of `useState`, and the server-field-error mapping is copied into ten forms | Confirmed |

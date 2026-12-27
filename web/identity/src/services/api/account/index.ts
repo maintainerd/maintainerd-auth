@@ -264,8 +264,14 @@ const toUserSettingsRequest = (data: UserSettings): UserSettingsWire => ({
   timezone: data.timezone,
 })
 
+/** Somebody who never saved any has none (404), which is no failure. */
 export const fetchUserSettings = (): Promise<UserSettings> =>
-  get<ApiResponse<UserSettingsWire>>('/user-settings').then(r => fromWire((r.data ?? {}) as UserSettingsWire))
+  get<ApiResponse<UserSettingsWire>>('/user-settings')
+    .then(r => fromWire((r.data ?? {}) as UserSettingsWire))
+    .catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) return fromWire({} as UserSettingsWire)
+      throw error
+    })
 
 export const updateUserSettings = (data: UserSettings): Promise<void> =>
   post<ApiResponse<void>>('/user-settings', toUserSettingsRequest(data)).then(r => assertSuccess(r, 'components.api.failedTo.updateSettings'))

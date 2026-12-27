@@ -70,9 +70,12 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 40 | TEN-033 | High | With maintenance mode on, or a request limit of 1, the owner who signs out cannot sign in again to switch it off; in the first company that is the whole installation. Visitors read "unable to connect to our servers" instead of the message, and "Try again" never leaves the page. | Signing in to the console works, whoever may change the setting passes, the message is shown, "Try again" goes back. | Both companies: on, sign out, sign in, off, a waiting visitor gets back in; `TestAuthEndpointMaintenance_OperatorSignInOnTheIdentityHost` | 4b6f91d9 |
 | 41 | IDP-052 | Medium | An IP rule against one's own address is saved and locks the whole company out. | Refused with the reason. | Two such rules by hand before and after; 14 cases in `TestIPRestrictionRuleService_RefusesToBlockYourself` | 4b6f91d9 |
 | 42 | UIX-354 | Low | A sign-in stopped by a rate limit shows the empty form again, without a reason. | The form says why. | `useAuth.session.test.tsx` | 4b6f91d9 |
-| 43 | AUN-036 | Medium | "Notify User On Lockout" is on, an account gets locked, no email arrives. The wait is always the full 30 minutes. | An email to the holder; the wait is what is left. | Locked by hand: "Security alert for your account" arrived; `TestLockoutNotice`, `TestLockedAnswerSaysWhatIsLeft` | `git log --grep AUN-036` |
-| 44 | UIX-355 | Low | "You can try again in 1,799 seconds", and the form stays off for everybody, also after an administrator unlocked the account. | "30 minutes", and the form stays usable. | Locked, unlocked by the administrator, signed in without a reload | `git log --grep UIX-355` |
-| 45 | IDP-053 | Low | An expired invitation is listed as "Pending"; its page reads "Invite has expired Ask whoever invited you". | "Expired" at once, and it can be sent again. | One made to expire, list and link looked at; `types_test.go` | `git log --grep IDP-053` |
+| 43 | AUN-036 | Medium | "Notify User On Lockout" is on, an account gets locked, no email arrives. The wait is always the full 30 minutes. | An email to the holder; the wait is what is left. | Locked by hand: "Security alert for your account" arrived; `TestLockoutNotice`, `TestLockedAnswerSaysWhatIsLeft` | 9450dbe5 |
+| 44 | UIX-355 | Low | "You can try again in 1,799 seconds", and the form stays off for everybody, also after an administrator unlocked the account. | "30 minutes", and the form stays usable. | Locked, unlocked by the administrator, signed in without a reload | 9450dbe5 |
+| 45 | IDP-053 | Low | An expired invitation is listed as "Pending"; its page reads "Invite has expired Ask whoever invited you". | "Expired" at once, and it can be sent again. | One made to expire, list and link looked at; `types_test.go` | 9450dbe5 |
+| 46 | AUN-037 | Low | A backup code read from paper is refused: `O` or `0`, capital or not. | `xxxxx-xxxxx` without look-alikes; capitals and spaces do not matter. | Typed in capitals with spaces on the recovery page: accepted; an old code too; `TestRedeemBackupCode` | `git log --grep AUN-037` |
+| 47 | IDP-054 | High | As the owner of Globex: Delete account, password, done. The company has no owner any more. | Refused: "Transfer the ownership to another member before you delete your account". | Seen again on a new build, refused, still signed in; `TestAccountService_DeleteAccount` | `git log --grep IDP-054` |
+| 48 | UIX-356 | Medium | Account pages open in two tabs, signed out in one. The other still shows name and email, and "No active sessions found". | It goes to the sign-in page. | The same steps again: "Welcome back" after the first click; `boot.test.ts`, `queryClient.test.ts`, `loadFailures.test.tsx` (10 pages) | `git log --grep UIX-356` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -110,10 +113,16 @@ By hand, and working after the fixes above.
 
 **A person without rights:** as Noah, 329 routes that need a permission: 318 refused, the rest are his own profile, devices and second factors. The console shows him the dashboard and "You don't have access" elsewhere.
 
+**Backup-code recovery:** wrong code, wrong password, too many tries, a code typed in capitals with spaces, the same code again.
+
+**Deleting the own account:** blank and wrong password, the second confirmation, the email, signing in meanwhile ("Account is not active"), cancelling with the link, the link a second time, signing in again. As the owner: refused.
+
+**Signing out:** with three tabs open (two console, one account page) and the browser's back button afterwards: nothing of the account is shown again.
+
 ## Not tested yet
 
-- [ ] Identity app: SMS sign-in, backup-code recovery page, device sign-in, approval on another device (CIBA), sign-out and end of session, lockout after three tries and unlock, invitations (send, accept, resend, expired), account deletion and its cancellation.
-- [ ] Console: erase a user, every delete, tenants (create, owner, members, transfer, status), tenant settings (rate limits, audit, maintenance), registration flows, identity providers, policies, workload identity, themes and message templates, webhooks, event routes and types, monitoring, audit log and export, key rotation, search, Create menu, filters, columns, pages and sorting.
+- [ ] Identity app: SMS sign-in, device sign-in, approval on another device (CIBA), signing out from an app (end of session).
+- [ ] Console: erase a user, deleting a company, registration flows, identity providers, policies, workload identity, themes and message templates, webhooks, event routes and types, monitoring, audit log and export, key rotation, search, Create menu, filters, columns, pages and sorting.
 - [ ] Accessibility: keyboard only, focus after dialogs, 200 % zoom.
 - [ ] Every form with bad and strange input: too long, emoji, right-to-left text, markup, negative and decimal numbers, only spaces, double click, Enter, server errors.
 - [ ] Two tabs, back in the middle, refresh, session that ends while typing, no connection, links used twice, records deleted while being edited.
@@ -143,3 +152,4 @@ By hand, and working after the fixes above.
 | 03:07 | Members, admins, ownership, a company switched off | Bugs 36 to 39 |
 | 03:42 | Company settings: maintenance, request limit, IP rules, each used to lock oneself out | Bugs 40 to 42. CI of b7fad658 (run 52152514621): all browser tests passed, one lint entry to drop (done in d18db832) |
 | 04:02 | Invitations and lockout | Bugs 43 to 45 |
+| 04:35 | Recovery with a backup code, deleting the own account, signing out with several tabs | Bugs 46 to 48. CI of 1afdcd42 (run 52166637745): one coverage limit in the identity app missed by half a percent, test added |

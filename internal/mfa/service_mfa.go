@@ -33,19 +33,18 @@ import (
 )
 
 const (
-	totpIssuer          = "maintainerd-auth"
-	totpDigits          = otp.DigitsSix
-	totpPeriod          = 30
-	mfaBackupCodeCount  = 10
-	mfaBackupCodeLength = 10
-	stepUpChallengeTTL  = 5 * time.Minute
-	smsStepUpOTPLength  = 6
-	smsStepUpTTL        = 10 * time.Minute
-	smsStepUpMaxFailed  = 3
+	totpIssuer         = "maintainerd-auth"
+	totpDigits         = otp.DigitsSix
+	totpPeriod         = 30
+	mfaBackupCodeCount = 10
+	stepUpChallengeTTL = 5 * time.Minute
+	smsStepUpOTPLength = 6
+	smsStepUpTTL       = 10 * time.Minute
+	smsStepUpMaxFailed = 3
 )
 
 var (
-	generateBackupCodeString     = crypto.GenerateRandomString
+	generateBackupCodeString     = newBackupCode
 	generateTOTPKey              = totp.Generate
 	hashBackupCodePassword       = bcrypt.GenerateFromPassword
 	generateStepUpChallengeToken = jwt.GenerateStepUpChallengeTokenWithContext
@@ -565,17 +564,12 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 		if err := checkMFARateLimit(ctx, backupRateLimitKey); err != nil {
 			return nil, apperror.NewUnauthorized("too many attempts; try again later")
 		}
-		bCodes, lerr := s.mfaBackupCodeRepo.FindUnusedByUserID(ctx, userID)
-		if lerr != nil {
-			return nil, apperror.NewInternal("backup code lookup failed", lerr)
+		redeemed, rerr := s.RedeemBackupCode(ctx, userID, code)
+		if rerr != nil {
+			return nil, rerr
 		}
-		for _, bc := range bCodes {
-			if bcrypt.CompareHashAndPassword([]byte(bc.CodeHash), []byte(code)) == nil {
-				if err := s.mfaBackupCodeRepo.MarkUsed(ctx, bc.BackupCodeID); err != nil {
-					return nil, apperror.NewInternal("failed to mark backup code used", err)
-				}
-				return []string{"pwd", "mfa"}, nil
-			}
+		if redeemed {
+			return []string{"pwd", "mfa"}, nil
 		}
 		security.RecordFailedAttempt(ctx, backupRateLimitKey)
 		return nil, apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid backup code")

@@ -58,3 +58,39 @@ func TestMFAService_RedeemBackupCode(t *testing.T) {
 		})
 	}
 }
+
+// AUN-037: codes are read off paper, so none has a character that looks like
+// another, and the case, spaces and dash of what is typed do not matter.
+func TestBackupCodesAreMadeForPaper(t *testing.T) {
+	seen := map[string]bool{}
+	for range 200 {
+		code, err := newBackupCode()
+		require.NoError(t, err)
+		require.Regexp(t, `^[2-9a-hjkmnp-z]{5}-[2-9a-hjkmnp-z]{5}$`, code)
+		require.False(t, seen[code])
+		seen[code] = true
+	}
+	const older = "S2EKOXw_OlrKyg"
+	for typed, want := range map[string]string{
+		"k7m2p-9xqhd":      "k7m2p-9xqhd",
+		" K7M2P 9XQHD ":    "k7m2p-9xqhd",
+		"k7m2p9xqhd":       "k7m2p-9xqhd",
+		"k 7 m 2 p-9xqhd":  "k7m2p-9xqhd",
+		" " + older + "\n": older,
+		"k7m2p-9xqh0":      "k7m2p-9xqh0",
+		"":                 "",
+	} {
+		assert.Equal(t, want, typedBackupCode(typed), "%q", typed)
+	}
+}
+
+func TestRedeemBackupCode_AsTyped(t *testing.T) {
+	const older = "S2EKOXw_OlrKyg"
+	rows := []UserMFABackupCode{{BackupCodeID: 1, CodeHash: bcryptHash(t, "k7m2p-9xqhd")}, {BackupCodeID: 2, CodeHash: bcryptHash(t, older)}}
+	svc := &mfaService{mfaBackupCodeRepo: &mockMFABackupCodeRepo{findUnused: rows}}
+	for typed, want := range map[string]bool{"K7M2P 9XQHD": true, older: true, "s2ekoxw_olrkyg": false, "k7m2p-9xqhe": false} {
+		got, err := svc.RedeemBackupCode(t.Context(), mfaTestUserID, typed)
+		require.NoError(t, err)
+		assert.Equal(t, want, got, typed)
+	}
+}

@@ -10,6 +10,7 @@ import {
   CardTitle,
   CardDescription,
 } from "@maintainerd/maintainerd-ui"
+import { LoadFailed } from "@/components/LoadFailed"
 import { FormCodeField, FormEmailField } from "@/components/inputs"
 import { ListingItemIcon } from "@/components/details/ListingItemCard"
 import { useAuth } from "@/hooks/useAuth"
@@ -24,7 +25,7 @@ export default function EmailOtpSetupPage() {
   const { account } = useAuth()
   const { showSuccess, showError } = useToast()
 
-  const { data, isLoading } = useMfaStatus({ retry: false })
+  const { data, isLoading, isError, refetch } = useMfaStatus({ retry: false })
   const enabled = data?.is_email_otp_available ?? false
 
   const [step, setStep] = useState<"idle" | "verify">("idle")
@@ -59,6 +60,10 @@ export default function EmailOtpSetupPage() {
 
   if (isLoading) {
     return <MFASetupShell><MfaSetupSkeleton /></MFASetupShell>
+  }
+  // Unread, every factor would look switched off.
+  if (isError) {
+    return <MFASetupShell><LoadFailed onRetry={() => void refetch()} /></MFASetupShell>
   }
 
   // ── Manage (already enabled) ──────────────────────────────────────────────

@@ -34,7 +34,7 @@ Every factor and both ceremonies are filtered through the tenant's effective MFA
 ### TOTP enrollment (`POST /mfa/totp/enroll` → `POST /mfa/totp/verify`)
 
 1. `BeginTOTPEnrollment` checks the tenant permits `totp`, generates a secret via `pquerna/otp` with the tenant's issuer/digits/period, encrypts it with `crypto.EncryptAtRest`, and upserts a **pending** (`is_enabled=false`) row. It returns the base32 secret, the `otpauth://` URI (for QR rendering), and the digits/period so the client sizes its input (`service_mfa.go`).
-2. `FinishTOTPEnrollment` validates the first code, sets `is_enabled=true`, stamps `users.is_totp_enabled` + `first_mfa_enrolled_at`, and issues a fresh set of backup codes returned once in plaintext (`service_mfa.go`).
+2. `FinishTOTPEnrollment` validates the first code, sets `is_enabled=true`, stamps `users.is_totp_enabled` + `first_mfa_enrolled_at`, and issues a fresh set of backup codes returned once in plaintext, written `xxxxx-xxxxx` without look-alike characters; case, spaces and dashes are ignored when one is typed (`service_mfa.go`, `service_mfa_backup_code.go`).
 3. Verification (`validateTOTPAndStep`, `service_mfa.go`) accepts the current step and ±1 step (±30 s skew), then `MarkStepUsed(userID, step)` records `last_used_step` so a code cannot be replayed within its own window.
 
 ### WebAuthn (`/mfa/webauthn/register/{begin,finish}`, `/mfa/webauthn/auth/{begin,finish}`)

@@ -9,6 +9,7 @@ import {
   CardTitle,
   CardDescription,
 } from "@maintainerd/maintainerd-ui"
+import { LoadFailed } from "@/components/LoadFailed"
 import { FormInputField } from "@/components/form"
 import { ListingItemCard, ListingItemIcon } from "@/components/details/ListingItemCard"
 import { useToast } from "@/hooks/useToast"
@@ -21,7 +22,7 @@ export default function PasskeySetupPage() {
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
 
-  const { data, isLoading } = useMfaStatus({ retry: false })
+  const { data, isLoading, isError, refetch } = useMfaStatus({ retry: false })
   const keys = data?.webauthn_keys ?? []
 
   const [name, setName] = useState("")
@@ -49,6 +50,10 @@ export default function PasskeySetupPage() {
 
   if (isLoading) {
     return <MFASetupShell><MfaSetupSkeleton /></MFASetupShell>
+  }
+  // Unread, every factor would look switched off.
+  if (isError) {
+    return <MFASetupShell><LoadFailed onRetry={() => void refetch()} /></MFASetupShell>
   }
 
   return (

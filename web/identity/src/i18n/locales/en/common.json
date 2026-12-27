@@ -18,6 +18,7 @@
   },
   "status": {
     "loading": "Loading…",
+    "loadFailed": "This could not be loaded.",
     "splash": "{message}…"
   },
   "a11y": {

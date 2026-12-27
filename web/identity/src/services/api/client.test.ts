@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
-import { ApiError, axiosInstance, get, setLimitRedirectHandler } from './client'
+import { ApiError, axiosInstance, deleteRequest, get, post, put, setLimitRedirectHandler } from './client'
 import { registerStepUpHandler } from './stepUp'
 import { API_ENDPOINTS } from './config'
 
@@ -204,6 +204,17 @@ describe('API error model', () => {
     const plain = await failure(503, { success: false, error: 'Upstream down.' })
     expect(plain.message).toBe('Upstream down.')
     expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('a write always has a JSON body, and an answer without one reads as done', async () => {
+    const bodies: unknown[] = []
+    const adapter: AxiosAdapter = async (config) => {
+      bodies.push(config.data)
+      return { status: 204, statusText: '', data: '', headers: {}, config }
+    }
+    for (const send of [post, put]) expect(await send('/account', undefined, { adapter })).toMatchObject({ success: true })
+    expect(await deleteRequest('/account', { adapter })).toMatchObject({ success: true })
+    expect(bodies).toEqual(['{}', '{}', undefined])
   })
 
   it('a cancelled step-up surfaces the original 403 without a retry', async () => {

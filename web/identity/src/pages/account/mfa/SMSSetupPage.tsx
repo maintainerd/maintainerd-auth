@@ -10,6 +10,7 @@ import {
   CardTitle,
   CardDescription,
 } from "@maintainerd/maintainerd-ui"
+import { LoadFailed } from "@/components/LoadFailed"
 import { FormInputField } from "@/components/form"
 import { ListingItemIcon } from "@/components/details/ListingItemCard"
 import { useToast } from "@/hooks/useToast"
@@ -22,7 +23,7 @@ export default function SMSSetupPage() {
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
 
-  const { data, isLoading } = useMfaStatus({ retry: false })
+  const { data, isLoading, isError, refetch } = useMfaStatus({ retry: false })
   const enabled = data?.is_sms_available ?? false
 
   const [step, setStep] = useState<"idle" | "verify">("idle")
@@ -64,6 +65,10 @@ export default function SMSSetupPage() {
 
   if (isLoading) {
     return <MFASetupShell><MfaSetupSkeleton /></MFASetupShell>
+  }
+  // Unread, every factor would look switched off.
+  if (isError) {
+    return <MFASetupShell><LoadFailed onRetry={() => void refetch()} /></MFASetupShell>
   }
 
   // ── Manage (already enabled) ──────────────────────────────────────────────

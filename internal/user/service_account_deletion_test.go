@@ -126,6 +126,24 @@ func TestAccountService_DeleteAccount(t *testing.T) {
 		assert.NoError(t, f.mock.ExpectationsWereMet())
 	})
 
+	t.Run("an owner hands the tenant over first", func(t *testing.T) {
+		for name, c := range map[string]struct {
+			owner bool
+			err   error
+			want  string
+		}{
+			"owner":      {owner: true, want: "Transfer the ownership"},
+			"unreadable": {err: errors.New("db down"), want: "ownership"},
+		} {
+			f := newDeletionFixture(t, "14", false)
+			f.svc.userRepo.(*mockUserRepo).isTenantOwnerFn = func(int64, int64) (bool, error) { return c.owner, c.err }
+			_, err := f.svc.DeleteAccount(context.Background(), deletionUserID, "correctpass")
+			require.ErrorContains(t, err, c.want, name)
+			assert.Nil(t, f.created, name)
+			assert.NoError(t, f.mock.ExpectationsWereMet(), name)
+		}
+	})
+
 	t.Run("pipeline unavailable fails closed", func(t *testing.T) {
 		f := newDeletionFixture(t, "14", false)
 		f.svc.erasureRepo = nil

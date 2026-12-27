@@ -4,6 +4,7 @@ import { User, Plus, Star, Trash2, Pencil, MoreHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
 import AccountLayout from '@/components/layout/AccountLayout'
+import { LoadFailed } from '@/components/LoadFailed'
 import { SettingsCard } from '@/components/card'
 import {
   Button,
@@ -101,7 +102,7 @@ export default function AccountProfilesPage() {
   const { showError, showSuccess } = useToast()
   const [pendingDelete, setPendingDelete] = useState<UserProfile | null>(null)
 
-  const { data: profiles = [], isLoading } = useProfiles()
+  const { data: profiles = [], isLoading, isError, refetch } = useProfiles()
 
   const setDefaultMutation = useSetDefaultProfile({
     onSuccess: () => showSuccess(t('account.profiles.setDefaultSuccess')),
@@ -202,7 +203,8 @@ export default function AccountProfilesPage() {
           contentClassName="space-y-4"
         >
           {isLoading && <ListSkeleton rows={2} label={t('account.profiles.list.loading')} />}
-          {!isLoading && profiles.length === 0 && (
+          {isError && <LoadFailed onRetry={() => void refetch()} />}
+          {!isLoading && !isError && profiles.length === 0 && (
             <div className="flex flex-col items-center gap-3 py-8 text-center">
               <User className="size-8 text-muted-foreground/50" />
               <p className="text-sm text-muted-foreground">{t('account.profiles.list.empty')}</p>

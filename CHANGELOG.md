@@ -79,6 +79,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Notify User On Lockout" sends the email it promises, every lockout is in the event log, and the wait shown
   is what is left of the lock (AUN-036), in minutes instead of "1,799 seconds" (UIX-355).
 - Overdue invitations read "Expired" at once and can be sent again (IDP-053).
+- **The owner of a tenant could delete the own account**, which left the tenant without anybody to hand it on.
+  The ownership has to be transferred first (IDP-054).
+- After signing out in one tab, or everywhere, the other tabs of the account pages go to the sign-in page
+  instead of showing the account. A list that could not be loaded says so, not "none found" (UIX-356).
+- Backup codes are easier to copy from paper: two groups of five without look-alikes, and capitals, spaces and
+  dashes do not matter. Existing codes keep working (AUN-037).
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

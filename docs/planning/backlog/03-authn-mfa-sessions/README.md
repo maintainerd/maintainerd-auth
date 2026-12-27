@@ -45,4 +45,5 @@ The serious problems are concentrated in two places. First, the MFA challenge to
 | ✅ Done | [AUN-020](AUN-020-refresh-ignores-disabled-client.md) | ⚪ Low | Bug | First-party refresh keeps working after the client is disabled | Confirmed |
 | ✅ Done | [AUN-029](AUN-029-starting-a-passkey-assertion-for-an-account-with-no-passkey-answers-50.md) | ⚪ Low | Bug | Starting a passkey assertion for an account with no passkey answers 500 | Confirmed |
 | ✅ Done | [AUN-030](AUN-030-the-identity-link-callback-answers-401-for-an-unknown-or-used-state-an.md) | ⚪ Low | Bug | The identity-link callback answers 401 for an unknown or used state, and the client retries it | Confirmed |
+| ✅ Done | [AUN-037](AUN-037-backup-codes-hard-to-copy.md) | ⚪ Low | Improvement | Backup codes are hard to read and to type | Confirmed |
 <!-- index:end -->

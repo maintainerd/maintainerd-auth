@@ -164,10 +164,10 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 10 | 18 | 13 | 43 | 43/43 | 6 |
-| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 9 | 20 | 5 | 35 | 35/35 | 1 |
+| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 9 | 20 | 6 | 36 | 36/36 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 15 | 11 | 33 | 33/33 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 21 | 11 | 46 | 45/46 | 0 |
-| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 22 | 16 | 45 | 45/45 | 8 |
+| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 7 | 22 | 16 | 46 | 46/46 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 12 | 29 | 23 | 64 | 63/64 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 14 | 7 | 24 | 24/24 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 16 | 96 | 81 | 193 | 191/193 | 0 |
-| **Total** | **17** | **114** | **296** | **197** | **624** | **587/624** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 16 | 97 | 81 | 194 | 192/194 | 0 |
+| **Total** | **17** | **115** | **297** | **198** | **627** | **590/627** | **27** |
 
 ### All tickets (most severe first)
 
@@ -258,6 +258,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | 🔁 Duplicate | [IDP-008](06-idp-users-privacy/IDP-008-tenant-membership-maps-users-by-unverified-email.md) | 06-idp-users-privacy | 🟠 High | Security | Adding a system-tenant user to a tenant binds the membership (and owner super-admin role) to *any* existing account in that tenant with the same email string — verified or not (→ TEN-009) | Confirmed |
 | 🔁 Duplicate | [IDP-009](06-idp-users-privacy/IDP-009-membership-candidates-exposes-system-tenant-directory.md) | 06-idp-users-privacy | 🟠 High | Security | `GET /users/membership-candidates` exposes the whole system-tenant user directory (UUID, username, email, full name) to every tenant's admins (→ TEN-002) | Confirmed |
 | ✅ Done | [IDP-046](06-idp-users-privacy/IDP-046-request-export-discards-the-exported-data-and-promises-an-email-that-i.md) | 06-idp-users-privacy | 🟠 High | Bug | "Request export" discards the exported data and promises an email that is never sent | Confirmed |
+| ✅ Done | [IDP-054](06-idp-users-privacy/IDP-054-owner-deletes-own-account.md) | 06-idp-users-privacy | 🟠 High | Bug | The owner of a tenant can delete the own account and leave nobody in charge | Confirmed |
 | ✅ Done | [MTN-001](13-multi-tenancy/MTN-001-owner-requirements-for-the-multi-tenancy-model.md) | 13-multi-tenancy | 🟠 High | Requirement | Owner requirements for the multi-tenancy model | Confirmed |
 | ✅ Done | [MTN-002](13-multi-tenancy/MTN-002-shared-issuer-lets-a-tenant-mint-another-tenants-api-audience.md) | 13-multi-tenancy | 🟠 High | Security | Every tenant shares one issuer and key set, and API audiences are unique only per tenant, so a tenant admin can mint access credentials that another tenant's resource server accepts | Confirmed |
 | ✅ Done | [MTN-003](13-multi-tenancy/MTN-003-suspended-tenant-admins-keep-console-and-management-access.md) | 13-multi-tenancy | 🟠 High | Security | A suspended tenant's own admins can still sign in to its console and use the whole management API, and session-less credentials of a suspended tenant keep working | Confirmed |
@@ -634,6 +635,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-345](14-frontend/UIX-345-console-on-a-tablet.md) | 14-frontend | 🟡 Medium | Usability | Console lists run off the screen on a tablet | Confirmed |
 | ✅ Done | [UIX-346](14-frontend/UIX-346-dark-theme-faint-text.md) | 14-frontend | 🟡 Medium | Accessibility | Small text in list cards cannot be read on a dark theme | Confirmed |
 | ✅ Done | [UIX-347](14-frontend/UIX-347-account-pages-on-a-phone.md) | 14-frontend | 🟡 Medium | Usability / Accessibility | The account pages break on a phone, Enter does nothing in some forms, and the phone page cannot be found | Confirmed |
+| ✅ Done | [UIX-356](14-frontend/UIX-356-tab-left-open-after-sign-out.md) | 14-frontend | 🟡 Medium | Bug | A tab left open after signing out keeps showing the account | Confirmed |
 | ✅ Done | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |
@@ -643,6 +645,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [AUN-020](03-authn-mfa-sessions/AUN-020-refresh-ignores-disabled-client.md) | 03-authn-mfa-sessions | ⚪ Low | Bug | First-party refresh keeps working after the client is disabled | Confirmed |
 | ✅ Done | [AUN-029](03-authn-mfa-sessions/AUN-029-starting-a-passkey-assertion-for-an-account-with-no-passkey-answers-50.md) | 03-authn-mfa-sessions | ⚪ Low | Bug | Starting a passkey assertion for an account with no passkey answers 500 | Confirmed |
 | ✅ Done | [AUN-030](03-authn-mfa-sessions/AUN-030-the-identity-link-callback-answers-401-for-an-unknown-or-used-state-an.md) | 03-authn-mfa-sessions | ⚪ Low | Bug | The identity-link callback answers 401 for an unknown or used state, and the client retries it | Confirmed |
+| ✅ Done | [AUN-037](03-authn-mfa-sessions/AUN-037-backup-codes-hard-to-copy.md) | 03-authn-mfa-sessions | ⚪ Low | Improvement | Backup codes are hard to read and to type | Confirmed |
 | ✅ Done | [DAT-016](09-data-models-performance/DAT-016-enum-and-jsonb-columns-without-check-constraints.md) | 09-data-models-performance | ⚪ Low | Data integrity | 14 enum-like columns and ~20 JSONB configuration columns have no CHECK constraint, so any typo or stray direct write is stored and only fails later at read time | Confirmed |
 | ✅ Done | [DAT-017](09-data-models-performance/DAT-017-nullable-columns-mapped-to-non-pointer-fields.md) | 09-data-models-performance | ⚪ Low | Tech debt | ~35 nullable columns are mapped to non-pointer Go fields (and a few NOT NULL columns to pointers), so "absent" is stored as `''` or `0` in some paths and NULL in others | Confirmed |
 | ✅ Done | [DAT-018](09-data-models-performance/DAT-018-random-uuid-v4-keys-on-high-insert-unique-indexes.md) | 09-data-models-performance | ⚪ Low | Performance | Public IDs are random UUIDv4 everywhere, so the UNIQUE uuid index on every high-insert table takes random-page inserts | Confirmed |

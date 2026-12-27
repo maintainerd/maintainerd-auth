@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useMatches, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { authStatusOf, resolveBootState, routeLimitRedirects, sessionQuery, tenantQuery } from '@/app/boot'
+import { authStatusOf, checkSession, resolveBootState, routeLimitRedirects, sessionQuery, tenantQuery } from '@/app/boot'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import ServiceUnavailablePage from '@/pages/service-unavailable/ServiceUnavailablePage'
 import { RouteGuard } from './RouteGuard'
@@ -66,6 +66,15 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
     if (!settled) return
     return routeLimitRedirects(navigate)
   }, [navigate, settled])
+
+  // Coming back to a tab whose session ended in another one (UIX-356).
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void checkSession(queryClient)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [queryClient])
 
   // Also persists the URL client_id for later same-session calls. Another app's
   // client_id re-resolves the tenant's branding for it, in place: the current

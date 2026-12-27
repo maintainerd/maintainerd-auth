@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { deleteRequest, get, post, put } from '../client'
+import { ApiError, deleteRequest, get, post, put } from '../client'
 import {
   changePassword,
   fetchUserSettings,
@@ -127,6 +127,13 @@ describe('user settings (UIX-314)', () => {
     vi.mocked(get).mockResolvedValue({ success: true, data: { timezone: 'Asia/Manila', preferred_language: 'en-US', locale: 'en-US' } })
 
     await expect(fetchUserSettings()).resolves.toEqual({ language: 'en-US', timezone: 'Asia/Manila' })
+  })
+
+  it('settings never saved are empty ones, any other failure is one', async () => {
+    vi.mocked(get).mockRejectedValueOnce(new ApiError({ message: 'User setting not found', status: 404 }))
+    await expect(fetchUserSettings()).resolves.toEqual({ language: undefined, timezone: undefined })
+    vi.mocked(get).mockRejectedValueOnce(new ApiError({ message: 'down', status: 500 }))
+    await expect(fetchUserSettings()).rejects.toThrow('down')
   })
 
   it('reads an empty answer as empty settings', async () => {

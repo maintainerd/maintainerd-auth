@@ -5,6 +5,7 @@ import { Globe, Monitor, Smartphone, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
 import AccountLayout from '@/components/layout/AccountLayout'
+import { LoadFailed } from '@/components/LoadFailed'
 import { SettingsCard } from '@/components/card'
 import { ListingItemCard, ListingItemMeta } from '@/components/details'
 import {
@@ -131,7 +132,7 @@ export default function AccountSessionsPage() {
   const { showError, showSuccess } = useToast()
   const [confirmingAll, setConfirmingAll] = useState(false)
 
-  const { data, isLoading } = useSessions()
+  const { data, isLoading, isError, refetch } = useSessions()
   // This browser first, then as the server orders them.
   const sessions = [...(data ?? [])].sort((a, b) => Number(b.is_current ?? false) - Number(a.is_current ?? false))
 
@@ -209,7 +210,8 @@ export default function AccountSessionsPage() {
       >
         <div className="space-y-4">
           {isLoading && <ListSkeleton rows={3} label={t('account.sessions.loading')} />}
-          {!isLoading && sessions.length === 0 && (
+          {isError && <LoadFailed onRetry={() => void refetch()} />}
+          {!isLoading && !isError && sessions.length === 0 && (
             <div className="flex flex-col items-center gap-3 py-8 text-center">
               <Monitor className="size-8 text-muted-foreground/50" />
               <p className="text-sm text-muted-foreground">{t('account.sessions.empty')}</p>

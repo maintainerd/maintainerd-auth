@@ -668,13 +668,13 @@ func TestMFAService_DisableAndRegenerateBackupCodes(t *testing.T) {
 	t.Run("regenerate success and generator error", func(t *testing.T) {
 		original := generateBackupCodeString
 		t.Cleanup(func() { generateBackupCodeString = original })
-		generateBackupCodeString = func(int) (string, error) { return "backup-code", nil }
+		generateBackupCodeString = func() (string, error) { return "backup-code", nil }
 		svc := &mfaService{mfaBackupCodeRepo: &mockMFABackupCodeRepo{}}
 		got, err := svc.RegenerateBackupCodes(t.Context(), mfaTestUserID)
 		require.NoError(t, err)
 		assert.Len(t, got, mfaBackupCodeCount)
 
-		generateBackupCodeString = func(int) (string, error) { return "", errors.New("rng down") }
+		generateBackupCodeString = func() (string, error) { return "", errors.New("rng down") }
 		_, err = svc.RegenerateBackupCodes(t.Context(), mfaTestUserID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "backup code generation failed")
@@ -878,7 +878,7 @@ func TestMFAService_StepUp(t *testing.T) {
 		}
 		_, err := svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "backup_code", Code: "bad"}, mfaTestUserID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "backup code lookup failed")
+		assert.Contains(t, err.Error(), "failed to verify backup code")
 
 		svc.mfaBackupCodeRepo = &mockMFABackupCodeRepo{findUnused: []UserMFABackupCode{{BackupCodeID: 1, CodeHash: "bad-hash"}}}
 		_, err = svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "backup_code", Code: "bad"}, mfaTestUserID)
@@ -890,7 +890,7 @@ func TestMFAService_StepUp(t *testing.T) {
 		svc.mfaBackupCodeRepo = &mockMFABackupCodeRepo{findUnused: []UserMFABackupCode{{BackupCodeID: 1, CodeHash: string(hash)}}, markUsedErr: errors.New("db down")}
 		_, err = svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "backup_code", Code: "backup-code"}, mfaTestUserID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "failed to mark backup code used")
+		assert.Contains(t, err.Error(), "failed to mark backup code as used")
 	})
 
 	t.Run("verify backup code rate limited", func(t *testing.T) {

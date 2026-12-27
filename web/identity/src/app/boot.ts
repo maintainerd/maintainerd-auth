@@ -81,6 +81,29 @@ export function endSession(queryClient: QueryClient): void {
   queryClient.setQueryData(bootKeys.session, null)
 }
 
+let checking: Promise<void> | null = null
+
+/**
+ * Asks the server whether the session this tab believes in still exists, once at
+ * a time. It may have ended elsewhere: a sign-out in another tab, "sign out
+ * everywhere", an administrator. Then the guard leads to the sign-in page instead
+ * of leaving somebody's data on the screen (UIX-356).
+ */
+export function checkSession(queryClient: QueryClient): Promise<void> {
+  const known = queryClient.getQueryData<AccountEntity | null>(bootKeys.session)
+  if (!known) return Promise.resolve()
+  checking ??= validateAuthentication()
+    .then((fresh) => {
+      // Somebody else signed in: nothing of the first person may stay.
+      if (fresh?.user_id !== known.user_id) endSession(queryClient)
+      if (fresh) queryClient.setQueryData(bootKeys.session, fresh)
+    })
+    // No verdict: an outage is not a sign-out.
+    .catch(() => undefined)
+    .finally(() => { checking = null })
+  return checking
+}
+
 /** What the status page is told: the tenant's maintenance notice, and where to go back to. */
 export interface ServiceUnavailableState {
   maintenance: { message?: string; until?: number }

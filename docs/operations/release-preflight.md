@@ -2,6 +2,10 @@
 
 Run this checklist immediately before publishing the GitHub release. Publishing it creates the `vX.Y.Z` tag, and the tag starts `.github/workflows/release.yml`, which scans, signs and pushes the image to Docker Hub and puts `docs/releases/vX.Y.Z.md` on the release as its notes. It covers checklist items **K3** (clean-DB migration proof), **K4** (end-to-end smoke), and **K7** (security & scale sign-off). Automated gates (K1 build/test/lint, K2 frontend build, K5 image build, K6 secret scan) run in CI; this document is the human gate.
 
+## First: rehearse the release
+
+Run the **Release** workflow by hand on `main` (`gh workflow run release.yml --ref main`). It builds, scans and signs as a release does, and publishes neither a version tag nor `latest` nor the GitHub release. Create the tag only after it is green: a release that stops halfway leaves a tag without an image.
+
 ## K3 — Migrations apply cleanly from an empty database
 
 ```bash

@@ -22,7 +22,7 @@
     "test:a11y": "vitest run src/test/a11y.test.tsx"
   },
   "dependencies": {
-    "@hookform/resolvers": "^5.5.7",
+    "@hookform/resolvers": "^7.0.24",
     "@maintainerd/auth-platform": "0.1.0",
     "@maintainerd/maintainerd-ui": "0.3.0",
     "@tabler/icons-react": "^3.46.0",

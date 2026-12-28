@@ -37,7 +37,7 @@ export default function AccountDataPage() {
 
   return (
     <AccountLayout title={t('account.data.title')}>
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         <SettingsCard
           title={t('account.data.export.title')}
           description={t('account.data.export.description')}

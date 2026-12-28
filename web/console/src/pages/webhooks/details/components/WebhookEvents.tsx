@@ -126,7 +126,7 @@ export function WebhookEvents({ webhookId }: WebhookEventsProps) {
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex items-center gap-2">
-                          <code className="rounded bg-muted px-2 py-0.5 font-mono text-sm font-medium">
+                          <code className="rounded bg-muted px-2 py-0.5 font-mono text-sm break-all font-medium">
                             {type.key}
                           </code>
                           {type.version > 1 && (

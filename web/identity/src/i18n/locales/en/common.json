@@ -22,7 +22,8 @@
     "splash": "{message}…"
   },
   "a11y": {
-    "authenticationForm": "Authentication form"
+    "authenticationForm": "Authentication form",
+    "skipToContent": "Skip to content"
   },
   "unsavedChanges": {
     "title": "Discard changes?",

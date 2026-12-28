@@ -182,7 +182,7 @@ export function ClientOAuthSections({
             description={t("clients.form.oauth.scopesDescription")}
           />
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <FormSwitchSubContainer
               id="requireConsent"
               label={t("clients.form.oauth.requireConsent")}
@@ -247,7 +247,7 @@ export function ClientOAuthSections({
           </p>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <FormInputField
               label={t("clients.form.tokens.accessLifetime")}
               type="number"
@@ -411,7 +411,7 @@ export function ClientOAuthSections({
             description={t("clients.form.stepUp.idTokenAlgDescription")}
           />
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <FormInputField
               label={t("clients.form.stepUp.idleTimeout")}
               type="number"

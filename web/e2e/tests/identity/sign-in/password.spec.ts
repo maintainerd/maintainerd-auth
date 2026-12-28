@@ -96,15 +96,16 @@ test.describe('password sign-in', () => {
     await expect(form.fieldError('Email or username')).toHaveCount(0)
   })
 
-  test('I-LGN-09 D: whitespace, unicode and padded identifiers get the same refusal as a stranger', async ({ page, readyUser }) => {
+  test('I-LGN-09 D: a blank identifier is named before anything is sent; unicode and padded ones get the same refusal as a stranger', async ({ page, readyUser }) => {
     const user = await readyUser()
     const form = new LoginForm(page)
     await form.open()
-    for (const identifier of ['     ', 'józef-ünïcode-名前', `  ${user.username}  `]) {
+    await form.fill('     ', 'a-wrong-password-1')
+    await expectNoWrite(page, LOGIN, () => form.submit.click(), () => expect(form.fieldError('Email or username')).toBeVisible())
+    for (const identifier of ['józef-ünïcode-名前', `  ${user.username}  `]) {
       await form.fill(identifier, 'a-wrong-password-1')
       const response = await expectExactlyOneWrite(page, LOGIN, () => form.submit.click(), () => expect(form.alert).toBeVisible())
-      // Whitespace only is refused as empty (400) and the others as bad credentials (401); never a session.
-      expect([400, 401]).toContain(response.status())
+      expect(response.status()).toBe(401)
       await expect(page).toHaveURL(/\/login/)
     }
     // The padded username with the right password: the server trims it, as a sign-in form should.

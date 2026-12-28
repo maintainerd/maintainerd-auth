@@ -282,7 +282,7 @@ export default function ClientAddOrUpdateForm() {
           <Card>
             <CardContent className="space-y-4 pt-6">
               <Skeleton className="h-5 w-40" />
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {Array.from({ length: 4 }).map((_, i) => (
                   <Skeleton key={i} className="h-10 w-full" />
                 ))}
@@ -378,7 +378,7 @@ export default function ClientAddOrUpdateForm() {
                   {...register("displayName")}
                 />
 
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <Controller
                     name="clientType"
                     control={control}
@@ -451,7 +451,7 @@ export default function ClientAddOrUpdateForm() {
 
             {/* Form Actions */}
             <FormErrorSummary errors={errors} />
-            <div className="flex justify-end gap-3">
+            <div className="flex flex-wrap justify-end gap-3">
               <Button
                 type="button"
                 variant="outline"

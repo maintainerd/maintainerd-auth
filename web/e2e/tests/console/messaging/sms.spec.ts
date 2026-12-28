@@ -144,6 +144,9 @@ test.describe('SMS delivery form', () => {
       await form.text('Account SID').fill('a'.repeat(255))
       await expect(form.error('Account SID')).toHaveCount(0)
       await form.choose(form.select('SMS Provider *'), 'Vonage')
+      // An account belongs to its provider (UIX-367).
+      await expect(form.text('API Key')).toHaveValue('')
+      await form.text('API Key').fill('a'.repeat(255))
       await form.text('API Secret').fill(secretValue('sms'))
       await form.text('Sender ID').fill('s'.repeat(12))
       await expectNoWrite(page, SAVE, () => form.save.click(), () => expect(form.error('Sender ID')).toBeVisible())
@@ -238,6 +241,7 @@ test.describe('SMS delivery form', () => {
       // The form checks 255 characters; 50 for the number. A 255-character value
       // is fine, so reach the server's rule with a Sender ID on a provider that hides it.
       await form.choose(form.select('SMS Provider *'), 'Vonage')
+      await form.text('API Key').fill('k')
       await form.text('API Secret').fill(secretValue('sms'))
       await form.text('Sender ID').fill('Acme')
       await page.route(`**${SMS_API}`, async (route) => {
@@ -300,6 +304,7 @@ test.describe('SMS delivery form', () => {
       await expect(page.getByRole('listbox')).toBeHidden()
       await expect(form.select('SMS Provider *')).toHaveText('AWS SNS')
       await expect(form.select('SMS Provider *')).toBeFocused()
+      await form.text('Access Key ID').fill('AKIAQA')
       await form.text('Secret Access Key').fill(secretValue('sms'))
       await form.text('Region').fill('us-east-1')
       await form.number('Daily Send Limit').fill('12')

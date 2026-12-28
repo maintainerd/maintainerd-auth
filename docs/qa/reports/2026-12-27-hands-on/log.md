@@ -103,6 +103,7 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 73 | UIX-366 | Low | Pop-up messages had the library's font and colors, not the app's | Design and dark theme apply | computed styles + pictures | 5f6fe0da |
 | 74 | UIX-368 | Low | Login app: "Validation failed" without a reason, a user name of spaces was sent, a button that did nothing | The field and the rule are named | web tests + 84 tries by hand | 16c3cffd |
 | 75 | UIX-369 | High | Saving any field of a user turned their custom data into text; users with a key like `employee_id` could not be edited; the last custom field could not be removed; all behind "saved" | Untouched data goes back as it came | web tests + 17 cases against the database | a0cd0d4c |
+| 76 | UIX-370 | Medium | Token settings: a label of the second list ticked the box of the first; focused tabs were invisible; no way past the menu by keyboard; five layouts broke at 400 % zoom | Own ids, visible ring, skip link, wrapping layouts | web tests + every page by keyboard and at 200 / 400 % | `git log --grep UIX-370` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 - Edit registration flow: a very long new name made the page 43,000 pixels wide (the warning about the changed link).
@@ -203,6 +204,12 @@ The browser tests on GitHub found three faults in the fixes of rounds 65 and 69,
 ### Custom data (2026-12-28)
 Keys and values that are missing, double, too long, with spaces, markup, emoji, dots, names of JavaScript itself, 40 fields, removing the last one; and data written through the API (numbers, true, objects, lists, null, other key styles) before another field is edited.
 
+### Keyboard only (2026-12-28)
+Every page of both apps with Tab: each stop has a name, a visible ring, is on the screen and not covered, and nothing traps the focus. 50 dialogs opened from menus and buttons with Enter: the focus goes in, stays in with Tab, Escape closes, and it returns to the button. Menus with the arrow keys. No id is used twice; every label and description points at something.
+
+### Zoom (2026-12-28)
+74 console pages and 27 of the login app at 200 % and 400 %: nothing wider than the screen, no text cut, no button out of its box.
+
 ## Not tested yet
 
 - [ ] Identity app: registration by an app.
@@ -253,3 +260,4 @@ Keys and values that are missing, double, too long, with spaces, markup, emoji, 
 | 10:10 | SMS settings, very large numbers, pop-up messages | 3 bugs (71 to 73) |
 | 10:40 | Bad input in the login app; faults found by the tests on GitHub | 1 bug (74), 3 faults in new code fixed |
 | 11:20 | Edit forms of the console, custom data | 1 bug (75, High) |
+| 12:00 | Keyboard only and zoom, both apps | 1 bug (76) |

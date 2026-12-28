@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 15 | 7 | 25 | 25/25 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 18 | 102 | 87 | 207 | 205/207 | 0 |
-| **Total** | **17** | **124** | **308** | **205** | **654** | **617/654** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 18 | 103 | 87 | 208 | 206/208 | 0 |
+| **Total** | **17** | **124** | **309** | **205** | **655** | **618/655** | **27** |
 
 ### All tickets (most severe first)
 
@@ -656,6 +656,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-362](14-frontend/UIX-362-theme-primary-colour-half-applied.md) | 14-frontend | 🟡 Medium | Bug | A new primary colour left the buttons in the old one; themes accepted text that is not a colour | Confirmed |
 | ✅ Done | [UIX-364](14-frontend/UIX-364-read-only-role-sees-write-buttons-on-user-tabs.md) | 14-frontend | 🟡 Medium | Bug | A read-only role sees write buttons on the tabs of a user | Confirmed |
 | ✅ Done | [UIX-365](14-frontend/UIX-365-offline-and-leaving-a-form-lose-people-and-text.md) | 14-frontend | 🟡 Medium | Bug | Offline looks like an empty system, and the menu drops unsaved text | Confirmed |
+| ✅ Done | [UIX-370](14-frontend/UIX-370-keyboard-focus-and-zoom.md) | 14-frontend | 🟡 Medium | Bug | Keyboard and zoom: lost focus, no way past the menu, labels that tick the wrong box | Confirmed |
 | ✅ Done | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |

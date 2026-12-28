@@ -1,3 +1,4 @@
+import { CONTENT_ID, SkipLink } from '@maintainerd/auth-platform/components/SkipLink'
 import { useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -89,6 +90,7 @@ export default function AccountLayout({
 
   return (
     <div data-auth-identity-account-shell className="auth-account-shell min-h-screen">
+      <SkipLink>{t('common.a11y.skipToContent')}</SkipLink>
       {/* Top navigation */}
       <header data-md-top-panel className="auth-account-header fixed inset-x-0 top-0 z-50 h-14 border-b">
         <div className="mx-auto flex h-14 max-w-5xl items-center px-4">
@@ -171,7 +173,7 @@ export default function AccountLayout({
           </nav>
 
           {/* Main content */}
-          <main className="min-w-0 flex-1">
+          <main id={CONTENT_ID} tabIndex={-1} className="min-w-0 flex-1">
             {title && <h1 className="mb-6 text-2xl font-bold">{title}</h1>}
             {children}
           </main>

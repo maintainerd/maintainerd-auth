@@ -119,6 +119,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The SMS settings report every missing field at once, forget the old provider's account and explain that 0 means no daily limit (UIX-367)
 - The login app says what is wrong with a field instead of "Validation failed" (UIX-368)
 - **Editing a user no longer rewrites their custom data** (UIX-369). Numbers, true/false and objects set through the API became text with every save in the console, which also broke the `address` claim. Users with a key like `employee_id` can be edited, the last field can be removed, and unfinished fields are reported instead of dropped
+- **Keyboard and zoom** (UIX-370): "Skip to content" is the first Tab stop in both apps, a focused tab is visible, and the layouts hold at 400 % zoom. On the token settings a click on an access-token claim's label changed the ID-token claim of the same name; no longer
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

@@ -155,6 +155,7 @@ export function BrandingLogoFields({ disabled }: { disabled: boolean }) {
         <div className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
             <FormInputField
+              id="identity-logo-label"
               label={t("branding.themes.form.logoLabel")}
               placeholder={t("branding.themes.form.companyPlaceholder")}
               disabled={disabled}
@@ -167,6 +168,7 @@ export function BrandingLogoFields({ disabled }: { disabled: boolean }) {
               control={control}
               render={({ field }) => (
                 <FormCheckboxField
+                  id="identity-show-label"
                   label={t("branding.themes.form.showLabel")}
                   checked={field.value ?? true}
                   onCheckedChange={field.onChange}
@@ -177,6 +179,7 @@ export function BrandingLogoFields({ disabled }: { disabled: boolean }) {
             />
           </div>
           <FormInputField
+            id="identity-logo-detail"
             label={t("branding.themes.form.logoDetail")}
             value={presentation.logoDetail}
             onChange={(event) =>

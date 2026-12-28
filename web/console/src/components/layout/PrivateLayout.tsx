@@ -8,6 +8,7 @@ import { ForbiddenState } from "@/components/details/ForbiddenState"
 import { AppSidebar } from "@/components/sidebar/AppSideBar"
 import { AppTopNav } from "@/components/navigation/AppTopNav"
 import { SidebarProvider, cn, RouteProgress } from "@maintainerd/maintainerd-ui"
+import { CONTENT_ID, SkipLink } from "@maintainerd/auth-platform/components/SkipLink"
 import { StepUpProvider } from "@/components/stepup/StepUpProvider"
 
 interface PrivateLayoutProps {
@@ -32,11 +33,14 @@ export function PrivateLayout({ fullWidth = false }: PrivateLayoutProps) {
     <div className="min-h-svh bg-background">
       {/* On a tablet the menu starts closed: beside it a list has no room (UIX-345). */}
       <SidebarProvider defaultOpen={window.innerWidth >= 1024} style={{ "--sidebar-width": "17rem" } as CSSProperties}>
+        <SkipLink>{t("common.a11y.skipToContent")}</SkipLink>
         <AppTopNav />
         <AppSidebar variant="sidebar" />
         {/* Not the package's SidebarInset: that is a <main> around ours (UIX-341). */}
         <div data-slot="sidebar-inset" className="relative flex w-full min-w-0 flex-1 flex-col bg-background pt-14">
           <main
+            id={CONTENT_ID}
+            tabIndex={-1}
             className={cn(
               "flex-1 px-4 py-6 sm:px-6 sm:py-8",
               !fullWidth && "w-full max-w-6xl mx-auto",

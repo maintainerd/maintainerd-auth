@@ -108,7 +108,7 @@ export default function EventRouteForm() {
               {isEditing ? (
                 <div className="space-y-1">
                   <p className="text-sm font-medium">{t("eventRoutes.form.eventType.label")}</p>
-                  <code className="rounded bg-muted px-2 py-0.5 font-mono text-sm">{route?.event_type_key ?? LOADING_PLACEHOLDER}</code>
+                  <code className="rounded bg-muted px-2 py-0.5 font-mono text-sm break-all">{route?.event_type_key ?? LOADING_PLACEHOLDER}</code>
                 </div>
               ) : (
                 <Controller
@@ -147,7 +147,7 @@ export default function EventRouteForm() {
             </CardContent>
           </Card>
 
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={busy}>
               {t("common.actions.cancel")}
             </Button>

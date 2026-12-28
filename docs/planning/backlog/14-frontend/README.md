@@ -135,6 +135,7 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-362](UIX-362-theme-primary-colour-half-applied.md) | 🟡 Medium | Bug | A new primary colour left the buttons in the old one; themes accepted text that is not a colour | Confirmed |
 | ✅ Done | [UIX-364](UIX-364-read-only-role-sees-write-buttons-on-user-tabs.md) | 🟡 Medium | Bug | A read-only role sees write buttons on the tabs of a user | Confirmed |
 | ✅ Done | [UIX-365](UIX-365-offline-and-leaving-a-form-lose-people-and-text.md) | 🟡 Medium | Bug | Offline looks like an empty system, and the menu drops unsaved text | Confirmed |
+| ✅ Done | [UIX-370](UIX-370-keyboard-focus-and-zoom.md) | 🟡 Medium | Bug | Keyboard and zoom: lost focus, no way past the menu, labels that tick the wrong box | Confirmed |
 | ✅ Done | [UIX-014](UIX-014-console-data-access-one-service-style-and-hooks-only.md) | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
 | ✅ Done | [UIX-015](UIX-015-console-dead-code-after-the-identity-split.md) | ⚪ Low | Tech debt | Dead console code left by the move of self-service and sign-in to the identity app | Confirmed |
 | ✅ Done | [UIX-016](UIX-016-oversized-forms-and-copied-server-error-mapping.md) | ⚪ Low | Maintainability | Two forms are thousands of lines of `useState`, and the server-field-error mapping is copied into ten forms | Confirmed |

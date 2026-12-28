@@ -143,7 +143,7 @@ export default function EventTypesPage({ standalone = true }: { standalone?: boo
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex items-center gap-2">
-                          <code className="rounded bg-muted px-2 py-0.5 font-mono text-sm font-medium">
+                          <code className="rounded bg-muted px-2 py-0.5 font-mono text-sm break-all font-medium">
                             {type.key}
                           </code>
                           {canReadState && !enabled && (

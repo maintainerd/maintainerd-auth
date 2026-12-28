@@ -91,7 +91,7 @@ export function AppTopNav() {
           data-console-top-control
           className="size-10 bg-white/5 text-[var(--md-top-control-text,#cbd5e1)] hover:bg-white/10 hover:text-white active:!bg-white/15 active:!text-white"
         />
-        <img src={logoSrc} alt={logoLabel} className="h-7 w-auto shrink-0" />
+        <img src={logoSrc} alt={logoLabel} className="h-7 w-auto shrink-0 max-[359px]:hidden" />
         {showLogoLabel && (
           <span className="hidden min-w-0 whitespace-nowrap lg:inline">
             <div

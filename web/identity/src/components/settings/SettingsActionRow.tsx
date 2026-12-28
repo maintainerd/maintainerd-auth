@@ -52,7 +52,7 @@ export function SettingsActionRow({
       iconClassName="size-10"
       contentClassName="items-center gap-4"
       // The text needs the width of a phone; the button goes under it.
-      actionClassName="max-sm:pl-14"
+      actionClassName="min-[360px]:max-sm:pl-14"
       className={cn('flex-col sm:flex-row sm:items-center', className)}
     >
       <p className="text-sm font-medium">{title}</p>

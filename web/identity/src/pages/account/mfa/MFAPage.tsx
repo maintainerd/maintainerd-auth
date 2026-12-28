@@ -234,7 +234,7 @@ function MethodRow({ icon: Icon, title, description, active, activeLabel, onClic
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-4 px-4 py-4 text-left transition-colors hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none first:rounded-t-xl last:rounded-b-xl"
+      className="flex w-full items-center gap-4 px-4 py-4 text-left transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring first:rounded-t-xl last:rounded-b-xl"
     >
       <ListingItemIcon className="size-10">
         <Icon className="size-5" />

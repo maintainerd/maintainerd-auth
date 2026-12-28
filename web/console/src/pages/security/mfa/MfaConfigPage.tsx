@@ -321,6 +321,7 @@ export default function MfaConfigPage() {
                   disabled={isBusy}
                 />
                 <FormInputField
+                  id="recovery-codes-count"
                   label={t('security.mfa.form.trust.recoveryCodes')}
                   description={t('security.mfa.form.trust.recoveryCodesDescription')}
                   type="number"
@@ -353,7 +354,7 @@ export default function MfaConfigPage() {
           </Card>
 
           <FormErrorSummary errors={errors} />
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
               {t('common.actions.cancel')}
             </Button>

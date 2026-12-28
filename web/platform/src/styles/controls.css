@@ -38,3 +38,27 @@
   background-color: var(--warning-subtle) !important;
   border-color: color-mix(in oklab, var(--warning) 30%, transparent) !important;
 }
+
+/* Where the keyboard is (UIX-370, WCAG 2.4.7). The package takes the outline off
+   tabs and tab panels and gives them nothing instead, so the focus was lost on
+   the way from the menu into a page. */
+[role="tab"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  border-radius: var(--radius);
+}
+[role="tabpanel"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: var(--radius);
+}
+#page-content:focus {
+  outline: none;
+}
+/* The menu's ring follows the tenant's color like every other ring. */
+:root {
+  --sidebar-ring: var(--ring);
+}
+.dark {
+  --sidebar-ring: var(--ring);
+}

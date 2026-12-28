@@ -376,6 +376,10 @@ def visit(context, url, method):
     module may ask the user to prove (the error page the OP kept the browser
     on, else the sign-in page it showed), or None."""
     page = context.new_page()
+    t0 = time.time()
+    print('VISIT', method, url[:160], flush=True)
+    page.on('framenavigated', lambda f: print(f'  {time.time()-t0:.1f}s nav', f.url.split('?')[0][:110], flush=True))
+    page.on('response', lambda r: print(f'  {time.time()-t0:.1f}s', r.status, r.request.method, r.url.split('?')[0][-70:], flush=True) if r.request.resource_type in ('xhr','fetch','document') else None)
     end_session_paths = ("/oauth/end_session", "/oauth/end-session", "/end-session")
     # A logout visit never signs in: with an id_token_hint the OP may end the
     # session without asking and rest on its sign-in page, which is the result.
@@ -428,6 +432,7 @@ def visit(context, url, method):
                 continue  # the account pages carry a "Sign out" button too
             try:
                 if page.locator(selector).first.is_visible() and page.locator(selector).first.is_enabled():
+                    print(f'  {time.time()-t0:.1f}s act', selector, page.url[:200], flush=True)
                     action()
                     acted = True
                     break

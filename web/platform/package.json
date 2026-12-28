@@ -48,7 +48,7 @@
     "globals": "^16.4.0",
     "i18next": "27.2.16",
     "i18next-icu": "2.7.1",
-    "intl-messageformat": "12.2.0",
+    "intl-messageformat": "13.0.0",
     "jsdom": "^30.0.1",
     "knip": "6.57.0",
     "lucide-react": "^1.28.0",

@@ -1,0 +1,4 @@
+import { op } from './op.mjs'; import { call } from './lib.mjs'
+const {c,t}=await op(); const l=await call(c,'GET','/api/v1/branding',{token:t}); const d=l.find(b=>b.name==='default'); console.log(Object.keys(d).join(' '),d.layout)
+const g=JSON.stringify(d.metadata).replaceAll('#2563eb','#1f6b4a').replaceAll('#1d4ed8','#17543a').replace(/#0f172a/gi,'#16301f').replaceAll('#1e293b','#1f4530')
+const x=await call(c,'POST','/api/v1/branding',{token:t,body:{name:'pinelog',company_name:'Pinelog',layout:d.layout,logo_url:'https://app.pinelog.test/logo.svg',logo_label:d.logo_label,logo_detail:d.logo_detail,show_logo_label:true,identity_logo_label:'Pinelog',identity_logo_detail:'Trail notes',identity_show_logo_label:true,metadata:JSON.parse(g)}}); console.log(JSON.stringify(x).slice(0,300)); process.exit(0)

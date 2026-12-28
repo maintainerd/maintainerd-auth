@@ -115,7 +115,6 @@ func TestAtRest_TOTPSeedAndDCRSecretsAreEncrypted(t *testing.T) {
 				"grant_types":                []string{"authorization_code"},
 				"response_types":             []string{"code"},
 				"token_endpoint_auth_method": method,
-				"identity_provider_id":       admin.IdentityProvID,
 			})
 			require.NoError(t, err)
 			require.Equal(t, http.StatusCreated, status, string(body))

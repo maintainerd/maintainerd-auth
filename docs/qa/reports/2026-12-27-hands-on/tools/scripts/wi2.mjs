@@ -1,0 +1,9 @@
+import * as q from './qa.mjs'
+const a=await q.user('admin');const W=ms=>a.waitForTimeout(ms);const m=a.locator('main').last()
+const errs=async()=>console.log('   errs:',(await a.locator('main .text-destructive,main [role=alert]').allInnerTexts()).filter(x=>x&&x.trim()!=='*').join(' | ').replace(/\n/g,' ').slice(0,700))
+const f=id=>a.locator('#'+id)
+const fill=async o=>{await a.goto(q.CON+'/workload-identity/create');await W(1500);const v={name:'ci-deploy',client:'Nightly job','issuer-url':'https://issuer.pinelog.test',audience:'https://api.notes.test','subject-pattern':'repo:acme/app:*',...o};for(const [k,x] of Object.entries(v)){if(k==='client'){await m.getByRole('combobox').first().click();await W(300);await a.getByRole('option',{name:x}).click()}else await f(k).fill(x)}await m.getByRole('button',{name:/^Create/}).last().click();await q.su(a);await W(1800)}
+await a.step('audience not linked',async()=>{await fill({});await q.toast(a);await errs();console.log(a.url().slice(40))})
+await a.step('bad values',async()=>{for(const o of [{'issuer-url':'http://issuer.pinelog.test'},{'issuer-url':'https://nobody.pinelog.test'},{'issuer-url':'https://app.pinelog.test'},{'issuer-url':'https://identity.auth.maintainerd.local'},{'issuer-url':'https://identity-api.auth.maintainerd.local'},{'subject-pattern':'*'},{'subject-pattern':'repo:a*'},{'subject-pattern':'?epo:x'},{name:'<b>x</b>'}]){await fill(o);console.log(JSON.stringify(o));await errs();await q.toast(a)}await a.s('wi-bad',{full:true})})
+await a.step('link API to client',async()=>{await a.goto(q.CON+'/clients');await W(1500);await q.row(a,'Nightly').getByRole('button',{name:/menu/i}).click();await a.getByRole('menuitem',{name:/View/}).click();await W(1500);console.log((await a.getByRole('tab').allInnerTexts()).join('|'));await a.getByRole('tab',{name:/API|Access/}).first().click();await W(1000);await q.M(a,'apis',700);await a.s('cl-apis')})
+await q.end()

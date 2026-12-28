@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -100,11 +101,6 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 		return nil, apperror.NewOAuthInvalidRequest("registration requires an authenticated tenant context")
 	}
 
-	// Require at least one redirect URI per RFC 7591 §2.
-	if len(req.RedirectURIs) == 0 {
-		return nil, apperror.NewOAuthInvalidRequest("at least one redirect_uri is required")
-	}
-
 	// Default grant type is authorization_code when not specified.
 	grantTypes := req.GrantTypes
 	if len(grantTypes) == 0 {
@@ -112,21 +108,26 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 	}
 	for _, g := range grantTypes {
 		if _, ok := dcrAllowedGrantTypes[g]; !ok {
-			return nil, apperror.NewOAuthInvalidRequest("grant_type is not available through dynamic registration: " + g)
+			return nil, invalidClientMetadata("grant_type is not available through dynamic registration: " + g)
 		}
 	}
+	// Only a flow that sends the browser back needs a redirect URI (RFC 7591 §2).
+	usesRedirect := slices.Contains(grantTypes, GrantTypeAuthorizationCode)
 
 	// Default response type mirrors the grant type.
 	responseTypes := req.ResponseTypes
 	if len(responseTypes) == 0 {
-		responseTypes = []string{"code"}
+		responseTypes = []string{}
+		if usesRedirect {
+			responseTypes = []string{"code"}
+		}
 	}
 
 	// OIDC Registration §2: only an alg this server signs with (TOK-011).
 	var idTokenAlg *string
 	if alg := strings.TrimSpace(req.IDTokenSignedResponseAlg); alg != "" {
 		if !clientpkg.ValidIDTokenSigningAlgs[alg] {
-			return nil, &apperror.OAuthError{Code: "invalid_client_metadata", Description: "id_token_signed_response_alg must be RS256 or PS256", StatusCode: http.StatusBadRequest}
+			return nil, invalidClientMetadata("id_token_signed_response_alg must be RS256 or PS256")
 		}
 		idTokenAlg = &alg
 	}
@@ -141,8 +142,11 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 	// every registration violated the constraint and 500'd — the endpoint had
 	// never actually worked.
 	clientType := shared.ClientTypeTraditional
-	if tokenEndpointAuthMethod == TokenAuthMethodNone {
+	switch {
+	case tokenEndpointAuthMethod == TokenAuthMethodNone:
 		clientType = shared.ClientTypeSPA
+	case !usesRedirect:
+		clientType = shared.ClientTypeM2M
 	}
 
 	// Validate redirect URIs BEFORE anything is written, with the console's
@@ -156,13 +160,12 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 			continue
 		}
 		if err := clientpkg.ValidateRegisteredRedirectURI(clientType, safeURI); err != nil {
-			// RFC 7591 §3.2.2.
-			return nil, &apperror.OAuthError{Code: "invalid_redirect_uri", Description: err.Error(), StatusCode: http.StatusBadRequest}
+			return nil, invalidRedirectURI(err.Error())
 		}
 		redirectURIs = append(redirectURIs, safeURI)
 	}
-	if len(redirectURIs) == 0 {
-		return nil, apperror.NewOAuthInvalidRequest("at least one redirect_uri is required")
+	if len(redirectURIs) == 0 && usesRedirect {
+		return nil, invalidRedirectURI("at least one redirect_uri is required")
 	}
 
 	rawClientID, err := oauthRegisterGenerateRandomString(clientIDLength)
@@ -186,7 +189,7 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 	client := &Client{
 		// The domain is optional (TEN-014); the registry's convention is the
 		// app's host, so take it from the first redirect URI (TEN-013).
-		Domain: ptr.Ptr(registeredClientDomain(redirectURIs[0])),
+		Domain: registeredClientDomain(redirectURIs),
 		// A dynamically registered client is third-party: the user consents
 		// before it gets a token (Keycloak's anonymous-DCR default).
 		RequireConsent: true,
@@ -255,8 +258,7 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 		false,
 	); err != nil {
 		span.SetStatus(codes.Error, "client matrix rejected")
-		// RFC 7591 §3.2.2.
-		return nil, &apperror.OAuthError{Code: "invalid_client_metadata", Description: err.Error(), StatusCode: http.StatusBadRequest}
+		return nil, invalidClientMetadata(err.Error())
 	}
 
 	// The client and its redirect URIs are one write: a URI that fails to insert
@@ -269,21 +271,11 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 			return err
 		}
 		createdClient = created
-		// Connect the tenant's built-in identity provider, as the console's
-		// create does, so the hosted login has a sign-in method to offer.
-		var idp IdentityProvider
-		if err := tx.Where("tenant_id = ? AND provider = ? AND is_system = ? AND status = ?",
-			tenantID, shared.IDPProviderMaintainerd, true, shared.StatusActive).First(&idp).Error; err != nil {
-			return err
-		}
-		if err := tx.Create(&ClientIdentityProvider{
-			TenantID:           tenantID,
-			ClientID:           created.ClientID,
-			IdentityProviderID: idp.IdentityProviderID,
-			IsDefault:          true,
-			Enabled:            true,
-		}).Error; err != nil {
-			return err
+		// Nobody signs in to a client without a redirect.
+		if usesRedirect {
+			if err := connectBuiltInProvider(tx, tenantID, created.ClientID); err != nil {
+				return err
+			}
 		}
 		for _, safeURI := range redirectURIs {
 			if _, err := s.clientURIRepo.Create(txCtx, &ClientURI{
@@ -325,6 +317,7 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 		GrantTypes:               grantTypes,
 		ResponseTypes:            responseTypes,
 		TokenEndpointAuthMethod:  tokenEndpointAuthMethod,
+		Scope:                    strings.Join(allowedScopes, " "),
 		IDTokenSignedResponseAlg: ptr.Deref(idTokenAlg),
 		LogoURI:                  req.LogoURI,
 		PolicyURI:                req.PolicyURI,
@@ -379,6 +372,7 @@ func (s *oauthRegisterService) Read(ctx context.Context, clientIdentifier string
 		GrantTypes:               []string(client.GrantTypes),
 		ResponseTypes:            []string(client.ResponseTypes),
 		TokenEndpointAuthMethod:  client.TokenEndpointAuthMethod,
+		Scope:                    strings.Join(client.AllowedScopes, " "),
 		IDTokenSignedResponseAlg: ptr.Deref(client.IDTokenSignedResponseAlg),
 		LogoURI:                  ptr.Deref(client.LogoURI),
 		PolicyURI:                ptr.Deref(client.PolicyURI),
@@ -386,12 +380,42 @@ func (s *oauthRegisterService) Read(ctx context.Context, clientIdentifier string
 	}, nil
 }
 
-// registeredClientDomain is the host of a redirect URI (already validated as
-// an absolute https or loopback URI).
-func registeredClientDomain(redirectURI string) string {
-	u, err := url.Parse(redirectURI)
-	if err != nil {
-		return ""
+// connectBuiltInProvider connects the tenant's built-in identity provider, as
+// the console's create does, so the hosted login has a sign-in method to offer.
+func connectBuiltInProvider(tx *gorm.DB, tenantID, clientID int64) error {
+	var idp IdentityProvider
+	if err := tx.Where("tenant_id = ? AND provider = ? AND is_system = ? AND status = ?",
+		tenantID, shared.IDPProviderMaintainerd, true, shared.StatusActive).First(&idp).Error; err != nil {
+		return err
 	}
-	return u.Hostname()
+	return tx.Create(&ClientIdentityProvider{
+		TenantID:           tenantID,
+		ClientID:           clientID,
+		IdentityProviderID: idp.IdentityProviderID,
+		IsDefault:          true,
+		Enabled:            true,
+	}).Error
+}
+
+// registeredClientDomain is the host of the first redirect URI (already
+// validated as an absolute https or loopback URI); nil when there is none.
+func registeredClientDomain(redirectURIs []string) *string {
+	if len(redirectURIs) == 0 {
+		return nil
+	}
+	u, err := url.Parse(redirectURIs[0])
+	if err != nil {
+		return ptr.Ptr("")
+	}
+	return ptr.Ptr(u.Hostname())
+}
+
+// The two error codes of RFC 7591 §3.2.2. A registering client reads the code,
+// not our words, to learn which part it has to change.
+func invalidClientMetadata(description string) *apperror.OAuthError {
+	return &apperror.OAuthError{Code: "invalid_client_metadata", Description: description, StatusCode: http.StatusBadRequest}
+}
+
+func invalidRedirectURI(description string) *apperror.OAuthError {
+	return &apperror.OAuthError{Code: "invalid_redirect_uri", Description: description, StatusCode: http.StatusBadRequest}
 }

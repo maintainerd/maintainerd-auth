@@ -6,6 +6,7 @@ import { InformationCard } from "@/components/card"
 import { EmptyState } from "@/components/details"
 import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem } from "@/components/data-table"
 import { useUserSessions, useRevokeUserSession, useRevokeAllUserSessions } from "@/hooks/useUsers"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { UserSession } from "@/services/api/users/types"
 import { type PaginationState } from "@tanstack/react-table"
@@ -23,6 +24,7 @@ export function UserSessions({ userId }: UserSessionsProps) {
   const { t } = useTranslation()
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const { data, isLoading, isError } = useUserSessions(userId)
+  const mayUpdate = useCan("user:update")
   const { showSuccess, showError } = useToast()
   const revokeMutation = useRevokeUserSession()
   const revokeAllMutation = useRevokeAllUserSessions()
@@ -38,7 +40,7 @@ export function UserSessions({ userId }: UserSessionsProps) {
     }
   }
 
-  const revokeAllActions: RowActionItem[] = [
+  const revokeAllActions: RowActionItem[] = !mayUpdate ? [] : [
     {
       key: "revoke-all",
       label: t("users.sessions.revokeAll"),
@@ -73,7 +75,7 @@ export function UserSessions({ userId }: UserSessionsProps) {
     }
   }
 
-  const sessionActions = (session: UserSession): RowActionItem[] => [
+  const sessionActions = (session: UserSession): RowActionItem[] => !mayUpdate ? [] : [
     {
       key: "revoke",
       label: t("users.sessions.revoke"),

@@ -1,0 +1,8 @@
+import * as q from './qa.mjs'
+import {readFileSync} from 'node:fs'
+const G='https://globex.console.auth.maintainerd.local';const sec=readFileSync('qa/olga.secret','utf8')
+const a=await q.user('olga');const W=ms=>a.waitForTimeout(ms);const m=a.locator('main').last()
+const errs=async()=>console.log('   errs:',(await a.locator('main .text-destructive,[role=alert]').allInnerTexts()).filter(x=>x&&x.trim()!=='*').join(' | ').slice(0,500))
+await a.step('create upstream',async()=>{await a.goto(G+'/providers/identity/create');await W(2500);await a.locator('#name').fill('acme-login');await a.locator('#display-name').fill('Acme staff');await a.locator('#issuer-url').fill('https://identity-api.auth.maintainerd.local');await a.locator('#oauth-client-id').fill('ZtWHW0d4KPvV');await a.locator('#oauth-client-secret').fill('intranet-secret-1');for(const s of ['allow-registration','allow-jit-provisioning']){const b=a.locator('#'+s);if(await b.getAttribute('aria-checked')!=='true')await b.click()}await a.locator('#email-domains').fill('acme.test');await a.locator('#scopes').fill('openid,profile,email');await m.getByRole('button',{name:/Test Connection/}).click();await q.stepUp(a,sec);await W(3000);await errs();await a.s('idp-test');await m.getByRole('button',{name:/^Create Provider/}).click();await q.stepUp(a,sec);await W(2000);await errs();await q.toast(a);console.log(a.url());await q.M(a,'detail',2500);await a.s('idp-detail');
+ for(const t of await a.getByRole('tab').allInnerTexts()){await a.getByRole('tab',{name:t,exact:true}).click();await W(900);await q.M(a,'tab '+t,1200)}})
+await q.end()

@@ -4,6 +4,7 @@ import { CheckCircle2, Clock3, RefreshCw, RotateCcw, TriangleAlert } from "lucid
 import { Badge, Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
 import { EmptyState } from "@/components/details"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { formatDateTime } from "@/lib/format"
 import type { DeliveryHistoryItem } from "@/services/api/webhooks"
@@ -37,6 +38,7 @@ function DeliveryStatusIcon({ status }: { status: DeliveryHistoryItem["final_sta
 
 export function WebhookDeliveries({ webhookId }: Props) {
   const { t } = useTranslation()
+  const mayUpdate = useCan("webhook-endpoint:update")
   const { showSuccess, showError } = useToast()
   const [replayingId, setReplayingId] = useState<string | null>(null)
 
@@ -124,7 +126,7 @@ export function WebhookDeliveries({ webhookId }: Props) {
                     )}
                   </div>
                 </div>
-                <Button
+                {mayUpdate && <Button
                   variant="outline"
                   size="sm"
                   className="h-9 w-fit gap-2"
@@ -133,7 +135,7 @@ export function WebhookDeliveries({ webhookId }: Props) {
                 >
                   <RotateCcw className="h-3 w-3" />
                   {t("webhooks.deliveries.replay")}
-                </Button>
+                </Button>}
               </div>
             ))}
           </div>

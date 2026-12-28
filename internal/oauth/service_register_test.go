@@ -304,7 +304,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 			ClientName: "Test",
 		}, 1)
 		require.NotNil(t, oerr)
-		assert.Equal(t, "invalid_request", oerr.Code)
+		assert.Equal(t, "invalid_redirect_uri", oerr.Code)
 		assert.Contains(t, oerr.Description, "at least one redirect_uri is required")
 	})
 
@@ -368,21 +368,21 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 		result, oerr := svc.Register(ctx, OAuthClientRegistrationRequestDTO{
 			ClientName:   "Custom Grants Client",
 			RedirectURIs: []string{"https://example.com/callback"},
-			GrantTypes:   []string{"client_credentials", "refresh_token"},
+			GrantTypes:   []string{"authorization_code", "client_credentials"},
 			// A client_credentials client must declare its scopes: an empty
 			// allowlist means "every scope", which is unbounded for a machine
 			// credential (ValidateClientOAuthMatrix).
 			Scope:                   "orders:read",
-			ResponseTypes:           []string{"token"},
+			ResponseTypes:           []string{"code"},
 			TokenEndpointAuthMethod: "client_secret_basic",
 		}, 1)
 		require.Nil(t, oerr)
 		require.NotNil(t, result)
-		assert.Equal(t, []string{"client_credentials", "refresh_token"}, result.GrantTypes)
-		assert.Equal(t, []string{"token"}, result.ResponseTypes)
+		assert.Equal(t, []string{"authorization_code", "client_credentials"}, result.GrantTypes)
+		assert.Equal(t, []string{"code"}, result.ResponseTypes)
 		require.NotNil(t, savedClient)
-		assert.ElementsMatch(t, []string{"client_credentials", "refresh_token"}, []string(savedClient.GrantTypes))
-		assert.ElementsMatch(t, []string{"token"}, []string(savedClient.ResponseTypes))
+		assert.ElementsMatch(t, []string{"authorization_code", "client_credentials"}, []string(savedClient.GrantTypes))
+		assert.ElementsMatch(t, []string{"code"}, []string(savedClient.ResponseTypes))
 		assert.ElementsMatch(t, []string{"orders:read"}, []string(savedClient.AllowedScopes))
 	})
 
@@ -497,7 +497,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 			TokenEndpointAuthMethod: "client_secret_basic",
 		}, 1)
 		require.NotNil(t, oerr)
-		assert.Equal(t, "invalid_request", oerr.Code)
+		assert.Equal(t, "invalid_client_metadata", oerr.Code)
 	})
 
 	t.Run("client_type is a value the CHECK constraint admits", func(t *testing.T) {

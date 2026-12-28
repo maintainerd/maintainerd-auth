@@ -44,6 +44,7 @@ The protocol core is carefully built in many places: authorization codes are has
 | ✅ Done | [OAU-045](OAU-045-a-client-that-rotates-its-signing-key-is-refused-for-five-minutes.md) | 🟡 Medium | Bug | A client that rotates its signing key is refused for up to five minutes, and the cached key sets are never dropped | Confirmed |
 | ✅ Done | [OAU-046](OAU-046-revoke-and-logout-answer-success-when-they-failed.md) | 🟡 Medium | Bug | Revoke, logout and "sign out everywhere" answer success when they failed | Confirmed |
 | ✅ Done | [OAU-049](OAU-049-profile-step-loses-the-app.md) | 🟡 Medium | Bug | Finishing the profile step after an app's request ends on the account page | Confirmed |
+| ✅ Done | [OAU-051](OAU-051-client-registration-does-not-follow-rfc-7591.md) | 🟡 Medium | Bug | Dynamic client registration refuses standard requests | Confirmed |
 | ✅ Done | [OAU-029](OAU-029-client-assertion-replay-guard-gaps.md) | ⚪ Low | Security | Client-assertion jti replay guard is per-process, globally keyed, and forgets a jti before the assertion expires | Confirmed |
 | ✅ Done | [OAU-030](OAU-030-discovery-metadata-inaccuracies.md) | ⚪ Low | Spec compliance | Discovery metadata advertises capabilities that do not exist and omits required members | Confirmed |
 | ✅ Done | [OAU-031](OAU-031-userinfo-endpoint-conformance-gaps.md) | ⚪ Low | Spec compliance | UserInfo endpoint deviates from OIDC Core §5.3 (no POST, no openid check, non-RFC 6750 401, sparse claims) | Confirmed |

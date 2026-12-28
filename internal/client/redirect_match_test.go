@@ -122,6 +122,11 @@ func TestValidateRegisteredRedirectURI(t *testing.T) {
 		assert.Contains(t, err.Error(), "fragment")
 	})
 
+	t.Run("rejects a wildcard host, which no sign-in could ever match", func(t *testing.T) {
+		err := ValidateRegisteredRedirectURI(shared.ClientTypeSPA, "https://*.example.com/cb")
+		require.ErrorContains(t, err, "wildcard")
+	})
+
 	t.Run("rejects embedded credentials", func(t *testing.T) {
 		err := ValidateRegisteredRedirectURI(shared.ClientTypeSPA, "https://user:pw@app.example.com/cb")
 		require.Error(t, err)

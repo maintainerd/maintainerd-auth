@@ -163,7 +163,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | Area | 🔴 Critical | 🟠 High | 🟡 Medium | ⚪ Low | Open total | ✅ Done | 🔁 Merged dupes |
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
-| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 11 | 18 | 13 | 44 | 44/44 | 6 |
+| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 11 | 19 | 13 | 45 | 45/45 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 9 | 21 | 6 | 37 | 37/37 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 15 | 11 | 33 | 33/33 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 22 | 12 | 48 | 47/48 | 0 |
@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 14 | 7 | 24 | 24/24 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 17 | 100 | 84 | 201 | 199/201 | 0 |
-| **Total** | **17** | **123** | **303** | **202** | **645** | **608/645** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 17 | 101 | 84 | 202 | 200/202 | 0 |
+| **Total** | **17** | **123** | **305** | **202** | **647** | **610/647** | **27** |
 
 ### All tickets (most severe first)
 
@@ -484,6 +484,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [OAU-045](02-oauth-oidc-flows/OAU-045-a-client-that-rotates-its-signing-key-is-refused-for-five-minutes.md) | 02-oauth-oidc-flows | 🟡 Medium | Bug | A client that rotates its signing key is refused for up to five minutes, and the cached key sets are never dropped | Confirmed |
 | ✅ Done | [OAU-046](02-oauth-oidc-flows/OAU-046-revoke-and-logout-answer-success-when-they-failed.md) | 02-oauth-oidc-flows | 🟡 Medium | Bug | Revoke, logout and "sign out everywhere" answer success when they failed | Confirmed |
 | ✅ Done | [OAU-049](02-oauth-oidc-flows/OAU-049-profile-step-loses-the-app.md) | 02-oauth-oidc-flows | 🟡 Medium | Bug | Finishing the profile step after an app's request ends on the account page | Confirmed |
+| ✅ Done | [OAU-051](02-oauth-oidc-flows/OAU-051-client-registration-does-not-follow-rfc-7591.md) | 02-oauth-oidc-flows | 🟡 Medium | Bug | Dynamic client registration refuses standard requests | Confirmed |
 | ✅ Done | [PLT-004](07-platform-infra/PLT-004-login-bcrypt-double-compare-timing-oracle.md) | 07-platform-infra | 🟡 Medium | Security | Wrong-credential logins for existing users cost two bcrypt operations, unknown users cost one: a timing oracle for user enumeration and a 2x CPU amplifier | Confirmed |
 | ✅ Done | [PLT-005](07-platform-infra/PLT-005-default-trusted-proxy-ranges-allow-x-forwarded-for-spoofing.md) | 07-platform-infra | 🟡 Medium | Security | Default trusted-proxy set covers all RFC1918/ULA space, and the right-to-left XFF walk skips private client IPs, so private-network clients can spoof their IP | Confirmed |
 | ✅ Done | [PLT-006](07-platform-infra/PLT-006-sms-log-provider-writes-otp-codes-to-logs.md) | 07-platform-infra | 🟡 Medium | Security | Tenant-selectable `log` SMS provider writes full SMS bodies (OTP codes) and phone numbers to INFO logs in any environment | Confirmed |
@@ -650,6 +651,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-360](14-frontend/UIX-360-delivery-list-says-why.md) | 14-frontend | 🟡 Medium | Bug | The delivery list does not say why a delivery failed; a switched-off webhook still got replays | Confirmed |
 | ✅ Done | [UIX-361](14-frontend/UIX-361-raw-field-names-in-errors.md) | 14-frontend | 🟡 Medium | Bug | Form errors named fields by their internal key, twice; workload identity said the wrong thing | Confirmed |
 | ✅ Done | [UIX-362](14-frontend/UIX-362-theme-primary-colour-half-applied.md) | 14-frontend | 🟡 Medium | Bug | A new primary colour left the buttons in the old one; themes accepted text that is not a colour | Confirmed |
+| ✅ Done | [UIX-364](14-frontend/UIX-364-read-only-role-sees-write-buttons-on-user-tabs.md) | 14-frontend | 🟡 Medium | Bug | A read-only role sees write buttons on the tabs of a user | Confirmed |
 | ✅ Done | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |

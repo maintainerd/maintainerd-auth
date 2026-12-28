@@ -18,6 +18,7 @@ export function useTenantMembers(tenantId: string, params: TenantMembersListPara
     queryKey: ['tenant-members', tenantId, params],
     queryFn: () => fetchTenantMembers(tenantId, params),
     enabled: !!tenantId,
+    meta: { silent: true }, // the list says itself who may see the members
   })
 }
 

@@ -1,0 +1,1 @@
+grep -q "identity-api.auth" /etc/hosts || echo "127.0.0.1 console.auth.maintainerd.local identity.auth.maintainerd.local api.auth.maintainerd.local auth.maintainerd.local globex.console.auth.maintainerd.local globex.identity.auth.maintainerd.local identity-api.auth.maintainerd.local console-api.auth.maintainerd.local app.pinelog.test pinelog.test hooks.pinelog.test" >> /etc/hosts

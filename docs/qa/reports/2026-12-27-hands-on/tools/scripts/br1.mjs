@@ -1,0 +1,8 @@
+import * as q from './qa.mjs'
+const a=await q.user('admin');const W=ms=>a.waitForTimeout(ms);const m=a.locator('main').last()
+const errs=async()=>console.log('   errs:',(await a.locator('main .text-destructive,main [role=alert]').allInnerTexts()).filter(x=>x&&x.trim()!=='*').join(' | ').replace(/\n/g,' ').slice(0,700))
+await a.step('branding tabs',async()=>{await a.goto(q.CON+'/branding');await W(1500);for(const t of await a.getByRole('tab').all()){await t.click();await W(1000);await q.M(a,await t.innerText(),500);await a.s('br-'+(await t.innerText()).trim().replace(/\W+/g,'_'))}})
+await a.step('email template',async()=>{await a.goto(q.CON+'/branding?tab=email');await W(1200);const t=a.getByRole('tab',{name:/Email/});await t.click();await W(900);await a.getByRole('row').nth(1).getByRole('button',{name:/menu/i}).click();console.log((await a.getByRole('menuitem').allInnerTexts()).join('|'));await a.getByRole('menuitem',{name:/View/}).click();await W(1800);await q.M(a,'tpl',1200);await a.s('et-view',{full:true})})
+await a.step('edit',async()=>{await m.getByRole('button',{name:/^Edit/}).first().click().catch(async()=>{await m.getByRole('link',{name:/^Edit/}).first().click()});await W(1800);console.log(a.url().slice(40));console.log((await m.locator('input,textarea,[contenteditable=true]').evaluateAll(e=>e.map(x=>x.id+':'+x.tagName+':'+String(x.value||x.innerText||'').slice(0,50)))).join(' ; '));await a.s('et-edit',{full:true})})
+await a.step('messaging',async()=>{await a.goto(q.CON+'/messaging');await W(1500);for(const t of await a.getByRole('tab').all()){await t.click();await W(900);await q.M(a,await t.innerText(),700);await a.s('ms-'+(await t.innerText()).trim())}})
+await q.end()

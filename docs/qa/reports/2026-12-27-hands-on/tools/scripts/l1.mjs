@@ -1,0 +1,8 @@
+import { user, CON, IDN, APP, end, M, D, show, signin, T } from './qa.mjs'
+const p=await user('noahapp',{fresh:true}); const W=ms=>p.waitForTimeout(ms)
+const toLogin=async()=>{await p.goto(APP);await p.btn('Sign in').click();await p.waitForURL(/identity/);await W(1200)}
+await p.step('app -> login -> consent deny',async()=>{await toLogin();await show(p,'login',250);await p.box(/Email/).fill('noah');await p.getByLabel(/^Password/).first().fill('Spring-Rain-88!');await p.btn('Sign in').click();await W(2500);await show(p,'consent',700);await p.s('consent');await p.getByRole('button',{name:/Deny|Cancel|Decline/}).first().click();await W(1500);await show(p,'denied',300)})
+await p.step('consent allow',async()=>{await toLogin();await show(p,'consent again',200);await p.getByRole('button',{name:/Allow|Approve|Accept|Authorize/}).first().click();await W(2500);await show(p,'app',200);await p.s('app-in');console.log(JSON.stringify(await p.evaluate(()=>window.claims)))})
+await p.step('second time: no questions',async()=>{const t=Date.now();await p.goto(APP);await p.btn('Sign in').click();await p.getByText(/Welcome/).waitFor();console.log('ms',Date.now()-t)})
+await p.step('connected apps',async()=>{await p.goto(IDN+'/oauth/grants');await W(1200);await show(p,'grants',700);await p.s('grants');await p.getByRole('button',{name:/Revoke|Remove|Disconnect/}).first().click();await W(500);await D(p,'revoke');await p.locator('[role=dialog],[role=alertdialog]').getByRole('button',{name:/Revoke|Remove|Disconnect/}).last().click();await W(1200);await show(p,'after',500);await toLogin().catch(()=>{});await show(p,'asks consent again',300)})
+await p.keep(); await end()

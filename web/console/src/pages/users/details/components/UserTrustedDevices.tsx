@@ -6,6 +6,7 @@ import { InformationCard } from "@/components/card"
 import { EmptyState } from "@/components/details"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUserTrustedDevices, useRevokeUserDevice } from "@/hooks/useUsers"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { formatUserAgent } from "@maintainerd/auth-platform/lib/userAgent"
 import type { TrustedDevice } from "@/services/api/users/types"
@@ -23,6 +24,7 @@ export function UserTrustedDevices({ userId }: UserTrustedDevicesProps) {
   const { t } = useTranslation()
   const { data, isLoading, isError } = useUserTrustedDevices(userId)
   const devices = useMemo(() => data ?? [], [data])
+  const mayUpdate = useCan("user:update")
   const { showSuccess, showError } = useToast()
   const revokeMutation = useRevokeUserDevice()
 
@@ -35,7 +37,7 @@ export function UserTrustedDevices({ userId }: UserTrustedDevicesProps) {
     }
   }
 
-  const deviceActions = (device: TrustedDevice): RowActionItem[] => [
+  const deviceActions = (device: TrustedDevice): RowActionItem[] => !mayUpdate ? [] : [
     {
       key: "revoke",
       label: t("users.devices.revoke"),

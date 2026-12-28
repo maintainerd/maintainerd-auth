@@ -109,6 +109,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The sign-in log and its export say who it was, can be searched by email, and the CSV no longer runs formulas in a spreadsheet; the audit log starts with the newest entry (DAT-031)
 - A search or filter from a later page of a list starts at page 1 again, `%` and `_` are searched for as typed, and Ctrl K finds every page (UIX-363)
 - An erasure an administrator scheduled is shown on the user's page with its date and can be cancelled until it starts (IDP-058)
+- **Registering an app through the API follows the standard (RFC 7591)** (OAU-051). `identity_provider_id` is no longer asked for, an app that uses only `client_credentials` needs no redirect address, refusals carry the standard error codes, and the answer includes `scope`. A redirect address with a wildcard host is refused, also in the console: it could never match
+- A read-only role no longer sees buttons on a user's tabs and on webhook deliveries that the server would refuse (UIX-364)
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

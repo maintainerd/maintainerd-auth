@@ -10191,7 +10191,6 @@ components:
 
     OAuthClientRegistrationRequest:
       type: object
-      required: [client_name, redirect_uris, identity_provider_id]
       properties:
         client_name:
           type: string
@@ -10201,8 +10200,8 @@ components:
           items:
             type: string
             format: uri
-          minItems: 1
           maxItems: 10
+          description: Required for the authorization_code grant, which is the default.
         grant_types:
           type: array
           items:
@@ -10239,10 +10238,6 @@ components:
           type: array
           items:
             type: string
-        identity_provider_id:
-          type: integer
-          format: int64
-          description: Internal identity provider ID to associate the client with
 
     OAuthClientRegistrationResponse:
       type: object

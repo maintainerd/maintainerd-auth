@@ -132,6 +132,7 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-360](UIX-360-delivery-list-says-why.md) | 🟡 Medium | Bug | The delivery list does not say why a delivery failed; a switched-off webhook still got replays | Confirmed |
 | ✅ Done | [UIX-361](UIX-361-raw-field-names-in-errors.md) | 🟡 Medium | Bug | Form errors named fields by their internal key, twice; workload identity said the wrong thing | Confirmed |
 | ✅ Done | [UIX-362](UIX-362-theme-primary-colour-half-applied.md) | 🟡 Medium | Bug | A new primary colour left the buttons in the old one; themes accepted text that is not a colour | Confirmed |
+| ✅ Done | [UIX-364](UIX-364-read-only-role-sees-write-buttons-on-user-tabs.md) | 🟡 Medium | Bug | A read-only role sees write buttons on the tabs of a user | Confirmed |
 | ✅ Done | [UIX-014](UIX-014-console-data-access-one-service-style-and-hooks-only.md) | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
 | ✅ Done | [UIX-015](UIX-015-console-dead-code-after-the-identity-split.md) | ⚪ Low | Tech debt | Dead console code left by the move of self-service and sign-in to the identity app | Confirmed |
 | ✅ Done | [UIX-016](UIX-016-oversized-forms-and-copied-server-error-mapping.md) | ⚪ Low | Maintainability | Two forms are thousands of lines of `useState`, and the server-field-error mapping is copied into ten forms | Confirmed |

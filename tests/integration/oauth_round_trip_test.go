@@ -157,7 +157,6 @@ func registerSPA(t *testing.T, session string, admin *harness.Admin, redirectURI
 			"token_endpoint_auth_method": "none",
 			"allowed_scopes":             []string{"openid", "profile", "email", "offline_access"},
 		},
-		"identity_provider_id": admin.IdentityProvUUID,
 	})
 	require.NoError(t, err)
 	require.Equal(t, http.StatusCreated, status, string(body))
@@ -196,7 +195,6 @@ func TestDynamicClientRegistration_PersistsOnPostgres(t *testing.T) {
 			"grant_types":                []string{"authorization_code"},
 			"response_types":             []string{"code"},
 			"token_endpoint_auth_method": "none",
-			"identity_provider_id":       admin.IdentityProvID,
 			"logo_uri":                   "https://dcr.external.test/logo.png",
 			"policy_uri":                 "https://dcr.external.test/privacy",
 			"tos_uri":                    "https://dcr.external.test/terms",
@@ -239,12 +237,20 @@ func TestDynamicClientRegistration_PersistsOnPostgres(t *testing.T) {
 		assert.Equal(t, "https://dcr.external.test/terms", read.TOSURI)
 	}
 
-	// A display link with credentials is refused before anything is written.
+	// An app that signs in as itself has no browser to send back (RFC 7591 §2):
+	// no redirect URI is asked for and it is registered as machine-to-machine.
 	status, body, err := harness.Do(http.MethodPost, env.Internal.URL+"/api/v1/oauth/register", session, map[string]any{
+		"client_name": "DCR job", "grant_types": []string{"client_credentials"}, "scope": "orders:read",
+	})
+	require.NoError(t, err)
+	require.Equal(t, http.StatusCreated, status, string(body))
+	assert.EqualValues(t, 1, scalarInt(t, `SELECT count(*) FROM clients WHERE client_type = 'm2m' AND display_name = 'DCR job'`))
+
+	// A display link with credentials is refused before anything is written.
+	status, body, err = harness.Do(http.MethodPost, env.Internal.URL+"/api/v1/oauth/register", session, map[string]any{
 		"client_name":                "DCR bad logo",
 		"redirect_uris":              []string{"https://dcr.external.test/cb"},
 		"token_endpoint_auth_method": "none",
-		"identity_provider_id":       admin.IdentityProvID,
 		"logo_uri":                   "https://user:pw@dcr.external.test/logo.png",
 	})
 	require.NoError(t, err)

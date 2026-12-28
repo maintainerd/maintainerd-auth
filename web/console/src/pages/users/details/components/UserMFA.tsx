@@ -15,6 +15,8 @@ import { InformationCard } from "@/components/card"
 import { StatusBadge } from "@/components/details"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUserMFA, useResetUserMfa, useResetUserMfaMethod } from "@/hooks/useUsers"
+import { useCan } from "@/hooks/useAccess"
+import { USER_MFA_RESET } from "@/lib/access"
 import { useToast } from "@/hooks/useToast"
 import { formatDateTime } from "@/lib/format"
 import type { UserMfaMethod } from "@/services/api/users"
@@ -66,6 +68,7 @@ function MethodRow({ icon: Icon, title, description, enabled, actions }: MethodR
 export function UserMFA({ userId }: UserMFAProps) {
   const { t } = useTranslation()
   const { data, isLoading, isError } = useUserMFA(userId)
+  const mayReset = useCan(USER_MFA_RESET)
   const { showSuccess, showError } = useToast()
   const resetMfaMutation = useResetUserMfa()
   const resetMethodMutation = useResetUserMfaMethod()
@@ -79,7 +82,7 @@ export function UserMFA({ userId }: UserMFAProps) {
     }
   }
 
-  const resetAllActions: RowActionItem[] = [
+  const resetAllActions: RowActionItem[] = !mayReset ? [] : [
     {
       key: "reset-mfa",
       label: t("users.mfa.resetAll"),
@@ -105,7 +108,7 @@ export function UserMFA({ userId }: UserMFAProps) {
     }
   }
 
-  const resetAction = (method: UserMfaMethod, label: string): RowActionItem[] => [
+  const resetAction = (method: UserMfaMethod, label: string): RowActionItem[] => !mayReset ? [] : [
     {
       key: "reset",
       label: t("users.mfa.resetMethod", { method: label }),

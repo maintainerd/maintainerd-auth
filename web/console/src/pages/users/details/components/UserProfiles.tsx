@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/details"
 import { DataTablePagination, usePaginationTable } from "@/components/data-table"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
 import { useUserProfiles, useDeleteUserProfile, useSetUserProfileAsDefault } from "@/hooks/useUsers"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { UserProfile } from "@/services/api/users/types"
 import { ProfileFormDialog } from "./ProfileFormDialog"
@@ -34,6 +35,7 @@ export function UserProfiles({ userId }: UserProfilesProps) {
   const [isSetDefaultOpen, setIsSetDefaultOpen] = useState(false)
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | undefined>()
 
+  const mayUpdate = useCan("user:update")
   const { showSuccess, showError } = useToast()
   const deleteProfileMutation = useDeleteUserProfile()
   const setAsDefaultMutation = useSetUserProfileAsDefault()
@@ -117,12 +119,12 @@ export function UserProfiles({ userId }: UserProfilesProps) {
         title={t("users.profiles.title")}
         description={t("users.profiles.description")}
         icon={User}
-        action={
+        action={mayUpdate && (
           <Button onClick={handleCreateProfile} size="sm" className="gap-2">
             <Plus className="h-4 w-4" />
             {t("users.profiles.create")}
           </Button>
-        }
+        )}
       >
       <div className="space-y-4">
         {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}

@@ -1,0 +1,13 @@
+import { user, CON, end, M, D, su, toast, menu, row } from './qa.mjs'
+const p=await user('admin'); const W=ms=>p.waitForTimeout(ms)
+await p.step('role empty',async()=>{await p.goto(CON+'/roles/create');await p.btn('Create Role').click();await W(400);await M(p,'empty')})
+await p.step('role create',async()=>{await p.box(/^Name/).fill('editor');await p.box(/Description/).fill('Can edit content');await p.btn('Create Role').click();await su(p);await W(1200);await toast(p);await M(p,'after')})
+await p.step('role duplicate',async()=>{await p.goto(CON+'/roles/create');await p.box(/^Name/).fill('editor');await p.box(/Description/).fill('dup');await p.btn('Create Role').click();await su(p);await W(900);await toast(p);await M(p,'dup',400);await p.s('role-dup')})
+await p.step('role open',async()=>{await p.goto(CON+'/roles');await menu(p,'editor');await p.s('role-menu');await p.keyboard.press('Escape');await row(p,'editor').getByText('editor').first().click();await W(1200);await M(p,'details',900);await p.s('role-details',{full:true})})
+const a=u=>p.box(u)
+await p.step('user empty',async()=>{await p.goto(CON+'/users/create');await p.btn('Create User').click();await W(500);await M(p,'empty',900);await p.s('user-empty',{full:true})})
+await p.step('user weak password',async()=>{await a(/^Username/).fill('maya');await a(/^Email/).fill('maya@acme.test');await p.getByLabel(/^Password/).first().fill('short');await p.btn('Create User').click();await W(900);await toast(p);await M(p,'weak',900)})
+await p.step('user create',async()=>{await p.getByLabel(/^Password/).first().fill('Winter-Sun-42!');await p.btn('Create User').click();await su(p);await W(1500);await toast(p);await M(p,'created',900);await p.s('user-created',{full:true})})
+await p.step('user duplicate',async()=>{await p.goto(CON+'/users/create');await a(/^Username/).fill('maya');await a(/^Email/).fill('maya2@acme.test');await p.getByLabel(/^Password/).first().fill('Winter-Sun-42!');await p.btn('Create User').click();await su(p);await W(900);await toast(p);await M(p,'dup',700);await p.s('user-dup',{full:true})})
+await p.step('users list',async()=>{await p.goto(CON+'/users');await menu(p,'maya')})
+await p.keep(); await end()

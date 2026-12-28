@@ -135,6 +135,12 @@ func ValidateRegisteredRedirectURI(clientType, raw string) error {
 		return fmt.Errorf("redirect_uri must not contain embedded credentials")
 	}
 
+	// Addresses are compared exactly, so a pattern would be saved and then never
+	// match any sign-in.
+	if strings.Contains(parsed.Host, "*") {
+		return fmt.Errorf("redirect_uri must not contain a wildcard; register each address")
+	}
+
 	scheme := strings.ToLower(parsed.Scheme)
 	switch scheme {
 	case schemeHTTPS:

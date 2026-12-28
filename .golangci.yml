@@ -123,11 +123,6 @@ linters:
       # httptest URLs. Production code is held to both (TST-024 case 8).
       - path: _test\.go
         linters: [forcetypeassert, gosec]
-      # scope: G120 (form parsed without a body limit) cannot see that every
-      # plane caps the body at 1 MiB (mountCommonMiddleware,
-      # TestEveryPlaneCapsTheRequestBody).
-      - linters: [gosec]
-        text: '^G120:'
       # scope: the ARC-016 rules apply to production code. Tests repeat
       # fixtures and build long tables on purpose.
       - path: _test\.go

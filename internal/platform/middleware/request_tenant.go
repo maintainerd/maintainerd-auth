@@ -219,7 +219,7 @@ func requestClientIDs(r *http.Request) []string {
 	}
 	// Mirrors r.FormValue (32 MB, as net/http's default); a body that fails to
 	// parse here fails in the handler too.
-	_ = r.ParseMultipartForm(32 << 20)
+	_ = r.ParseMultipartForm(32 << 20) // #nosec G120 -- every plane caps the body at 1 MiB (mountCommonMiddleware)
 	ids = append(ids, r.Form["client_id"]...)
 	// RFC 7523 §3: a private_key_jwt client may omit client_id and name itself
 	// only in the assertion's sub, which the token endpoint then uses (MTN-003).

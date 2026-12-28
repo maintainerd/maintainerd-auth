@@ -269,7 +269,7 @@ jobs:
         env:
           ARCH_REQUIRE_DEADCODE: "1"
         run: |
-          go install golang.org/x/tools/cmd/deadcode@v0.53.0
+          go install golang.org/x/tools/cmd/deadcode@v0.54.0
           go test -count=1 ./tests/arch/...
 
       # The nightly mutants name their guard by its source line; a reworded line
@@ -287,12 +287,12 @@ jobs:
 
       - name: Run staticcheck
         run: |
-          go install honnef.co/go/tools/cmd/staticcheck@v0.7.0
+          go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
           staticcheck ./...
 
       - name: Run gosec
         run: |
-          go install github.com/securego/gosec/v2/cmd/gosec@v2.22.8
+          go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
           # No rule is excluded globally (TST-024 case 9): each G101 (constant
           # names) and G115 (bounded int conversions) false positive carries a
           # per-site `#nosec <rule> -- <reason>`, so a new real one still fails.

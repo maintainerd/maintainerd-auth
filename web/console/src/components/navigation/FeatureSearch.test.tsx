@@ -85,4 +85,26 @@ describe("FeatureSearch", () => {
     await user.type(await screen.findByPlaceholderText("Search features…"), "tenant")
     expect(screen.queryByRole("option", { name: /^tenants$/i })).not.toBeInTheDocument()
   })
+
+  it.each([
+    ["password policy", "Password Policies"],
+    ["templates sms", "SMS Templates"],
+    ["audit", "Audit Log"],
+    ["signing key", "Signing Keys"],
+    ["block ip", "IP Restrictions"],
+  ])("finds a page by whole words, in any order and number: %s", async (term, page) => {
+    const user = userEvent.setup()
+    renderSearch()
+    await user.click(screen.getByLabelText("Search features"))
+    await user.type(await screen.findByPlaceholderText("Search features…"), term)
+    expect(screen.getAllByRole("option")[0]).toHaveTextContent(page)
+  })
+
+  it("treats spaces as nothing typed", async () => {
+    const user = userEvent.setup()
+    renderSearch()
+    await user.click(screen.getByLabelText("Search features"))
+    await user.type(await screen.findByPlaceholderText("Search features…"), "   ")
+    expect(screen.getByText("Type to search features.")).toBeInTheDocument()
+  })
 })

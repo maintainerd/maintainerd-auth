@@ -450,14 +450,14 @@ func (r *userRepository) scopeUsers(ctx context.Context, query *gorm.DB, filter 
 func filterUsers(query *gorm.DB, filter UserRepositoryGetFilter) *gorm.DB {
 	// Apply filters
 	if filter.Search != nil && *filter.Search != "" {
-		like := "%" + strings.ToLower(*filter.Search) + "%"
+		like := "%" + database.EscapeLike(strings.ToLower(*filter.Search)) + "%"
 		query = query.Where(matchedUserIDs(filter.Deleted, true), like, like, like, like, like, like)
 	} else {
 		query = database.ApplyILike(query, "users.username", filter.Username)
 		query = database.ApplyILike(query, "users.email", filter.Email)
 		query = database.ApplyILike(query, "users.phone", filter.Phone)
 		if filter.Fullname != nil && *filter.Fullname != "" {
-			like := "%" + strings.ToLower(*filter.Fullname) + "%"
+			like := "%" + database.EscapeLike(strings.ToLower(*filter.Fullname)) + "%"
 			query = query.Where(matchedUserIDs(filter.Deleted, false), like, like, like)
 		}
 	}

@@ -206,7 +206,7 @@ func (r *identityProviderRepository) FindPaginated(ctx context.Context, filter I
 
 	// Search across name, display_name, identifier with OR
 	if filter.Search != nil && *filter.Search != "" {
-		like := "%" + strings.ToLower(*filter.Search) + "%"
+		like := "%" + database.EscapeLike(strings.ToLower(*filter.Search)) + "%"
 		query = query.Where(
 			"LOWER(identity_providers.name) LIKE ? OR LOWER(identity_providers.display_name) LIKE ? OR LOWER(identity_providers.identifier) LIKE ?",
 			like, like, like,

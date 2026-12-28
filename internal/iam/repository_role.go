@@ -133,7 +133,7 @@ func (r *roleRepository) FindPaginated(ctx context.Context, filter RoleRepositor
 
 	// Search across name and description with OR
 	if filter.Search != nil && *filter.Search != "" {
-		like := "%" + strings.ToLower(*filter.Search) + "%"
+		like := "%" + database.EscapeLike(strings.ToLower(*filter.Search)) + "%"
 		query = query.Where("LOWER(name) LIKE ? OR LOWER(description) LIKE ?", like, like)
 	} else {
 		query = database.ApplyILike(query, "name", filter.Name)

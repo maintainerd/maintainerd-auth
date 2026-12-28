@@ -119,11 +119,11 @@ func (r *authEventRepository) FindPaginated(ctx context.Context, filter AuthEven
 		// by type or IP", but an exact match means a partial type like "logi"
 		// returns nothing — so the search box only ever worked if you typed a
 		// full event type from memory.
-		query = query.Where("event_type ILIKE ?", *filter.EventType+"%")
+		query = query.Where("event_type ILIKE ?", database.EscapeLike(*filter.EventType)+"%")
 	}
 	if filter.IPAddress != nil && *filter.IPAddress != "" {
 		// ip_address is INET, so cast before text matching.
-		query = query.Where("host(ip_address) ILIKE ?", *filter.IPAddress+"%")
+		query = query.Where("host(ip_address) ILIKE ?", database.EscapeLike(*filter.IPAddress)+"%")
 	}
 	if filter.Search != nil && *filter.Search != "" {
 		// One term, any field (UIX-275): the per-field params above AND, so

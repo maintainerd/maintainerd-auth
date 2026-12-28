@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 14 | 7 | 24 | 24/24 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 16 | 100 | 84 | 200 | 198/200 | 0 |
-| **Total** | **17** | **121** | **303** | **202** | **643** | **606/643** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 17 | 100 | 84 | 201 | 199/201 | 0 |
+| **Total** | **17** | **122** | **303** | **202** | **644** | **607/644** | **27** |
 
 ### All tickets (most severe first)
 
@@ -331,6 +331,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-334](14-frontend/UIX-334-sign-in-errors-look-like-notes.md) | 14-frontend | 🟠 High | Usability | Error messages are grey and worded for developers | Confirmed |
 | ✅ Done | [UIX-335](14-frontend/UIX-335-no-second-factor-freezes-the-form.md) | 14-frontend | 🟠 High | Bug | An admin without a second factor cannot save sensitive settings and is not told why | Confirmed |
 | ✅ Done | [UIX-336](14-frontend/UIX-336-verification-code-never-sent.md) | 14-frontend | 🟠 High | Bug | Sign-in asks for a verification code that was never sent | Confirmed |
+| ✅ Done | [UIX-363](14-frontend/UIX-363-search-from-a-later-page.md) | 14-frontend | 🟠 High | Bug | Searching or filtering from a later page of a list said "No results" although there were some | Confirmed |
 | ✅ Done | [ARC-007](10-architecture-consistency/ARC-007-error-contract-differs-per-transport-and-leaks-internals.md) | 10-architecture-consistency | 🟡 Medium | Consistency | The error contract is applied unevenly — raw errors from services, handlers deciding HTTP status from `err.Error()`, internals echoed to clients | Confirmed |
 | ✅ Done | [ARC-008](10-architecture-consistency/ARC-008-context-tracing-logging-and-transactions-drop-the-request-context.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Context, tracing, logging and transactions drop the request context by convention | Confirmed |
 | ✅ Done | [ARC-009](10-architecture-consistency/ARC-009-layer-responsibilities-leak-across-handler-service-repository.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Layer responsibilities leak — handlers call repositories and enforce isolation, services hold HTTP handlers, transport builds services | Confirmed |

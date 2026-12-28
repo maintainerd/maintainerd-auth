@@ -58,11 +58,11 @@ func TestAuthEventRepository_FindPaginated(t *testing.T) {
 
 	// Tenant-scoped capped count runs FIRST, without ORDER BY (DAT-025).
 	mock.ExpectQuery(`SELECT count\(\*\) FROM \(SELECT 1 FROM "auth_events" WHERE actor_user_id = \$1 AND target_user_id = \$2 AND category = \$3 AND event_type ILIKE \$4 AND severity = \$5 AND result = \$6 AND created_at >= \$7 AND created_at <= \$8 AND tenant_id = \$9 LIMIT \$10\) AS capped`).
-		WithArgs(actorID, targetID, category, eventType+"%", severity, resultValue, from, to, tenantID, database.CountCap+1).
+		WithArgs(actorID, targetID, category, database.EscapeLike(eventType)+"%", severity, resultValue, from, to, tenantID, database.CountCap+1).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
 	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE actor_user_id = \$1 AND target_user_id = \$2 AND category = \$3 AND event_type ILIKE \$4 AND severity = \$5 AND result = \$6 AND created_at >= \$7 AND created_at <= \$8 AND tenant_id = \$9 ORDER BY created_at DESC, auth_event_id DESC LIMIT \$10`).
-		WithArgs(actorID, targetID, category, eventType+"%", severity, resultValue, from, to, tenantID, 10).
+		WithArgs(actorID, targetID, category, database.EscapeLike(eventType)+"%", severity, resultValue, from, to, tenantID, 10).
 		WillReturnRows(authEventRows().AddRow(1, eventUUID, tenantID, "10.0.0.1", category, eventType, severity, resultValue, []byte(`{}`), to))
 
 	repo := NewAuthEventRepository(db)

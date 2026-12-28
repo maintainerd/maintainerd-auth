@@ -92,6 +92,7 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 62 | PLT-069 | High | Invitation, reset and code templates could be saved without the link or code, or with a variable that breaks sending; mail host accepted a URL or spaces; "password unchanged" shown with none stored | Refused with the reason on the field; honest password hint; switch-off window says what follows | Go tests + by hand | 7c550676 |
 | 63 | UIX-362 | Medium | New primary colour left the sign-in and other buttons blue; Create button settings had no effect; "#zzz" saved as a colour; no active theme after deleting the active one | Buttons follow, wrong colours refused by name, built-in theme takes over | Go + web tests + by hand | 1f74e5aa |
 | 64 | DAT-031 | High | Sign-in log, details and export named no user; a locked account neither; CSV could run a formula sent as user agent; audit log opened with the oldest entry | User column, search by email, names in the export, safe cells, newest first | Go + web tests + by hand | `git log --grep DAT-031` |
+| 65 | UIX-363 | High | Searching from page 5 of any list said "No results"; a page past the end was empty; `_` matched everybody; Ctrl K did not know nine pages, nor "password policy" | Starts at page 1; last page shown; terms taken literally; all pages found by words | Web tests + by hand | `git log --grep UIX-363` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -162,6 +163,9 @@ Links with other schemes, wrong colours, SVG with a script, a file that is not a
 ### Monitoring (2026-12-28)
 Sign-in log and audit log: list, filters, search by type, address and person, details, CSV and JSON export.
 
+### Lists and navigation (2026-12-28)
+Strange page, size, order and filter values in the address, very long search, SQL in the search, sorting on every column, hiding columns, page size, last page, back; Ctrl K with twelve terms; every entry of the Create menu.
+
 ## Not tested yet
 
 - [ ] Identity app: registration by an app.
@@ -205,3 +209,4 @@ Sign-in log and audit log: list, filters, search by type, address and person, de
 | 09:00 | Templates and email settings | 1 bug (62, High) |
 | 10:00 | Themes | 1 bug (63) |
 | 10:45 | Monitoring and audit log | 1 bug (64, High) |
+| 11:30 | Lists, feature search, Create menu | 1 bug (65, High) |

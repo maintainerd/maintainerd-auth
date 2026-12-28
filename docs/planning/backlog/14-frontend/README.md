@@ -31,6 +31,7 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-334](UIX-334-sign-in-errors-look-like-notes.md) | 🟠 High | Usability | Error messages are grey and worded for developers | Confirmed |
 | ✅ Done | [UIX-335](UIX-335-no-second-factor-freezes-the-form.md) | 🟠 High | Bug | An admin without a second factor cannot save sensitive settings and is not told why | Confirmed |
 | ✅ Done | [UIX-336](UIX-336-verification-code-never-sent.md) | 🟠 High | Bug | Sign-in asks for a verification code that was never sent | Confirmed |
+| ✅ Done | [UIX-363](UIX-363-search-from-a-later-page.md) | 🟠 High | Bug | Searching or filtering from a later page of a list said "No results" although there were some | Confirmed |
 | ✅ Done | [UIX-004](UIX-004-one-error-model-codes-404-vs-403-and-limits.md) | 🟡 Medium | Bug | The console branches on one backend error code; 403, 5xx and the new codes all read as "not found" or a generic toast | Confirmed |
 | ✅ Done | [UIX-005](UIX-005-suspended-tenant-and-oauth-callback-errors-have-no-screen.md) | 🟡 Medium | Bug | A suspended or unavailable tenant and OAuth callback errors have no screen: admins bounce through SSO or land on "No access" | Confirmed |
 | ✅ Done | [UIX-006](UIX-006-signing-key-lifecycle-has-no-console-page.md) | 🟡 Medium | Feature gap | The signing-key lifecycle (list, rotate, retire, mark compromised) has no console page | Confirmed |

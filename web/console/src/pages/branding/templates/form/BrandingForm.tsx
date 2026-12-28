@@ -27,7 +27,7 @@ import { brandingSchema, loginPageCopyDraft, type BrandingFormData } from "@/lib
 import { useBranding, useCreateBranding, useUpdateBranding } from "@/hooks/useBranding"
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
-import { tokensFromMetadata, metadataFromTokens } from "../themeTokens"
+import { invalidColorTokens, tokenLabel, tokensFromMetadata, metadataFromTokens } from "../themeTokens"
 import {
   authUiTemplatePresentationFromMetadata,
   authUiTemplatePresentationMetadata,
@@ -145,6 +145,12 @@ export default function BrandingForm() {
   const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty)
 
   const onSubmit = async (data: BrandingFormData) => {
+    // The setting may sit in a closed section, so the message names it.
+    const wrongColors = invalidColorTokens(data.tokens)
+    if (wrongColors.length > 0) {
+      showError(t("branding.themes.form.wrongColors", { settings: wrongColors.map(tokenLabel).join(", ") }))
+      return
+    }
     const selectedUiTemplate = getAuthUiTemplate(data.ui_template)
     const loginPages = loginPagePreviewsFromMetadata(branding?.metadata).map((page) => ({
       ...page,

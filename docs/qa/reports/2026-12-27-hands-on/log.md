@@ -90,6 +90,7 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 60 | UIX-360 | Medium | Failed deliveries gave no reason; Replay reached a switched-off webhook; quarantine and switched-off events were not explained; wrong hint in the form; /webhooks was a 404 | Plain reasons and states, replay refused with the reason, notices, right hint, addresses work | Go + web tests + by hand | 2c501b35 |
 | 61 | UIX-361 | Medium | Errors like "Issuer url issuer_url must not…"; a duplicate workload trust blamed on the name; the page did not say which client the token acts as, and understated what it carries | Plain field names, the real cause on the right field, client linked, honest text | Go + web tests + by hand | dc91f526 |
 | 62 | PLT-069 | High | Invitation, reset and code templates could be saved without the link or code, or with a variable that breaks sending; mail host accepted a URL or spaces; "password unchanged" shown with none stored | Refused with the reason on the field; honest password hint; switch-off window says what follows | Go tests + by hand | 7c550676 |
+| 63 | UIX-362 | Medium | New primary colour left the sign-in and other buttons blue; Create button settings had no effect; "#zzz" saved as a colour; no active theme after deleting the active one | Buttons follow, wrong colours refused by name, built-in theme takes over | Go + web tests + by hand | `git log --grep UIX-362` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -154,6 +155,9 @@ A local OIDC issuer played the CI system. Accepted: a good token, one with sever
 ### Email and SMS templates, email settings (2026-12-28)
 Unclosed and unknown variables, empty parts, no link, script in the HTML (shown inert in the preview), long subject, line break in the subject, template switched off and on with a real password reset, SMS without its code, port and address limits, wrong host names.
 
+### Themes (2026-12-28)
+Links with other schemes, wrong colours, SVG with a script, a file that is not a picture, a picture that is too big, same name twice, change of the primary colour seen on the sign-in page, delete of the active theme.
+
 ## Not tested yet
 
 - [ ] Identity app: registration by an app.
@@ -195,3 +199,4 @@ Unclosed and unknown variables, empty parts, no link, script in the HTML (shown 
 | 07:20 | Policies form, webhooks end to end, event routes, event types | 3 bugs (58–60), one High; CI also caught that my AUN-038 change closed the backup codes window right after enrolment: fixed, with a test |
 | 08:00 | Workload identity end to end | 1 bug (61), no hole in the token exchange |
 | 09:00 | Templates and email settings | 1 bug (62, High) |
+| 10:00 | Themes | 1 bug (63) |

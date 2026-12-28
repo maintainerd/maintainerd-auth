@@ -50,7 +50,7 @@ export const EMAIL: Kind = {
   deactivated: 'Email template deactivated successfully',
   // Not sent by any flow another lane drives (invite, reset, verification, MFA).
   reader: 'user:mfa:enroll',
-  // Nor one that must keep its link or code (UIX-362).
+  // Nor one that must keep its link or code (PLT-069).
   pool: ['user:device:approved', 'user:account:deletion', 'user:security:notice', 'user:email:changed'],
 }
 

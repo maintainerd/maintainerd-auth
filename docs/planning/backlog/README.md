@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 14 | 7 | 24 | 24/24 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 16 | 99 | 84 | 199 | 197/199 | 0 |
-| **Total** | **17** | **120** | **302** | **202** | **641** | **604/641** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 16 | 100 | 84 | 200 | 198/200 | 0 |
+| **Total** | **17** | **120** | **303** | **202** | **642** | **605/642** | **27** |
 
 ### All tickets (most severe first)
 
@@ -646,6 +646,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-356](14-frontend/UIX-356-tab-left-open-after-sign-out.md) | 14-frontend | 🟡 Medium | Bug | A tab left open after signing out keeps showing the account | Confirmed |
 | ✅ Done | [UIX-360](14-frontend/UIX-360-delivery-list-says-why.md) | 14-frontend | 🟡 Medium | Bug | The delivery list does not say why a delivery failed; a switched-off webhook still got replays | Confirmed |
 | ✅ Done | [UIX-361](14-frontend/UIX-361-raw-field-names-in-errors.md) | 14-frontend | 🟡 Medium | Bug | Form errors named fields by their internal key, twice; workload identity said the wrong thing | Confirmed |
+| ✅ Done | [UIX-362](14-frontend/UIX-362-theme-primary-colour-half-applied.md) | 14-frontend | 🟡 Medium | Bug | A new primary colour left the buttons in the old one; themes accepted text that is not a colour | Confirmed |
 | ✅ Done | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |

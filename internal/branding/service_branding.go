@@ -398,6 +398,18 @@ func (s *brandingService) Delete(ctx context.Context, brandingUUID uuid.UUID, te
 			return err
 		}
 		s.record(ctx, tenantID, "delete", b, auditlog.Change{Before: brandingSnapshot(b)})
+		if !b.IsActive {
+			return nil
+		}
+		// Every page now shows the built-in theme; the list must say so.
+		system, err := s.brandingRepo.FindSystem(ctx, tenantID)
+		if err != nil || system == nil {
+			return err
+		}
+		if _, err := s.brandingRepo.UpdateByID(ctx, system.BrandingID, map[string]any{"is_active": true}); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "activate", system, auditlog.Change{After: map[string]any{"is_active": true}})
 		return nil
 	})
 }

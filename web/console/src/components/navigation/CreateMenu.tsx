@@ -81,7 +81,8 @@ export function CreateMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button data-console-top-create-button>
+        {/* The menu trigger would replace the slot name the theme's Create button rule looks for. */}
+        <Button data-slot="button" data-console-top-create-button>
           <Plus className="h-4 w-4" />
           <span className="sr-only sm:not-sr-only">{t("components.createMenu.create")}</span>
           <ChevronDown className="hidden h-4 w-4 opacity-80 sm:block" />

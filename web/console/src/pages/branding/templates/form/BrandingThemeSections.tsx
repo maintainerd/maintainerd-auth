@@ -3,7 +3,7 @@ import { useFormContext } from "react-hook-form"
 import type { BrandingFormData } from "@/lib/validations"
 import { getAuthUiTemplate } from "@/lib/branding/authUiTemplates"
 import { loginPagePreviewsFromMetadata, type LoginPagePreviewId } from "@/lib/branding/loginPageContent"
-import { THEME_SECTIONS } from "../themeTokens"
+import { THEME_SECTIONS, withPrimaryColor } from "../themeTokens"
 import { LoginPageSettings } from "./LoginPageSettings"
 import { DEFAULT_CONSOLE_LOGO_LABEL, uploadedLogoUrl } from "./previewStyles"
 import { ThemeSectionEditor } from "./ThemeSectionEditor"
@@ -19,7 +19,7 @@ export function BrandingThemeSections({
   savedMetadata: Record<string, unknown> | null | undefined
   disabled: boolean
 }) {
-  const { watch, getValues, setValue } = useFormContext<BrandingFormData>()
+  const { watch, getValues, setValue, formState: { defaultValues } } = useFormContext<BrandingFormData>()
   // Which login page the previews show; a view choice, not a form value.
   const [selectedLoginPageId, setSelectedLoginPageId] = useState<LoginPagePreviewId>("login")
   const values = watch()
@@ -57,7 +57,13 @@ export function BrandingThemeSections({
     />
   )
   const setToken = (id: string, value: string) =>
-    setValue("tokens", { ...getValues("tokens"), [id]: value }, { shouldDirty: true })
+    setValue(
+      "tokens",
+      id === "colors.primary"
+        ? withPrimaryColor(getValues("tokens"), (defaultValues?.tokens ?? {}) as Record<string, string>, value)
+        : { ...getValues("tokens"), [id]: value },
+      { shouldDirty: true },
+    )
 
   return (
     <div className="space-y-2">

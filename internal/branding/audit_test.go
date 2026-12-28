@@ -220,3 +220,22 @@ func TestTemplateServices_RecordAudit(t *testing.T) {
 		assert.Empty(t, logs.entries)
 	})
 }
+
+// Deleting the active theme leaves the built-in one in use, and says so.
+func TestBrandingService_DeleteActiveHandsOver(t *testing.T) {
+	rec, logs := testAudit(t)
+	activated := []any{}
+	repo := &mockBrandingRepo{
+		findByUUIDFn: func(uuid.UUID) (*Branding, error) {
+			return &Branding{BrandingID: 5, TenantID: 9, Name: "custom", IsActive: true}, nil
+		},
+		findSystemFn: func(int64) (*Branding, error) {
+			return &Branding{BrandingID: 1, TenantID: 9, Name: "default", IsSystem: true}, nil
+		},
+		updateByIDFn: func(id, _ any) (*Branding, error) { activated = append(activated, id); return &Branding{}, nil },
+	}
+	require.NoError(t, must(NewBrandingService(repo, rec)).Delete(context.Background(), uuid.New(), 9))
+	assert.Equal(t, []any{int64(1)}, activated)
+	require.Len(t, logs.entries, 2)
+	assert.Equal(t, "branding.activate", logs.entries[1].Action)
+}

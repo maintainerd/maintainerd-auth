@@ -1,4 +1,0 @@
-import * as q from './qa.mjs'
-const a=await q.user('admin');const W=ms=>a.waitForTimeout(ms);const m=a.locator('main').last()
-await a.step('picker',async()=>{a.on('response',async r=>{if(/\/apis\?/.test(r.url()))console.log(r.url().replace(/.*v1/,''),(await r.text()).match(/"name":"[^"]{0,12}/g)?.join())});await a.goto(q.CON+'/clients/01a2b7d6-da39-7be1-b1da-11efe8af5543?tab=apis');await W(1500);await m.getByRole('button',{name:/Add API/}).first().click();await W(700);const d=a.getByRole('dialog').last();await d.getByRole('combobox').first().click();await W(700);console.log((await a.getByRole('option').allInnerTexts()).map(x=>x.slice(0,30)));console.log(await a.locator('[role=listbox]').last().evaluate(e=>[e.clientHeight,e.scrollHeight,e.getBoundingClientRect().bottom,getComputedStyle(e).maxHeight]))})
-await q.end()

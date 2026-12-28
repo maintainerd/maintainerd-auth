@@ -1,9 +1,0 @@
-import * as q from './qa.mjs'
-import {readFileSync,existsSync,writeFileSync,rmSync} from 'node:fs'
-const a=await q.user('admin');const W=ms=>a.waitForTimeout(ms);const m=a.locator('main').last();const U=q.CON+'/webhooks/01a2b9a4-4d7e-757f-9bd7-9581e39dc0f1'
-const log=()=>readFileSync('hook.log','utf8').trim().split('\n').map(x=>JSON.parse(x))
-const role=async n=>{await a.goto(q.CON+'/roles/create');await W(1500);await m.getByRole('textbox',{name:/Name/}).first().fill(n);const d=m.getByRole('textbox',{name:/Description/});if(await d.count())await d.fill('for a webhook');await m.getByRole('button',{name:/^Create/}).last().click();await q.su(a);await W(1200)}
-await a.step('302',async()=>{writeFileSync('hook.code','302');await role('hook-role-5');await W(6000);console.log(log().slice(-2).map(x=>[x.url,x.h['x-maintainerd-event'],x.b.length,x.code]));rmSync('hook.code')})
-await a.step('replay the first in list',async()=>{await a.goto(U+'?tab=deliveries');await W(1500);const n=log().length;await m.getByRole('button',{name:'Replay'}).first().dblclick();await q.su(a);await W(3000);await q.toast(a);console.log('receiver got',log().length-n);await m.getByRole('button',{name:/Refresh/}).click();await W(1200);await q.M(a,'after replay',900);await a.s('wh-replay')})
-await a.step('switch off then replay',async()=>{await a.getByRole('button',{name:/Open actions/}).click();await a.getByRole('menuitem',{name:/Deactivate/}).click();await W(500);const d=a.getByRole('dialog').or(a.getByRole('alertdialog'));if(await d.count()){await q.D(a,'off',300);await d.last().getByRole('button').last().click()}await q.su(a);await W(1000);await q.toast(a);const n=log().length;await m.getByRole('button',{name:'Replay'}).first().click();await q.su(a);await W(2500);await q.toast(a);console.log('receiver got',log().length-n)})
-await q.end()

@@ -1,9 +1,0 @@
-import * as q from './qa.mjs'
-const a=await q.user('admin');const W=ms=>a.waitForTimeout(ms);const m=a.locator('main').last()
-const errs=async()=>console.log('   errs:',(await a.locator('main .text-destructive,main [role=alert]').allInnerTexts()).filter(x=>x&&x.trim()!=='*').join(' | ').slice(0,600))
-const save=async(n=/^Create Policy/)=>{await m.getByRole('button',{name:n}).last().click();await q.su(a);await W(1500);await errs();await q.toast(a);console.log('   ',a.url().slice(40))}
-const open=async()=>{await a.goto(q.CON+'/policies/create');await W(2000)}
-await a.step('empty',async()=>{await open();await save()})
-await a.step('bad values',async()=>{for(const [n,v,r,ac] of [['Bad Name','1','*','*'],['ok-policy','1.x','x y','users read'],['ok-policy','v2','auth:users:extra:more','a:b:c:d'],['ok-policy','1.0.0','😀','<b>'],['ok-policy','1.0.0','auth:*','users:*:*']]){await open();await a.locator('#policy-name').fill(n);await a.locator('#version').fill(v);await a.locator('#description').fill('d');const t=m.locator('input:not([type=checkbox])');const c=await t.count();await t.nth(c-2).fill(r);await t.nth(c-1).fill(ac);console.log(' try',JSON.stringify([await a.locator('#policy-name').inputValue(),v,r,ac]));await save();if(!/create/.test(a.url()))console.log('   SAVED')}})
-await a.step('several statements',async()=>{await open();await a.locator('#policy-name').fill('orders-readers');await a.locator('#version').fill('1.0.0');await a.locator('#description').fill('May read orders, never delete');await m.getByRole('button',{name:'Add Statement'}).click();await W(300);await a.s('po-two');console.log((await m.innerText()).match(/Statement \d/g));const t=m.locator('input:not([type=checkbox])');console.log(JSON.stringify(await t.evaluateAll(e=>e.map(x=>x.id+'|'+x.placeholder))));})
-await q.end()

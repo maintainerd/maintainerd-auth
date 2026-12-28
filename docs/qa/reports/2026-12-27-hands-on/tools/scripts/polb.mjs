@@ -1,7 +1,0 @@
-import * as q from './qa.mjs'
-const a=await q.user('admin');const W=ms=>a.waitForTimeout(ms)
-a.on('framenavigated',f=>f===a.mainFrame()&&console.log('   nav',Date.now()%1e6,f.url().replace(q.CON,'')))
-for(let i=0;i<8;i++){await a.goto(q.CON+'/policies/create');const nm=a.getByRole('textbox',{name:'Policy Name'});await nm.waitFor();await W(300);await nm.fill('p:back'+Date.now()%1e6);await a.getByRole('textbox',{name:'Version'}).fill('v1');await a.getByRole('textbox',{name:'Description'}).fill('A test policy for Back');await a.getByPlaceholder('e.g., auth:users, auth:*, *').fill('orders:*');await a.getByPlaceholder('e.g., users:read, users:write, users:*').fill('orders:read');await a.getByRole('button',{name:'Create Policy'}).click();
- const t=a.getByText('Policy created successfully').first();const ok=await Promise.race([t.waitFor({timeout:9000}).then(()=>1,()=>0),a.getByRole('dialog').waitFor({timeout:9000}).then(()=>2,()=>0)]);if(ok===2){console.log('step-up');await q.stepUp(a,q.sec(),false).catch(e=>console.log(e.message.slice(0,90)));await t.waitFor({timeout:5000}).catch(()=>console.log('no toast'))}
- console.log('toast at',Date.now()%1e6,a.url().replace(q.CON,''));await a.goBack();await W(1500);console.log(i,a.url().replace(q.CON,''),'form',await nm.count(),'val',JSON.stringify(await nm.inputValue({timeout:300}).catch(()=>null)),'dlg',await a.getByRole('dialog').count())}
-await q.end()

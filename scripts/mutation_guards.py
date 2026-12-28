@@ -72,9 +72,14 @@ MUTANTS = [
 ]
 
 
+def read(path):
+    with open(path) as f:
+        return f.read()
+
+
 def run(mutant, workdir):
     mid, pkg, path, old, new, guard = mutant
-    src = open(path).read()
+    src = read(path)
     if old not in src:
         return "STALE", f"snippet not found in {path}"
     mutated = os.path.join(workdir, mid + "_" + os.path.basename(path))
@@ -94,7 +99,7 @@ def run(mutant, workdir):
 
 def main():
     if sys.argv[1:] == ["--check"]:
-        stale = [m for m in MUTANTS if m[3] not in open(m[2]).read()]
+        stale = [m for m in MUTANTS if m[3] not in read(m[2])]
         for m in stale:
             print(f"{m[0]} STALE: snippet not found in {m[2]}; update it to the guard's current code ({m[5]})")
         sys.exit(1 if stale else 0)

@@ -1,8 +1,0 @@
-import { user, IDN, end } from './qa.mjs'
-import { audit } from './aud.mjs'
-const W=JSON.parse(process.env.VP||'[[1280,900],[820,1180],[390,844]]'), only=process.env.ONLY, tag=process.env.TAG||''
-const PUB=['login','register','forgot-password','reset-password','reset-password?token=x','magic-link','magic-link?token=x','sms-login','recovery','email-verification','no-access','service-unavailable','register/invite','callback','oauth/end_session','logout','account-locked','too-many-requests','tenant-unavailable','account-link','account/deletion/scheduled','account/deletion/cancel','login-success','authorize','device','ciba','nope']
-const ACC=['account/profile','account/profile/new','account/security','account/security/email','account/security/username','account/security/password','account/sessions','account/devices','account/settings','account/data','account/mfa','account/mfa/totp','account/mfa/passkeys','account/mfa/sms','account/mfa/email-otp','account/identities','account/phone','account/delete','oauth/grants','register/profile']
-const run=async(p,R,k)=>{for(const [w,h] of W){await p.setViewportSize({width:w,height:h});for(const r of R){if(only&&!r.includes(only))continue;await p.goto(IDN+'/'+r);await p.waitForTimeout(1300);const l=await audit(p,`identity ${w} /${r}`).catch(e=>['  AUDIT '+e.message.slice(0,200)]);const at=new URL(p.url()).pathname;if(l.length||at!=='/'+r.split('?')[0])console.log(`${w} /${r}${at!=='/'+r.split('?')[0]?' -> '+at:''}\n${l.join('\n')}`);await p.screenshot({path:`qa/i${tag}${w}_${k}_${r.replace(/[\/?=]/g,'-')}.png`,fullPage:true})}}}
-await run(await user('anon',{fresh:true}),PUB,'pub')
-const a=await user('admin');await run(a,ACC,'acc');await a.keep();await end()

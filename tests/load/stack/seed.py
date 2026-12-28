@@ -153,7 +153,8 @@ def remint():
 
 def main():
     if sys.argv[1:] == ["refresh"]:
-        return remint()
+        remint()
+        return
     token = read_env(RUN + "/auth.env")["SETUP_BOOTSTRAP_TOKEN"]
     status = c.wait_until("the setup API", lambda: c.data(c.call("GET", CONTROL + "/setup/status")))
     if status.get("is_tenant_setup"):

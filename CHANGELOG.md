@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Packages**: `golang.org/x/crypto` 0.62.0 and i18next 27.2.16, whose fixes keep a value from adding a placeholder to a translated text; the test tools are up to date
+
 ## [0.2.1] — 2026-12-28
 
 How this release was tested: [test report](docs/releases/v0.2.1/test-report.md). What the scanners found: [security report](docs/releases/v0.2.1/security-report.md).

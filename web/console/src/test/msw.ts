@@ -11,7 +11,7 @@ export const server = setupServer()
 
 /** Starts the server for the calling test file and resets handlers between tests. */
 export function setupMswServer() {
-  beforeAll(() => server.listen({ onUnhandledRequest: "error" }))
+  beforeAll(() => server.listen({ onUnhandledFrame: "error" }))
   afterEach(() => server.resetHandlers())
   afterAll(() => server.close())
 }

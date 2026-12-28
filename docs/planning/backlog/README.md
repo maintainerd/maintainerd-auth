@@ -168,7 +168,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 16 | 11 | 34 | 34/34 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 22 | 12 | 48 | 47/48 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 10 | 23 | 16 | 50 | 50/50 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 16 | 30 | 23 | 69 | 68/69 | 2 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 16 | 30 | 24 | 70 | 68/70 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 12 | 10 | 8 | 31 | 27/31 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 9/22 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 15 | 7 | 25 | 25/25 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 19 | 104 | 88 | 211 | 209/211 | 0 |
-| **Total** | **17** | **128** | **311** | **206** | **662** | **625/662** | **27** |
+| **Total** | **17** | **128** | **311** | **207** | **663** | **625/663** | **27** |
 
 ### All tickets (most severe first)
 
@@ -767,6 +767,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-060](07-platform-infra/PLT-060-deleting-a-record-twice-at-once-answers-500.md) | 07-platform-infra | ⚪ Low | Bug | Deleting a record twice at once answers 500; two themes can share a name | Confirmed |
 | ✅ Done | [PLT-062](07-platform-infra/PLT-062-local-times-sent-as-utc.md) | 07-platform-infra | ⚪ Low | Bug | Some times are hours off when the server does not run in UTC | Confirmed |
 | ✅ Done | [PLT-066](07-platform-infra/PLT-066-unstorable-text-answers-500.md) | 07-platform-infra | ⚪ Low | Bug | Text with an invisible NUL character answers "server error" | Confirmed |
+| ⬜ Todo | [PLT-073](07-platform-infra/PLT-073-major-versions-of-the-web-tools.md) | 07-platform-infra | ⚪ Low | Maintenance | Three web tools have a new major version that needs work first | Confirmed |
 | ✅ Done | [TEN-018](04-tenancy-clients-setup/TEN-018-profile-picture-readable-across-tenants.md) | 04-tenancy-clients-setup | ⚪ Low | Security | An admin with `user:read` in any tenant can fetch any other tenant's profile pictures by profile UUID | Confirmed |
 | ✅ Done | [TEN-019](04-tenancy-clients-setup/TEN-019-removing-a-member-leaves-their-tenant-account-active.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | Removing a tenant member deletes only the membership row; the person's copied account in that tenant (password, identity, any roles granted there) keeps working | Confirmed |
 | ✅ Done | [TEN-020](04-tenancy-clients-setup/TEN-020-grpc-setup-skips-request-validation.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | gRPC SetupService `CreateTenant`, `CreateAdmin` and `RegisterControlService` skip the request validation the REST wizard applies, and neither path rejects reserved tenant slugs | Confirmed |

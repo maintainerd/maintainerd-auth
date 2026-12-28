@@ -55,11 +55,16 @@ export const queryClient = new QueryClient({
   }),
   defaultOptions: {
     queries: {
+      // Without a connection a request fails at once and says so. The default
+      // waits in silence: a list reads "nothing yet" and a save spins (UIX-365).
+      networkMode: 'always',
+      refetchOnReconnect: true,
       retry: shouldRetry,
       refetchOnWindowFocus: false,
       staleTime: 5 * 60 * 1000, // 5 minutes
     },
     mutations: {
+      networkMode: 'always',
       // A write is never replayed on its own: a POST that failed after its side
       // effect (a stored row, a sent mail) would repeat it (UIX-295). A hook
       // whose mutation is idempotent can opt in with its own `retry`.

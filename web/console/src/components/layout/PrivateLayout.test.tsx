@@ -94,7 +94,7 @@ describe("PrivateLayout states stay inside the shell (UIX-013)", () => {
   it("a lazy page whose chunk is gone after a deploy offers a reload", () => {
     vi.spyOn(console, "error").mockImplementation(() => {})
     renderPageAt("/dashboard", <Crash error={new TypeError("Failed to fetch dynamically imported module: /assets/x.js")} />)
-    expect(screen.getByRole("heading", { name: "A new version is available" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "This page needs a reload" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Reload page" })).toBeInTheDocument()
     expect(sidebarLink()).toBeInTheDocument()
   })

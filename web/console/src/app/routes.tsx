@@ -3,6 +3,7 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Outlet, type RouteObject } from 'react-router-dom'
 import { PageTitle } from '@/components/layout/PageTitle'
 import { AppBootstrap } from '@/components/auth/AppBootstrap'
+import { useLeaveBlocker } from '@maintainerd/auth-platform/hooks/useLeaveBlocker'
 import { RouteErrorBoundary } from '@/components/ErrorBoundary'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { PrivateLayout } from '@/components/layout/PrivateLayout'
@@ -82,6 +83,7 @@ const guest: RouteHandle = { access: 'guest' }
 
 /** Boot gate around every route; a lazy page's chunk shows the boot splash. */
 function RootLayout() {
+  useLeaveBlocker()
   return (
     <>
       <PageTitle />

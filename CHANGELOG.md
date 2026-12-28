@@ -111,6 +111,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An erasure an administrator scheduled is shown on the user's page with its date and can be cancelled until it starts (IDP-058)
 - **Registering an app through the API follows the standard (RFC 7591)** (OAU-051). `identity_provider_id` is no longer asked for, an app that uses only `client_credentials` needs no redirect address, refusals carry the standard error codes, and the answer includes `scope`. A redirect address with a wildcard host is refused, also in the console: it could never match
 - A read-only role no longer sees buttons on a user's tabs and on webhook deliveries that the server would refuse (UIX-364)
+- **Losing the connection says so** (UIX-365). A list no longer looks empty and a save no longer spins forever; what you typed stays, and pages load again when the connection is back
+- Leaving a form with unsaved text by the menu, the feature search or the browser's back button asks first, like Cancel does (UIX-365)
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

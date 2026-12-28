@@ -29,8 +29,8 @@
     "tooManyAttempts": "Too many attempts. Wait a short while and try again.",
     "accountLocked": "Your account is temporarily locked after too many attempts.",
     "maintenance": "The system is currently undergoing maintenance.",
-    "timeout": "Request timeout",
-    "network": "Network error",
+    "timeout": "The server took too long to answer. Please try again.",
+    "network": "We could not reach the server. Check your internet connection and try again.",
     "unknown": "Unknown error occurred"
   },
   "unexpected": "An unexpected error occurred",

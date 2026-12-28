@@ -1,15 +1,18 @@
 import { useEffect } from 'react'
 import { useRouteError } from 'react-router-dom'
-import { AlertCircle, RefreshCw } from 'lucide-react'
+import { AlertCircle, RefreshCw, WifiOff } from 'lucide-react'
 import { Button, StatusMessage } from '@maintainerd/maintainerd-ui'
+import { usePageFailure } from '@maintainerd/auth-platform/hooks/usePageFailure'
 import LoginLayout from '@/components/layout/LoginLayout'
 import i18n from '@/i18n'
 
-// A lazy page whose chunk is gone: the app was redeployed under the open tab.
-function isChunkLoadError(error: unknown): boolean {
-  const e = error as { name?: string; message?: string } | null
-  return e?.name === 'ChunkLoadError' || /dynamically imported module|Importing a module script failed/i.test(e?.message ?? '')
-}
+const reloadPage = () => window.location.reload()
+
+const FAILURES = {
+  offline: { icon: WifiOff, tone: 'info', titleKey: 'components.errorBoundary.offlineTitle', descriptionKey: 'components.errorBoundary.offlineDescription' },
+  reload: { icon: RefreshCw, tone: 'info', titleKey: 'components.errorBoundary.newVersionTitle', descriptionKey: 'components.errorBoundary.newVersionDescription' },
+  error: { icon: AlertCircle, tone: 'danger', titleKey: 'components.errorBoundary.errorTitle', descriptionKey: 'components.errorBoundary.errorDescription' },
+} as const
 
 /**
  * The one error page (UIX-111), the same as the console's, as the root route's
@@ -26,19 +29,17 @@ export function RouteErrorBoundary() {
     console.error('Unhandled application error:', error)
   }, [error])
 
-  const chunk = isChunkLoadError(error)
+  const { icon, tone, titleKey, descriptionKey } = FAILURES[usePageFailure(error, reloadPage)]
   return (
     <LoginLayout>
       <StatusMessage
         alert
-        icon={chunk ? RefreshCw : AlertCircle}
-        tone={chunk ? 'info' : 'danger'}
-        title={i18n.t(chunk ? 'components.errorBoundary.newVersionTitle' : 'components.errorBoundary.errorTitle')}
-        description={i18n.t(
-          chunk ? 'components.errorBoundary.newVersionDescription' : 'components.errorBoundary.errorDescription',
-        )}
+        icon={icon}
+        tone={tone}
+        title={i18n.t(titleKey)}
+        description={i18n.t(descriptionKey)}
       >
-        <Button onClick={() => window.location.reload()}>{i18n.t('common.actions.reloadPage')}</Button>
+        <Button onClick={reloadPage}>{i18n.t('common.actions.reloadPage')}</Button>
       </StatusMessage>
     </LoginLayout>
   )

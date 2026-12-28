@@ -3,6 +3,7 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Outlet, type RouteObject } from 'react-router-dom'
 import { AppBootstrap } from '@/components/auth/AppBootstrap'
 import { RouteAnnouncer } from '@/components/auth/RouteAnnouncer'
+import { useLeaveBlocker } from '@maintainerd/auth-platform/hooks/useLeaveBlocker'
 import { RouteErrorBoundary } from '@/components/ErrorBoundary'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { StepUpProvider } from '@/components/stepup/StepUpProvider'
@@ -62,6 +63,7 @@ const AccountDataPage = lazy(() => import('@/pages/account/data/AccountDataPage'
 
 /** Boot gate around every route; a lazy page's chunk shows the boot splash. */
 function RootLayout() {
+  useLeaveBlocker()
   return (
     <StepUpProvider>
       <AppBootstrap>

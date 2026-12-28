@@ -306,7 +306,7 @@ function toApiError(error: AxiosError): ApiError {
   } else if (error.request) {
     // Request was made but no response received
     return new ApiError({
-      message: error.message || i18n.t('errors.api.network'),
+      message: i18n.t('errors.api.network'),
       status: 0,
       code: 'NETWORK_ERROR',
     })

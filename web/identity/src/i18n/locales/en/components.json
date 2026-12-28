@@ -1,8 +1,10 @@
 {
   "errorBoundary": {
-    "newVersionTitle": "A new version is available",
+    "offlineTitle": "You are offline",
+    "offlineDescription": "This page will open as soon as your internet connection is back.",
+    "newVersionTitle": "This page needs a reload",
     "errorTitle": "Something went wrong",
-    "newVersionDescription": "This page was updated while it was open. Reload to continue.",
+    "newVersionDescription": "The page was updated while it was open, or the connection was interrupted. Reload to continue.",
     "errorDescription": "An unexpected error occurred. Reloading the page usually resolves it."
   },
   "consentCheckbox": {

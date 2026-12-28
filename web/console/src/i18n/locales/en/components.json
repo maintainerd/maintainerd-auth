@@ -1,8 +1,10 @@
 {
   "errorBoundary": {
-    "newVersionTitle": "A new version is available",
+    "offlineTitle": "You are offline",
+    "offlineDescription": "This page will open as soon as your internet connection is back.",
+    "newVersionTitle": "This page needs a reload",
     "errorTitle": "Something went wrong",
-    "newVersionDescription": "The console was updated while this tab was open. Reload to continue.",
+    "newVersionDescription": "The console was updated while this tab was open, or the connection was interrupted. Reload to continue.",
     "errorDescription": "An unexpected error occurred. Try again, or reload the page if it keeps happening.",
     "reloadPage": "Reload page"
   },

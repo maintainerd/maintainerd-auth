@@ -234,8 +234,8 @@ describe('API error model', () => {
   })
 
   it.each([
-    ['a timeout', new AxiosError('timeout of 1ms exceeded', 'ECONNABORTED', undefined, {}), { status: 408, code: 'TIMEOUT', message: 'Request timeout' }],
-    ['no response', new AxiosError('Network Error', 'ERR_NETWORK', undefined, {}), { status: 0, code: 'NETWORK_ERROR', message: 'Network Error' }],
+    ['a timeout', new AxiosError('timeout of 1ms exceeded', 'ECONNABORTED', undefined, {}), { status: 408, code: 'TIMEOUT', message: 'The server took too long to answer. Please try again.' }],
+    ['no response', new AxiosError('Network Error', 'ERR_NETWORK', undefined, {}), { status: 0, code: 'NETWORK_ERROR', message: 'We could not reach the server. Check your internet connection and try again.' }],
     ['a request that never left', new AxiosError(''), { status: 0, code: 'UNKNOWN_ERROR', message: 'Unknown error occurred' }],
   ])('%s becomes a typed ApiError', async (_name, thrown, expected) => {
     const err = await get<never>('/account', { adapter: async () => { throw thrown } }).catch((e: unknown) => e as ApiError)

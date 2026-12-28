@@ -19,9 +19,16 @@ export const queryClient: QueryClient = new QueryClient({
   mutationCache: new MutationCache({ onError }),
   defaultOptions: {
     queries: {
+      // Without a connection a request fails at once and says so. The default
+      // waits in silence: a list reads "nothing yet" and a save spins (UIX-365).
+      networkMode: 'always',
+      refetchOnReconnect: true,
       retry: 1,
       refetchOnWindowFocus: false,
       staleTime: 5 * 60 * 1000, // 5 minutes
+    },
+    mutations: {
+      networkMode: 'always',
     },
   },
 })

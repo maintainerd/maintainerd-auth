@@ -96,6 +96,7 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 66 | IDP-058 | High | An irreversible erasure scheduled by an admin left no trace on the user's page and could not be cancelled | Notice with the date and a cancel button; new read and cancel endpoints; audited | Go + web tests + by hand | 2bfc643e |
 | 67 | UIX-364 | Medium | A read-only role saw Add, Revoke, Disconnect, Reset MFA and Replay buttons that can only fail; an error on the settings page | Each action asks for its own permission; the member list fails quietly | web tests + by hand as viewer | b3c0d2f3 |
 | 68 | OAU-051 | Medium | An app could not register itself the standard way: an internal number and a needless redirect address were demanded, errors in our own shape, `scope` missing, wildcard host accepted | Follows RFC 7591 | Go tests + 19 requests by hand | b3c0d2f3 |
+| 69 | UIX-365 | Medium | Offline: lists said "No users yet", a save span forever, a page claimed a new version; the menu and the back button dropped unsaved text without asking | Clear message, text kept, page opens again by itself; every way out asks | web tests + by hand, both apps | `git log --grep UIX-365` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -175,6 +176,9 @@ An erasure that was due ran on its own: every table was searched for the person'
 ### An app that registers itself (2026-12-28)
 Public, confidential and machine clients; empty, broken JSON, no redirect, http, script, fragment and wildcard addresses, password and implicit grants, unknown method, markup and 5,000 letters as a name, the same name again.
 
+### Odd situations (2026-12-28)
+Two tabs saving the same record (last one wins), a record deleted while it is edited or clicked in an old list, saving, opening pages and signing in without a connection and after it is back, a session ended elsewhere while typing (sign-in page, both apps), leaving a form by the menu, back button, feature search, Create menu and Cancel.
+
 ## Not tested yet
 
 - [ ] Identity app: registration by an app.
@@ -220,3 +224,4 @@ Public, confidential and machine clients; empty, broken JSON, no redirect, http,
 | 10:45 | Monitoring and audit log | 1 bug (64, High) |
 | 11:30 | Lists, feature search, Create menu | 1 bug (65, High) |
 | 09:05 | Erasure to the end, apps that register themselves, read-only role | 2 bugs (67, 68) |
+| 09:30 | Odd situations in both apps | 1 bug (69) |

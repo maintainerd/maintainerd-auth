@@ -16,6 +16,7 @@ export async function user(name='u',opts={}){
   p.on('dialog',d=>{log('DIALOG',d.message());d.accept()})
   p.s=async(label,o={})=>{await p.waitForTimeout(o.wait??450);const f=`/tmp/film/qa/${area}_${String(++n).padStart(2,'0')}_${label}.png`;await p.screenshot({path:f,fullPage:!!o.full});return f}
   p.keep=()=>x.storageState({path:`/tmp/film/qa/${name}.json`})
+  if(!opts.fresh&&existsSync(`/tmp/film/qa/${name}.json`))kept.push(p.keep)
   p.btn=(t,o={})=>p.getByRole('button',{name:t,...o}); p.box=(t,o={})=>p.getByRole('textbox',{name:t,...o}); p.lnk=(t,o={})=>p.getByRole('link',{name:t,...o})
   p.step=async(label,fn)=>{try{await fn();console.log('  ok  ',label)}catch(e){log('STEP FAILED',label,'::',String(e.message).split('\n').slice(0,3).join(' | ').slice(0,400));await p.s('FAIL_'+label.replace(/\W+/g,'-').slice(0,40)).catch(()=>{})}}
   p.pick=async(combo,opt)=>{await combo.click();await p.getByRole('option',{name:opt}).first().click()}
@@ -23,7 +24,8 @@ export async function user(name='u',opts={}){
 }
 export function mails(to){return readdirSync(MAIL).map(f=>MAIL+'/'+f).sort((a,b)=>statSync(b).mtimeMs-statSync(a).mtimeMs).map(f=>readFileSync(f,'utf8')).filter(m=>!to||m.includes(to))}
 export async function mail(to,since=0,re){for(let i=0;i<40;i++){for(const f of readdirSync(MAIL).map(f=>MAIL+'/'+f)){if(statSync(f).mtimeMs>=since){const t=readFileSync(f,'utf8');if(t.includes(to)&&(!re||re.test(t)))return t}}await new Promise(r=>setTimeout(r,250))}throw new Error('no mail for '+to)}
-export const end=async()=>{await b.close();process.exit(0)}
+export const kept=[]
+export const end=async()=>{for(const k of kept)await k().catch(()=>{});await b.close();process.exit(0)}
 export const T=async(p,k=500)=>(await p.locator('body').innerText()).replace(/\s*\n+\s*/g,' / ').slice(0,k)
 export const show=async(p,l,k)=>console.log(`  [${l}] ${p.url().replace(/^https:\/\//,'').slice(0,90)} :: ${await T(p,k)}`)
 import { totp as _t, step } from './lib.mjs'

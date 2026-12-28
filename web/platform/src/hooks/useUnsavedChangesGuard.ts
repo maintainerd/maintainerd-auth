@@ -1,21 +1,27 @@
 import { useCallback, useEffect, useState } from "react"
+import { holdNavigation, letNavigate } from "../lib/unsavedChanges"
+
+interface PendingLeave {
+  leave: () => void
+  stay?: () => void
+}
 
 /**
- * Guards against losing unsaved form changes (UIX-315). Two layers:
+ * Guards against losing unsaved form changes (UIX-315, UIX-365), active only
+ * while `isDirty`:
  *
- *  1. A `beforeunload` prompt for browser refresh / tab close / navigating to an
- *     external URL, active only while `isDirty`.
- *  2. `guard(action)` wraps an in-app navigation the form owns (Cancel, Back
- *     link): when the form is dirty it opens a confirmation and runs the action
- *     only once the person confirms; otherwise it runs immediately.
+ *  1. A `beforeunload` prompt for a refresh, a closed tab or an external URL.
+ *  2. Every other way out inside the app (the menu, feature search, the
+ *     browser's back button) opens the form's own confirmation, through the
+ *     app's `useLeaveBlocker`.
+ *  3. `guard(action)` does the same for the ways out the form owns (Cancel, the
+ *     back link). A clean form runs the action at once.
  *
- * Pair it with `<UnsavedChangesDialog>` driven by `isPromptOpen` / `confirmLeave`
- * / `cancelLeave`. Navigations the form does not route through `guard` (the
- * sidebar links) are not intercepted; `beforeunload` still covers hard reloads.
+ * Pair it with a confirmation driven by `isPromptOpen` / `confirmLeave` /
+ * `cancelLeave`.
  */
 export function useUnsavedChangesGuard(isDirty: boolean) {
-  // Wrapped in an object so setState never treats the action as an updater.
-  const [pendingAction, setPendingAction] = useState<{ run: () => void } | null>(null)
+  const [pending, setPending] = useState<PendingLeave | null>(null)
 
   useEffect(() => {
     if (!isDirty) return
@@ -24,24 +30,30 @@ export function useUnsavedChangesGuard(isDirty: boolean) {
       e.returnValue = ""
     }
     window.addEventListener("beforeunload", handler)
-    return () => window.removeEventListener("beforeunload", handler)
+    const release = holdNavigation((leave, stay) => setPending({ leave, stay }))
+    return () => {
+      window.removeEventListener("beforeunload", handler)
+      release()
+    }
   }, [isDirty])
 
   const guard = useCallback(
     (action: () => void) => {
-      if (isDirty) setPendingAction({ run: action })
+      if (isDirty) setPending({ leave: action })
       else action()
     },
     [isDirty],
   )
 
   const confirmLeave = useCallback(() => {
-    const action = pendingAction?.run
-    setPendingAction(null)
-    action?.()
-  }, [pendingAction])
+    setPending(null)
+    if (pending) letNavigate(pending.leave)
+  }, [pending])
 
-  const cancelLeave = useCallback(() => setPendingAction(null), [])
+  const cancelLeave = useCallback(() => {
+    setPending(null)
+    pending?.stay?.()
+  }, [pending])
 
-  return { guard, isPromptOpen: pendingAction !== null, confirmLeave, cancelLeave }
+  return { guard, isPromptOpen: pending !== null, confirmLeave, cancelLeave }
 }

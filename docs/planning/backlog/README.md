@@ -170,13 +170,13 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 9 | 23 | 16 | 49 | 49/49 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 14 | 29 | 23 | 66 | 65/66 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
-| [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
+| [09-data-models-performance](09-data-models-performance/README.md) | 1 | 12 | 10 | 8 | 31 | 27/31 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 9/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 14 | 7 | 24 | 24/24 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 16 | 100 | 84 | 200 | 198/200 | 0 |
-| **Total** | **17** | **120** | **303** | **202** | **642** | **605/642** | **27** |
+| **Total** | **17** | **121** | **303** | **202** | **643** | **606/643** | **27** |
 
 ### All tickets (most severe first)
 
@@ -231,6 +231,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [DAT-022](09-data-models-performance/DAT-022-refresh-token-table-keeps-every-rotated-token-for-seven-days.md) | 09-data-models-performance | 🟠 High | Performance | The refresh-token table keeps every rotated token for 7 days, so at 10M users it holds hundreds of millions of rows | Confirmed |
 | ✅ Done | [DAT-025](09-data-models-performance/DAT-025-auth-event-list-counts-every-event-of-the-tenant.md) | 09-data-models-performance | 🟠 High | Performance | The admin auth-event list counts every event of the tenant on each call: seconds at 5M events | Confirmed |
 | ✅ Done | [DAT-030](09-data-models-performance/DAT-030-every-auth-event-is-stored-with-id-zero.md) | 09-data-models-performance | 🟠 High | Bug | Every auth event is stored with id 0, so cursor paging stops after one page and colliding events are lost | Confirmed |
+| ✅ Done | [DAT-031](09-data-models-performance/DAT-031-sign-in-log-names-nobody.md) | 09-data-models-performance | 🟠 High | Bug | The sign-in log did not say who signed in, and its CSV could run formulas | Confirmed |
 | ✅ Done | [ECO-002](08-ecosystem-sdk-integration/ECO-002-global-issuer-and-discovery-cannot-express-tenant-login-host.md) | 08-ecosystem-sdk-integration | 🟠 High | Design change | One global issuer and discovery document for all tenants, so a non-system tenant's app fails with `invalid_request: unknown client_id` unless the developer hand-builds a tenant host | Confirmed |
 | ✅ Done | [ECO-003](08-ecosystem-sdk-integration/ECO-003-sdk-verifiers-do-not-require-issuer-audience-or-exp.md) | 08-ecosystem-sdk-integration | 🟠 High | Security | SDK token verifiers treat `iss`, `aud` (and in JS, `exp`) as optional, and the README examples omit them, so any token the deployment ever signed passes | Confirmed |
 | ✅ Done | [ECO-004](08-ecosystem-sdk-integration/ECO-004-sdk-private-key-jwt-omits-client-id.md) | 08-ecosystem-sdk-integration | 🟠 High | Bug | Both SDKs' `private_key_jwt` credentials omit `client_id`, so auth refuses every token request they make | Confirmed |

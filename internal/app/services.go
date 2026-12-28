@@ -263,7 +263,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// Auth events are persisted durably and are NOT fanned out to webhooks (they
 	// are not integration events). Integration events are delivered via the
 	// outbox → relay → {webhook, broker} plane wired above.
-	authEventSvc := authevent.NewAuthEventService(r.authEventRepo, tenantSettingSvc)
+	authEventSvc := authevent.NamePeople(authevent.NewAuthEventService(r.authEventRepo, tenantSettingSvc), user.NewPeopleReader(db))
 
 	// oauth reads a session's auth facts and ends sessions on logout through
 	// authn, which owns user_sessions (ADR-0005).

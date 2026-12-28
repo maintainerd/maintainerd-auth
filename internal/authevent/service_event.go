@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"log/slog"
 	"net/netip"
 	"sync"
@@ -44,6 +45,8 @@ type AuthEventServiceDataResult struct {
 	TenantID      int64
 	ActorUserID   *int64
 	TargetUserID  *int64
+	Actor         *shared.PersonRef
+	Target        *shared.PersonRef
 	IPAddress     string
 	UserAgent     *string
 	Category      string
@@ -90,6 +93,7 @@ type AuthEventService interface {
 type authEventService struct {
 	authEventRepo     AuthEventRepository
 	auditConfigReader AuditConfigReader
+	people            PeopleReader
 	auditConfigCache  map[int64]auditConfigCacheEntry
 	auditConfigMu     sync.RWMutex
 }
@@ -231,6 +235,7 @@ func (s *authEventService) FindPaginated(ctx context.Context, filter AuthEventRe
 	ctx, span := tracer.Start(ctx, "auth_event.find_paginated")
 	defer span.End()
 
+	filter.SearchUserIDs = s.searchedPeople(ctx, filter)
 	result, err := s.authEventRepo.FindPaginated(ctx, filter)
 	if err != nil {
 		span.RecordError(err)
@@ -241,6 +246,9 @@ func (s *authEventService) FindPaginated(ctx context.Context, filter AuthEventRe
 	mapped := make([]AuthEventServiceDataResult, len(result.Data))
 	for i, e := range result.Data {
 		mapped[i] = toAuthEventServiceDataResult(&e)
+	}
+	if filter.TenantID != nil {
+		s.attachPeople(ctx, *filter.TenantID, mapped)
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -270,9 +278,10 @@ func (s *authEventService) FindByUUID(ctx context.Context, tenantID int64, event
 		return nil, apperror.NewNotFound("auth event")
 	}
 
-	result := toAuthEventServiceDataResult(event)
+	named := []AuthEventServiceDataResult{toAuthEventServiceDataResult(event)}
+	s.attachPeople(ctx, tenantID, named)
 	span.SetStatus(codes.Ok, "")
-	return &result, nil
+	return &named[0], nil
 }
 
 // CountByEventType returns the count of events matching the type within a tenant.
@@ -424,6 +433,10 @@ func (s *authEventService) exportCSV(events []AuthEventServiceDataResult) (*Auth
 		"trace_id",
 		"metadata",
 		"created_at",
+		"actor_login",
+		"actor_user_id",
+		"target_login",
+		"target_user_id",
 	}); err != nil {
 		return nil, apperror.NewInternal("failed to export auth events", err)
 	}
@@ -456,7 +469,9 @@ func (b *csvBuffer) Bytes() []byte {
 }
 
 func authEventCSVRow(event AuthEventServiceDataResult) []string {
-	return []string{
+	actorLogin, actorID := csvPerson(event.Actor)
+	targetLogin, targetID := csvPerson(event.Target)
+	row := []string{
 		event.AuthEventUUID.String(),
 		event.IPAddress,
 		stringPtrValue(event.UserAgent),
@@ -469,7 +484,15 @@ func authEventCSVRow(event AuthEventServiceDataResult) []string {
 		stringPtrValue(event.TraceID),
 		string(event.Metadata),
 		event.CreatedAt.Format(time.RFC3339),
+		actorLogin,
+		actorID,
+		targetLogin,
+		targetID,
 	}
+	for i := range row {
+		row[i] = csvCell(row[i])
+	}
+	return row
 }
 
 func stringPtrValue(value *string) string {

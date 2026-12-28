@@ -26,16 +26,18 @@ type AuthEventRepositoryGetFilter struct {
 	IPAddress *string
 	// Search is one free-text term matched (case-insensitive prefix, OR)
 	// against the event type and the address, as the console's one search box.
-	Search    *string
-	Severity  *string
-	Result    *string
-	DateFrom  *time.Time
-	DateTo    *time.Time
-	SortBy    string
-	SortOrder string
-	Page      int
-	Limit     int
-	Cursor    *int64
+	Search *string
+	// SearchUserIDs are the users the search term names; the service sets it.
+	SearchUserIDs []int64
+	Severity      *string
+	Result        *string
+	DateFrom      *time.Time
+	DateTo        *time.Time
+	SortBy        string
+	SortOrder     string
+	Page          int
+	Limit         int
+	Cursor        *int64
 }
 
 // AuthEventRepository defines persistence operations for auth events.
@@ -124,10 +126,15 @@ func (r *authEventRepository) FindPaginated(ctx context.Context, filter AuthEven
 		query = query.Where("host(ip_address) ILIKE ?", *filter.IPAddress+"%")
 	}
 	if filter.Search != nil && *filter.Search != "" {
-		// One term, either field (UIX-275): the per-field params above AND, so
+		// One term, any field (UIX-275): the per-field params above AND, so
 		// the console's single box matched nothing. ip_address is INET, so cast.
 		like := database.EscapeLike(*filter.Search) + "%"
-		query = query.Where(`(event_type ILIKE ? ESCAPE '\' OR host(ip_address) ILIKE ? ESCAPE '\')`, like, like)
+		if len(filter.SearchUserIDs) > 0 {
+			query = query.Where(`(event_type ILIKE ? ESCAPE '\' OR host(ip_address) ILIKE ? ESCAPE '\' OR actor_user_id IN ? OR target_user_id IN ?)`,
+				like, like, filter.SearchUserIDs, filter.SearchUserIDs)
+		} else {
+			query = query.Where(`(event_type ILIKE ? ESCAPE '\' OR host(ip_address) ILIKE ? ESCAPE '\')`, like, like)
+		}
 	}
 	if filter.Severity != nil && *filter.Severity != "" {
 		query = query.Where("severity = ?", *filter.Severity)

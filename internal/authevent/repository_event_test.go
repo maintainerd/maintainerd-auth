@@ -413,3 +413,16 @@ func TestAuthEventRepository_FindPaginated_Search(t *testing.T) {
 	require.NoError(t, err)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
+
+// A term that names users finds their events as well.
+func TestAuthEventRepository_FindPaginated_SearchUsers(t *testing.T) {
+	db, mock := newAuthEventMockGormDB(t)
+	tenantID, term := int64(1), "maya"
+	where := `event_type ILIKE \$1 ESCAPE '\\' OR host\(ip_address\) ILIKE \$2 ESCAPE '\\' OR actor_user_id IN \(\$3\) OR target_user_id IN \(\$4\)`
+	mock.ExpectQuery(`SELECT count.*` + where).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	mock.ExpectQuery(`SELECT \* FROM "auth_events".*` + where).WillReturnRows(authEventRows())
+
+	_, err := NewAuthEventRepository(db).FindPaginated(context.Background(), AuthEventRepositoryGetFilter{TenantID: &tenantID, Search: &term, SearchUserIDs: []int64{7}, Page: 1, Limit: 10})
+	require.NoError(t, err)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}

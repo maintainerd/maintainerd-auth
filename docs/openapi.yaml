@@ -10367,21 +10367,31 @@ components:
           format: date-time
 
     # ── Auth Events ───────────────────────────────────────────
+    AuthEventPerson:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        login:
+          type: string
+          description: The email, or the username of an account without one.
     AuthEventResponse:
       type: object
       properties:
         auth_event_id:
           type: string
           format: uuid
-        tenant_id:
-          type: integer
-          format: int64
-        actor_user_id:
-          type: integer
-          format: int64
-        target_user_id:
-          type: integer
-          format: int64
+        actor:
+          description: Who did it. Absent when nobody was identified, or for a user of another tenant.
+          allOf:
+            - $ref: '#/components/schemas/AuthEventPerson'
+        target:
+          description: The user it was done to, when that is somebody else.
+          allOf:
+            - $ref: '#/components/schemas/AuthEventPerson'
         ip_address:
           type: string
         user_agent:

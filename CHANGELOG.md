@@ -106,6 +106,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Form errors no longer show internal field names, and workload identity names the real conflict, the client its tokens act as and the permissions they carry (UIX-361)
 - Email and SMS templates that lack their link or code, or use an unknown variable, are refused, and so is a mail host that is not a host name (PLT-069)
 - A new primary colour in a theme also reaches the buttons, and a value that is not a colour is refused (UIX-362)
+- The sign-in log and its export say who it was, can be searched by email, and the CSV no longer runs formulas in a spreadsheet; the audit log starts with the newest entry (DAT-031)
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

@@ -91,6 +91,7 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 61 | UIX-361 | Medium | Errors like "Issuer url issuer_url must not…"; a duplicate workload trust blamed on the name; the page did not say which client the token acts as, and understated what it carries | Plain field names, the real cause on the right field, client linked, honest text | Go + web tests + by hand | dc91f526 |
 | 62 | PLT-069 | High | Invitation, reset and code templates could be saved without the link or code, or with a variable that breaks sending; mail host accepted a URL or spaces; "password unchanged" shown with none stored | Refused with the reason on the field; honest password hint; switch-off window says what follows | Go tests + by hand | 7c550676 |
 | 63 | UIX-362 | Medium | New primary colour left the sign-in and other buttons blue; Create button settings had no effect; "#zzz" saved as a colour; no active theme after deleting the active one | Buttons follow, wrong colours refused by name, built-in theme takes over | Go + web tests + by hand | 1f74e5aa |
+| 64 | DAT-031 | High | Sign-in log, details and export named no user; a locked account neither; CSV could run a formula sent as user agent; audit log opened with the oldest entry | User column, search by email, names in the export, safe cells, newest first | Go + web tests + by hand | `git log --grep DAT-031` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -158,6 +159,9 @@ Unclosed and unknown variables, empty parts, no link, script in the HTML (shown 
 ### Themes (2026-12-28)
 Links with other schemes, wrong colours, SVG with a script, a file that is not a picture, a picture that is too big, same name twice, change of the primary colour seen on the sign-in page, delete of the active theme.
 
+### Monitoring (2026-12-28)
+Sign-in log and audit log: list, filters, search by type, address and person, details, CSV and JSON export.
+
 ## Not tested yet
 
 - [ ] Identity app: registration by an app.
@@ -200,3 +204,4 @@ Links with other schemes, wrong colours, SVG with a script, a file that is not a
 | 08:00 | Workload identity end to end | 1 bug (61), no hole in the token exchange |
 | 09:00 | Templates and email settings | 1 bug (62, High) |
 | 10:00 | Themes | 1 bug (63) |
+| 10:45 | Monitoring and audit log | 1 bug (64, High) |

@@ -1,11 +1,13 @@
-import { useParams, useNavigate } from "react-router-dom"
+import { Link, useParams, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { ShieldCheck, ShieldAlert, MapPin, Clock, Activity, FileText } from "lucide-react"
-import { DetailLayout, StatusBadge, type DetailAttribute } from "@/components/details"
+import { Badge } from "@maintainerd/maintainerd-ui"
+import { DetailLayout, type DetailAttribute } from "@/components/details"
 import { DetailHeaderCard } from "@/components/details"
 import { InformationCard } from "@/components/card/InformationCard"
 import { useAuthEvent } from "@/hooks/useAuthEvents"
 import { formatDateTime } from "@/lib/format"
+import type { AuthEventPerson } from "@/services/api/auth-events/types"
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -15,6 +17,15 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
       </dt>
       <dd className="min-w-0 text-sm">{value}</dd>
     </div>
+  )
+}
+
+function PersonLink({ person }: { person: AuthEventPerson }) {
+  return (
+    <span className="flex flex-wrap items-baseline gap-x-2">
+      <Link to={`/users/${person.user_id}`} className="underline underline-offset-4">{person.name}</Link>
+      {person.login !== person.name && <span className="break-all text-muted-foreground">{person.login}</span>}
+    </span>
   )
 }
 
@@ -47,7 +58,7 @@ export default function AuthEventDetailsPage() {
         <>
           <DetailHeaderCard
             title={event.event_type}
-            badge={<StatusBadge status={event.result === "success" ? "active" : "inactive"} />}
+            badge={<Badge variant={event.result === "success" ? "default" : "destructive"} className="font-normal">{event.result}</Badge>}
             subtitle={event.description ?? undefined}
             attributes={attributes}
           />
@@ -58,6 +69,8 @@ export default function AuthEventDetailsPage() {
             description={t("logMonitoring.details.card.description")}
           >
             <dl className="space-y-4">
+              {event.actor && <InfoRow label={t("logMonitoring.details.actor")} value={<PersonLink person={event.actor} />} />}
+              {event.target && <InfoRow label={t("logMonitoring.details.target")} value={<PersonLink person={event.target} />} />}
               <InfoRow label={t("logMonitoring.details.eventId")} value={<span className="font-mono text-xs break-all">{event.auth_event_id}</span>} />
               {event.error_reason && (
                 <InfoRow

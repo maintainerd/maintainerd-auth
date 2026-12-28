@@ -232,6 +232,8 @@ func toAuthEventResponseDTO(e AuthEventServiceDataResult) AuthEventResponseDTO {
 
 	return AuthEventResponseDTO{
 		AuthEventID: e.AuthEventUUID.String(),
+		Actor:       e.Actor,
+		Target:      e.Target,
 		IPAddress:   e.IPAddress,
 		UserAgent:   e.UserAgent,
 		Category:    e.Category,

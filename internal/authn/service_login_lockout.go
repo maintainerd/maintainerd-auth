@@ -93,8 +93,13 @@ func (s *loginService) recordLockoutFailure(ctx context.Context, tenantID int64,
 		// account from an unknown one by the time it takes.
 		go s.notify(context.WithoutCancel(ctx), tenantID, user.Email, email.NoticeAccountLocked)
 	}
+	var actor *int64
+	if user != nil {
+		actor = &user.UserID // the log masks the identifier, so this is what names the account
+	}
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:    tenantID,
+		ActorUserID: actor,
 		IPAddress:   middleware.ClientIPFromContext(ctx),
 		UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),
 		Category:    authevent.AuthEventCategoryAuthn,

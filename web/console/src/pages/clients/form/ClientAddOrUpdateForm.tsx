@@ -111,7 +111,7 @@ export default function ClientAddOrUpdateForm() {
   // The URI set is saved in one replace-set write (UIX-003).
   const replaceClientUrisMutation = useReplaceClientUris()
 
-  const { form, metadata, isMetadataDirty, applyClientTypeDefaults, buildConfig } =
+  const { form, metadata, isMetadataChanged, applyClientTypeDefaults, buildConfig } =
     useClientForm({ isEditing, clientData, clientConfigData })
   const {
     register,
@@ -138,7 +138,7 @@ export default function ClientAddOrUpdateForm() {
   const isLoading = createClientMutation.isPending || updateClientMutation.isPending || isSubmitting
 
   // Warn before discarding unsaved edits (browser close/refresh + guarded exits).
-  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(!issuedSecret && (isDirty || isMetadataDirty))
+  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(!issuedSecret && (isDirty || isMetadataChanged))
 
   const onInvalid = (formErrors: FieldErrors<ClientFormData>) => {
     if (BASIC_FIELDS.some((field) => formErrors[field])) return
@@ -154,8 +154,9 @@ export default function ClientAddOrUpdateForm() {
       return
     }
 
-    if (metadata.error) {
-      showError(metadata.error)
+    const metadataProblem = metadata.saveError()
+    if (metadataProblem) {
+      showError(metadataProblem)
       return
     }
 

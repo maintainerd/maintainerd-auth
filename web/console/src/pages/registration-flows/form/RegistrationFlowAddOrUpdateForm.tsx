@@ -353,7 +353,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
                       <Trans
                         i18nKey="registrationFlows.form.renameWarning"
                         values={{ name: nameValue }}
-                        components={{ code: <code className="font-mono" /> }}
+                        components={{ code: <code className="font-mono break-all" /> }}
                       />
                     </p>
                   </AlertDescription>

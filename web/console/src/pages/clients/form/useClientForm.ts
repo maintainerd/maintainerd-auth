@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { useForm, useFormContext, type FieldPath, type FieldPathValue, type Resolver } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
@@ -27,12 +27,9 @@ export const REQUIRED_ACR_INHERIT = "inherit"
 // id_token_signed_response_alg). "inherit" = the tenant token signing algorithm.
 export const ID_TOKEN_ALG_INHERIT = "inherit"
 
-// Client metadata allows provider-style snake_case keys, must not shadow the
-// standard config controls, and follows the shared metadata-editor rules.
+// Client metadata must not shadow the standard config controls.
 const METADATA_OPTIONS = {
   reservedKeys: COMMON_CLIENT_CONFIG_KEYS,
-  allowUnderscore: true,
-  maxKeyLength: 50,
 } as const
 
 const DEFAULT_GRANT_TYPES = ["authorization_code", "refresh_token"]
@@ -172,19 +169,19 @@ export function useClientForm({
   // here would silently revoke settings the operator never saw.
   const passthroughConfig = useRef<Record<string, unknown>>({})
 
-  // Custom metadata via the shared editor hook (client rules: snake_case keys
-  // allowed, standard config keys reserved). It keeps its own rows, so its edits
-  // mark the form dirty here.
+  // Custom metadata via the shared editor hook (standard config keys
+  // reserved). It keeps its own rows and knows whether they were changed.
   const {
     customFields,
     metadataError,
+    metadataSaveError,
+    isMetadataChanged,
     addCustomField,
     removeCustomField,
     updateCustomField,
     buildPayload,
     resetFields,
   } = useMetadataFields({ ...METADATA_OPTIONS, reservedKeysMessage: t("clients.form.metadata.reservedKeys") })
-  const [isMetadataDirty, setMetadataDirty] = useState(false)
 
   // The config arrives on its own request; until it does, its fields keep the
   // create defaults. Values the operator already changed are kept.
@@ -262,7 +259,7 @@ export function useClientForm({
     }
 
     const customConfig = buildPayload()
-    if (customConfig) {
+    if (Object.keys(customConfig).length > 0) {
       config.custom = customConfig
     }
     return config
@@ -271,12 +268,13 @@ export function useClientForm({
   const metadata = {
     fields: customFields,
     error: metadataError,
-    add: () => { setMetadataDirty(true); addCustomField() },
-    update: (id: string, key: string, value: string) => { setMetadataDirty(true); updateCustomField(id, key, value) },
-    remove: (id: string) => { setMetadataDirty(true); removeCustomField(id) },
+    saveError: metadataSaveError,
+    add: addCustomField,
+    update: updateCustomField,
+    remove: removeCustomField,
   }
 
-  return { form, metadata, isMetadataDirty, applyClientTypeDefaults, buildConfig }
+  return { form, metadata, isMetadataChanged, applyClientTypeDefaults, buildConfig }
 }
 
 export type ClientMetadataEditor = ReturnType<typeof useClientForm>["metadata"]

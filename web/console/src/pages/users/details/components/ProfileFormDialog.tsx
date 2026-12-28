@@ -44,6 +44,8 @@ export function ProfileFormDialog({
   const {
     customFields,
     metadataError,
+    metadataSaveError,
+    isMetadataChanged,
     addCustomField,
     removeCustomField,
     updateCustomField,
@@ -108,14 +110,13 @@ export function ProfileFormDialog({
   const isLoading = createProfileMutation.isPending || updateProfileMutation.isPending || isSubmitting
 
   const onSubmit = async (data: yup.InferType<typeof userProfileSchema>) => {
-    if (metadataError) {
-      showError(metadataError)
+    const metadataProblem = metadataSaveError()
+    if (metadataProblem) {
+      showError(metadataProblem)
       return
     }
 
     try {
-      const metadataPayload = buildPayload()
-
       const requestData = {
         first_name: data.first_name,
         middle_name: data.middle_name,
@@ -124,7 +125,7 @@ export function ProfileFormDialog({
         birthdate: data.birthdate,
         gender: data.gender,
         profile_url: data.profile_url,
-        metadata: metadataPayload,
+        metadata: isMetadataChanged ? buildPayload() : undefined,
       }
 
       if (isEditing) {
@@ -254,7 +255,7 @@ export function ProfileFormDialog({
             </div>
 
             {metadataError && (
-              <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{metadataError}</div>
+              <div role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{metadataError}</div>
             )}
 
             {customFields.length === 0 ? (

@@ -5,13 +5,8 @@
 
 import type { Status } from '@/types/status'
 
-/**
- * User metadata type - define the structure of metadata here
- */
-export type UserMetadata = {
-  // Add specific fields as needed, or use string | number | boolean for values
-  [key: string]: string | number | boolean | null;
-};
+/** What an administrator or an application stored with the user: any JSON object. */
+export type UserMetadata = Record<string, unknown>
 
 /**
  * User status type - defines valid statuses for users

@@ -102,8 +102,10 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 72 | TEN-034 | Medium | An app's token lifetime of -5 or "x" was "saved" and dropped, 99999999999 was a server error; same crash for the SMS limit and connection order | Refused with the allowed range | Go + web tests, 11 values by hand | 5f6fe0da |
 | 73 | UIX-366 | Low | Pop-up messages had the library's font and colors, not the app's | Design and dark theme apply | computed styles + pictures | 5f6fe0da |
 | 74 | UIX-368 | Low | Login app: "Validation failed" without a reason, a user name of spaces was sent, a button that did nothing | The field and the rule are named | web tests + 84 tries by hand | 16c3cffd |
+| 75 | UIX-369 | High | Saving any field of a user turned their custom data into text; users with a key like `employee_id` could not be edited; the last custom field could not be removed; all behind "saved" | Untouched data goes back as it came | web tests + 17 cases against the database | `git log --grep UIX-369` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
+- Edit registration flow: a very long new name made the page 43,000 pixels wide (the warning about the changed link).
 
 ## Tested
 
@@ -195,6 +197,12 @@ Twilio, AWS SNS and Vonage: empty, letters as a number, only spaces, 300 and 5,0
 
 The browser tests on GitHub found three faults in the fixes of rounds 65 and 69, before any release: Back right after a save, reloading page 2 of a list, and the panel with an app's secret. Fixed and tried by hand (`tools/scripts/reg2.mjs`).
 
+### Bad input in the console's edit forms (2026-12-28)
+18 edit pages (user, role, service, API, two apps, company, webhook, event route, workload identity, policy, registration flow, theme, email and SMS template and more), each with nothing, only spaces, 5,000 letters, emoji with Arabic and Hebrew, markup with SQL, zero and a NUL character: each wrong field is named and gets the focus, nothing was saved, no crash and no server error.
+
+### Custom data (2026-12-28)
+Keys and values that are missing, double, too long, with spaces, markup, emoji, dots, names of JavaScript itself, 40 fields, removing the last one; and data written through the API (numbers, true, objects, lists, null, other key styles) before another field is edited.
+
 ## Not tested yet
 
 - [ ] Identity app: registration by an app.
@@ -244,3 +252,4 @@ The browser tests on GitHub found three faults in the fixes of rounds 65 and 69,
 | 09:50 | The whole life of a company | 1 bug (70) |
 | 10:10 | SMS settings, very large numbers, pop-up messages | 3 bugs (71 to 73) |
 | 10:40 | Bad input in the login app; faults found by the tests on GitHub | 1 bug (74), 3 faults in new code fixed |
+| 11:20 | Edit forms of the console, custom data | 1 bug (75, High) |

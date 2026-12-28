@@ -60,6 +60,8 @@ export default function UserAddOrUpdateForm() {
   const {
     customFields,
     metadataError,
+    metadataSaveError,
+    isMetadataChanged,
     addCustomField,
     removeCustomField,
     updateCustomField,
@@ -123,15 +125,14 @@ export default function UserAddOrUpdateForm() {
   const isLoading = createUserMutation.isPending || updateUserMutation.isPending || isSubmitting
 
   // Warn before discarding unsaved edits (browser close/refresh + guarded exits).
-  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty)
+  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty || isMetadataChanged)
 
   const onSubmit = async (data: yup.InferType<typeof schema>) => {
-    if (metadataError) {
-      showError(metadataError)
+    const metadataProblem = metadataSaveError()
+    if (metadataProblem) {
+      showError(metadataProblem)
       return
     }
-
-    const metadataPayload = buildPayload()
 
     try {
       if (isCreating) {
@@ -141,7 +142,7 @@ export default function UserAddOrUpdateForm() {
           phone: data.phone || undefined,
           password: data.password!,
           status: data.status as UserStatus,
-          metadata: metadataPayload,
+          metadata: isMetadataChanged ? buildPayload() : undefined,
         })
         showSuccess(t("users.form.created"))
         // A created record leaves nothing behind: Back must not show the form still
@@ -159,7 +160,8 @@ export default function UserAddOrUpdateForm() {
             // Only when changed here: the loaded value may be out of date, and
             // sending it back would undo another admin's suspension (IAM-046).
             status: dirtyFields.status ? (data.status as UserStatus) : undefined,
-            metadata: metadataPayload,
+            // Like the status: only what was changed here.
+            metadata: isMetadataChanged ? buildPayload() : undefined,
           },
         })
         showSuccess(t("users.form.updated"))

@@ -586,8 +586,9 @@
     },
     "metadata": {
       "keyTooLong": "\"{key}\" — key must not exceed {max} characters",
-      "charsetUnderscore": "\"{key}\" — only lowercase letters, numbers, hyphens, and underscores allowed",
-      "charset": "\"{key}\" — only lowercase letters, numbers, and hyphens allowed",
+      "charset": "\"{key}\" — only letters, numbers, dots, hyphens, and underscores allowed",
+      "valueMissing": "\"{key}\" has no value. Enter one or remove the field.",
+      "keyMissing": "The value \"{value}\" has no key. Enter one or remove the field.",
       "reservedKeys": "{label}: {keys}",
       "reservedLabel": "Reserved keys",
       "duplicateKeys": "Duplicate keys: {keys}"

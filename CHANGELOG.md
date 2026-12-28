@@ -118,6 +118,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pop-up messages follow the design and the dark theme (UIX-366)
 - The SMS settings report every missing field at once, forget the old provider's account and explain that 0 means no daily limit (UIX-367)
 - The login app says what is wrong with a field instead of "Validation failed" (UIX-368)
+- **Editing a user no longer rewrites their custom data** (UIX-369). Numbers, true/false and objects set through the API became text with every save in the console, which also broke the `address` claim. Users with a key like `employee_id` can be edited, the last field can be removed, and unfinished fields are reported instead of dropped
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

@@ -106,7 +106,7 @@ func sendAfterEndSession(w http.ResponseWriter, r *http.Request, target string) 
 		return
 	}
 	// Safe: target is the logout landing page or an exact match of the client's registered logout_uri (validateClientPostLogoutRedirect).
-	http.Redirect(w, r, target, http.StatusFound) // nosemgrep
+	http.Redirect(w, r, target, http.StatusFound) // #nosec G710 -- see above // nosemgrep
 }
 
 func writeEndSessionJSON(w http.ResponseWriter, target string) {

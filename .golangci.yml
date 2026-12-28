@@ -44,6 +44,10 @@ linters:
     - goconst # R23
     - dupl # R18
   settings:
+    goconst:
+      # Repeated values of struct fields and call arguments (log fields, routes,
+      # permission names) read better in place than as constants.
+      exclude-types: [Call, CompositeLit]
     exhaustive:
       # A default branch is a deliberate catch-all, not a missed case.
       default-signifies-exhaustive: true

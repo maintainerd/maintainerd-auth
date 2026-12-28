@@ -66,7 +66,7 @@ func (h *FederationHandler) SAMLCallback(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	http.Redirect(w, r, result.RedirectURI, http.StatusFound) // nosemgrep
+	http.Redirect(w, r, result.RedirectURI, http.StatusFound) // #nosec G710 -- the registered redirect_uri of the pending request // nosemgrep
 }
 
 // ExchangeSAMLCode exchanges a short-lived SAML code for access/ID/refresh tokens.

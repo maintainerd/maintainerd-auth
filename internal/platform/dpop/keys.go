@@ -1,6 +1,7 @@
 package dpop
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rsa"
@@ -24,13 +25,20 @@ func buildECPublicKey(crv string, x, y []byte) (*ecdsa.PublicKey, error) {
 		return nil, fmt.Errorf("unsupported EC curve: %q", crv)
 	}
 
-	pub := &ecdsa.PublicKey{
-		Curve: curve,
-		X:     new(big.Int).SetBytes(x),
-		Y:     new(big.Int).SetBytes(y),
+	// The uncompressed point (SEC 1): 0x04, then x and y at the full width of the
+	// curve. Parsing it checks that the point is on the curve.
+	size := (curve.Params().BitSize + 7) / 8
+	x, y = bytes.TrimLeft(x, "\x00"), bytes.TrimLeft(y, "\x00")
+	if len(x) > size || len(y) > size {
+		return nil, fmt.Errorf("EC coordinates are too long for curve %q", crv)
 	}
-	if _, err := pub.ECDH(); err != nil {
-		return nil, fmt.Errorf("EC point (%s) is not on curve %q", crv, crv)
+	point := make([]byte, 1+2*size)
+	point[0] = 4
+	copy(point[1+size-len(x):], x)
+	copy(point[1+2*size-len(y):], y)
+	pub, err := ecdsa.ParseUncompressedPublicKey(curve, point)
+	if err != nil {
+		return nil, fmt.Errorf("EC point is not on curve %q: %w", crv, err)
 	}
 	return pub, nil
 }

@@ -244,7 +244,7 @@ func (s *loginService) fetchRefreshReplay(ctx context.Context, jti string) *Logi
 		return nil
 	}
 	var resp LoginResponseDTO
-	if err := gob.NewDecoder(bytes.NewReader(payload)).Decode(&resp); err != nil {
+	if err := gob.NewDecoder(bytes.NewReader(payload)).Decode(&resp); err != nil { // #nosec G709 -- written by this server to its own Redis, never by a client
 		slog.ErrorContext(ctx, "refresh rotation: failed to decode idempotent replay", "jti", logSafe(jti), "error", err)
 		return nil
 	}

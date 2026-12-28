@@ -164,7 +164,9 @@ func TestGRPCSurfaceSplit_RuntimeOnlyServesThePolicyBundle(t *testing.T) {
 	t.Cleanup(func() {
 		_ = conn.Close()
 		cancel()
-		<-done
+		if err := <-done; err != nil {
+			t.Logf("gRPC server stopped: %v", err)
+		}
 	})
 	authz := authv1.NewAuthorizationServiceClient(conn)
 

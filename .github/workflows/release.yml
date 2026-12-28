@@ -37,20 +37,20 @@ jobs:
         run: test -s "docs/releases/${GITHUB_REF_NAME}.md"
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to Docker Hub
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Extract metadata
         id: meta
-        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE_NAME }}
           # Pre-announcement: a single moving version. Publishes only the exact tag
@@ -66,7 +66,7 @@ jobs:
       # Nothing that was not scanned can be published (PLT-027).
       - name: Build and push candidate (multi-arch)
         id: build
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -81,7 +81,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Scan linux/amd64 with Trivy (fails on HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@2736533278103862a861f4a35ebac3e97854d956 # master
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master, 2026-12-01
         env:
           TRIVY_PLATFORM: linux/amd64
         with:
@@ -94,7 +94,7 @@ jobs:
           exit-code: '1'
 
       - name: Scan linux/arm64 with Trivy (fails on HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@2736533278103862a861f4a35ebac3e97854d956 # master
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master, 2026-12-01
         env:
           TRIVY_PLATFORM: linux/arm64
         with:
@@ -109,7 +109,7 @@ jobs:
       # The SARIF steps above write their findings to a file; name them in the log.
       - name: Show what Trivy found
         if: failure() && steps.build.outcome == 'success'
-        uses: aquasecurity/trivy-action@2736533278103862a861f4a35ebac3e97854d956 # master
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master, 2026-12-01
         with:
           image-ref: ${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
           format: table
@@ -118,14 +118,14 @@ jobs:
           exit-code: '0'
 
       - name: Upload Trivy results (amd64) to Code Scanning
-        uses: github/codeql-action/upload-sarif@5595ccaf912efad79be6eef63a5619ff05969be3 # v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: always() && hashFiles('trivy-amd64.sarif') != ''
         with:
           sarif_file: trivy-amd64.sarif
           category: trivy-amd64
 
       - name: Upload Trivy results (arm64) to Code Scanning
-        uses: github/codeql-action/upload-sarif@5595ccaf912efad79be6eef63a5619ff05969be3 # v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: always() && hashFiles('trivy-arm64.sarif') != ''
         with:
           sarif_file: trivy-arm64.sarif
@@ -144,7 +144,7 @@ jobs:
           docker buildx imagetools create "${args[@]}" "${IMAGE_NAME}@${DIGEST}"
 
       - name: Generate SBOM (SPDX) for the GitHub release
-        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: ${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
           format: spdx-json
@@ -164,7 +164,11 @@ jobs:
       # list and confuses users about which version to pull. Keeping the signature on
       # the GitHub Release keeps Docker Hub to just the version tag + latest.
       - name: Install cosign
-        uses: sigstore/cosign-installer@1aa8e0f2454b781fbf0fbf306a4c9533a0c57409 # v3.7.0
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          # The signature files on the release are written the way cosign 2 does;
+          # cosign 3 has another format, and changing it breaks `cosign verify-blob` calls.
+          cosign-release: v2.6.6
 
       - name: Sign the image digest (keyless)
         env:
@@ -183,7 +187,7 @@ jobs:
 
       - name: Put the notes, SBOM + signatures on the GitHub release
         if: github.event_name == 'push'
-        uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228 # v3.0.2
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           body_path: docs/releases/${{ github.ref_name }}.md
           files: |

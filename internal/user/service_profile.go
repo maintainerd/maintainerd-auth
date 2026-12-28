@@ -234,6 +234,19 @@ func applyProfileMetadata(profile *Profile, metadata map[string]any) error {
 	return nil
 }
 
+// defaultProfileOrNew returns a copy of the user's default profile, or a new,
+// unsaved one when there is none yet.
+func (s *profileService) defaultProfileOrNew(ctx context.Context, userID int64) (Profile, error) {
+	existing, err := s.profileRepo.FindDefaultByUserID(ctx, userID)
+	if err != nil {
+		return Profile{}, err
+	}
+	if existing == nil {
+		return Profile{ProfileUUID: uuid.New(), UserID: userID, IsDefault: true}, nil
+	}
+	return *existing, nil
+}
+
 func (s *profileService) CreateOrUpdateProfile(
 	ctx context.Context,
 	userUUID uuid.UUID,
@@ -261,22 +274,10 @@ func (s *profileService) CreateOrUpdateProfile(
 			return apperror.OnMiss(err, apperror.NewNotFound("user"))
 		}
 
-		// Step 3: Try to find existing default profile for this user
-		existingProfile, err := s.profileRepo.FindDefaultByUserID(txCtx, user.UserID)
-		var profile Profile
-
+		// Step 3: The user's default profile, or a new one.
+		profile, err := s.defaultProfileOrNew(txCtx, user.UserID)
 		if err != nil {
 			return err
-		} else if existingProfile == nil {
-			// No profile yet — create one.
-			profile = Profile{
-				ProfileUUID: uuid.New(),
-				UserID:      user.UserID,
-				IsDefault:   true,
-			}
-		} else {
-			// Use existing profile
-			profile = *existingProfile
 		}
 
 		// Step 4: Apply the fields the caller actually sent.

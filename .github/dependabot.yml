@@ -25,8 +25,8 @@ updates:
       prefix: "deps"
       include: scope
 
-  # The Dockerfile pins the floating golang:1.26-alpine tag, so stdlib patches
-  # arrive on rebuild. This catches the base-image MAJOR bump (1.26 → 1.27),
+  # The Dockerfile pins the floating golang:1.27-alpine tag, so stdlib patches
+  # arrive on rebuild. This catches the base-image MAJOR bump (1.27 → 1.28),
   # which that tag will never deliver on its own.
   - package-ecosystem: docker
     directory: /
@@ -36,6 +36,29 @@ updates:
       interval: weekly
     commit-message:
       prefix: "deps"
+    # Node builds the web apps. Only its long-term releases (even numbers) get
+    # fixes long enough; 25 reached its end in June 2026.
+    ignore:
+      - dependency-name: node
+        versions: ["23.x", "25.x", "27.x"]
+
+  # The web workspace (console, identity, platform). `npm audit` in CI looks at what
+  # ships; this also keeps the build and test tools up to date.
+  - package-ecosystem: npm
+    directory: /web
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    commit-message:
+      prefix: "deps"
+      include: scope
 
   # Pinned action SHAs/versions go stale silently and are a real supply-chain
   # surface — a compromised action runs with repository credentials.
@@ -45,5 +68,9 @@ updates:
       default-days: 7
     schedule:
       interval: weekly
+    # One pull request for all of them: five single ones used to hide the rest.
+    groups:
+      actions:
+        patterns: ["*"]
     commit-message:
       prefix: "ci"

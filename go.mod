@@ -1,6 +1,6 @@
 module github.com/maintainerd/maintainerd-auth
 
-go 1.26.12
+go 1.27.5
 
 require (
 	cloud.google.com/go/secretmanager v1.26.0

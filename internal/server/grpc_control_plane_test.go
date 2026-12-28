@@ -268,7 +268,9 @@ func TestControlPlaneMutualTLSHandshake(t *testing.T) {
 	go func() { done <- serveGRPC(ctx, &Application{}, lis) }()
 	t.Cleanup(func() {
 		cancel()
-		<-done
+		if err := <-done; err != nil {
+			t.Logf("gRPC server stopped: %v", err)
+		}
 	})
 
 	dial := func(t *testing.T, creds credentials.TransportCredentials) error {

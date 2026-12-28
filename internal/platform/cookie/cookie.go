@@ -206,7 +206,7 @@ func SetAuthCookies(w http.ResponseWriter, authResponse interface{}) {
 		}
 	} else {
 		v := reflect.ValueOf(authResponse)
-		if v.Kind() == reflect.Ptr {
+		if v.Kind() == reflect.Pointer {
 			v = v.Elem()
 		}
 		if v.Kind() == reflect.Struct {

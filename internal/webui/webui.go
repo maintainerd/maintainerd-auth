@@ -114,7 +114,7 @@ func identityMounts(data http.Handler) []mount {
 		{pattern: "/.well-known/", handler: data},
 	}
 	for _, p := range []string{"/oauth/authorize", "/authorize", "/oauth/end_session", "/oauth/end-session", "/end-session"} {
-		mounts = append(mounts, mount{pattern: "POST " + p, handler: formPostBridge()})
+		mounts = append(mounts, mount{pattern: "POST " + p, handler: formPostBridge(p)})
 	}
 	return mounts
 }
@@ -123,18 +123,18 @@ func identityMounts(data http.Handler) []mount {
 // GET the static SPA route can read: a 303 to the same path with the form
 // fields as the query. OIDC Core 3.1.2.1 requires POST at the authorization
 // endpoint; RP-Initiated Logout §2 allows it at end_session (OAU-002).
-func formPostBridge() http.Handler {
+func formPostBridge(path string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 		if err := r.ParseForm(); err != nil {
 			http.Error(w, "invalid form", http.StatusBadRequest)
 			return
 		}
-		target := r.URL.Path
+		target := path
 		if q := r.PostForm.Encode(); q != "" {
 			target += "?" + q
 		}
-		http.Redirect(w, r, target, http.StatusSeeOther)
+		http.Redirect(w, r, target, http.StatusSeeOther) // #nosec G710 -- a fixed path of this app; only the query comes from the form
 	})
 }
 

@@ -554,15 +554,15 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		email.SendSecurityNotice(ctx, mailer, tenantID, to, change)
 	}
 	tenantMemberSvc, err := tenant.NewTenantMemberService(tenant.TenantMemberServiceDeps{
-		MemberRepo:  r.tenantMemberRepo,
-		Users:       newTenantUserReader(user.WithNames(r.userRepo, r.profileRepo)),
-		TenantRepo:  r.tenantRepo,
-		UOW:         tenantUOW,
-		Events:      eventSvc,
-		Provisioner: userSvc,
-		OwnerRoles:  tenantOwnerRoles{db: db},
-		Inviter:     tenantMemberInviter{inviteService},
-		Notify:      securityNotice,
+		MemberRepo:        r.tenantMemberRepo,
+		Users:             newTenantUserReader(user.WithNames(r.userRepo, r.profileRepo)),
+		TenantRepo:        r.tenantRepo,
+		UOW:               tenantUOW,
+		Events:            eventSvc,
+		Provisioner:       userSvc,
+		OwnerRoles:        tenantOwnerRoles{db: db},
+		Inviter:           tenantMemberInviter{inviteService},
+		Notify:            securityNotice,
 		AccessInvalidator: authzInvalidator,
 		Audit:             auditRecorder,
 	})

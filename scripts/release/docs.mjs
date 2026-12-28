@@ -18,7 +18,7 @@ const NOT_TESTED = 'not tested';
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const json = (file) => JSON.parse(read(file));
 const exists = (file) => fs.existsSync(path.join(ROOT, file)) && read(file).trim() !== '';
-const cell = (text) => String(text ?? '').replace(/\s+/g, ' ').replace(/[|<>]/g, (c) => ({ '|': '\\|', '<': '&lt;', '>': '&gt;' })[c]).trim();
+const cell = (text) => String(text ?? '').replace(/\s+/g, ' ').replace(/[\\|<>]/g, (c) => ({ '\\': '\\\\', '|': '\\|', '<': '&lt;', '>': '&gt;' })[c]).trim();
 const byArea = (list) => {
   const areas = new Map();
   for (const c of list) areas.set(c.area, [...(areas.get(c.area) ?? []), c]);

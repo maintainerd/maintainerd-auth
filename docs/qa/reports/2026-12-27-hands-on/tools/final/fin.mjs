@@ -39,3 +39,6 @@ export const PW={alex:'Passw0rd!Acme',maya:'Winter-Sun-42!',noah:'Winter-Sun-43!
 export async function signIn(name,id,pw,secret,base=q.CON){const p=await q.user(name,{fresh:true});p.keepAs=name;await login(p,id,pw,base);if(secret){await p.getByText(/Two-step verification/).waitFor();await p.getByRole('radio',{name:/Authenticator/i}).or(p.getByRole('button',{name:/Authenticator/i})).first().click({timeout:1500}).catch(()=>{});const i=p.getByRole('textbox').last();await i.fill(await q.code(secret));await p.getByRole('button',{name:'Verify'}).last().click({timeout:2500}).catch(()=>{})}
  await p.waitForURL(u=>u.host===new URL(base).host||/account\//.test(u.pathname),{timeout:20000});await p.waitForTimeout(1500);return p}
 export const admin=()=>signIn('Falex','alex@acme.test',PW.alex,S.alexSecret)
+
+// apiCall: a request with the cookies of the page, as the app itself sends it
+export const apiCall=(p,m,u,b)=>p.evaluate(async([m,u,b])=>{const c=document.cookie.split('; ').find(s=>/csrf/i.test(s));const r=await fetch('/api/v1'+u,{method:m,credentials:'include',headers:{'Content-Type':'application/json',...(c?{'X-CSRF-Token':decodeURIComponent(c.split('=').slice(1).join('='))}:{})},body:b?JSON.stringify(b):undefined});return {s:r.status,t:(await r.text()).slice(0,300)}},[m,u,b])

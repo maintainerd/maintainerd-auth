@@ -32,6 +32,7 @@
 | ✅ Done | [PLT-068](PLT-068-webhook-redirects-lose-the-event.md) | 🟠 High | Bug | A redirecting webhook receiver loses the event, and the delivery looks fine | Confirmed |
 | ✅ Done | [PLT-069](PLT-069-message-templates-that-cannot-work.md) | 🟠 High | Bug | An email or SMS template without its link or code could be saved, and so could a mail server that can never be reached | Confirmed |
 | ✅ Done | [PLT-070](PLT-070-a-new-opentelemetry-does-not-stop-the-server.md) | 🟠 High | Bug | A server with OpenTelemetry on refused to start after the package update | Confirmed |
+| ✅ Done | [PLT-071](PLT-071-the-server-starts-without-a-domain-name.md) | 🟠 High | Bug | The server did not start under an IP address after the package update | Confirmed |
 | ✅ Done | [PLT-004](PLT-004-login-bcrypt-double-compare-timing-oracle.md) | 🟡 Medium | Security | Wrong-credential logins for existing users cost two bcrypt operations, unknown users cost one: a timing oracle for user enumeration and a 2x CPU amplifier | Confirmed |
 | ✅ Done | [PLT-005](PLT-005-default-trusted-proxy-ranges-allow-x-forwarded-for-spoofing.md) | 🟡 Medium | Security | Default trusted-proxy set covers all RFC1918/ULA space, and the right-to-left XFF walk skips private client IPs, so private-network clients can spoof their IP | Confirmed |
 | ✅ Done | [PLT-006](PLT-006-sms-log-provider-writes-otp-codes-to-logs.md) | 🟡 Medium | Security | Tenant-selectable `log` SMS provider writes full SMS bodies (OTP codes) and phone numbers to INFO logs in any environment | Confirmed |

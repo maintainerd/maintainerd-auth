@@ -435,7 +435,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	sessionSvc := authn.NewSessionService(clk, r.userSessionRepo, refreshRevoker)
 	// authn and mfa read and write accounts through the user domain (ADR-0005).
 	signInAccounts := user.NewSignInAccountService(r.userRepo, r.userIdentityRepo)
-	webAuthnSvc, err := mfa.NewWebAuthnService(db, signInAccounts, r.mfaWebAuthnCredRepo, appCache, authEventSvc, r.webauthnChallengeRepo, mailer)
+	webAuthnSvc, err := mfa.NewWebAuthnService(db, signInAccounts, r.mfaWebAuthnCredRepo, appCache, authEventSvc, r.webauthnChallengeRepo, mailer) //nolint:contextcheck // starts once, before any request
 	if err != nil {
 		return nil, err
 	}

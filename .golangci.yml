@@ -128,10 +128,6 @@ linters:
       # TestEveryPlaneCapsTheRequestBody).
       - linters: [gosec]
         text: '^G120:'
-      # scope: G706 (log injection) does not know that logs are JSON, which
-      # escapes the values.
-      - linters: [gosec]
-        text: '^G706:'
       # scope: the ARC-016 rules apply to production code. Tests repeat
       # fixtures and build long tables on purpose.
       - path: _test\.go

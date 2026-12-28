@@ -11,8 +11,18 @@ let letting = false
 export function holdNavigation(ask: Ask): () => void {
   holding.push(ask)
   return () => {
-    holding.splice(holding.indexOf(ask), 1)
+    const at = holding.indexOf(ask)
+    if (at >= 0) holding.splice(at, 1)
   }
+}
+
+/**
+ * The app has moved on to another page. The old one can stay on screen for a
+ * moment, until the next one's code has loaded, and must hold nothing then: the
+ * Back button right after a save asked about text that was saved.
+ */
+export function releaseNavigation() {
+  holding.length = 0
 }
 
 /** Runs a navigation the person has already confirmed. */

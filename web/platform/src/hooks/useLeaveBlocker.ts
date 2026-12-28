@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react"
 import { useBlocker } from "react-router-dom"
-import { askToLeave, navigationIsHeld } from "../lib/unsavedChanges"
+import { askToLeave, navigationIsHeld, releaseNavigation } from "../lib/unsavedChanges"
 
 /**
  * Asks before the person leaves a form with unsaved text by a way the form does
@@ -29,9 +29,11 @@ export function useLeaveBlocker() {
   }, [])
 
   const blocker = useBlocker(({ currentLocation: from, nextLocation: to, historyAction }) => {
-    if (!navigationIsHeld()) return false
-    if (historyAction === "POP") return from.pathname + from.search !== to.pathname + to.search
-    return inUserEvent.current && from.pathname !== to.pathname
+    const samePage = from.pathname === to.pathname
+    const byPerson = historyAction === "POP" ? !samePage || from.search !== to.search : inUserEvent.current && !samePage
+    if (navigationIsHeld() && byPerson) return true
+    if (!samePage) releaseNavigation()
+    return false
   })
   useEffect(() => {
     if (blocker.state === "blocked") askToLeave(blocker.proceed, blocker.reset)

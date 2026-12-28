@@ -117,6 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An app's token and session lifetimes are checked** (TEN-034): whole seconds, at most 30 days for access tokens and one year for the others. A value that could not be used was dropped with a "saved", and a very large one was a server error
 - Pop-up messages follow the design and the dark theme (UIX-366)
 - The SMS settings report every missing field at once, forget the old provider's account and explain that 0 means no daily limit (UIX-367)
+- The login app says what is wrong with a field instead of "Validation failed" (UIX-368)
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

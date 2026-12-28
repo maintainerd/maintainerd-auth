@@ -67,6 +67,7 @@ export function buildLoginSchema() {
     // was ever sent, and the field label said "Email", so there was no clue.
     email: yup
       .string()
+      .trim()
       .required(lazyT('validation.login.identifierRequired'))
       .max(255, lazyT('validation.login.identifierMaxLength', { max: 255 })),
     // Existing passwords remain valid after an administrator strengthens the

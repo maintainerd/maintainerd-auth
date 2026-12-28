@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { createMemoryRouter, Link, Outlet, RouterProvider, useNavigate } from "react-router-dom"
-import { askToLeave } from "../lib/unsavedChanges"
+import { askToLeave, holdNavigation } from "../lib/unsavedChanges"
 import { useLeaveBlocker } from "./useLeaveBlocker"
 import { useUnsavedChangesGuard } from "./useUnsavedChangesGuard"
 
@@ -90,6 +90,15 @@ describe("useLeaveBlocker (UIX-365)", () => {
     await new Promise((resolve) => setTimeout(resolve, 5))
     await act(() => router.navigate("/after-save"))
     expect(at(router)).toBe("/after-save")
+  })
+
+  it("holds nothing for a form that was left but is still on screen", async () => {
+    const release = holdNavigation(() => {})
+    const router = await openForm("")
+    await act(() => router.navigate("/after-save"))
+    await act(() => router.navigate(-1))
+    expect(at(router)).toBe("/form")
+    release()
   })
 
   it("lets the person go when the form closed meanwhile", () => {

@@ -101,6 +101,7 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 71 | UIX-367 | Low | SMS settings: missing fields reported one by one, the old provider's account kept after switching | All at once, cleared | web tests + 24 tries by hand | 5f6fe0da |
 | 72 | TEN-034 | Medium | An app's token lifetime of -5 or "x" was "saved" and dropped, 99999999999 was a server error; same crash for the SMS limit and connection order | Refused with the allowed range | Go + web tests, 11 values by hand | 5f6fe0da |
 | 73 | UIX-366 | Low | Pop-up messages had the library's font and colors, not the app's | Design and dark theme apply | computed styles + pictures | 5f6fe0da |
+| 74 | UIX-368 | Low | Login app: "Validation failed" without a reason, a user name of spaces was sent, a button that did nothing | The field and the rule are named | web tests + 84 tries by hand | `git log --grep UIX-368` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -189,6 +190,11 @@ Created (pending), owner invited and accepted (active), sees only the own compan
 ### SMS provider settings and very large numbers (2026-12-28)
 Twilio, AWS SNS and Vonage: empty, letters as a number, only spaces, 300 and 5,000 characters, daily limits of -1, 1.5, nothing, 1e5, 0 and 99999999999, regions and sender names that are none, switching between them, the secret is never shown again. Huge, negative and broken numbers for every number an app, a connection and a list page takes.
 
+### Bad input in the login app (2026-12-28)
+14 forms (sign in, sign up, forgotten password, device code, profile, email, user name, password, settings, phone, text message and email codes, deleting the account), each with nothing, spaces, 5,000 letters, emoji with Arabic and Hebrew, markup with SQL, and a NUL character: no crash, no page wider than the screen, no server error, nothing ran.
+
+The browser tests on GitHub found three faults in the fixes of rounds 65 and 69, before any release: Back right after a save, reloading page 2 of a list, and the panel with an app's secret. Fixed and tried by hand (`tools/scripts/reg2.mjs`).
+
 ## Not tested yet
 
 - [ ] Identity app: registration by an app.
@@ -237,3 +243,4 @@ Twilio, AWS SNS and Vonage: empty, letters as a number, only spaces, 300 and 5,0
 | 09:30 | Odd situations in both apps | 1 bug (69) |
 | 09:50 | The whole life of a company | 1 bug (70) |
 | 10:10 | SMS settings, very large numbers, pop-up messages | 3 bugs (71 to 73) |
+| 10:40 | Bad input in the login app; faults found by the tests on GitHub | 1 bug (74), 3 faults in new code fixed |

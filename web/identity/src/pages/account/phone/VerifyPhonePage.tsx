@@ -145,7 +145,7 @@ export default function VerifyPhonePage() {
               ) : (
                 <Button
                   type="submit"
-                  disabled={sendMut.isPending || !phone}
+                  disabled={sendMut.isPending || !phone.trim()}
                 >
                   {sendMut.isPending ? t("mfa.phone.sending") : t("mfa.phone.send")}
                 </Button>

@@ -212,7 +212,7 @@ test.describe('export and count', () => {
     expect(csv.headers()['content-type']).toContain('text/csv')
     expect(csv.headers()['content-disposition']).toMatch(/attachment; filename=".+\.csv"/)
     const lines = (await csv.text()).trim().split('\n')
-    expect(lines[0]).toBe('auth_event_id,ip_address,user_agent,category,event_type,severity,result,description,error_reason,trace_id,metadata,created_at')
+    expect(lines[0]).toBe('auth_event_id,ip_address,user_agent,category,event_type,severity,result,description,error_reason,trace_id,metadata,created_at,actor_login,actor_user_id,target_login,target_user_id')
     expect(lines).toHaveLength(3)
     expect(lines.join('\n')).toContain(failure.auth_event_id)
     const json = await operator.raw('GET', `${EVENTS_API}/export?format=json&ip_address=${ip}&result=failure`)

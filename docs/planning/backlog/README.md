@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 15 | 7 | 25 | 25/25 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 17 | 102 | 86 | 205 | 203/205 | 0 |
-| **Total** | **17** | **123** | **308** | **204** | **652** | **615/652** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 17 | 102 | 87 | 206 | 204/206 | 0 |
+| **Total** | **17** | **123** | **308** | **205** | **653** | **616/653** | **27** |
 
 ### All tickets (most severe first)
 
@@ -861,4 +861,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-359](14-frontend/UIX-359-text-message-sign-in-page.md) | 14-frontend | ⚪ Low | Bug | The page that signs in by text message says "Validation failed" and holds on to a wrong number | Confirmed |
 | ✅ Done | [UIX-366](14-frontend/UIX-366-messages-ignore-the-design.md) | 14-frontend | ⚪ Low | Bug | Pop-up messages ignore the design and the dark theme | Confirmed |
 | ✅ Done | [UIX-367](14-frontend/UIX-367-sms-settings-report-one-field-at-a-time.md) | 14-frontend | ⚪ Low | Bug | SMS settings report one missing field at a time and keep the old account | Confirmed |
+| ✅ Done | [UIX-368](14-frontend/UIX-368-login-app-says-validation-failed.md) | 14-frontend | ⚪ Low | Bug | The login app says "Validation failed" without a reason | Confirmed |
 <!-- index:end -->

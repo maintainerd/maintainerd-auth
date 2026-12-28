@@ -26,3 +26,7 @@ Two people (or tabs) editing the same record: the last save wins, as in Keycloak
 
 ## Proof
 `useLeaveBlocker.test.tsx`, `usePageFailure.test.ts`; by hand with `tools/scripts/odd1.mjs` to `odd4.mjs`.
+
+## Follow-up, found by the browser tests on GitHub
+- The page that was just saved can stay on screen until the next one's code has loaded. Pressing Back in that moment asked about text that was saved, and got stuck. The blocker now lets go of a page as soon as the app has moved on.
+- After an app with a secret was created, "I have stored these credentials" did nothing: the form behind the panel still counted as unsaved.

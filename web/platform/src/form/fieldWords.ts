@@ -19,3 +19,16 @@ export function spellLeadingField(message: string): string {
   const key = /^[a-z]+(?:_[a-z]+)+(?= )/.exec(message)?.[0]
   return key ? spellField(message, key) : message
 }
+
+/**
+ * The server's field details as one sentence each: `{email: "must be a valid
+ * email address"}` → "Email must be a valid email address". Undefined when the
+ * details name no field.
+ */
+export function sentencesOfDetails(details: unknown): string | undefined {
+  if (!details || typeof details !== "object" || Array.isArray(details)) return undefined
+  const sentences = Object.entries(details)
+    .filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1] !== "")
+    .map(([key, message]) => (/^[a-z]/.test(message) && !message.startsWith(key) ? `${fieldLabel(key)} ${message.replace(/^the length/, "length")}` : upperFirst(spellField(message, key))))
+  return sentences.join(". ") || undefined
+}

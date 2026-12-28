@@ -138,7 +138,7 @@ export default function ClientAddOrUpdateForm() {
   const isLoading = createClientMutation.isPending || updateClientMutation.isPending || isSubmitting
 
   // Warn before discarding unsaved edits (browser close/refresh + guarded exits).
-  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty || isMetadataDirty)
+  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(!issuedSecret && (isDirty || isMetadataDirty))
 
   const onInvalid = (formErrors: FieldErrors<ClientFormData>) => {
     if (BASIC_FIELDS.some((field) => formErrors[field])) return

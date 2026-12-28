@@ -9,6 +9,7 @@ import { requestStepUp } from './stepUp'
 import { errorCopy } from './errorCopy'
 import { currentPublicAuthContext } from '@/utils/clientContext'
 import i18n from '@/i18n'
+import { sentencesOfDetails } from '@maintainerd/auth-platform/form/fieldWords'
 import { ApiError } from '@maintainerd/auth-platform/api/ApiError'
 
 // Debug utilities are development-only. Dynamically importing them behind the
@@ -277,9 +278,11 @@ axiosInstance.interceptors.response.use(
       } | undefined
       const isProtocolError = data?.success === undefined && typeof data?.error === 'string'
       const code = isProtocolError ? data?.error : data?.code
-      const errorMessage = (isProtocolError ? data?.error_description || errorCopy(code) : data?.error)
-        || defaultMessageForStatus(error.response.status)
       const errorDetails = data?.details || undefined
+      // "Validation failed" says nothing; the details name the field and the rule.
+      const failedFields = error.response.status === 400 ? sentencesOfDetails(errorDetails) : undefined
+      const errorMessage = (isProtocolError ? data?.error_description || errorCopy(code) : failedFields || data?.error)
+        || defaultMessageForStatus(error.response.status)
 
       if (error.response.status === 403 && code === 'tenant_unavailable') {
         limitRedirect({ kind: 'tenant_unavailable' })

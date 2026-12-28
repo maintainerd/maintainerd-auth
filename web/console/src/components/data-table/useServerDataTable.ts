@@ -285,7 +285,12 @@ export function useServerDataTable<TRow, TParams = Record<string, unknown>>({
     [filterGroups, toFirstPage],
   )
 
+  // The search box reports its value once when it appears. That is no new search,
+  // and must not take a reload of page 2 back to page 1.
+  const searchRef = React.useRef(search)
   const setSearch = React.useCallback((next: string) => {
+    if (next === searchRef.current) return
+    searchRef.current = next
     setSearchState(next)
     toFirstPage()
   }, [toFirstPage])

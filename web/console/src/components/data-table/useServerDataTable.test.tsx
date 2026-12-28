@@ -477,6 +477,14 @@ describe("useServerDataTable pages", () => {
     }
   })
 
+  it("keeps the page when the search box only reports what it already shows", () => {
+    const { last, table } = renderAt("/?page=5&search=x", { rows: [row], total: 90 })
+    act(() => table().setSearch("x"))
+    expect(last().page).toBe(5)
+    act(() => table().setSearch(""))
+    expect(last().page).toBe(1)
+  })
+
   it("shows the last page when the asked one is past the end", () => {
     const { last } = renderAt("/?page=999", { rows: [], total: 25 })
     expect(last().page).toBe(3)

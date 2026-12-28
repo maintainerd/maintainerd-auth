@@ -1,4 +1,4 @@
-import { ServerCrash, Wrench } from 'lucide-react'
+import { SearchX, ServerCrash, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import { Button, StatusMessage } from '@maintainerd/maintainerd-ui'
@@ -8,13 +8,14 @@ import { formatDateTime } from '@/lib/format'
 
 /**
  * Our servers do not answer, or the tenant is in maintenance, which is planned
- * and has its own words (TEN-033). Try again returns to the page that was
+ * and has its own words (TEN-033), or no tenant has this address. Try again returns to the page that was
  * refused; reloading this one would show it forever.
  */
-const ServiceUnavailablePage = () => {
+const ServiceUnavailablePage = ({ unknownAddress = false }: { unknownAddress?: boolean }) => {
   const { t } = useTranslation()
   const { state } = useLocation() as { state: Partial<ServiceUnavailableState> | null }
   const maintenance = state?.maintenance
+  const what = maintenance ? 'maintenance' : unknownAddress ? 'unknownAddress' : 'serviceUnavailable'
 
   const tryAgain = () => {
     if (state?.from) window.location.replace(state.from)
@@ -25,9 +26,9 @@ const ServiceUnavailablePage = () => {
     <LoginLayout>
       <StatusMessage
         alert
-        icon={maintenance ? Wrench : ServerCrash}
-        tone={maintenance ? 'warning' : 'danger'}
-        title={t(maintenance ? 'status.maintenance.title' : 'status.serviceUnavailable.title')}
+        icon={{ maintenance: Wrench, unknownAddress: SearchX, serviceUnavailable: ServerCrash }[what]}
+        tone={({ maintenance: 'warning', unknownAddress: 'info', serviceUnavailable: 'danger' } as const)[what]}
+        title={t(`status.${what}.title`)}
         description={
           maintenance ? (
             <>
@@ -39,7 +40,7 @@ const ServiceUnavailablePage = () => {
               )}
             </>
           ) : (
-            t('status.serviceUnavailable.description')
+            t(`status.${what}.description`)
           )
         }
       >

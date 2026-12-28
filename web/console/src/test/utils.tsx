@@ -46,6 +46,7 @@ function seedBoot(queryClient: QueryClient, { permissions = ACCESS_PERMISSIONS, 
     error: null,
     setupRoute: null,
     unavailableCode: null,
+    unknownHost: false,
   }
   queryClient.setQueryData(bootKeys.tenant, tenant)
   queryClient.setQueryData(bootKeys.session, { user_id: userId, permissions: [...permissions] } as AccountEntity)

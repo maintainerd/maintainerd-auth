@@ -106,4 +106,9 @@ func TestClassify_RefusedValues(t *testing.T) {
 		assert.Contains(t, c.Message, want)
 	}
 	assert.Equal(t, KindInternal, Classify(NewInternal("save failed", sqlState("40001"))).Kind)
+
+	tooLarge := errors.New("failed to encode args[3]: unable to encode 99999999999 into binary format for int4 (OID 23): 99999999999 is greater than maximum value for int4")
+	c := Classify(NewInternal("save failed", tooLarge))
+	assert.Equal(t, KindValidation, c.Kind)
+	assert.Equal(t, "A number is out of range", c.Message)
 }

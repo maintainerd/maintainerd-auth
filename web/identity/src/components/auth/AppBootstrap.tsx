@@ -88,5 +88,6 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
 
   if (boot.phase === 'loading') return <AppLoadingScreen />
   if (boot.phase === 'service-unavailable') return <ServiceUnavailablePage />
+  if (boot.phase === 'unknown-address') return <ServiceUnavailablePage unknownAddress />
   return <RouteGuard>{children}</RouteGuard>
 }

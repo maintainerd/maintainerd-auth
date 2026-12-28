@@ -165,7 +165,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 11 | 19 | 13 | 45 | 45/45 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 9 | 21 | 6 | 37 | 37/37 | 1 |
-| [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 15 | 11 | 33 | 33/33 | 0 |
+| [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 16 | 11 | 34 | 34/34 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 22 | 12 | 48 | 47/48 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 10 | 23 | 16 | 50 | 50/50 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 14 | 29 | 23 | 66 | 65/66 | 2 |
@@ -174,9 +174,9 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 9/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
-| [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 14 | 7 | 24 | 24/24 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 17 | 102 | 84 | 203 | 201/203 | 0 |
-| **Total** | **17** | **123** | **306** | **202** | **648** | **611/648** | **27** |
+| [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 15 | 7 | 25 | 25/25 | 0 |
+| [14-frontend](14-frontend/README.md) | 0 | 17 | 102 | 86 | 205 | 203/205 | 0 |
+| **Total** | **17** | **123** | **308** | **204** | **652** | **615/652** | **27** |
 
 ### All tickets (most severe first)
 
@@ -463,6 +463,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [MTN-015](13-multi-tenancy/MTN-015-abuse-throttles-keyed-without-tenant-lock-identifiers-in-every-tenant.md) | 13-multi-tenancy | 🟡 Medium | Security | SMS, email and registration throttles are keyed on a phone, email or username with no tenant, so requests on one tenant lock that identifier out of every tenant | Confirmed |
 | ✅ Done | [MTN-023](13-multi-tenancy/MTN-023-end-session-honours-another-tenants-id-token-hint.md) | 13-multi-tenancy | 🟡 Medium | Bug | `end_session` on one tenant's host accepts an ID-token hint issued by another tenant, redirects to its logout URI and revokes that tenant's session | Confirmed |
 | ✅ Done | [MTN-024](13-multi-tenancy/MTN-024-admin-member-can-do-nothing.md) | 13-multi-tenancy | 🟡 Medium | Gap | A member made "Admin" gets an empty console | Confirmed |
+| ✅ Done | [MTN-025](13-multi-tenancy/MTN-025-people-of-a-deleted-tenant-see-an-outage.md) | 13-multi-tenancy | 🟡 Medium | Bug | People of a deleted tenant are told the service is down | Confirmed |
 | ✅ Done | [OAU-013](02-oauth-oidc-flows/OAU-013-authorize-errors-and-prompt-none-never-reach-redirect-uri.md) | 02-oauth-oidc-flows | 🟡 Medium | Spec compliance | Authorization errors and prompt=none outcomes never reach the client's redirect_uri; silent auth uses a proprietary postMessage | Confirmed |
 | ✅ Done | [OAU-014](02-oauth-oidc-flows/OAU-014-prompt-login-consent-select-account-rejected.md) | 02-oauth-oidc-flows | 🟡 Medium | Spec compliance | prompt=login, prompt=consent and prompt=select_account are rejected with a non-OAuth 400 | Confirmed |
 | ✅ Done | [OAU-015](02-oauth-oidc-flows/OAU-015-protocol-endpoints-return-non-oauth-error-envelopes.md) | 02-oauth-oidc-flows | 🟡 Medium | Spec compliance | Protocol endpoints answer with the app's generic error envelope (and opaque invalid_request) instead of RFC 6749 §5.2 errors | Confirmed |
@@ -530,6 +531,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [TEN-022](04-tenancy-clients-setup/TEN-022-origin-uri-and-login-uri-accepted-but-never-enforced.md) | 04-tenancy-clients-setup | 🟡 Medium | Tech debt | `origin_uri` ("Allowed Origins") and `login_uri` are accepted, stored and shown in the console, but nothing in the server ever reads them | Confirmed |
 | ✅ Done | [TEN-030](04-tenancy-clients-setup/TEN-030-tenant-member-invite-answers-500-without-email-delivery.md) | 04-tenancy-clients-setup | 🟡 Medium | Bug | Inviting a tenant member answers a bare 500 "Failed to invite member" when no email delivery is configured | Confirmed |
 | ✅ Done | [TEN-032](04-tenancy-clients-setup/TEN-032-add-member-lists-nobody.md) | 04-tenancy-clients-setup | 🟡 Medium | Bug | "Add Member" says that everybody is a member already | Confirmed |
+| ✅ Done | [TEN-034](04-tenancy-clients-setup/TEN-034-client-lifetimes-that-cannot-be-used.md) | 04-tenancy-clients-setup | 🟡 Medium | Bug | A client's token lifetime that cannot be used is dropped or crashes | Confirmed |
 | ✅ Done | [TOK-008](01-tok-cross-domain/TOK-008-access-and-id-jwts-indistinguishable-to-resource-servers.md) | 01-tok-cross-domain | 🟡 Medium | Security | JWT access tokens carry no `typ: at+jwt` and default `aud` equals the client_id, so a resource server cannot tell an ID token from an access token | Confirmed |
 | 🔁 Duplicate | [TOK-009](01-tok-cross-domain/TOK-009-first-party-decided-by-unverified-domain-etld1.md) | 01-tok-cross-domain | 🟡 Medium | Design change | "First-party" is decided by the eTLD+1 of an unverified, free-text client domain: owner apps on other domains are locked out of self-service, while any client creator can claim the platform's domain (→ TEN-014) | Confirmed |
 | 🔁 Duplicate | [TOK-010](01-tok-cross-domain/TOK-010-http-pdp-and-policy-bundle-unreachable-by-services.md) | 01-tok-cross-domain | 🟡 Medium | Bug | The HTTP PDP (POST /api/v1/authorize) and the policy-bundle endpoint are unreachable by any service principal (→ IAM-007) | Confirmed |
@@ -857,4 +859,6 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-357](14-frontend/UIX-357-device-codes-and-approval-wording.md) | 14-frontend | ⚪ Low | Bug | A device code must be typed with its dash; the approval and sign-out pages speak protocol | Confirmed |
 | ✅ Done | [UIX-358](14-frontend/UIX-358-provider-names-and-first-sign-in.md) | 14-frontend | ⚪ Low | Bug | Providers are named after their type, and a first sign-in asks for the name again | Confirmed |
 | ✅ Done | [UIX-359](14-frontend/UIX-359-text-message-sign-in-page.md) | 14-frontend | ⚪ Low | Bug | The page that signs in by text message says "Validation failed" and holds on to a wrong number | Confirmed |
+| ✅ Done | [UIX-366](14-frontend/UIX-366-messages-ignore-the-design.md) | 14-frontend | ⚪ Low | Bug | Pop-up messages ignore the design and the dark theme | Confirmed |
+| ✅ Done | [UIX-367](14-frontend/UIX-367-sms-settings-report-one-field-at-a-time.md) | 14-frontend | ⚪ Low | Bug | SMS settings report one missing field at a time and keep the old account | Confirmed |
 <!-- index:end -->

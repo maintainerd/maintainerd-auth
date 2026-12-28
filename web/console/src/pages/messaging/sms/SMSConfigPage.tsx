@@ -35,6 +35,7 @@ import { SMS_PROVIDERS, smsCredentialLabels, smsProviderLabel, smsProviderOption
 
 // A value, not copy.
 const SAMPLE_REGION = "us-east-1"
+const MAX_DAILY_LIMIT = 1_000_000
 
 const schema = yup.object({
   provider: yup.string().required(lazyT("messaging.smsConfig.validation.providerRequired")),
@@ -45,7 +46,7 @@ const schema = yup.object({
     .max(50, lazyT("messaging.smsConfig.validation.maxLength", { max: 50 }))
     .test("phone-format", lazyT("messaging.smsConfig.validation.phoneFormat"), (value) => !value || isValidPhone(value)),
   sender_id: yup.string().max(50, lazyT("messaging.smsConfig.validation.maxLength", { max: 50 })),
-  daily_send_limit: yup.number().transform((v) => (isNaN(v) ? undefined : v)).integer(lazyT("validation.number.wholeNumber")).min(0, lazyT("messaging.smsConfig.validation.nonNegative")),
+  daily_send_limit: yup.number().transform((v) => (isNaN(v) ? undefined : v)).integer(lazyT("validation.number.wholeNumber")).min(0, lazyT("messaging.smsConfig.validation.nonNegative")).max(MAX_DAILY_LIMIT, lazyT("messaging.smsConfig.validation.dailyLimitMax", { max: MAX_DAILY_LIMIT })),
   region: yup.string().trim().max(50, lazyT("messaging.smsConfig.validation.maxLength", { max: 50 })),
 })
 
@@ -90,6 +91,7 @@ export default function SMSConfigPage() {
     reset,
     watch,
     setError,
+    setValue,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<FormData>({
     resolver: yupResolver(schema) as Resolver<FormData>,
@@ -121,6 +123,8 @@ export default function SMSConfigPage() {
 
   const isConfigured = Boolean(data?.provider)
   const providerChanged = isConfigured && selectedProvider !== data?.provider
+  // The log writer has no secret that could be mistaken for the new one's.
+  const hadSecret = SMS_PROVIDERS.some((p) => p.value === data?.provider && smsCredentialLabels(p))
 
   const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty)
 
@@ -130,13 +134,17 @@ export default function SMSConfigPage() {
     if (!credentials) return []
     const required = (field: string) => t("messaging.smsConfig.validation.required", { field })
     const hasSecret = Boolean(form.auth_token) || (isConfigured && !providerChanged)
+    const secretMessage = hadSecret && providerChanged
+      ? t("messaging.smsConfig.secretRequired", { secret: credentials.authTokenInSentence, provider: providerLabel })
+      : required(credentials.authToken)
     const missing: [keyof FormData, string][] = []
     if (meta.value === "sns") {
       if (form.auth_token && !form.account_sid) missing.push(["account_sid", t("messaging.smsConfig.validation.bothKeys")])
+      if (form.account_sid && !hasSecret) missing.push(["auth_token", secretMessage])
       if (!/^[a-z]{2}(-[a-z]+)+-\d$/.test(form.region?.trim() ?? "")) missing.push(["region", t("messaging.smsConfig.validation.region")])
     } else {
       if (!form.account_sid?.trim()) missing.push(["account_sid", required(credentials.accountSid)])
-      if (!hasSecret) missing.push(["auth_token", required(credentials.authToken)])
+      if (!hasSecret) missing.push(["auth_token", secretMessage])
       if (!form.from_number && (meta.value === "twilio" || !form.sender_id)) {
         missing.push(["from_number", meta.value === "twilio" ? required(t("messaging.smsConfig.fromNumber")) : t("messaging.smsConfig.validation.senderOrNumber")])
       }
@@ -148,13 +156,6 @@ export default function SMSConfigPage() {
   }
 
   const onSubmit: SubmitHandler<FormData> = async (formData) => {
-    if (providerChanged && credentials && !formData.auth_token && (meta.value !== "sns" || formData.account_sid)) {
-      setError("auth_token", {
-        type: "manual",
-        message: t("messaging.smsConfig.secretRequired", { secret: credentials.authTokenInSentence, provider: providerLabel }),
-      })
-      return
-    }
     // What this provider cannot send without (PLT-065).
     const missing = missingFields(formData)
     for (const [field, message] of missing) setError(field, { type: "manual", message }, { shouldFocus: field === missing[0][0] })
@@ -250,7 +251,11 @@ export default function SMSConfigPage() {
                       label={t("messaging.smsConfig.provider")}
                       options={smsProviderOptions(data?.allowed_providers, data?.provider)}
                       value={field.value}
-                      onValueChange={field.onChange}
+                      onValueChange={(provider) => {
+                        field.onChange(provider)
+                        // An account belongs to its provider: AWS would have been given Twilio's.
+                        setValue("account_sid", provider === data?.provider ? data.account_sid : "")
+                      }}
                       error={errors.provider?.message}
                       disabled={isBusy}
                       required

@@ -24,6 +24,7 @@ export type BootState =
   | { phase: 'tenant-unavailable'; code: string }
   | { phase: 'service-unavailable' }
   | { phase: 'misconfigured' }
+  | { phase: 'unknown-address' }
   | { phase: 'anonymous' }
   | { phase: 'ready' }
 
@@ -54,6 +55,8 @@ export interface TenantBoot {
   /** Tenant's console OAuth client, used to start the login flow. */
   consoleClient: TenantBootstrapClient | null
   error: string | null
+  /** The server answered: no tenant has this host. */
+  unknownHost: boolean
   /** First-run wizard step to open, set when boot finds setup unfinished. */
   setupRoute: string | null
   /** `tenant_unavailable` or `maintenance_mode`, from any response (UIX-005). */
@@ -67,6 +70,7 @@ const NO_TENANT: TenantBoot = {
   consoleUrl: null,
   consoleClient: null,
   error: null,
+  unknownHost: false,
   setupRoute: null,
   unavailableCode: null,
 }
@@ -124,7 +128,7 @@ async function resolveTenant(): Promise<TenantBoot> {
       return { ...NO_TENANT, unavailableCode: (error as { code: string }).code }
     }
     const message = error instanceof Error && error.message ? error.message : i18n.t('components.services.failed.bootstrapTenant')
-    return { ...NO_TENANT, error: message, setupRoute: await detectSetupRoute() }
+    return { ...NO_TENANT, error: message, unknownHost: (error as { status?: number }).status === 404, setupRoute: await detectSetupRoute() }
   }
 }
 
@@ -173,7 +177,7 @@ interface BootInput {
   pathname: string
   /** Whether the matched route renders for a visitor with no session. */
   isPublic: boolean
-  tenant: Pick<TenantBoot, 'currentTenant' | 'identityUrl' | 'setupRoute' | 'unavailableCode'> | undefined
+  tenant: Pick<TenantBoot, 'currentTenant' | 'identityUrl' | 'setupRoute' | 'unavailableCode' | 'unknownHost'> | undefined
   auth: { status: AuthStatus }
   /** unfinishedSetupQuery's answer; undefined while it is asked. */
   unfinishedSetup?: string | null
@@ -192,7 +196,7 @@ export function resolveBootState({ pathname, isPublic, tenant, auth, unfinishedS
   if (tenant.unavailableCode) return { phase: 'tenant-unavailable', code: tenant.unavailableCode }
   if (tenant.setupRoute) return { phase: 'setup-required', route: tenant.setupRoute }
   if (auth.status === 'unknown') return { phase: 'loading' }
-  if (!tenant.currentTenant) return { phase: 'service-unavailable' }
+  if (!tenant.currentTenant) return { phase: tenant.unknownHost ? 'unknown-address' : 'service-unavailable' }
   if (unfinishedSetup) return { phase: 'setup-required', route: unfinishedSetup }
   if (!tenant.identityUrl && !identityFallback) return { phase: 'misconfigured' }
   // An unknown session is not an anonymous one: signing the user out over a

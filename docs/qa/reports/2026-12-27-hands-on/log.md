@@ -97,6 +97,10 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 67 | UIX-364 | Medium | A read-only role saw Add, Revoke, Disconnect, Reset MFA and Replay buttons that can only fail; an error on the settings page | Each action asks for its own permission; the member list fails quietly | web tests + by hand as viewer | b3c0d2f3 |
 | 68 | OAU-051 | Medium | An app could not register itself the standard way: an internal number and a needless redirect address were demanded, errors in our own shape, `scope` missing, wildcard host accepted | Follows RFC 7591 | Go tests + 19 requests by hand | b3c0d2f3 |
 | 69 | UIX-365 | Medium | Offline: lists said "No users yet", a save span forever, a page claimed a new version; the menu and the back button dropped unsaved text without asking | Clear message, text kept, page opens again by itself; every way out asks | web tests + by hand, both apps | 691d3c4c |
+| 70 | MTN-025 | Medium | Deleting a company while its owner works: "token is not valid for the management API", then "Service unavailable, usually temporary" for everybody at that address | Signed out; "Nothing here at this address"; honest delete dialog | Go + web tests, 3 throwaway companies by hand | `git log --grep MTN-025` |
+| 71 | UIX-367 | Low | SMS settings: missing fields reported one by one, the old provider's account kept after switching | All at once, cleared | web tests + 24 tries by hand | `git log --grep UIX-367` |
+| 72 | TEN-034 | Medium | An app's token lifetime of -5 or "x" was "saved" and dropped, 99999999999 was a server error; same crash for the SMS limit and connection order | Refused with the allowed range | Go + web tests, 11 values by hand | `git log --grep TEN-034` |
+| 73 | UIX-366 | Low | Pop-up messages had the library's font and colors, not the app's | Design and dark theme apply | computed styles + pictures | `git log --grep UIX-366` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 
@@ -179,6 +183,12 @@ Public, confidential and machine clients; empty, broken JSON, no redirect, http,
 ### Odd situations (2026-12-28)
 Two tabs saving the same record (last one wins), a record deleted while it is edited or clicked in an old list, saving, opening pages and signing in without a connection and after it is back, a session ended elsewhere while typing (sign-in page, both apps), leaving a form by the menu, back button, feature search, Create menu and Cancel.
 
+### The whole life of a company (2026-12-28)
+Created (pending), owner invited and accepted (active), sees only the own company, cannot open the list of companies, deleted by the platform while the owner is typing: signed out, every address of it says that nothing is there, the old invitation is refused, all its users are off. The name is reserved for 30 days. After 30 days the purge ran: no row left in any table.
+
+### SMS provider settings and very large numbers (2026-12-28)
+Twilio, AWS SNS and Vonage: empty, letters as a number, only spaces, 300 and 5,000 characters, daily limits of -1, 1.5, nothing, 1e5, 0 and 99999999999, regions and sender names that are none, switching between them, the secret is never shown again. Huge, negative and broken numbers for every number an app, a connection and a list page takes.
+
 ## Not tested yet
 
 - [ ] Identity app: registration by an app.
@@ -225,3 +235,5 @@ Two tabs saving the same record (last one wins), a record deleted while it is ed
 | 11:30 | Lists, feature search, Create menu | 1 bug (65, High) |
 | 09:05 | Erasure to the end, apps that register themselves, read-only role | 2 bugs (67, 68) |
 | 09:30 | Odd situations in both apps | 1 bug (69) |
+| 09:50 | The whole life of a company | 1 bug (70) |
+| 10:10 | SMS settings, very large numbers, pop-up messages | 3 bugs (71 to 73) |

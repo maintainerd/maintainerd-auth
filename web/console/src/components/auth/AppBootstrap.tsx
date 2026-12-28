@@ -54,7 +54,9 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
     case 'service-unavailable':
       return <ServiceUnavailablePage />
     case 'misconfigured':
-      return <ServiceUnavailablePage misconfigured />
+      return <ServiceUnavailablePage reason="misconfigured" />
+    case 'unknown-address':
+      return <ServiceUnavailablePage reason="unknownAddress" />
     default:
       return <RouteGuard>{children}</RouteGuard>
   }

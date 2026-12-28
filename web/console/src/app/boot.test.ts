@@ -5,7 +5,7 @@ import { ApiError } from '@/services/api/client'
 import { authStatusOf, resolveBootState, sessionQuery, tenantQuery, unfinishedSetupQuery } from './boot'
 
 const tenantEntity = { name: 'acme' } as TenantEntity
-const tenant = { currentTenant: tenantEntity, identityUrl: 'https://acme.identity.example', setupRoute: null, unavailableCode: null }
+const tenant = { currentTenant: tenantEntity, identityUrl: 'https://acme.identity.example', setupRoute: null, unavailableCode: null, unknownHost: false }
 const resolve = (over: Partial<Parameters<typeof resolveBootState>[0]> = {}) =>
   resolveBootState({ pathname: '/dashboard', isPublic: false, tenant, auth: { status: 'authenticated' }, identityFallback: '', ...over })
 
@@ -49,6 +49,12 @@ describe('resolveBootState', () => {
     const none = { ...tenant, currentTenant: null }
     expect(resolve({ tenant: none })).toEqual({ phase: 'service-unavailable' })
     expect(resolve({ pathname: '/login', isPublic: true, tenant: none, auth: { status: 'anonymous' } })).toEqual({ phase: 'service-unavailable' })
+  })
+
+  it('a host no tenant has is not an outage (MTN-025)', () => {
+    const unknown = { ...tenant, currentTenant: null, unknownHost: true }
+    expect(resolve({ tenant: unknown })).toEqual({ phase: 'unknown-address' })
+    expect(resolve({ tenant: { ...unknown, setupRoute: '/setup/tenant' } })).toEqual({ phase: 'setup-required', route: '/setup/tenant' })
   })
 
   it('an undetermined session is an outage on protected pages, never anonymous', () => {

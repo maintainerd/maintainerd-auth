@@ -36,6 +36,8 @@ describe('resolveBootState', () => {
 
   it('a failed tenant lookup is an outage except on pages an explicit client can carry', () => {
     const down = { currentTenant: null, error: 'down' }
+    // The server answered: no tenant has this host (MTN-025).
+    expect(resolve({ tenant: { ...down, error: Object.assign(new Error('tenant not found'), { status: 404 }) } })).toEqual({ phase: 'unknown-address' })
     expect(resolve({ tenant: down })).toEqual({ phase: 'service-unavailable' })
     for (const pathname of ['/login', '/magic-link', '/reset-password', '/register', '/oauth/authorize', '/service-unavailable']) {
       expect(resolve({ pathname, tenant: down, auth: { status: 'anonymous' } })).toEqual({ phase: 'ready' })

@@ -113,6 +113,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A read-only role no longer sees buttons on a user's tabs and on webhook deliveries that the server would refuse (UIX-364)
 - **Losing the connection says so** (UIX-365). A list no longer looks empty and a save no longer spins forever; what you typed stays, and pages load again when the connection is back
 - Leaving a form with unsaved text by the menu, the feature search or the browser's back button asks first, like Cancel does (UIX-365)
+- **An address that belongs to no organization says so** instead of "Service unavailable", and the people of a deleted organization are signed out properly (MTN-025). The delete dialog now says that the data is erased after 30 days and the name is reserved until then
+- **An app's token and session lifetimes are checked** (TEN-034): whole seconds, at most 30 days for access tokens and one year for the others. A value that could not be used was dropped with a "saved", and a very large one was a server error
+- Pop-up messages follow the design and the dark theme (UIX-366)
+- The SMS settings report every missing field at once, forget the old provider's account and explain that 0 means no daily limit (UIX-367)
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

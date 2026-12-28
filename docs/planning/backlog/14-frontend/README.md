@@ -218,4 +218,6 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-357](UIX-357-device-codes-and-approval-wording.md) | ⚪ Low | Bug | A device code must be typed with its dash; the approval and sign-out pages speak protocol | Confirmed |
 | ✅ Done | [UIX-358](UIX-358-provider-names-and-first-sign-in.md) | ⚪ Low | Bug | Providers are named after their type, and a first sign-in asks for the name again | Confirmed |
 | ✅ Done | [UIX-359](UIX-359-text-message-sign-in-page.md) | ⚪ Low | Bug | The page that signs in by text message says "Validation failed" and holds on to a wrong number | Confirmed |
+| ✅ Done | [UIX-366](UIX-366-messages-ignore-the-design.md) | ⚪ Low | Bug | Pop-up messages ignore the design and the dark theme | Confirmed |
+| ✅ Done | [UIX-367](UIX-367-sms-settings-report-one-field-at-a-time.md) | ⚪ Low | Bug | SMS settings report one missing field at a time and keep the old account | Confirmed |
 <!-- index:end -->

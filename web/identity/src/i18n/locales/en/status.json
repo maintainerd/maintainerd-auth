@@ -1,4 +1,8 @@
 {
+  "unknownAddress": {
+    "title": "Nothing here at this address",
+    "description": "No organization uses this web address. Check the spelling, or ask the person who gave it to you. The organization may have been deleted."
+  },
   "serviceUnavailable": {
     "title": "Service unavailable",
     "description": "We're unable to connect to our servers right now. This is usually temporary — please wait a moment and try again."

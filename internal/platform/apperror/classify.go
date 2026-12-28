@@ -2,6 +2,7 @@ package apperror
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -98,6 +99,11 @@ func classifyRefusedValue(err error) Classified {
 		case "22003":
 			return Classified{Kind: KindValidation, Message: "A number is out of range"}
 		}
+	}
+	// The driver refuses a number the column cannot hold before it is sent, with
+	// a plain error that has no code.
+	if m := err.Error(); strings.Contains(m, "greater than maximum value for int") || strings.Contains(m, "less than minimum value for int") {
+		return Classified{Kind: KindValidation, Message: "A number is out of range"}
 	}
 	return Classified{Kind: KindInternal}
 }

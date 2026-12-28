@@ -19,7 +19,7 @@
     "view": "View Details",
     "edit": "Edit Tenant",
     "delete": "Delete Tenant",
-    "deleteDescription": "This will permanently delete this tenant, including all users, roles, and configuration.",
+    "deleteDescription": "The tenant stops working at once, with all its users, roles, and configuration. This cannot be undone. Its data is erased after 30 days, and its name cannot be used again before that.",
     "deleted": "Tenant deleted successfully",
     "statusUpdated": "Tenant status updated to {status}",
     "activate": "Activate Tenant",
@@ -48,7 +48,7 @@
     "lastUpdated": "Last updated",
     "backToDetails": "Back to Tenant Details",
     "edit": "Edit",
-    "deleteDescription": "This action cannot be undone. This will permanently delete the tenant and all associated users, roles, and configuration."
+    "deleteDescription": "The tenant stops working at once, with all its users, roles, and configuration. This cannot be undone. Its data is erased after 30 days, and its name cannot be used again before that."
   },
   "urls": {
     "title": "Access URLs",

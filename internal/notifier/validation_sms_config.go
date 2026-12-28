@@ -65,6 +65,8 @@ var (
 	hasLetter          = regexp.MustCompile(`[A-Za-z]`)
 )
 
+const maxDailySendLimit = 1_000_000
+
 const senderIDRule = "Sender ID must be 1 to 11 letters and digits, with at least one letter"
 
 // awsRegion is the shape of an AWS region name, such as ap-southeast-1.
@@ -90,11 +92,15 @@ func (r SMSConfigUpdateRequestDTO) Validate() error {
 			validation.When(r.Provider == providerTwilio, validation.Required.Error("From number is required")),
 			validation.When(r.Provider == providerVonage && r.SenderID == "", validation.Required.Error("From number or sender ID is required")),
 		),
-		// A negative limit was read by the send budget as "no limit".
+		// A negative limit was read by the send budget as "no limit"; 0 is how to
+		// say that.
 		validation.Field(&r.DailySendLimit,
 			validation.By(func(value any) error {
 				if p, ok := value.(*int); ok && p != nil && *p < 0 {
 					return validation.NewError("validation_min", "Daily send limit must not be negative")
+				}
+				if p, ok := value.(*int); ok && p != nil && *p > maxDailySendLimit {
+					return validation.NewError("validation_max", "Daily send limit must not exceed 1000000; use 0 for no limit")
 				}
 				return nil
 			}),

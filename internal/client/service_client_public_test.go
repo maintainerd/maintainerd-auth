@@ -143,3 +143,20 @@ func TestClientService_IsManagementClient(t *testing.T) {
 		})
 	}
 }
+
+func TestClientService_IsDeletedClient(t *testing.T) {
+	for name, tc := range map[string]struct {
+		client *Client
+		err    error
+		want   bool
+	}{
+		"gone":          {want: true},
+		"exists":        {client: &Client{}},
+		"lookup failed": {err: errors.New("db down")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := &clientService{clientRepo: &mockClientRepo{findByIdentifierFn: func(string) (*Client, error) { return tc.client, tc.err }}}
+			assert.Equal(t, tc.want, s.IsDeletedClient(context.Background(), "id"))
+		})
+	}
+}

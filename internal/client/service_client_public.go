@@ -101,6 +101,13 @@ func (s *clientService) IsManagementClient(ctx context.Context, clientIdentifier
 	return c.IsSystem && c.Name == shared.SystemClientNameAuthConsole
 }
 
+// IsDeletedClient reports whether no client has this identifier any more, as
+// after its tenant was deleted. A failed lookup says no.
+func (s *clientService) IsDeletedClient(ctx context.Context, clientIdentifier string) bool {
+	c, err := s.clientRepo.FindByIdentifier(ctx, strings.TrimSpace(clientIdentifier))
+	return err == nil && c == nil
+}
+
 // IsFirstPartyClient reports whether clientIdentifier resolves to a client this
 // deployment owns. Only those may use the end-user self-service API: a token
 // for a consented third-party app must never manage the account itself.

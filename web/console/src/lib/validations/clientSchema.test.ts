@@ -226,8 +226,8 @@ describe("clientSchema token and session rules", () => {
   })
 
   it.each([
-    ["sessionIdleTimeout", /idle timeout must be a number/i],
-    ["sessionAbsoluteTimeout", /absolute timeout must be a number/i],
+    ["sessionIdleTimeout", /idle timeout must be a whole number/i],
+    ["sessionAbsoluteTimeout", /absolute timeout must be a whole number/i],
   ])("requires %s to be blank or a number of seconds", async (path, message) => {
     expect(await errorAt(path, { [path]: "" })).toBeUndefined()
     expect(await errorAt(path, { [path]: "900" })).toBeUndefined()

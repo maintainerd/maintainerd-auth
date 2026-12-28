@@ -16,7 +16,7 @@ import type { TenantBootstrap } from '@/services/api/tenants/types'
 import { setTenantBootstrapContext } from '@/utils/clientContext'
 import { needsSession, type RouteHandle } from '@/utils/postAuthRoute'
 
-export type BootState = { phase: 'loading' } | { phase: 'service-unavailable' } | { phase: 'ready' }
+export type BootState = { phase: 'loading' } | { phase: 'service-unavailable' } | { phase: 'unknown-address' } | { phase: 'ready' }
 
 /**
  * Where the session stands.
@@ -143,7 +143,11 @@ export function resolveBootState({ route, tenant, auth }: BootInput): BootState 
   if (auth.status === 'unknown') return { phase: 'loading' }
   // Sign-in and OAuth pages still work from an explicit client_id when the
   // domain lookup fails, so they render without a tenant.
-  if (!tenant.currentTenant && tenant.error && !route.tenantOptional) return { phase: 'service-unavailable' }
+  if (!tenant.currentTenant && tenant.error && !route.tenantOptional) {
+    // The server answered that no tenant has this host: not an outage.
+    const unknown = (tenant.error as { status?: number }).status === 404
+    return { phase: unknown ? 'unknown-address' : 'service-unavailable' }
+  }
   // An undetermined session (429/5xx on /account) is not "signed out": flow
   // pages render and the guard holds them in place, but an account page has
   // nothing to show, so it says the service is unreachable and offers a retry.

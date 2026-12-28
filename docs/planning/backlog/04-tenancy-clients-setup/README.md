@@ -29,6 +29,7 @@
 | ✅ Done | [TEN-022](TEN-022-origin-uri-and-login-uri-accepted-but-never-enforced.md) | 🟡 Medium | Tech debt | `origin_uri` ("Allowed Origins") and `login_uri` are accepted, stored and shown in the console, but nothing in the server ever reads them | Confirmed |
 | ✅ Done | [TEN-030](TEN-030-tenant-member-invite-answers-500-without-email-delivery.md) | 🟡 Medium | Bug | Inviting a tenant member answers a bare 500 "Failed to invite member" when no email delivery is configured | Confirmed |
 | ✅ Done | [TEN-032](TEN-032-add-member-lists-nobody.md) | 🟡 Medium | Bug | "Add Member" says that everybody is a member already | Confirmed |
+| ✅ Done | [TEN-034](TEN-034-client-lifetimes-that-cannot-be-used.md) | 🟡 Medium | Bug | A client's token lifetime that cannot be used is dropped or crashes | Confirmed |
 | ✅ Done | [TEN-018](TEN-018-profile-picture-readable-across-tenants.md) | ⚪ Low | Security | An admin with `user:read` in any tenant can fetch any other tenant's profile pictures by profile UUID | Confirmed |
 | ✅ Done | [TEN-019](TEN-019-removing-a-member-leaves-their-tenant-account-active.md) | ⚪ Low | Bug | Removing a tenant member deletes only the membership row; the person's copied account in that tenant (password, identity, any roles granted there) keeps working | Confirmed |
 | ✅ Done | [TEN-020](TEN-020-grpc-setup-skips-request-validation.md) | ⚪ Low | Bug | gRPC SetupService `CreateTenant`, `CreateAdmin` and `RegisterControlService` skip the request validation the REST wizard applies, and neither path rejects reserved tenant slugs | Confirmed |

@@ -12,9 +12,13 @@ export default defineConfig({
   ],
   /** Tailwind/shadcn */
   resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
-    },
+    alias: [
+      { find: /^@(?=\/)/, replacement: path.resolve(__dirname, "./src") },
+      // The main entry writes its own stylesheet into the page at run time, after
+      // ours, so messages kept the library's font and colors (UIX-366). main.tsx
+      // imports that stylesheet in the right order.
+      { find: /^react-toastify$/, replacement: "react-toastify/unstyled" },
+    ],
   },
   /** Production build configuration */
   build: {

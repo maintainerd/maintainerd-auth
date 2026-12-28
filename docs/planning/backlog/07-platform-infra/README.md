@@ -87,5 +87,5 @@
 | ✅ Done | [PLT-060](PLT-060-deleting-a-record-twice-at-once-answers-500.md) | ⚪ Low | Bug | Deleting a record twice at once answers 500; two themes can share a name | Confirmed |
 | ✅ Done | [PLT-062](PLT-062-local-times-sent-as-utc.md) | ⚪ Low | Bug | Some times are hours off when the server does not run in UTC | Confirmed |
 | ✅ Done | [PLT-066](PLT-066-unstorable-text-answers-500.md) | ⚪ Low | Bug | Text with an invisible NUL character answers "server error" | Confirmed |
-| ⬜ Todo | [PLT-073](PLT-073-major-versions-of-the-web-tools.md) | ⚪ Low | Maintenance | Three web tools have a new major version that needs work first | Confirmed |
+| ⬜ Todo | [PLT-073](PLT-073-major-versions-of-the-web-tools.md) | ⚪ Low | Maintenance | New major versions of the web packages are taken over together | Confirmed |
 <!-- index:end -->

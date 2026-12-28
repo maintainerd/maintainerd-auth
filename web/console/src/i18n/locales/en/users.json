@@ -145,6 +145,14 @@
     "withdrawConfirm": "Withdraw",
     "withdrawnToast": "Consent withdrawn"
   },
+  "erasureNotice": {
+    "title": "Personal data will be erased on {when}",
+    "body": "An administrator scheduled this. The account works until then. Afterwards it cannot be restored.",
+    "cancel": "Cancel erasure",
+    "dialogTitle": "Cancel Erasure",
+    "dialogDescription": "The user's data is kept and nothing else changes.",
+    "cancelled": "Erasure cancelled"
+  },
   "deletionNotice": {
     "title": "Deletion scheduled for {when}",
     "body": "The user asked to delete this account. It is disabled and will be erased then unless the deletion is cancelled.",

@@ -34,6 +34,7 @@ import type {
   UserMFAResponse,
   UserConsent,
   TrustedDevice,
+  ErasureRequest,
 } from './types'
 
 const userApi = createResourceApi<User, CreateUserRequest, UpdateUserRequest, UserListResponse>(
@@ -192,6 +193,18 @@ export const fetchUserTrustedDevices = (userId: string): Promise<TrustedDevice[]
 export const createErasureRequest = (userId: string): Promise<void> =>
   post<ApiResponse<void>>(`${base}/${userId}/erasure-requests`).then((r) =>
     assertSuccess(r, 'components.services.failed.createErasureRequest'),
+  )
+
+/** The user's scheduled erasure, or null. */
+export const fetchUserErasure = (userId: string): Promise<ErasureRequest | null> =>
+  get<ApiResponse<ErasureRequest | null>>(`${base}/${userId}/erasure-requests`).then((r) => {
+    assertSuccess(r, 'components.services.failed.fetchErasure')
+    return r.data ?? null
+  })
+
+export const cancelUserErasure = (userId: string): Promise<void> =>
+  deleteRequest<ApiResponse<void>>(`${base}/${userId}/erasure-requests`).then((r) =>
+    assertSuccess(r, 'components.services.failed.cancelErasure'),
   )
 
 // Admin: cancel a user's pending self-service deletion and re-enable the account (D1).

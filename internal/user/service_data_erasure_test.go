@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/stretchr/testify/assert"
@@ -198,4 +199,31 @@ func newErasureSvc(t *testing.T, d DataErasureServiceDeps) DataErasureService {
 	svc, err := NewDataErasureService(d)
 	require.NoError(t, err)
 	return svc
+}
+
+// An admin sees a scheduled erasure and can take it back until it starts.
+func TestDataErasureService_SeeAndCancel(t *testing.T) {
+	subject, admin := uuid.New(), int64(5)
+	scheduled := time.Now().Add(time.Hour)
+	target := &User{UserID: 9, UserUUID: subject, TenantID: 1}
+	users := &mockUserRepo{
+		findByUUIDIncludingDeletedFn: func(uuid.UUID) (*User, error) { return target, nil },
+		findByIDFn:                   func(any, ...string) (*User, error) { return target, nil },
+	}
+	repo := &mockErasureRepo{findActiveFn: func(int64) (*DataErasureRequest, error) {
+		return &DataErasureRequest{Status: "pending", ScheduledAt: scheduled}, nil
+	}}
+	svc := newErasureSvc(t, DataErasureServiceDeps{Users: users, Repo: repo, Anonymizer: &mockAnonymizer{}})
+	in := AdminErasureInput{TenantID: 1, UserUUID: subject, ActorUserID: admin}
+
+	got, err := svc.ActiveErasure(context.Background(), 1, subject)
+	require.NoError(t, err)
+	assert.Equal(t, scheduled, got.ScheduledAt)
+	_, err = svc.ActiveErasure(context.Background(), 2, subject)
+	require.Error(t, err, "another tenant's user looks missing")
+
+	require.NoError(t, svc.CancelErasureByAdmin(context.Background(), in))
+
+	target.DeletionScheduledFor = &scheduled
+	require.ErrorContains(t, svc.CancelErasureByAdmin(context.Background(), in), "cancel the account deletion")
 }

@@ -167,7 +167,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 9 | 21 | 6 | 37 | 37/37 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 15 | 11 | 33 | 33/33 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 22 | 12 | 48 | 47/48 | 0 |
-| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 9 | 23 | 16 | 49 | 49/49 | 8 |
+| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 10 | 23 | 16 | 50 | 50/50 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 14 | 29 | 23 | 66 | 65/66 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 12 | 10 | 8 | 31 | 27/31 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 14 | 7 | 24 | 24/24 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 17 | 100 | 84 | 201 | 199/201 | 0 |
-| **Total** | **17** | **122** | **303** | **202** | **644** | **607/644** | **27** |
+| **Total** | **17** | **123** | **303** | **202** | **645** | **608/645** | **27** |
 
 ### All tickets (most severe first)
 
@@ -262,6 +262,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IDP-054](06-idp-users-privacy/IDP-054-owner-deletes-own-account.md) | 06-idp-users-privacy | 🟠 High | Bug | The owner of a tenant can delete the own account and leave nobody in charge | Confirmed |
 | ✅ Done | [IDP-056](06-idp-users-privacy/IDP-056-link-page-lost-after-sign-in.md) | 06-idp-users-privacy | 🟠 High | Bug | Signing in to confirm an account link ends on the account page, and nothing is linked | Confirmed |
 | ✅ Done | [IDP-057](06-idp-users-privacy/IDP-057-connecting-an-account-never-works.md) | 06-idp-users-privacy | 🟠 High | Bug | "Add account" never works: the return address is registered nowhere | Confirmed |
+| ✅ Done | [IDP-058](06-idp-users-privacy/IDP-058-scheduled-erasure-is-invisible.md) | 06-idp-users-privacy | 🟠 High | Bug | An erasure an administrator scheduled was invisible and could not be taken back | Confirmed |
 | ✅ Done | [MTN-001](13-multi-tenancy/MTN-001-owner-requirements-for-the-multi-tenancy-model.md) | 13-multi-tenancy | 🟠 High | Requirement | Owner requirements for the multi-tenancy model | Confirmed |
 | ✅ Done | [MTN-002](13-multi-tenancy/MTN-002-shared-issuer-lets-a-tenant-mint-another-tenants-api-audience.md) | 13-multi-tenancy | 🟠 High | Security | Every tenant shares one issuer and key set, and API audiences are unique only per tenant, so a tenant admin can mint access credentials that another tenant's resource server accepts | Confirmed |
 | ✅ Done | [MTN-003](13-multi-tenancy/MTN-003-suspended-tenant-admins-keep-console-and-management-access.md) | 13-multi-tenancy | 🟠 High | Security | A suspended tenant's own admins can still sign in to its console and use the whole management API, and session-less credentials of a suspended tenant keep working | Confirmed |

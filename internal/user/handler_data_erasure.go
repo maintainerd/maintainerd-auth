@@ -94,6 +94,61 @@ func (h *DataErasureHandler) RequestAdmin(w http.ResponseWriter, r *http.Request
 	resp.Success(w, toErasureDTO(result), "Data erasure request created successfully")
 }
 
+// GetActive returns the open erasure request of a user, or null.
+//
+// GET /users/{user_uuid}/erasure-requests
+func (h *DataErasureHandler) GetActive(w http.ResponseWriter, r *http.Request) {
+	tenant := tenancy.FromContext(r.Context())
+	if tenant == nil {
+		resp.TenantNotInContext(w)
+		return
+	}
+	userUUID, err := uuid.Parse(chi.URLParam(r, "user_uuid"))
+	if err != nil {
+		resp.Error(w, http.StatusBadRequest, "Invalid user UUID")
+		return
+	}
+	result, err := h.service.ActiveErasure(r.Context(), tenant.TenantID, userUUID)
+	if err != nil {
+		resp.HandleServiceError(w, r, "Failed to read the erasure request", err)
+		return
+	}
+	if result == nil {
+		resp.Success(w, nil, "No erasure is scheduled")
+		return
+	}
+	resp.Success(w, toErasureDTO(result), "Erasure request retrieved successfully")
+}
+
+// CancelAdmin takes back an erasure that has not started.
+//
+// DELETE /users/{user_uuid}/erasure-requests
+func (h *DataErasureHandler) CancelAdmin(w http.ResponseWriter, r *http.Request) {
+	auth := middleware.AuthFromRequest(r)
+	tenant := tenancy.FromContext(r.Context())
+	if tenant == nil {
+		resp.TenantNotInContext(w)
+		return
+	}
+	userUUID, err := uuid.Parse(chi.URLParam(r, "user_uuid"))
+	if err != nil {
+		resp.Error(w, http.StatusBadRequest, "Invalid user UUID")
+		return
+	}
+	if auth.User == nil {
+		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	err = h.service.CancelErasureByAdmin(r.Context(), AdminErasureInput{
+		TenantID: tenant.TenantID, UserUUID: userUUID, ActorUserID: auth.User.UserID,
+	})
+	if err != nil {
+		resp.HandleServiceError(w, r, "Failed to cancel the erasure request", err)
+		return
+	}
+	resp.Success(w, nil, "Erasure cancelled")
+}
+
 // ──────────────────────────────────────────────────────────────────────────────
 // Response mapping
 // ──────────────────────────────────────────────────────────────────────────────

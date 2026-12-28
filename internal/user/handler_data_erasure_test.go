@@ -9,10 +9,15 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 )
 
 // mockDataErasureService is a function-field mock of DataErasureService.
 type mockDataErasureService struct {
+	active    *DataErasureRequestResult
+	cancelled []AdminErasureInput
+	err       error
 	users     UserRepository
 	requestFn func(RequestErasureInput) (*DataErasureRequestResult, error)
 	processFn func() error
@@ -23,6 +28,15 @@ func (m *mockDataErasureService) RequestErasure(_ context.Context, in RequestEra
 		return m.requestFn(in)
 	}
 	return &DataErasureRequestResult{UUID: testResourceUUID, Status: "pending", ScheduledAt: time.Now(), CreatedAt: time.Now()}, nil
+}
+
+func (m *mockDataErasureService) ActiveErasure(context.Context, int64, uuid.UUID) (*DataErasureRequestResult, error) {
+	return m.active, m.err
+}
+
+func (m *mockDataErasureService) CancelErasureByAdmin(_ context.Context, in AdminErasureInput) error {
+	m.cancelled = append(m.cancelled, in)
+	return m.err
 }
 
 // RequestErasureByAdmin runs the service's own checks over users.
@@ -213,4 +227,32 @@ func TestDataErasureHandler_RequestAdmin_RefusesTheOwner(t *testing.T) {
 	NewDataErasureHandler(svc).RequestAdmin(w, r)
 	assert.Equal(t, http.StatusForbidden, w.Code)
 	assert.False(t, called)
+}
+
+func TestDataErasureHandler_SeeAndCancel(t *testing.T) {
+	call := func(h http.HandlerFunc, id string, actor bool) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		if actor {
+			r = withTenantAndActor(r, 5)
+		}
+		w := httptest.NewRecorder()
+		h(w, withChiParam(r, "user_uuid", id))
+		return w
+	}
+	id := testUserUUID.String()
+	svc := &mockDataErasureService{active: erasureResult()}
+	h := NewDataErasureHandler(svc)
+
+	assert.Contains(t, call(h.GetActive, id, true).Body.String(), "scheduled_at")
+	svc.active = nil
+	assert.Equal(t, http.StatusOK, call(h.GetActive, id, true).Code, "none is an answer, not an error")
+	assert.Equal(t, http.StatusOK, call(h.CancelAdmin, id, true).Code)
+	assert.Equal(t, testUserUUID, svc.cancelled[0].UserUUID)
+
+	svc.err = apperror.NewConflict("busy")
+	for _, f := range []http.HandlerFunc{h.GetActive, h.CancelAdmin} {
+		assert.Equal(t, http.StatusConflict, call(f, id, true).Code)
+		assert.Equal(t, http.StatusBadRequest, call(f, "nope", true).Code)
+		assert.GreaterOrEqual(t, call(f, id, false).Code, 400)
+	}
 }

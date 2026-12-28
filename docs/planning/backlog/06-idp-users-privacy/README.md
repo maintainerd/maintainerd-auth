@@ -22,6 +22,7 @@
 | ✅ Done | [IDP-054](IDP-054-owner-deletes-own-account.md) | 🟠 High | Bug | The owner of a tenant can delete the own account and leave nobody in charge | Confirmed |
 | ✅ Done | [IDP-056](IDP-056-link-page-lost-after-sign-in.md) | 🟠 High | Bug | Signing in to confirm an account link ends on the account page, and nothing is linked | Confirmed |
 | ✅ Done | [IDP-057](IDP-057-connecting-an-account-never-works.md) | 🟠 High | Bug | "Add account" never works: the return address is registered nowhere | Confirmed |
+| ✅ Done | [IDP-058](IDP-058-scheduled-erasure-is-invisible.md) | 🟠 High | Bug | An erasure an administrator scheduled was invisible and could not be taken back | Confirmed |
 | ✅ Done | [IDP-010](IDP-010-saml-email-domain-allowlist-is-dead-code.md) | 🟡 Medium | Bug | SAML "email-domain allow-list" never takes effect — every SAML-asserted email is stored and asserted as verified, for any domain | Confirmed |
 | ✅ Done | [IDP-011](IDP-011-federation-endpoints-skip-tenant-gates.md) | 🟡 Medium | Security | Token-minting federation endpoints are mounted outside every pre-auth tenant gate (suspended tenant, maintenance window, IP allow-list) and the credential rate limit | Confirmed |
 | ✅ Done | [IDP-012](IDP-012-federated-logins-claim-mfa-and-skip-mfa-policy.md) | 🟡 Medium | Security | Direct federation credentials are stamped `amr=["mfa"]` for single-factor upstream logins, and no federated path applies the tenant's MFA policy | Confirmed |

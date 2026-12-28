@@ -419,6 +419,8 @@
       "fetchUserConsents": "Failed to fetch user consents",
       "fetchUserDevices": "Failed to fetch user devices",
       "createErasureRequest": "Failed to create erasure request",
+      "fetchErasure": "Failed to load the scheduled erasure",
+      "cancelErasure": "Failed to cancel the erasure",
       "cancelAccountDeletion": "Failed to cancel account deletion",
       "revokeDevice": "Failed to revoke device",
       "withdrawConsent": "Failed to withdraw consent",

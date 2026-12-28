@@ -4727,6 +4727,29 @@ paths:
           description: Success
         default:
           description: Error envelope (see the error schemas)
+    get:
+      tags: [Users]
+      summary: Get Active (Data Erasure)
+      operationId: userDataErasureGetActive
+      description: The user's scheduled or running erasure, or null. Needs `user:read`.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [Users]
+      summary: Cancel Admin (Data Erasure)
+      operationId: userDataErasureCancelAdmin
+      description: >-
+        Cancels an erasure that has not started. 409 when the user asked for the
+        deletion: use `/users/{user_uuid}/deletion/cancel`. Needs `user:update`.
+        Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
   /users/{user_uuid}/deletion/cancel:
     parameters:
       - name: user_uuid

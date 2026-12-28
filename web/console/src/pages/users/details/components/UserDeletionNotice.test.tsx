@@ -5,7 +5,9 @@ import { renderWithProviders } from "@/test/utils"
 import { UserDeletionNotice } from "./UserDeletionNotice"
 import type { User } from "@/services/api/users/types"
 
-const { cancelMutateAsync, showSuccessMock, access } = vi.hoisted(() => ({
+const { erasure, cancelErasure, cancelMutateAsync, showSuccessMock, access } = vi.hoisted(() => ({
+  erasure: { current: null as null | { uuid: string; status: string; scheduled_at: string } },
+  cancelErasure: vi.fn(),
   cancelMutateAsync: vi.fn(),
   showSuccessMock: vi.fn(),
   access: { canUpdate: true },
@@ -13,6 +15,8 @@ const { cancelMutateAsync, showSuccessMock, access } = vi.hoisted(() => ({
 
 vi.mock("@/hooks/useUsers", () => ({
   useCancelUserDeletion: () => ({ mutateAsync: cancelMutateAsync, isPending: false }),
+  useUserErasure: () => ({ data: erasure.current }),
+  useCancelUserErasure: () => ({ mutateAsync: cancelErasure, isPending: false }),
 }))
 
 vi.mock("@/hooks/useAccess", () => ({
@@ -29,6 +33,7 @@ describe("UserDeletionNotice", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     access.canUpdate = true
+    erasure.current = null
   })
 
   it("renders nothing without a pending deletion", () => {
@@ -59,5 +64,23 @@ describe("UserDeletionNotice", () => {
     )
     expect(screen.getByText(/Deletion scheduled for/)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Cancel deletion" })).not.toBeInTheDocument()
+  })
+
+  it("shows an erasure an administrator scheduled, and takes it back", async () => {
+    erasure.current = { uuid: "e1", status: "pending", scheduled_at: "2027-01-27T08:00:00Z" }
+    cancelErasure.mockResolvedValueOnce(undefined)
+    renderWithProviders(<UserDeletionNotice user={user()} userId="u1" />)
+    expect(screen.getByText(/Personal data will be erased on Jan 27, 2027/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Cancel erasure" }))
+    const buttons = await screen.findAllByRole("button", { name: "Cancel erasure" })
+    await userEvent.click(buttons[buttons.length - 1])
+    expect(cancelErasure).toHaveBeenCalledWith("u1")
+    expect(cancelMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it("offers no way back once it is running", () => {
+    erasure.current = { uuid: "e1", status: "in_progress", scheduled_at: "2027-01-27T08:00:00Z" }
+    renderWithProviders(<UserDeletionNotice user={user()} userId="u1" />)
+    expect(screen.queryByRole("button", { name: "Cancel erasure" })).not.toBeInTheDocument()
   })
 })

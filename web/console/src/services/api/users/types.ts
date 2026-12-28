@@ -83,6 +83,13 @@ export type User = {
   updated_by?: string | null
 }
 
+/** A scheduled erasure of a user's data. */
+export interface ErasureRequest {
+  uuid: string
+  status: string
+  scheduled_at: string
+}
+
 /**
  * User Role type
  */

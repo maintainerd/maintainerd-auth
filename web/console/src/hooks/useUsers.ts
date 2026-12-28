@@ -37,6 +37,8 @@ import {
   fetchUserConsents,
   fetchUserTrustedDevices,
   createErasureRequest,
+  fetchUserErasure,
+  cancelUserErasure,
   revokeAllUserSessions,
   revokeUserDevice,
   withdrawUserConsent,
@@ -492,8 +494,29 @@ export function useUserTrustedDevices(userId: string) {
  * Hook to create a data erasure request for a user
  */
 export function useCreateErasureRequest() {
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (userId: string) => createErasureRequest(userId),
+    onSuccess: (_data, userId) => queryClient.invalidateQueries({ queryKey: erasureKey(userId) }),
+  })
+}
+
+const erasureKey = (userId: string) => [...userKeys.all, 'erasure', userId] as const
+
+/** The user's scheduled erasure, or null. */
+export function useUserErasure(userId: string) {
+  return useQuery({
+    queryKey: erasureKey(userId),
+    queryFn: () => fetchUserErasure(userId),
+    enabled: !!userId,
+  })
+}
+
+export function useCancelUserErasure() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (userId: string) => cancelUserErasure(userId),
+    onSuccess: (_data, userId) => queryClient.invalidateQueries({ queryKey: erasureKey(userId) }),
   })
 }
 

@@ -11,12 +11,15 @@ This is the running record of the hands-on test of the console and the identity 
 
 | Round | Subject | State |
 |---|---|---|
-| 1 | Every main feature once, as a normal user would | Partly done, see [Tested](#tested) and [Not tested yet](#not-tested-yet) |
-| 2 | Look and accessibility of every page | Done: console at 1440, 820 and 390 pixels and in the dark theme, identity app at 1280, 820 and 390 pixels in the dark theme |
-| 3 | Break every form | In progress: 26 console forms with bad input done; long but valid values, duplicates, double clicks and the identity app to do |
-| 4 | Odd situations: two tabs, back, refresh, expired session, no connection | To do |
-| 5 | Permissions and other tenants' data | Done on 2026-12-28: routes, mixed records, self-promotion, members, admins against the owner. A read-only role by hand to do |
-| 6 | Release v0.2.1, check it, update the demo | To do |
+| 1 | Every main feature once, as a normal user would | Done |
+| 2 | Look and accessibility of every page, in three sizes and both themes | Done |
+| 3 | Break every form | Done |
+| 4 | Odd situations: two tabs, back, refresh, expired session, no connection | Done |
+| 5 | Permissions and other tenants' data | Done |
+| 6 | GitHub's scan findings, and every package up to date | Done |
+| 7 | Upgrade from v0.2.0 with data, and v0.2.0 on the new database | Done |
+| 8 | All scenarios once more on the final build | See the [test report](../../../releases/v0.2.1/test-report.md) |
+| 9 | Release v0.2.1, check it, update the demo | To do |
 
 The scripts that drive the browser are in [tools/](tools/). They are kept as they are, with the paths of the test workspace, so that the test can be set up again.
 
@@ -216,14 +219,7 @@ Every page of both apps with Tab: each stop has a name, a visible ring, is on th
 
 ## Not tested yet
 
-- [ ] Identity app: registration by an app.
-- [ ] Console: erase a user, deleting a company, policies, workload identity, themes and message templates, webhooks, event routes and types, monitoring, audit log and export, key rotation, search, Create menu, filters, columns, pages and sorting.
-- [ ] Accessibility: keyboard only, focus after dialogs, 200 % zoom.
-- [ ] Every form with bad and strange input: too long, emoji, right-to-left text, markup, negative and decimal numbers, only spaces, double click, Enter, server errors.
-- [ ] Two tabs, back in the middle, refresh, session that ends while typing, no connection, links used twice, records deleted while being edited.
-- [ ] A read-only role by hand.
-
-**Cannot be tested from here:** real text messages, real social sign-in providers, a real screen reader, real phones.
+Real text messages, real social sign-in providers, SAML with a commercial provider, a person who uses a screen reader, physical phones, other browsers than Chromium. The [test report](../../../releases/v0.2.1/test-report.md) gives the reason for each.
 
 ## Diary
 
@@ -268,3 +264,5 @@ Every page of both apps with Tab: each stop has a name, a visible ring, is on th
 | 13:20 | Light theme on all pages; records that do not load; saving half-loaded records | Bugs 77 and 78 found, fixed and repeated |
 | 14:20 | Final pass started: self-checking scripts on an empty database (`tools/final`), parts 1 to 4 | Bug 79 found, fixed and repeated; 86 of 88 cases pass, two checks to correct |
 | 19:10 | Final pass, keyboard part | Bug 80 found and fixed; the date fields are fine (the calendar icon has its own ring) |
+| 19:20 | Upgrade: v0.2.0 with data, then this build, then v0.2.0 again on the changed database (`tools/final/up3.sh`) | Works in both directions. Only the phone numbers changed, as intended |
+| 19:30 | Packages updated: Go 1.27, 46 Go packages, all web packages and GitHub actions | Two faults of the update found by the tests and fixed before they reached a release (PLT-070, PLT-071) |

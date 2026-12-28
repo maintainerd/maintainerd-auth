@@ -1,0 +1,1411 @@
+[
+ {
+  "id": "SET-01",
+  "area": "Setup",
+  "title": "A new installation opens the setup",
+  "steps": "Open the console of an empty installation",
+  "expected": "The setup page opens, no sign-in is possible yet",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "SET-02",
+  "area": "Setup",
+  "title": "Setup with nothing filled in",
+  "steps": "Press Create tenant on the empty form",
+  "expected": "Every missing field is named; nothing is saved",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "SET-03",
+  "area": "Setup",
+  "title": "Setup with a wrong setup token",
+  "steps": "Fill in the form with a wrong setup token",
+  "expected": "Refused; nothing is created",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "SET-04",
+  "area": "Setup",
+  "title": "Setup with a bad company name",
+  "steps": "Use capitals, a space and an exclamation mark in the name",
+  "expected": "The field says which characters are allowed",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "SET-05",
+  "area": "Setup",
+  "title": "Create the company",
+  "steps": "Fill in the right token, a name and a display name",
+  "expected": "The company is created and the step for the administrator opens",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "SET-06",
+  "area": "Setup",
+  "title": "Leave the setup halfway and come back",
+  "steps": "Open the console again before the administrator exists",
+  "expected": "The setup goes on at the administrator step",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "SET-07",
+  "area": "Setup",
+  "title": "Administrator with a weak password",
+  "steps": "Use \"password\" and another confirmation",
+  "expected": "Both fields say what is wrong; no account is created",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "SET-08",
+  "area": "Setup",
+  "title": "Create the administrator",
+  "steps": "Fill in a strong password twice",
+  "expected": "The setup is complete and the console asks to sign in",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "SET-09",
+  "area": "Setup",
+  "title": "The setup is closed afterwards",
+  "steps": "Open both setup pages again",
+  "expected": "Neither opens; the sign-in shows",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOG-01",
+  "area": "Sign in",
+  "title": "Sign in with nothing filled in",
+  "steps": "Press Sign in on the empty form",
+  "expected": "Both fields ask for a value; no request is sent",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOG-02",
+  "area": "Sign in",
+  "title": "Sign in with an unknown account",
+  "steps": "Use an address that has no account",
+  "expected": "Refused with a general message",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOG-03",
+  "area": "Sign in",
+  "title": "Sign in with a wrong password",
+  "steps": "Use the address of the administrator with a wrong password",
+  "expected": "The same message as for an unknown account, so nobody learns which addresses exist",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOG-04",
+  "area": "Sign in",
+  "title": "First sign-in asks for a profile",
+  "steps": "Sign in with the right password",
+  "expected": "The profile step opens",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOG-05",
+  "area": "Sign in",
+  "title": "Profile step with nothing filled in",
+  "steps": "Press Create Profile on the empty form",
+  "expected": "The missing names are named",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOG-06",
+  "area": "Sign in",
+  "title": "Complete the profile and reach the console",
+  "steps": "Fill in first name, last name and gender",
+  "expected": "The dashboard opens with the name of the person",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOG-07",
+  "area": "Sign in",
+  "title": "Stay signed in after a reload",
+  "steps": "Reload the dashboard and open another page by its address",
+  "expected": "Both open without a new sign-in",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOG-08",
+  "area": "Sign in",
+  "title": "Silent renewal",
+  "steps": "Remove the session of the console, keep the one of the login app, open a page",
+  "expected": "The person is signed in again without a question",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MFA-01",
+  "area": "Two-factor authentication",
+  "title": "A sensitive change asks for a second factor",
+  "steps": "Save the email settings before any second factor is set up",
+  "expected": "The dialog says that a second factor is needed and links to its setup; nothing is saved",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MFA-02",
+  "area": "Two-factor authentication",
+  "title": "Set up an authenticator app: wrong code",
+  "steps": "Start the setup and type a wrong code",
+  "expected": "Refused; the app is not active",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MFA-03",
+  "area": "Two-factor authentication",
+  "title": "Set up an authenticator app: right code",
+  "steps": "Type the code that the app shows",
+  "expected": "The authenticator app is active and backup codes are offered",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MFA-04",
+  "area": "Two-factor authentication",
+  "title": "The sensitive change goes through with the code",
+  "steps": "Save the email settings again and confirm with a code",
+  "expected": "The settings are saved",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "EML-01",
+  "area": "Email delivery",
+  "title": "Bad mail server settings",
+  "steps": "Port 99999 and a sender that is no address",
+  "expected": "Both fields say what is wrong; nothing is saved",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ROL-01",
+  "area": "Roles",
+  "title": "Role with nothing filled in",
+  "steps": "Press Create Role on the empty form",
+  "expected": "The name is asked for",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ROL-02",
+  "area": "Roles",
+  "title": "Create a role",
+  "steps": "Name \"editor\" with a description",
+  "expected": "The role is saved and listed",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ROL-03",
+  "area": "Roles",
+  "title": "The same name again",
+  "steps": "Create another role \"editor\"",
+  "expected": "Refused, with the message on the name field",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ROL-04",
+  "area": "Roles",
+  "title": "Edit a role",
+  "steps": "Change the description",
+  "expected": "The new text is shown",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "USR-01",
+  "area": "Users",
+  "title": "User with nothing filled in",
+  "steps": "Press Create User on the empty form",
+  "expected": "Each missing field is named",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "USR-02",
+  "area": "Users",
+  "title": "User with a weak password",
+  "steps": "Password \"short\"",
+  "expected": "Refused by the password rules",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "USR-03",
+  "area": "Users",
+  "title": "Create users",
+  "steps": "Three users with a valid address and password",
+  "expected": "All are saved and listed",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "USR-04",
+  "area": "Users",
+  "title": "A user name or address that is taken",
+  "steps": "Use the name of maya, then her address",
+  "expected": "Refused on the field; no second account",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "USR-05",
+  "area": "Users",
+  "title": "Give a user a role and take it away",
+  "steps": "Assign \"editor\" to maya, then remove it",
+  "expected": "The role is listed, then gone",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "USR-06",
+  "area": "Users",
+  "title": "Switch an account off and on",
+  "steps": "Deactivate maya, let her sign in, activate her",
+  "expected": "Off: \"Account is not active\". On again afterwards",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "USR-07",
+  "area": "Users",
+  "title": "Suspend an account",
+  "steps": "Suspend maya, let her sign in, activate her",
+  "expected": "She cannot sign in while suspended",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "USR-08",
+  "area": "Users",
+  "title": "Mark an address as verified",
+  "steps": "Use the action on maya",
+  "expected": "Her address shows as verified",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOG-09",
+  "area": "Sign in",
+  "title": "First sign-in of an account made by an administrator",
+  "steps": "Sign in as noah; ask for the code",
+  "expected": "The person has to confirm the address first; a code arrives by email",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOG-10",
+  "area": "Sign in",
+  "title": "Confirm the address: wrong code, then the right one",
+  "steps": "Type 000000, then the code from the email",
+  "expected": "The wrong code is refused, the right one accepted",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOG-11",
+  "area": "Sign in",
+  "title": "Choose an own password",
+  "steps": "Sign in with the password from the administrator; try different, weak and the same password first",
+  "expected": "Each bad choice is refused with a reason; a new one is accepted",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "PRM-01",
+  "area": "Permissions",
+  "title": "A person without rights in the console",
+  "steps": "Open the users page as noah, who has no role with rights",
+  "expected": "\"You don't have access\"; no data is shown",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "FPW-01",
+  "area": "Forgotten password",
+  "title": "Ask for a link",
+  "steps": "Press Forgot password, first without an address, then with one",
+  "expected": "The address is asked for; then a link arrives by email",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "FPW-02",
+  "area": "Forgotten password",
+  "title": "Use the link",
+  "steps": "Choose a new password",
+  "expected": "Accepted; the person signs in with it",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "FPW-03",
+  "area": "Forgotten password",
+  "title": "Use the same link again",
+  "steps": "Open the used link and choose another password",
+  "expected": "Refused; the password stays",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "FPW-04",
+  "area": "Forgotten password",
+  "title": "An address without an account",
+  "steps": "Ask for a link for an unknown address",
+  "expected": "The same answer as for a known one; no email is sent",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "API-01",
+  "area": "Services, APIs and permissions",
+  "title": "Service with nothing filled in",
+  "steps": "Press Create Service on the empty form",
+  "expected": "The missing fields are named",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "API-02",
+  "area": "Services, APIs and permissions",
+  "title": "Create a service and an API",
+  "steps": "Service \"notes\", then an API for it with its own identifier",
+  "expected": "Both are saved; the API shows its service",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "API-03",
+  "area": "Services, APIs and permissions",
+  "title": "Permissions of an API",
+  "steps": "Add notes:read and notes:write; try notes:read a second time",
+  "expected": "Two are saved, the double one is refused",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "API-04",
+  "area": "Services, APIs and permissions",
+  "title": "Give a role a permission",
+  "steps": "Add notes:read to \"editor\", then open the dialog again",
+  "expected": "The role has it, and it is not offered a second time",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "APP-01",
+  "area": "Apps (clients)",
+  "title": "App with nothing filled in",
+  "steps": "Press Create Client on the empty form",
+  "expected": "The missing fields are named",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "APP-02",
+  "area": "Apps (clients)",
+  "title": "Single-page app: address without https",
+  "steps": "Use http:// as return address, then correct it",
+  "expected": "Refused on the field; saved once corrected",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "APP-03",
+  "area": "Apps (clients)",
+  "title": "Machine client: the secret is shown once",
+  "steps": "Create a machine client and keep its secret",
+  "expected": "The secret is shown once, with a warning; it is not shown on the page of the app",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "APP-04",
+  "area": "Apps (clients)",
+  "title": "Token for a machine client",
+  "steps": "Give the client the API and permission; ask for a token with the right and with a wrong secret",
+  "expected": "The right secret gets a token with the scope, the wrong one is refused",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "REG-00",
+  "area": "Sign up",
+  "title": "Sign-up is closed in a new company",
+  "steps": "Open the sign-in from an app, then turn Self Registration on in the security settings",
+  "expected": "No sign-up link before, a link afterwards",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "REG-01",
+  "area": "Sign up",
+  "title": "Sign up with nothing, weak and different passwords",
+  "steps": "Open the sign-up from an app; send it empty, then with bad passwords",
+  "expected": "Every field says what is wrong; no account is made",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "REG-02",
+  "area": "Sign up",
+  "title": "Sign up with an address that has an account",
+  "steps": "Use the address of maya",
+  "expected": "The page answers as for a new address; maya gets an email; no second account",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "REG-03",
+  "area": "Sign up",
+  "title": "Sign up, confirm the address, reach the app",
+  "steps": "New address, code from the email, profile, consent",
+  "expected": "The app greets the person by name",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "CON-01",
+  "area": "Sign in from an app on another domain",
+  "title": "Second time: no question",
+  "steps": "Press Sign in in the app again",
+  "expected": "The person is in the app at once",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "CON-02",
+  "area": "Sign in from an app on another domain",
+  "title": "Withdraw the consent",
+  "steps": "Remove the app under Connected Apps, sign in again, press Deny",
+  "expected": "The app is asked for again; on Deny the app gets no token",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "CON-03",
+  "area": "Sign in from an app on another domain",
+  "title": "A return address that is not registered",
+  "steps": "Open the sign-in with another return address",
+  "expected": "Refused on our page; nothing is sent to the other address",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "CON-04",
+  "area": "Sign in from an app on another domain",
+  "title": "A code can be used once",
+  "steps": "Exchange the same code twice, and once with a wrong verifier",
+  "expected": "Only the first exchange works; the token from it is withdrawn after the second try",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MFA-05",
+  "area": "Two-factor authentication",
+  "title": "A person sets up an authenticator app",
+  "steps": "Ivy adds the app and keeps the backup codes",
+  "expected": "Ten backup codes are shown once",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MFA-06",
+  "area": "Two-factor authentication",
+  "title": "Sign in with the app: wrong code, right code, trusted device",
+  "steps": "Wrong code, then the right one with \"trust this device\"; sign out and in again",
+  "expected": "Wrong refused, right accepted; the trusted device is not asked again",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MFA-07",
+  "area": "Two-factor authentication",
+  "title": "A backup code works once",
+  "steps": "Sign in with a backup code, then with the same one on another browser",
+  "expected": "The first time accepted, the second time refused",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MFA-08",
+  "area": "Two-factor authentication",
+  "title": "Passkey: register and sign in",
+  "steps": "Add a passkey, sign out, sign in with it as second step",
+  "expected": "The passkey is listed and accepted",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MFA-12",
+  "area": "Two-factor authentication",
+  "title": "Methods that the company did not allow",
+  "steps": "Open the set-up of email codes in a new company, then allow email and text codes in the security settings",
+  "expected": "Refused at first with the reason; the administrator can allow them",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MFA-09",
+  "area": "Two-factor authentication",
+  "title": "Codes by email",
+  "steps": "Turn on email codes and sign in with one",
+  "expected": "The code from the email is accepted",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MFA-11",
+  "area": "Two-factor authentication",
+  "title": "Second factor after coming from an app",
+  "steps": "In a tab that came from an app, open the login page directly and sign in with the second factor",
+  "expected": "The second factor is accepted",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MFA-10",
+  "area": "Two-factor authentication",
+  "title": "Codes by text message",
+  "steps": "Turn on text messages with a number and sign in with a code (a test provider writes the message to a log)",
+  "expected": "The number is confirmed and the code accepted",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MGL-01",
+  "area": "Magic link",
+  "title": "Sign in with a link by email",
+  "steps": "Turn magic links on for the app, ask for a link as noah and open it",
+  "expected": "The person is signed in and reaches the app",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MGL-02",
+  "area": "Magic link",
+  "title": "Open the same link again",
+  "steps": "Open the used link in another browser",
+  "expected": "Refused",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ACC-01",
+  "area": "Own account",
+  "title": "Edit the profile",
+  "steps": "Change the first name",
+  "expected": "The new name is shown",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ACC-02",
+  "area": "Own account",
+  "title": "Change the password",
+  "steps": "Wrong current password, then the right one",
+  "expected": "The wrong one is refused; the old password no longer works, the new one does",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ACC-03",
+  "area": "Own account",
+  "title": "Change the user name",
+  "steps": "Take one that exists, then a free one",
+  "expected": "The taken one is refused, the free one is saved",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ACC-04",
+  "area": "Own account",
+  "title": "Change the email address",
+  "steps": "Ask for a code to the new address; wrong code, then the right one",
+  "expected": "The address changes only with the right code",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ACC-05",
+  "area": "Own account",
+  "title": "End the sessions of other devices",
+  "steps": "Sign in on a second browser, press \"Sign out other devices\" on the first",
+  "expected": "The second browser is signed out, the first stays",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ACC-06",
+  "area": "Own account",
+  "title": "Export the own data",
+  "steps": "Request an export",
+  "expected": "A file with the person's data is offered",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "OUT-01",
+  "area": "Sign out",
+  "title": "Sign out with several tabs open",
+  "steps": "Two tabs open; sign out in one; use the other; press Back",
+  "expected": "Nothing of the account is shown again",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "INV-01",
+  "area": "Invitations",
+  "title": "Invite with bad addresses",
+  "steps": "No address, \"nope\", then an address that has an account",
+  "expected": "Each is refused on the field",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "INV-02",
+  "area": "Invitations",
+  "title": "Invite a person who accepts",
+  "steps": "Invite nina; she opens the link, chooses a password and fills in her profile",
+  "expected": "She gets an account and is signed in",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "INV-03",
+  "area": "Invitations",
+  "title": "Use the link a second time",
+  "steps": "Open the accepted link again",
+  "expected": "Refused; no second account",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "INV-04",
+  "area": "Invitations",
+  "title": "Withdraw an invitation",
+  "steps": "Invite pia, revoke it, open her link",
+  "expected": "The link says that it cannot be used",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LCK-01",
+  "area": "Lockout",
+  "title": "Too many wrong passwords",
+  "steps": "Three attempts allowed; use wrong passwords, then the right one",
+  "expected": "The account is locked also for the right password",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LCK-02",
+  "area": "Lockout",
+  "title": "An administrator unlocks the account",
+  "steps": "Use Unlock on the page of the user",
+  "expected": "The person can sign in at once",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LCK-03",
+  "area": "Lockout",
+  "title": "The settings page refuses impossible values",
+  "steps": "0 attempts and a negative duration",
+  "expected": "Refused on the field",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "TEN-01",
+  "area": "Companies (tenants)",
+  "title": "Create a second company",
+  "steps": "Name with capitals first, then \"globex\"",
+  "expected": "The bad name is refused, the good one saved as pending",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "TEN-02",
+  "area": "Companies (tenants)",
+  "title": "Invite its owner, who accepts",
+  "steps": "Invite olga from the page of the company; she accepts",
+  "expected": "The company becomes active; she reaches its own console",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "TEN-03",
+  "area": "Companies (tenants)",
+  "title": "A company sees only its own data",
+  "steps": "Open users, roles, apps and the list of companies as the owner of Globex",
+  "expected": "Nothing of Acme is shown; the list of companies is closed",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "TEN-04",
+  "area": "Companies (tenants)",
+  "title": "Ids of another company",
+  "steps": "As the owner of Globex, call the addresses of a user, a role, an app and an API of Acme",
+  "expected": "Each one answers 404 or 403 and nothing changes",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "TEN-05",
+  "area": "Companies (tenants)",
+  "title": "Suspend a company",
+  "steps": "Suspend Globex while Olga works, then activate it",
+  "expected": "Her page says that it is unavailable; a visitor cannot sign in; both work again afterwards",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MNT-01",
+  "area": "Maintenance and access rules",
+  "title": "Maintenance mode",
+  "steps": "Turn it on for Globex with a message that holds markup; open the login page",
+  "expected": "Visitors see the message as plain text; the owner can still turn it off",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "UPG-01",
+  "area": "Upgrade from the previous release",
+  "title": "Upgrade with data",
+  "steps": "Set up v0.2.0 in the browser, add people, phone numbers, an app and an own email text, then start v0.2.1 on the same database",
+  "expected": "The migrations run once; apart from the changes they are made for, every table holds the same rows as before",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "UPG-02",
+  "area": "Upgrade from the previous release",
+  "title": "Sign in after the upgrade",
+  "steps": "Sign in to v0.2.1 with the account and the authenticator app from v0.2.0, open people, apps and messaging",
+  "expected": "Same password, same second factor, same data",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "UPG-03",
+  "area": "Upgrade from the previous release",
+  "title": "Go back, or update step by step",
+  "steps": "Start v0.2.0 on the database that v0.2.1 changed and sign in",
+  "expected": "The previous version keeps working next to the new one"
+ },
+ {
+  "id": "EXT-01",
+  "area": "With real services",
+  "title": "Text messages through Twilio, Vonage and Amazon SNS",
+  "steps": "Send a code with a real account of each service",
+  "expected": "The code arrives on the phone"
+ },
+ {
+  "id": "EXT-02",
+  "area": "With real services",
+  "title": "Sign in with Google, GitHub, Microsoft and the other providers",
+  "steps": "Connect the real service and sign in with it",
+  "expected": "The person is signed in or linked"
+ },
+ {
+  "id": "EXT-03",
+  "area": "With real services",
+  "title": "SAML with a commercial provider",
+  "steps": "Connect Okta, Entra ID or a similar service over SAML",
+  "expected": "The person is signed in"
+ },
+ {
+  "id": "EXT-04",
+  "area": "With people and devices",
+  "title": "A person who uses a screen reader",
+  "steps": "Sign in and manage people with NVDA, JAWS or VoiceOver",
+  "expected": "Everything can be found, understood and done"
+ },
+ {
+  "id": "EXT-05",
+  "area": "With people and devices",
+  "title": "Physical phones and other browsers",
+  "steps": "Use both apps on an iPhone and an Android phone, in Safari and in Firefox",
+  "expected": "They look and work as in Chrome on a computer"
+ },
+ {
+  "id": "EXT-06",
+  "area": "With people and devices",
+  "title": "A security test by an independent company",
+  "steps": "Have the release tested by an outside auditor",
+  "expected": "A public report"
+ },
+ {
+  "id": "WHK-01",
+  "area": "Webhooks",
+  "title": "Addresses that must not be called",
+  "steps": "http, a private address, the cloud metadata address, localhost, a password in the address",
+  "expected": "Each is refused in the form",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "WHK-02",
+  "area": "Webhooks",
+  "title": "Create a webhook",
+  "steps": "A receiver for all events",
+  "expected": "The signing secret is shown once",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "WHK-03",
+  "area": "Webhooks",
+  "title": "An event arrives with a valid signature",
+  "steps": "Create a role; check the signature with the documented formula",
+  "expected": "One signed message for role.created",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "WHK-04",
+  "area": "Webhooks",
+  "title": "The receiver fails",
+  "steps": "Answer 500, then 200 again",
+  "expected": "The message is sent again and arrives",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "WHK-05",
+  "area": "Webhooks",
+  "title": "Send a delivery again by hand",
+  "steps": "Press Replay on the page of the webhook",
+  "expected": "It arrives once more and is listed",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "WHK-06",
+  "area": "Webhooks",
+  "title": "A webhook that is switched off",
+  "steps": "Deactivate it and create a role",
+  "expected": "Nothing is sent",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "WID-01",
+  "area": "Workload identity",
+  "title": "Bad issuers and patterns that are too wide",
+  "steps": "http, an unknown host, our own address, \"*\" and \"repo:a*\"",
+  "expected": "Each is refused with a reason",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "WID-02",
+  "area": "Workload identity",
+  "title": "Exchange a token of the CI system",
+  "steps": "Trust the test issuer for one repository; exchange a token of it",
+  "expected": "An access token of ours is issued, without a stored secret",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "WID-03",
+  "area": "Workload identity",
+  "title": "Tokens that must be refused",
+  "steps": "Another repository, other capitals, wrong audience, expired, wrong key, \"alg none\", HS256 with the public key, no subject",
+  "expected": "Every one is refused",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "DCR-01",
+  "area": "Apps that register themselves",
+  "title": "Register an app by the standard (RFC 7591)",
+  "steps": "A public app, a confidential one",
+  "expected": "201 with a client id; the confidential one also gets a secret",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "DCR-02",
+  "area": "Apps that register themselves",
+  "title": "Registrations that must be refused",
+  "steps": "Empty, broken JSON, no return address, http, javascript:, fragment, wildcard, password grant, implicit grant, unknown method",
+  "expected": "Every one is refused",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "DEV-01",
+  "area": "Sign in on a device without a keyboard",
+  "title": "Approve a device",
+  "steps": "Allow the device grant for the app; ask for a code; type it on the page and approve",
+  "expected": "Pending before the approval, a token afterwards, and the code works once",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "DEV-02",
+  "area": "Sign in on a device without a keyboard",
+  "title": "Deny a device",
+  "steps": "Ask for a code, press Deny",
+  "expected": "The device gets access_denied",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "RFL-00",
+  "area": "Registration flows",
+  "title": "A public sign-up link never gives rights",
+  "steps": "Try to attach a role with a permission of an API to a flow",
+  "expected": "Refused: such a role needs an invitation",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "RFL-01",
+  "area": "Registration flows",
+  "title": "A flow with its own questions and role",
+  "steps": "Create \"beta-testers\" that asks for a phone number and gives a role; sign up through its link",
+  "expected": "The form asks for the phone; the new account has the role",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "RFL-02",
+  "area": "Registration flows",
+  "title": "A flow that is switched off",
+  "steps": "Set the flow to inactive and open its link",
+  "expected": "The sign-up is refused",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "TPL-01",
+  "area": "Message templates and themes",
+  "title": "An email template that would break",
+  "steps": "Remove the link from the password reset email, then use an unknown placeholder",
+  "expected": "Both are refused with a reason",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "THM-01",
+  "area": "Message templates and themes",
+  "title": "Bad links and files in a theme",
+  "steps": "javascript: as logo address, ftp as privacy page, an SVG with a script as upload",
+  "expected": "Each is refused",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "THM-02",
+  "area": "Message templates and themes",
+  "title": "Change the colors of the sign-in page",
+  "steps": "Activate the built-in dark theme, open the login page, go back to the light one",
+  "expected": "The login page follows",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MON-01",
+  "area": "Monitoring",
+  "title": "The log of sign-ins",
+  "steps": "Open it, filter by failure, search for a person",
+  "expected": "The entries match the filter",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MON-02",
+  "area": "Monitoring",
+  "title": "The log of changes",
+  "steps": "Open the audit log and the entry of a role that was created",
+  "expected": "It names who did what and when",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "MON-03",
+  "area": "Monitoring",
+  "title": "Export the log",
+  "steps": "Press Export",
+  "expected": "A CSV file downloads and its lines are complete",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LST-01",
+  "area": "Lists",
+  "title": "Strange addresses",
+  "steps": "Page 999, page -1, page \"abc\", an unknown order, SQL in the search",
+  "expected": "The list opens normally each time",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LST-02",
+  "area": "Lists",
+  "title": "Search, sort and pages",
+  "steps": "Search \"maya\"; sort by user name both ways",
+  "expected": "One hit; the order turns around",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LST-03",
+  "area": "Lists",
+  "title": "Find a page with the keyboard",
+  "steps": "Ctrl K, type \"webhook\", Enter",
+  "expected": "The webhooks open",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "DEL-01",
+  "area": "Delete the own account",
+  "title": "Delete the account and change one's mind",
+  "steps": "Wrong password, right password, second question; then cancel with the link in the email",
+  "expected": "The wrong password is refused; the account is off until the link is used; the link works once",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ERS-01",
+  "area": "Erase a person",
+  "title": "Erase a user as the administrator",
+  "steps": "Use Erase on omar: wrong name, then the right one",
+  "expected": "Asks for the exact name; the page shows the date of the erasure and a way to cancel it",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "OUT-02",
+  "area": "Sign out from an app",
+  "title": "With a registered return address",
+  "steps": "Register the address, sign out with the token of the app and a state value",
+  "expected": "The person is signed out and returns to the app with the state",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "OUT-03",
+  "area": "Sign out from an app",
+  "title": "With an address that is not registered",
+  "steps": "Use an address that only starts like the registered one",
+  "expected": "The person is not sent there",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "OUT-04",
+  "area": "Sign out from an app",
+  "title": "Without a token",
+  "steps": "Open the sign-out address with nothing",
+  "expected": "The person is asked first; \"stay\" keeps the session",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "IDP-01",
+  "area": "Another company as sign-in provider",
+  "title": "Provider with a bad address or without a secret",
+  "steps": "Not https, a private address, no secret",
+  "expected": "Each is refused",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ODD-01",
+  "area": "Odd situations",
+  "title": "Two tabs change the same record",
+  "steps": "Open the edit page of a role twice; save in one, then in the other",
+  "expected": "Both saves are answered; the record holds one of the two values, complete",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ODD-02",
+  "area": "Odd situations",
+  "title": "A record is deleted while someone edits it",
+  "steps": "Open the edit page of a role, delete the role elsewhere, press Save",
+  "expected": "The person reads that it does not exist any more; nothing is created",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ODD-03",
+  "area": "Odd situations",
+  "title": "No connection while saving",
+  "steps": "Cut the connection, press Save, connect again, press Save",
+  "expected": "A clear message, the text stays, and the second try works",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ODD-04",
+  "area": "Odd situations",
+  "title": "Leave a form with unsaved text",
+  "steps": "Type in a form, then use the menu, the back button and Cancel",
+  "expected": "A question each time; \"keep editing\" keeps the text",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ODD-05",
+  "area": "Odd situations",
+  "title": "Save twice with a double click",
+  "steps": "Double click on Create Role",
+  "expected": "One role is made",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ODD-06",
+  "area": "Odd situations",
+  "title": "A session that is ended elsewhere",
+  "steps": "End all sessions of nina in the database while her page is open; press a menu entry",
+  "expected": "The sign-in page opens",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-01",
+  "area": "Bad and strange input",
+  "title": "Form users/create",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-02",
+  "area": "Bad and strange input",
+  "title": "Form roles/create",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-03",
+  "area": "Bad and strange input",
+  "title": "Form services/create",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-04",
+  "area": "Bad and strange input",
+  "title": "Form apis/create",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-05",
+  "area": "Bad and strange input",
+  "title": "Form clients/create",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-06",
+  "area": "Bad and strange input",
+  "title": "Form policies/create",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-07",
+  "area": "Bad and strange input",
+  "title": "Form tenants/create",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-08",
+  "area": "Bad and strange input",
+  "title": "Form webhooks/create",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-09",
+  "area": "Bad and strange input",
+  "title": "Form workload-identity/create",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-10",
+  "area": "Bad and strange input",
+  "title": "Form registration-flows/create",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-11",
+  "area": "Bad and strange input",
+  "title": "Form providers/identity/create",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-12",
+  "area": "Bad and strange input",
+  "title": "Form branding/templates/create",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-13",
+  "area": "Bad and strange input",
+  "title": "Form invites/create",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-14",
+  "area": "Bad and strange input",
+  "title": "Form messaging/email/configure",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-15",
+  "area": "Bad and strange input",
+  "title": "Form security/lockout/configure",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-16",
+  "area": "Bad and strange input",
+  "title": "Form security/session/configure",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-17",
+  "area": "Bad and strange input",
+  "title": "Form security/token/configure",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-18",
+  "area": "Bad and strange input",
+  "title": "Form security/password/configure",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-19",
+  "area": "Bad and strange input",
+  "title": "Form security/registration/configure",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-21",
+  "area": "Bad and strange input",
+  "title": "Login app, form login",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-22",
+  "area": "Bad and strange input",
+  "title": "Login app, form register",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-23",
+  "area": "Bad and strange input",
+  "title": "Login app, form forgot-password",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-24",
+  "area": "Bad and strange input",
+  "title": "Login app, form device",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "BAD-25",
+  "area": "Bad and strange input",
+  "title": "Login app, form sms-login",
+  "steps": "Send it six times: nothing; spaces; 5,000 letters; emoji, Arabic, Hebrew; markup and SQL; NUL and line break",
+  "expected": "No crash, no server error, no code runs, the page keeps its width",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "RMV-01",
+  "area": "Deleting",
+  "title": "Delete an app",
+  "steps": "Use Delete: button off until the exact name is typed",
+  "expected": "The app is gone and its token refused",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "RMV-02",
+  "area": "Deleting",
+  "title": "Delete a company",
+  "steps": "Delete Globex while its owner is signed in",
+  "expected": "Her pages answer that nothing is there; the sign-in is closed",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "KEY-01",
+  "area": "Signing keys",
+  "title": "Change the signing key",
+  "steps": "Press Rotate key; sign in to the app afterwards",
+  "expected": "A new key signs; the old one still checks older tokens; sign-in works",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOK-01",
+  "area": "Look of every page",
+  "title": "Console, light theme, desktop",
+  "steps": "Open all 74 pages at 1440 × 900 pixels; check each with axe and measure it",
+  "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOK-11",
+  "area": "Look of every page",
+  "title": "Login app, light theme, desktop",
+  "steps": "Open 8 public and 20 account pages at 1440 × 900 pixels; check each with axe and measure it",
+  "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOK-02",
+  "area": "Look of every page",
+  "title": "Console, light theme, tablet",
+  "steps": "Open all 74 pages at 820 × 1180 pixels; check each with axe and measure it",
+  "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOK-12",
+  "area": "Look of every page",
+  "title": "Login app, light theme, tablet",
+  "steps": "Open 8 public and 20 account pages at 820 × 1180 pixels; check each with axe and measure it",
+  "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOK-03",
+  "area": "Look of every page",
+  "title": "Console, light theme, phone",
+  "steps": "Open all 74 pages at 390 × 844 pixels; check each with axe and measure it",
+  "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOK-13",
+  "area": "Look of every page",
+  "title": "Login app, light theme, phone",
+  "steps": "Open 8 public and 20 account pages at 390 × 844 pixels; check each with axe and measure it",
+  "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOK-04",
+  "area": "Look of every page",
+  "title": "Console, dark theme, desktop",
+  "steps": "Open all 74 pages at 1440 × 900 pixels; check each with axe and measure it",
+  "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOK-14",
+  "area": "Look of every page",
+  "title": "Login app, dark theme, desktop",
+  "steps": "Open 8 public and 20 account pages at 1440 × 900 pixels; check each with axe and measure it",
+  "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOK-05",
+  "area": "Look of every page",
+  "title": "Console, dark theme, tablet",
+  "steps": "Open all 74 pages at 820 × 1180 pixels; check each with axe and measure it",
+  "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOK-15",
+  "area": "Look of every page",
+  "title": "Login app, dark theme, tablet",
+  "steps": "Open 8 public and 20 account pages at 820 × 1180 pixels; check each with axe and measure it",
+  "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOK-06",
+  "area": "Look of every page",
+  "title": "Console, dark theme, phone",
+  "steps": "Open all 74 pages at 390 × 844 pixels; check each with axe and measure it",
+  "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "LOK-16",
+  "area": "Look of every page",
+  "title": "Login app, dark theme, phone",
+  "steps": "Open 8 public and 20 account pages at 390 × 844 pixels; check each with axe and measure it",
+  "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ZOM-01",
+  "area": "Accessibility: zoom",
+  "title": "Console at 200 %",
+  "steps": "Open all 74 pages at 200 % zoom",
+  "expected": "Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10)",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ZOM-02",
+  "area": "Accessibility: zoom",
+  "title": "Login app at 200 %",
+  "steps": "Open all 20 pages at 200 % zoom",
+  "expected": "Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10)",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ZOM-03",
+  "area": "Accessibility: zoom",
+  "title": "Console at 400 %",
+  "steps": "Open all 74 pages at 400 % zoom",
+  "expected": "Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10)",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "ZOM-04",
+  "area": "Accessibility: zoom",
+  "title": "Login app at 400 %",
+  "steps": "Open all 20 pages at 400 % zoom",
+  "expected": "Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10)",
+  "passedIn": "v0.2.1"
+ }
+]

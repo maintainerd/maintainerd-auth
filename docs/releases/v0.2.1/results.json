@@ -1,0 +1,759 @@
+{
+ "intro": [
+  "Tested on 28 December 2026 on the build that became this release, from an empty database to the deletion of a company.",
+  "Problems found on the way were fixed, and the scenarios were run again; the [changelog](../../../CHANGELOG.md) lists them.",
+  "",
+  "The tests were made by the maintainer with an AI assistant, not by an outside auditor. What was not tested is listed as",
+  "\"Not tested\", with the reason."
+ ],
+ "facts": [
+  [
+   "Browser",
+   "Chromium, also with the screen of a phone (390 × 844) and a tablet (820 × 1180)"
+  ],
+  [
+   "Server",
+   "One server with PostgreSQL 16 and Redis behind nginx with HTTPS"
+  ],
+  [
+   "Stand-ins",
+   "A local mail server, a local webhook receiver and a local CI issuer instead of the real services"
+  ],
+  [
+   "Evidence",
+   "The [scripts](../../qa/reports/2026-12-27-hands-on/tools/final) that ran every scenario and compared the result with the page and the database, and the [diary](../../qa/reports/2026-12-27-hands-on/log.md) of the test"
+  ]
+ ],
+ "automatic": [
+  [
+   "Go tests of the server, with the race detector",
+   "Passed"
+  ],
+  [
+   "Tests of the web apps",
+   "2,825 passed (console 1,990, login app 700, shared code 135)"
+  ],
+  [
+   "Tests against real PostgreSQL and Redis, and end to end",
+   "Passed"
+  ],
+  [
+   "Browser suite (Playwright)",
+   "Passed"
+  ],
+  [
+   "OpenID conformance suite",
+   "@@CONF@@"
+  ]
+ ],
+ "results": {
+  "SET-01": {
+   "status": "passed",
+   "seen": "Create your tenant"
+  },
+  "SET-02": {
+   "status": "passed",
+   "seen": "Setup token is required"
+  },
+  "SET-03": {
+   "status": "passed",
+   "seen": "This is not the setup token of this instance"
+  },
+  "SET-04": {
+   "status": "passed",
+   "seen": "Tenant name can only contain lowercase letters, numbers, and hyphens"
+  },
+  "SET-05": {
+   "status": "passed",
+   "seen": "https://console.auth.maintainerd.local/setup/admin"
+  },
+  "SET-06": {
+   "status": "passed",
+   "seen": "https://console.auth.maintainerd.local/setup/admin"
+  },
+  "SET-07": {
+   "status": "passed",
+   "seen": "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character"
+  },
+  "SET-08": {
+   "status": "passed",
+   "seen": "Sign in to administer tenants, users, clients, and security settings."
+  },
+  "SET-09": {
+   "status": "passed",
+   "seen": "Both lead to https://console.auth.maintainerd.local/"
+  },
+  "LOG-01": {
+   "status": "passed",
+   "seen": "Email or username is required"
+  },
+  "LOG-02": {
+   "status": "passed",
+   "seen": "The email, username or password is incorrect."
+  },
+  "LOG-03": {
+   "status": "passed",
+   "seen": "The email, username or password is incorrect."
+  },
+  "LOG-04": {
+   "status": "passed",
+   "seen": "https://identity.auth.maintainerd.local/register/profile"
+  },
+  "LOG-05": {
+   "status": "passed",
+   "seen": "First name is required"
+  },
+  "LOG-06": {
+   "status": "passed",
+   "seen": "Alex Rivera"
+  },
+  "LOG-07": {
+   "status": "passed",
+   "seen": "User Management"
+  },
+  "LOG-08": {
+   "status": "passed",
+   "seen": "Alex Rivera"
+  },
+  "MFA-01": {
+   "status": "passed",
+   "seen": "Confirm it's you / This is a sensitive action. Verify with a second factor to continue. / Preparing verification… / Cancel / Verify / Close"
+  },
+  "MFA-02": {
+   "status": "passed",
+   "seen": "Invalid TOTP code"
+  },
+  "MFA-03": {
+   "status": "passed",
+   "seen": "Save your backup codes (10 codes); the app shows as active"
+  },
+  "MFA-04": {
+   "status": "passed",
+   "seen": "LAST UPDATED"
+  },
+  "EML-01": {
+   "status": "passed",
+   "seen": "Enter a valid email address"
+  },
+  "ROL-01": {
+   "status": "passed",
+   "seen": "Role name is required"
+  },
+  "ROL-02": {
+   "status": "passed",
+   "seen": "Role created successfully"
+  },
+  "ROL-03": {
+   "status": "passed",
+   "seen": "A role named editor already exists"
+  },
+  "ROL-04": {
+   "status": "passed",
+   "seen": "Edits every page"
+  },
+  "USR-01": {
+   "status": "passed",
+   "seen": "Username is required"
+  },
+  "USR-02": {
+   "status": "passed",
+   "seen": "Password must be at least 12 characters"
+  },
+  "USR-03": {
+   "status": "passed",
+   "seen": "maya, noah and omar are listed"
+  },
+  "USR-04": {
+   "status": "passed",
+   "seen": "Username already exists"
+  },
+  "USR-05": {
+   "status": "passed",
+   "seen": "Role \"editor\" removed successfully"
+  },
+  "USR-06": {
+   "status": "passed",
+   "seen": "Account is not active; active again"
+  },
+  "USR-07": {
+   "status": "passed",
+   "seen": "Refused while suspended"
+  },
+  "USR-08": {
+   "status": "passed",
+   "seen": "Verified"
+  },
+  "LOG-09": {
+   "status": "passed",
+   "seen": "Code received by email"
+  },
+  "LOG-10": {
+   "status": "passed",
+   "seen": "Invalid or expired verification code"
+  },
+  "LOG-11": {
+   "status": "passed",
+   "seen": "Password was used recently and cannot be reused"
+  },
+  "PRM-01": {
+   "status": "passed",
+   "seen": "You don't have access"
+  },
+  "FPW-01": {
+   "status": "passed",
+   "seen": "Check your email"
+  },
+  "FPW-02": {
+   "status": "passed",
+   "seen": "Password has been reset successfully"
+  },
+  "FPW-03": {
+   "status": "passed",
+   "seen": "Invalid reset link"
+  },
+  "FPW-04": {
+   "status": "passed",
+   "seen": "Check your email"
+  },
+  "API-01": {
+   "status": "passed",
+   "seen": "Service name is required"
+  },
+  "API-02": {
+   "status": "passed",
+   "seen": "Notes Service"
+  },
+  "API-03": {
+   "status": "passed",
+   "seen": "A permission named notes:read already exists for this service"
+  },
+  "API-04": {
+   "status": "passed",
+   "seen": "notes:read is listed on the role; only notes:write is offered"
+  },
+  "APP-01": {
+   "status": "passed",
+   "seen": "Client name is required"
+  },
+  "APP-02": {
+   "status": "passed",
+   "seen": "Origins only, such as https://your-app.com (no path)"
+  },
+  "APP-03": {
+   "status": "passed",
+   "seen": "Store these credentials now — the secret cannot be retrieved again."
+  },
+  "APP-04": {
+   "status": "passed",
+   "seen": "Token with scope notes:read; wrong secret: 401 invalid_client"
+  },
+  "REG-00": {
+   "status": "passed",
+   "seen": "No link before, a link after"
+  },
+  "REG-01": {
+   "status": "passed",
+   "seen": "Passwords must match"
+  },
+  "REG-02": {
+   "status": "passed",
+   "seen": "Email to maya: You already have an account"
+  },
+  "REG-03": {
+   "status": "passed",
+   "seen": "Welcome, Ivy"
+  },
+  "CON-01": {
+   "status": "passed",
+   "seen": "Welcome, Ivy"
+  },
+  "CON-02": {
+   "status": "passed",
+   "seen": "access_denied is returned to the app"
+  },
+  "CON-03": {
+   "status": "passed",
+   "seen": "The application sent a sign-in request we cannot process. redirect_uri does not match any registered redirect URIs"
+  },
+  "CON-04": {
+   "status": "passed",
+   "seen": "first 200, second 400 invalid_grant, wrong verifier 400 invalid_grant, refresh token after the reuse 400"
+  },
+  "MFA-05": {
+   "status": "passed",
+   "seen": "10 codes"
+  },
+  "MFA-06": {
+   "status": "passed",
+   "seen": "Invalid TOTP code; no code on the trusted device"
+  },
+  "MFA-07": {
+   "status": "passed",
+   "seen": "Invalid backup code"
+  },
+  "MFA-08": {
+   "status": "passed",
+   "seen": "https://identity.auth.maintainerd.local/account/profile"
+  },
+  "MFA-12": {
+   "status": "passed",
+   "seen": "Email OTP MFA is not permitted by tenant policy; allowed afterwards"
+  },
+  "MFA-09": {
+   "status": "passed",
+   "seen": "https://identity.auth.maintainerd.local/account/profile"
+  },
+  "MFA-11": {
+   "status": "passed",
+   "seen": "https://identity.auth.maintainerd.local/account/profile"
+  },
+  "MFA-10": {
+   "status": "passed",
+   "seen": "https://identity.auth.maintainerd.local/account/profile"
+  },
+  "MGL-01": {
+   "status": "passed",
+   "seen": "Welcome, Noah"
+  },
+  "MGL-02": {
+   "status": "passed",
+   "seen": "Magic link unavailable"
+  },
+  "ACC-01": {
+   "status": "passed",
+   "seen": "Noël"
+  },
+  "ACC-02": {
+   "status": "passed",
+   "seen": "Current password is incorrect."
+  },
+  "ACC-03": {
+   "status": "passed",
+   "seen": "That username is already taken."
+  },
+  "ACC-04": {
+   "status": "passed",
+   "seen": "That code is incorrect or has expired."
+  },
+  "ACC-05": {
+   "status": "passed",
+   "seen": "Sessions"
+  },
+  "ACC-06": {
+   "status": "passed",
+   "seen": "Export requested"
+  },
+  "OUT-01": {
+   "status": "passed",
+   "seen": "Both tabs show the sign-in"
+  },
+  "INV-01": {
+   "status": "passed",
+   "seen": "A user with this email already exists"
+  },
+  "INV-02": {
+   "status": "passed",
+   "seen": "You have an invitation"
+  },
+  "INV-03": {
+   "status": "passed",
+   "seen": "This invitation can't be used"
+  },
+  "INV-04": {
+   "status": "passed",
+   "seen": "This invitation can't be used"
+  },
+  "LCK-01": {
+   "status": "passed",
+   "seen": "Your account is temporarily locked after too many attempts. Reset your password or use a backup code."
+  },
+  "LCK-02": {
+   "status": "passed",
+   "seen": "Signed in: https://identity.auth.maintainerd.local/email-verification"
+  },
+  "LCK-03": {
+   "status": "passed",
+   "seen": "Must be at least 1"
+  },
+  "TEN-01": {
+   "status": "passed",
+   "seen": "Tenant name must start and end with a letter or number, and can only contain lowercase letters, numbers, and hyphens"
+  },
+  "TEN-02": {
+   "status": "passed",
+   "seen": "Globex is active; Olga sees its dashboard"
+  },
+  "TEN-03": {
+   "status": "passed",
+   "seen": "You don't have access"
+  },
+  "TEN-04": {
+   "status": "passed",
+   "seen": "12 requests, answers: 404, 403"
+  },
+  "TEN-05": {
+   "status": "passed",
+   "seen": "This tenant is unavailable / Sign-in is unavailable"
+  },
+  "MNT-01": {
+   "status": "passed",
+   "seen": "Back at 5 pm. <b>Sorry</b>"
+  },
+  "UPG-01": {
+   "status": "passed",
+   "seen": "Migrations 084 to 086 applied. All tables unchanged except the list of migrations and the phone numbers, which are now written in one form; a number that two accounts share and the own email text were left alone"
+  },
+  "UPG-02": {
+   "status": "passed",
+   "seen": "Signed in; the lists show the data from before"
+  },
+  "UPG-03": {
+   "status": "not tested",
+   "seen": "v0.2.0 names the three migrations it does not know, starts, and the same account signs in and opens the lists"
+  },
+  "EXT-01": {
+   "status": "not tested",
+   "seen": "No accounts at these services. The requests were checked against stand-ins"
+  },
+  "EXT-02": {
+   "status": "not tested",
+   "seen": "No apps registered at these services. Tested with a second company of this product as the provider"
+  },
+  "EXT-03": {
+   "status": "not tested",
+   "seen": "No account at such a service. The automatic tests use a provider written for them"
+  },
+  "EXT-04": {
+   "status": "not tested",
+   "seen": "Checked with axe and the keyboard, not by a person who depends on it"
+  },
+  "EXT-05": {
+   "status": "not tested",
+   "seen": "Only Chromium, with the screen sizes of a phone and a tablet"
+  },
+  "EXT-06": {
+   "status": "not tested",
+   "seen": "Not done yet"
+  },
+  "WHK-01": {
+   "status": "passed",
+   "seen": "Webhook URL must use https | 1 field needs attention / Fix the / Webhook URL must not lead to a private or internal address | / Webhook URL must not lead to a private or internal address | / Must be a valid URL (e.g. htt"
+  },
+  "WHK-02": {
+   "status": "passed",
+   "seen": "Save your signing secret"
+  },
+  "WHK-03": {
+   "status": "passed",
+   "seen": "role.created, signature is right"
+  },
+  "WHK-04": {
+   "status": "passed",
+   "seen": "Delivered at attempt 2"
+  },
+  "WHK-05": {
+   "status": "passed",
+   "seen": "role.created"
+  },
+  "WHK-06": {
+   "status": "passed",
+   "seen": "No message in 6 seconds"
+  },
+  "WID-01": {
+   "status": "passed",
+   "seen": "Issuer URL must use https / Issuer URL is not a reachable OIDC issuer: its /.w / Issuer URL must not be this authorization server: / Subject pattern must not start with a wildcard — i / Subject pattern is too broad to id"
+  },
+  "WID-02": {
+   "status": "passed",
+   "seen": "Token of type Bearer"
+  },
+  "WID-03": {
+   "status": "passed",
+   "seen": "other repository 400, other capitals 400, wrong audience 400, expired 400, not valid yet 400, wrong key 400, alg none 400, HS256 400, no subject 400"
+  },
+  "DCR-01": {
+   "status": "passed",
+   "seen": "Both registered"
+  },
+  "DCR-02": {
+   "status": "passed",
+   "seen": "400 for: empty, broken, no address, http, javascript, fragment, wildcard, password, implicit, method"
+  },
+  "DEV-01": {
+   "status": "passed",
+   "seen": "Device approved; second use: invalid_grant"
+  },
+  "DEV-02": {
+   "status": "passed",
+   "seen": "access_denied"
+  },
+  "RFL-00": {
+   "status": "passed",
+   "seen": "Role \"editor\" grants the administrative permission \"notes:read\" and cannot be attached to a self-service registration flow; use an invite instead"
+  },
+  "RFL-01": {
+   "status": "passed",
+   "seen": "Account with the role of the flow"
+  },
+  "RFL-02": {
+   "status": "passed",
+   "seen": "This sign-up link is no longer valid"
+  },
+  "TPL-01": {
+   "status": "passed",
+   "seen": "Body HTML must contain {{.ResetURL}}: without it the recipient cannot go on | 1 field needs attention / Fix the highlighte / Body HTML cannot be filled in: use only the variables listed for this template | 1 field needs "
+  },
+  "THM-01": {
+   "status": "passed",
+   "seen": "Logo URL must start with http:// or https:// | 1 field needs / Privacy policy URL must start with http:// or https:// | 1 f / Only PNG, JPEG, or WebP images are allowed."
+  },
+  "THM-02": {
+   "status": "passed",
+   "seen": "rgb(246, 247, 249) -> rgb(13, 17, 23)"
+  },
+  "MON-01": {
+   "status": "passed",
+   "seen": "10 rows, all failures"
+  },
+  "MON-02": {
+   "status": "passed",
+   "seen": "Alex Rivera"
+  },
+  "MON-03": {
+   "status": "passed",
+   "seen": "auth-events.csv, 114 lines"
+  },
+  "LST-01": {
+   "status": "passed",
+   "seen": "1-7 of 7 results / 1-7 of 7 results / 1-7 of 7 results / 1-7 of 7 results / No results found / No results found"
+  },
+  "LST-02": {
+   "status": "passed",
+   "seen": "7 rows"
+  },
+  "LST-03": {
+   "status": "passed",
+   "seen": "https://console.auth.maintainerd.local/events"
+  },
+  "DEL-01": {
+   "status": "passed",
+   "seen": "Account is not active"
+  },
+  "ERS-01": {
+   "status": "passed",
+   "seen": "Personal data will be erased on Jan 27, 2027, 8:05 PM"
+  },
+  "OUT-02": {
+   "status": "passed",
+   "seen": "Back at the app with state=…"
+  },
+  "OUT-03": {
+   "status": "passed",
+   "seen": "You're signed out"
+  },
+  "OUT-04": {
+   "status": "passed",
+   "seen": "Sign out?"
+  },
+  "IDP-01": {
+   "status": "passed",
+   "seen": "Issuer must be a valid https:// URL | 1 field needs attentio / Client secret is required when creating an active external p / Issuer must be a valid https:// URL | 1 field needs attentio"
+  },
+  "ODD-01": {
+   "status": "passed",
+   "seen": "Role updated successfully; saved: from tab two"
+  },
+  "ODD-02": {
+   "status": "passed",
+   "seen": "Role not found"
+  },
+  "ODD-03": {
+   "status": "passed",
+   "seen": "We could not reach the server. Check your internet connection and try again."
+  },
+  "ODD-04": {
+   "status": "passed",
+   "seen": "https://console.auth.maintainerd.local/dashboard"
+  },
+  "ODD-05": {
+   "status": "passed",
+   "seen": "1 role"
+  },
+  "ODD-06": {
+   "status": "passed",
+   "seen": "Welcome back"
+  },
+  "BAD-01": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-02": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-03": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-04": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-05": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-06": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-07": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-08": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-09": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-10": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-11": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-12": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-13": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-14": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-15": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-16": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-17": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-18": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-19": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-21": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-22": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-23": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-24": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "BAD-25": {
+   "status": "passed",
+   "seen": "6 tries"
+  },
+  "RMV-01": {
+   "status": "passed",
+   "seen": "Deleted; token request answers 401"
+  },
+  "RMV-02": {
+   "status": "passed",
+   "seen": "Nothing here at this address"
+  },
+  "KEY-01": {
+   "status": "passed",
+   "seen": "New key signs, 1 older kept for checking"
+  },
+  "LOK-01": {
+   "status": "passed",
+   "seen": "74 pages"
+  },
+  "LOK-11": {
+   "status": "passed",
+   "seen": "8 pages and 20 pages"
+  },
+  "LOK-02": {
+   "status": "passed",
+   "seen": "74 pages"
+  },
+  "LOK-12": {
+   "status": "passed",
+   "seen": "8 pages and 20 pages"
+  },
+  "LOK-03": {
+   "status": "passed",
+   "seen": "74 pages"
+  },
+  "LOK-13": {
+   "status": "passed",
+   "seen": "8 pages and 20 pages"
+  },
+  "LOK-04": {
+   "status": "passed",
+   "seen": "74 pages"
+  },
+  "LOK-14": {
+   "status": "passed",
+   "seen": "8 pages and 20 pages"
+  },
+  "LOK-05": {
+   "status": "passed",
+   "seen": "74 pages"
+  },
+  "LOK-15": {
+   "status": "passed",
+   "seen": "8 pages and 20 pages"
+  },
+  "LOK-06": {
+   "status": "passed",
+   "seen": "74 pages"
+  },
+  "LOK-16": {
+   "status": "passed",
+   "seen": "8 pages and 20 pages"
+  },
+  "ZOM-01": {
+   "status": "passed",
+   "seen": "74 pages"
+  },
+  "ZOM-02": {
+   "status": "passed",
+   "seen": "20 pages"
+  },
+  "ZOM-03": {
+   "status": "passed",
+   "seen": "74 pages"
+  },
+  "ZOM-04": {
+   "status": "passed",
+   "seen": "20 pages"
+  }
+ }
+}

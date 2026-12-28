@@ -1,2 +1,0 @@
-import http from 'node:http';import {appendFileSync,readFileSync,existsSync} from 'node:fs'
-http.createServer((q,s)=>{let b='';q.on('data',d=>b+=d);q.on('end',()=>{const code=existsSync('hook.code')?+readFileSync('hook.code','utf8'):200;appendFileSync('hook.log',JSON.stringify({t:Date.now(),url:q.url,h:q.headers,b,code})+'\n');if(code===0)return;if(code===302){s.writeHead(302,{location:'https://hooks.pinelog.test/other'});return s.end()}s.writeHead(code);s.end('ok <script>alert(1)</script>')})}).listen(4040,'127.0.0.1')

@@ -19,9 +19,9 @@ This is the running record of the hands-on test of the console and the identity 
 | 6 | GitHub's scan findings, and every package up to date | Done |
 | 7 | Upgrade from v0.2.0 with data, and v0.2.0 on the new database | Done |
 | 8 | All scenarios once more on the final build | Done: all pass, see the [test report](../../../releases/v0.2.1/test-report.md) |
-| 9 | Release v0.2.1, check it, update the demo | To do |
+| 9 | Release v0.2.1, check it, update the demo | Done on 2026-12-28, 22:40 |
 
-The scripts that drive the browser are in [tools/](tools/). They are kept as they are, with the paths of the test workspace, so that the test can be set up again.
+The scripts of the final pass are in [tools/final/](tools/final/), with the paths of the test workspace, so that the test can be set up again. The small scripts of the earlier rounds, which are named below as proof, are in the evidence package of the release.
 
 **Next step:** see the last entry of the [Diary](#diary).
 

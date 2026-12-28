@@ -1,1 +1,0 @@
-cd /tmp/film; export PATH=/opt/node22/bin:$PATH no_proxy=.local,.test,127.0.0.1,localhost NO_PROXY=.local,.test,127.0.0.1,localhost; AREA=$1; export AREA; shift; timeout ${T:-280} node "$@" 2>&1 | grep -v "^\[agent-proxy\]\|^- api\.\|^If a host\|^Allowed dom\|^Use the Read"

@@ -1,8 +1,0 @@
-import * as q from './qa.mjs'
-const a=await q.user('admin');const W=ms=>a.waitForTimeout(ms);const errs=async()=>console.log('   errs:',(await a.locator('main .text-destructive,[role=alert]').allInnerTexts()).filter(x=>x.trim()!=='*').join(' | ').slice(0,400))
-const sub=async()=>{await a.locator('main').last().getByRole('button',{name:/^(Create Registration Flow|Save|Update)/}).last().click();await q.su(a);await W(1300);await errs();await q.toast(a);console.log('  ',a.url().slice(40,150))}
-const open=async()=>{await a.goto(q.CON+'/registration-flows/create');await W(2000);console.log('back in form:',await a.evaluate(()=>!![...document.querySelectorAll('main button')].find(b=>/^Back to/.test(b.innerText))?.form))}
-const pick=async(id,n)=>{await a.locator('#'+id).click();await W(300);console.log('  options',(await a.getByRole('option').allInnerTexts()).join(' | ').slice(0,300));await a.getByRole('option',{name:n}).first().click()}
-await a.step('good',async()=>{await a.locator('#name').fill('beta-testers');await a.locator('#description').fill('People who try new things <b>early</b> 🌱');for(const s of ['verification-required','required-fullname','required-phone'])await a.locator('#'+s).click();await a.getByText('editor',{exact:true}).click();await a.s('rf-filled');await sub();await W(1000);await q.M(a,'after',1800);await a.s('rf-detail')})
-await a.step('detail + link',async()=>{await a.goto(q.CON+'/registration-flows');await W(2000);await q.menu(a,'beta-testers');await a.keyboard.press('Escape');await q.row(a,'beta-testers').getByRole('link').first().click().catch(()=>{});await W(1800);console.log(a.url());await q.M(a,'detail',2500);await a.s('rf-detail2')})
-await q.end()

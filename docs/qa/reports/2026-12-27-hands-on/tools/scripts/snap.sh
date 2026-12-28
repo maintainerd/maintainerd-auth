@@ -1,3 +1,0 @@
-q(){ psql -h 127.0.0.1 -p 5544 -U maintainerd qa -Atc "$1"; }
-for t in $(q "select table_name from information_schema.columns where column_name='tenant_id' and table_schema='public' and table_name not like 'auth_events%' and table_name not in ('management_audit_log','integration_event_outbox') order by 1"); do echo "$t $(q "select md5(string_agg(x::text,'|' order by x::text)) from $t x where tenant_id=(select tenant_id from tenants where name='acme')")"; done
-for t in client_uris user_roles role_permissions role_policies service_policies client_permissions client_apis client_roles registration_flow_roles; do echo "$t $(q "select md5(string_agg(x::text,'|' order by x::text)) from $t x where created_at < '2026-12-28 01:33'")"; done

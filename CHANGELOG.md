@@ -122,6 +122,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Keyboard and zoom** (UIX-370): "Skip to content" is the first Tab stop in both apps, a focused tab is visible, and the layouts hold at 400 % zoom. On the token settings a click on an access-token claim's label changed the ID-token claim of the same name; no longer
 - Editing an app or a sign-up flow never erases settings that did not load: the form opens only with the whole record (UIX-372).
 - An edit form says when the server is down or access is refused, instead of "not found", and a failure is reported once (UIX-371).
+- The second factor works for a person who came from an app earlier in the same tab; it was refused before (AUN-039).
 - Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
   kept), and the profile step no longer demands a gender (UIX-351).
 

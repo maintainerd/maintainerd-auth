@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  appendSignedLinkContext,
   currentPublicAuthContext,
   publicAuthQuery,
   rememberPublicAuthContext,
@@ -102,5 +103,22 @@ describe('publicAuthQuery', () => {
   it('emits the surface client for a first-party register with no query params', () => {
     setTenantBootstrapContext({ tenantSlug: 'acme', defaultClientId: 'acme-identity' })
     expect(publicAuthQuery({ clientId: undefined, tenantId: 'acme' })).toBe('client_id=acme-identity')
+  })
+
+  // The password step names the remembered app; a second factor sent for the
+  // default client was refused, whichever method the person used (AUN-039).
+  it('names the remembered client in every step of a sign-in', () => {
+    setTenantBootstrapContext({ tenantSlug: 'acme', defaultClientId: 'acme-identity' })
+    rememberPublicAuthContext('?client_id=pinelog')
+    expect(publicAuthQuery()).toBe('client_id=pinelog')
+    expect(publicAuthQuery({ clientId: undefined, tenantId: 'acme' })).toBe('client_id=pinelog')
+  })
+
+  it('sends a signed link back with what it carries, not the remembered client', () => {
+    setTenantBootstrapContext({ tenantSlug: 'acme' })
+    rememberPublicAuthContext('?client_id=pinelog')
+    expect(appendSignedLinkContext(new URLSearchParams(), { tenantId: 'acme' }).toString()).toBe('tenant_id=acme')
+    expect(appendSignedLinkContext(new URLSearchParams(), { clientId: 'other' }).toString()).toBe('client_id=other')
+    expect(appendSignedLinkContext(new URLSearchParams(), {}).toString()).toBe('client_id=pinelog')
   })
 })

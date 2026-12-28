@@ -20,6 +20,7 @@ The serious problems are concentrated in two places. First, the MFA challenge to
 | ✅ Done | [AUN-024](AUN-024-registration-context-endpoint-panics.md) | 🟠 High | Bug | `GET /registration_context` panics with a nil dereference and answers 500 to every request | Confirmed |
 | ✅ Done | [AUN-026](AUN-026-admin-unlock-does-not-unlock-sign-in.md) | 🟠 High | Bug | `POST /users/{id}/unlock` answers success but the account stays locked | Confirmed |
 | ✅ Done | [AUN-034](AUN-034-forbidden-factor-dead-end.md) | 🟠 High | Bug | A second factor the tenant forbids locks its owner out of every important action | Confirmed |
+| ✅ Done | [AUN-039](AUN-039-one-client-for-every-step-of-a-sign-in.md) | 🟠 High | Bug | The second factor was refused for people who had come from an app before | Confirmed |
 | ✅ Done | [AUN-006](AUN-006-magic-link-send-enumerates-accounts.md) | 🟡 Medium | Design change | Magic-link send returns 404 "no account found with that email address", turning the public endpoint into an account-enumeration oracle | Confirmed |
 | ✅ Done | [AUN-007](AUN-007-registration-issues-session-to-unverified-account.md) | 🟡 Medium | Spec compliance | Registration mints a full access/ID/refresh token set and a session for an account the tenant policy left pending and unverified | Confirmed |
 | ✅ Done | [AUN-008](AUN-008-credentials-echoed-in-body-in-cookie-mode.md) | 🟡 Medium | Security | In cookie-delivery mode the login/MFA/register responses still return the access and refresh tokens in the JSON body, defeating the httpOnly design | Confirmed |

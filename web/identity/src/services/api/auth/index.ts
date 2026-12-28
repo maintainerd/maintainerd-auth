@@ -9,7 +9,7 @@ import type { ApiResponse } from '../types'
 import { assertSuccess, unwrap } from '../_lib/unwrap'
 import type { WebAuthnAssertionOptions } from '@/lib/webauthn'
 import type { AccountEntity, LoginRequest, LoginResponse, MFALoginVerifyRequest, LogoutResponse, RegisterRequest, RegisterResponse, RegisterInviteRequest, RegisterInviteQueryParams, CreateProfileRequest, CreateProfileResponse, ForgotPasswordRequest, ForgotPasswordResponse, ResetPasswordRequest, ResetPasswordResponse, ResetPasswordQueryParams, RegistrationContext } from './types'
-import { appendPublicAuthContext, publicAuthQuery, type PublicAuthContext } from '@/utils/clientContext'
+import { appendPublicAuthContext, appendSignedLinkContext, publicAuthQuery, type PublicAuthContext } from '@/utils/clientContext'
 
 type AccountResponse = ApiResponse<AccountEntity>
 
@@ -174,7 +174,7 @@ export async function registerInvite(
   // verbatim or the server-side signature check fails.
   if (queryParams.email) params.set('email', queryParams.email)
   if (queryParams.callback_url) params.set('callback_url', queryParams.callback_url)
-  appendPublicAuthContext(params, {
+  appendSignedLinkContext(params, {
     clientId: queryParams.client_id,
     tenantId: queryParams.tenant_id,
   })
@@ -268,7 +268,7 @@ export async function forgotPassword(data: ForgotPasswordRequest): Promise<Forgo
 
 // The reset link's parameters, sent back as signed.
 function resetLinkQuery(queryParams: ResetPasswordQueryParams): string {
-  return appendPublicAuthContext(new URLSearchParams({
+  return appendSignedLinkContext(new URLSearchParams({
     expires: queryParams.expires,
     sig: queryParams.sig,
     token: queryParams.token,

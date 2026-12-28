@@ -119,9 +119,27 @@ export function resolvePublicAuthContext(context?: PublicAuthContext): PublicAut
   return tenantId ? { tenantId } : {}
 }
 
+/**
+ * Every step of one sign-in must name the same client. A caller that knows only
+ * its tenant gets the remembered client, as the password step does: with the
+ * default one the server refused each second factor of a person who had come
+ * from an app before in the same tab (AUN-039).
+ */
 export function appendPublicAuthContext(params: URLSearchParams, context?: PublicAuthContext): URLSearchParams {
-  const hasExplicit = Boolean(context?.clientId || context?.tenantId)
-  const resolved = hasExplicit ? resolvePublicAuthContext(context) : resolvePublicAuthContext()
+  const current = currentPublicAuthContext()
+  return setAuthContext(params, resolvePublicAuthContext({
+    clientId: context?.clientId?.trim() || current.clientId,
+    tenantId: context?.tenantId ?? current.tenantId,
+  }))
+}
+
+/** The context of a signed link: what the link carries, never a remembered client. */
+export function appendSignedLinkContext(params: URLSearchParams, link: PublicAuthContext): URLSearchParams {
+  const carried = Boolean(link.clientId || link.tenantId)
+  return setAuthContext(params, carried ? resolvePublicAuthContext(link) : resolvePublicAuthContext())
+}
+
+function setAuthContext(params: URLSearchParams, resolved: PublicAuthContext): URLSearchParams {
   if (resolved.clientId) params.set('client_id', resolved.clientId)
   else if (resolved.tenantId) params.set('tenant_id', resolved.tenantId)
   return params

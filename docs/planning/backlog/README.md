@@ -164,7 +164,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 11 | 19 | 13 | 45 | 45/45 | 6 |
-| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 9 | 21 | 6 | 37 | 37/37 | 1 |
+| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 10 | 21 | 6 | 38 | 38/38 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 16 | 11 | 34 | 34/34 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 22 | 12 | 48 | 47/48 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 10 | 23 | 16 | 50 | 50/50 | 8 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 15 | 7 | 25 | 25/25 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 19 | 104 | 87 | 210 | 208/210 | 0 |
-| **Total** | **17** | **125** | **310** | **205** | **657** | **620/657** | **27** |
+| **Total** | **17** | **126** | **310** | **205** | **658** | **621/658** | **27** |
 
 ### All tickets (most severe first)
 
@@ -220,6 +220,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [AUN-024](03-authn-mfa-sessions/AUN-024-registration-context-endpoint-panics.md) | 03-authn-mfa-sessions | 🟠 High | Bug | `GET /registration_context` panics with a nil dereference and answers 500 to every request | Confirmed |
 | ✅ Done | [AUN-026](03-authn-mfa-sessions/AUN-026-admin-unlock-does-not-unlock-sign-in.md) | 03-authn-mfa-sessions | 🟠 High | Bug | `POST /users/{id}/unlock` answers success but the account stays locked | Confirmed |
 | ✅ Done | [AUN-034](03-authn-mfa-sessions/AUN-034-forbidden-factor-dead-end.md) | 03-authn-mfa-sessions | 🟠 High | Bug | A second factor the tenant forbids locks its owner out of every important action | Confirmed |
+| ✅ Done | [AUN-039](03-authn-mfa-sessions/AUN-039-one-client-for-every-step-of-a-sign-in.md) | 03-authn-mfa-sessions | 🟠 High | Bug | The second factor was refused for people who had come from an app before | Confirmed |
 | ✅ Done | [DAT-002](09-data-models-performance/DAT-002-code-writes-status-values-the-check-constraints-reject.md) | 09-data-models-performance | 🟠 High | Bug | Code writes values the tables' CHECK constraints reject — the device grant can never issue tokens, deleting a recently active user always fails, "link a provider" can never start, and three more flows break | Confirmed |
 | ✅ Done | [DAT-003](09-data-models-performance/DAT-003-client-delete-filters-client-permissions-on-a-missing-column.md) | 09-data-models-performance | 🟠 High | Bug | Deleting any OAuth client fails with a 500 — the child cleanup filters `client_permissions` on a `client_id` column that table does not have | Confirmed |
 | ✅ Done | [DAT-004](09-data-models-performance/DAT-004-soft-deleted-rows-leak-through-projections-and-raw-queries.md) | 09-data-models-performance | 🟠 High | Security | Soft-deleted rows leak back into live flows — 33 projection structs omit `DeletedAt`, so a redirect URI an admin deleted is still accepted at `/oauth/authorize`, PAR and logout | Confirmed |

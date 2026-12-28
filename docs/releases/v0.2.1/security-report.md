@@ -31,23 +31,28 @@ leaves out `docs/`.
 |---|---|---|
 | Incorrect conversion between integer types | Token and session lifetimes of a client | The limits are compared in one type, so no value can wrap around |
 | Log entries created from user input | Workload identity and consent, 4 places | Line breaks are removed before a value is logged |
-| Clear text storage of sensitive information | Sign-in in the console and the login app, 3 places | Only the fact that a sign-in is under way and its public state are stored. The names now say so |
+| Clear text storage of sensitive information | Sign-in in the console and the login app, 3 places | No password or token was stored, only the fact that a sign-in is under way and its public state. The misleading names are changed |
+| Check that a user controls | The callback of the console sign-in | It only chose which message to show; gone with the new names |
 | Incomplete string escaping | A browser test | Rewritten |
 
 ### Not a problem, with the reason
 
+The scan of the final code, with the same rules as on GitHub, names these 11 places. The first two were still open on
+GitHub when this was written; we tried to misuse both on a running copy.
+
 | Rule | Place | Why it stays |
 |---|---|---|
-| Weak password hashing | `hash.go` | SHA-256 shortens a long password before bcrypt, which does the slow hashing. Argon2id is the default |
-| Weak password hashing | `pkce.go` | PKCE (RFC 7636) prescribes SHA-256. The other values are random and long, so a slow hash adds nothing |
-| Weak password hashing | `migration.go` | A checksum of the database migrations, not a password |
-| Weak cryptography | `hibp.go` | The list of leaked passwords (Have I Been Pwned) is asked with SHA-1. Only the first five characters leave the server |
-| Request to an address from user input | `service_federation.go` | An administrator tests a sign-in provider. The connection refuses private and local addresses |
-| Redirect to an address from user input | `handler_session.go` | The address must be exactly one that the app registered |
-| Token read without checking its signature | `request_tenant.go` | It only decides which company's rules apply as well. The token endpoint checks the signature before anything is trusted |
-| Log entries created from user input | Two places that log a company's number | A number cannot hold a line break |
-| Page text used as HTML | `AvatarField.tsx` | The preview of a picture the person just picked, as an image address of the browser itself |
-| Check that a user controls | The callback of the console sign-in | It only chooses which message to show. The server decides who is signed in |
+| Redirect to an address from user input | `internal/oauth/handler_session.go` | After signing out, the address must be exactly one that the app registered. 18 attempts (another site, look-alike hosts, extra parts, line breaks, `javascript:`) all ended on our own sign-out page |
+| Log entries created from user input | `internal/iam/service_policy_bundle.go` | The text values are cleaned first, and the company's number cannot hold text. A forged log line with line breaks came out as one harmless line |
+| Log entries created from user input | `internal/iam/handler_authorization.go` | The same: cleaned text, and a number |
+| Weak password hashing | `internal/platform/security/hash.go` | SHA-256 shortens a long password before bcrypt, which does the slow hashing. Argon2id is the default |
+| Weak password hashing | `internal/platform/crypto/pkce.go` | Codes and tokens are random and long, so a slow hash adds nothing |
+| Weak password hashing | `internal/authn/handler_reset_password.go` | The same for the token of a password reset |
+| Weak password hashing | `internal/platform/database/migration/migration.go` | A checksum of the database migrations, not a password |
+| Weak password hashing | `internal/platform/security/hibp.go` | The list of leaked passwords (Have I Been Pwned) is asked with SHA-1. Only the first five characters of the hash leave the server |
+| Request to an address from user input | `internal/idp/service_federation.go` | An administrator tests a sign-in provider. The connection refuses private and local addresses |
+| Token read without checking its signature | `internal/platform/middleware/request_tenant.go` | It only decides which company's rules apply as well. The token endpoint checks the signature before anything is trusted |
+| Page text used as HTML | `web/identity/src/pages/account/profiles/AvatarField.tsx` | The address of the preview picture. A picture address cannot run a script |
 
 ## Found by testing by hand
 

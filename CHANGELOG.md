@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.2.1] — 2026-12-28
 
+How this release was tested: [test report](docs/releases/v0.2.1/test-report.md). What the scanners found: [security report](docs/releases/v0.2.1/security-report.md).
+
+### Changed
+
+- **Go 1.27** and every Go package, web package and GitHub action up to date; no known vulnerability is left in the tools that build and test the product either
+- **Passkeys and IP addresses** (PLT-071): browsers offer passkeys only under a domain name or `localhost`. A server that is reached by an IP address or a bare host name starts with passkeys off and says so in the log
+- **Release documents** (PLT-072): a release cannot be published without its notes, a test report and a security report, linked from each other and from SECURITY.md. The test cases are one list that only grows, grouped by the release in which each first passed
+
 ### Fixed
 - **Signing in works for an app on another domain than Maintainerd Auth (OAU-047).** The password
   was accepted and the user was sent back to the login page.

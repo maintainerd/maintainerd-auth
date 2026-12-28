@@ -18,7 +18,7 @@ This is the running record of the hands-on test of the console and the identity 
 | 5 | Permissions and other tenants' data | Done |
 | 6 | GitHub's scan findings, and every package up to date | Done |
 | 7 | Upgrade from v0.2.0 with data, and v0.2.0 on the new database | Done |
-| 8 | All scenarios once more on the final build | See the [test report](../../../releases/v0.2.1/test-report.md) |
+| 8 | All scenarios once more on the final build | Done: all pass, see the [test report](../../../releases/v0.2.1/test-report.md) |
 | 9 | Release v0.2.1, check it, update the demo | To do |
 
 The scripts that drive the browser are in [tools/](tools/). They are kept as they are, with the paths of the test workspace, so that the test can be set up again.
@@ -266,3 +266,5 @@ Real text messages, real social sign-in providers, SAML with a commercial provid
 | 19:10 | Final pass, keyboard part | Bug 80 found and fixed; the date fields are fine (the calendar icon has its own ring) |
 | 19:20 | Upgrade: v0.2.0 with data, then this build, then v0.2.0 again on the changed database (`tools/final/up3.sh`) | Works in both directions. Only the phone numbers changed, as intended |
 | 19:30 | Packages updated: Go 1.27, 46 Go packages, all web packages and GitHub actions | Two faults of the update found by the tests and fixed before they reached a release (PLT-070, PLT-071) |
+| 20:55 | Final pass on the final build, parts 1 to 7 | All 177 scenarios pass |
+| 21:20 | GitHub scan findings, tools for Go 1.27, OpenID conformance on 801d560c (run 52294261708) | CodeQL passes, conformance passes with the 5 known exceptions |

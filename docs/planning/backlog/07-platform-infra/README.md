@@ -63,6 +63,7 @@
 | ✅ Done | [PLT-059](PLT-059-an-explicit-zero-is-stored-as-the-column-default.md) | 🟡 Medium | Bug | An explicit 0 is stored as the column default: webhooks lose a retry, "no SMS limit" becomes 1,000 | Confirmed |
 | ✅ Done | [PLT-063](PLT-063-quickstart-after-a-taken-port.md) | 🟡 Medium | Bug | Setup script cannot recover from a taken port | Confirmed |
 | ✅ Done | [PLT-067](PLT-067-quickstart-second-tenant.md) | 🟡 Medium | Usability | A second tenant cannot be opened in the quickstart | Confirmed |
+| ✅ Done | [PLT-072](PLT-072-every-release-carries-its-reports.md) | 🟡 Medium | Improvement | A release did not say how it was tested or what the scanners found | Confirmed |
 | ✅ Done | [PLT-018](PLT-018-at-rest-encryption-lacks-context-binding-and-key-derivation.md) | ⚪ Low | Best practice | At-rest encryption has no AAD/row binding, uses the raw env string as a single all-purpose AES key, and silently treats undecryptable untagged values as plaintext | Confirmed |
 | ✅ Done | [PLT-019](PLT-019-migration-advisory-lock-not-pinned-to-a-connection.md) | ⚪ Low | Bug | Migration advisory lock is taken and released on arbitrary pooled connections, and is incompatible with the PgBouncer transaction pooling the runbook recommends | Confirmed |
 | ✅ Done | [PLT-020](PLT-020-db-and-redis-transport-security-enforcement-is-shallow.md) | ⚪ Low | Security | Production DB check rejects only `sslmode=disable` (allowing downgradeable or unverified TLS), Redis TLS is never enforced, and `REDIS_ADDR=rediss://…` breaks dialing | Confirmed |

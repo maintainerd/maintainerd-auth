@@ -10,9 +10,9 @@ The tests were made by the maintainer with an AI assistant, not by an outside au
 
 | Tested by hand | Scenarios |
 |---|---|
-| ✅ Passed | 170 |
+| ✅ Passed | 180 |
 | ❌ Failed | 0 |
-| ⚪ Not tested | 7 |
+| ⚪ Not tested | 6 |
 
 | | |
 |---|---|
@@ -29,7 +29,7 @@ The tests were made by the maintainer with an AI assistant, not by an outside au
 | Tests of the web apps | 2,825 passed (console 1,990, login app 700, shared code 135) |
 | Tests against real PostgreSQL and Redis, and end to end | Passed |
 | Browser suite (Playwright) | Passed |
-| OpenID conformance suite | @@CONF@@ |
+| OpenID conformance suite | Passed: 108 modules, no unexpected result. 5 modules of the FAPI 2.0 plan fail as expected, because this version does not support it ([details](../../operations/conformance.md#expected-failures)); 17 end with a picture that a person should look at, which was not done for this release |
 
 ## Tested by hand
 
@@ -222,7 +222,7 @@ The tests were made by the maintainer with an AI assistant, not by an outside au
 |---|---|---|---|---|---|
 | UPG-01 | **Upgrade with data**<br>Set up v0.2.0 in the browser, add people, phone numbers, an app and an own email text, then start v0.2.1 on the same database | The migrations run once; apart from the changes they are made for, every table holds the same rows as before | Migrations 084 to 086 applied. All tables unchanged except the list of migrations and the phone numbers, which are now written in one form; a number that two accounts share and the own email text were left alone | ✅ Passed | v0.2.1 |
 | UPG-02 | **Sign in after the upgrade**<br>Sign in to v0.2.1 with the account and the authenticator app from v0.2.0, open people, apps and messaging | Same password, same second factor, same data | Signed in; the lists show the data from before | ✅ Passed | v0.2.1 |
-| UPG-03 | **Go back, or update step by step**<br>Start v0.2.0 on the database that v0.2.1 changed and sign in | The previous version keeps working next to the new one | v0.2.0 names the three migrations it does not know, starts, and the same account signs in and opens the lists | ⚪ Not tested |  |
+| UPG-03 | **Go back, or update step by step**<br>Start v0.2.0 on the database that v0.2.1 changed and sign in | The previous version keeps working next to the new one | v0.2.0 names the three migrations it does not know, starts, and the same account signs in and opens the lists | ✅ Passed | v0.2.1 |
 
 ### With real services
 
@@ -409,3 +409,27 @@ The tests were made by the maintainer with an AI assistant, not by an outside au
 | ZOM-02 | **Login app at 200 %**<br>Open all 20 pages at 200 % zoom | Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10) | 20 pages | ✅ Passed | v0.2.1 |
 | ZOM-03 | **Console at 400 %**<br>Open all 74 pages at 400 % zoom | Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10) | 74 pages | ✅ Passed | v0.2.1 |
 | ZOM-04 | **Login app at 400 %**<br>Open all 20 pages at 400 % zoom | Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10) | 20 pages | ✅ Passed | v0.2.1 |
+
+### Accessibility: keyboard
+
+| # | Scenario and steps | Expected | Seen | Status | First passed in |
+|---|---|---|---|---|---|
+| KBD-01 | **Console with the Tab key only**<br>Walk through all 69 pages with Tab | Every stop has a name and a visible ring and is on the screen; nothing traps the focus (WCAG 2.1.1, 2.4.7) | 69 pages, 2071 stops | ✅ Passed | v0.2.1 |
+| KBD-02 | **Login app with the Tab key only**<br>Walk through all 20 pages with Tab | Every stop has a name and a visible ring and is on the screen; nothing traps the focus (WCAG 2.1.1, 2.4.7) | 20 pages, 324 stops | ✅ Passed | v0.2.1 |
+| KBD-03 | **Labels and descriptions**<br>On every page of both apps, compare all ids and what refers to them | No id is used twice; every label and description points at something | 94 pages | ✅ Passed | v0.2.1 |
+
+### Records
+
+| # | Scenario and steps | Expected | Seen | Status | First passed in |
+|---|---|---|---|---|---|
+| REC-01 | **A record that does not exist**<br>Open 30 record pages and edit forms | The page says which it is; no form opens; one message, not two | 30 pages | ✅ Passed | v0.2.1 |
+| REC-02 | **A record while the server is down**<br>Open 30 record pages and edit forms | The page says which it is; no form opens; one message, not two | 30 pages | ✅ Passed | v0.2.1 |
+| REC-03 | **A record that the role may not see**<br>Open 30 record pages and edit forms | The page says which it is; no form opens; one message, not two | 30 pages | ✅ Passed | v0.2.1 |
+| REC-04 | **A record with the connection cut**<br>Open 30 record pages and edit forms | The page says which it is; no form opens; one message, not two | 30 pages | ✅ Passed | v0.2.1 |
+| REC-05 | **Half of a record does not load**<br>Let the settings of an app and the roles of a flow fail with 503 and 403 while the edit page opens | The form does not open, so a save cannot wipe what the person did not see | 4 tries, nothing changed | ✅ Passed | v0.2.1 |
+
+### Navigation
+
+| # | Scenario and steps | Expected | Seen | Status | First passed in |
+|---|---|---|---|---|---|
+| NAV-01 | **Back right after a save**<br>Create a policy, press Back in the first instant; five times | An empty form each time; one policy each | 5 of 5 | ✅ Passed | v0.2.1 |

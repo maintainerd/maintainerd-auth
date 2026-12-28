@@ -206,5 +206,5 @@ func (h *FederationHandler) SAMLMetadata(w http.ResponseWriter, r *http.Request)
 
 	w.Header().Set("Content-Type", "application/samlmetadata+xml")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(xmlBytes) //nolint:gosec // G705: fixed or allow-listed Content-Type, global nosniff and CSP // nosemgrep
+	_, _ = w.Write(xmlBytes) // #nosec G705 -- fixed or allow-listed Content-Type, global nosniff and CSP // nosemgrep
 }

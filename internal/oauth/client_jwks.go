@@ -154,11 +154,11 @@ func (s *clientKeySets) refresh(ctx context.Context, rawURI string) ([]byte, boo
 }
 
 func (s *clientKeySets) fetch(ctx context.Context, uri string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, uri, nil) //nolint:gosec // G704: the URI is validated and every hop checks its IP at dial time
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, uri, nil) // #nosec G704 -- the URI is validated and every hop checks its IP at dial time
 	if err != nil {
 		return nil, fmt.Errorf("jwks_uri is not a valid absolute URL")
 	}
-	resp, err := s.http.Do(req) //nolint:gosec // G704: as above
+	resp, err := s.http.Do(req) // #nosec G704 -- see the line above
 	if err != nil {
 		return nil, fmt.Errorf("jwks_uri fetch failed")
 	}

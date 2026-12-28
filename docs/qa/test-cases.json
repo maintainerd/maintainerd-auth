@@ -724,7 +724,8 @@
   "area": "Upgrade from the previous release",
   "title": "Go back, or update step by step",
   "steps": "Start v0.2.0 on the database that v0.2.1 changed and sign in",
-  "expected": "The previous version keeps working next to the new one"
+  "expected": "The previous version keeps working next to the new one",
+  "passedIn": "v0.2.1"
  },
  {
   "id": "EXT-01",
@@ -1406,6 +1407,78 @@
   "title": "Login app at 400 %",
   "steps": "Open all 20 pages at 400 % zoom",
   "expected": "Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10)",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "KBD-01",
+  "area": "Accessibility: keyboard",
+  "title": "Console with the Tab key only",
+  "steps": "Walk through all 69 pages with Tab",
+  "expected": "Every stop has a name and a visible ring and is on the screen; nothing traps the focus (WCAG 2.1.1, 2.4.7)",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "KBD-02",
+  "area": "Accessibility: keyboard",
+  "title": "Login app with the Tab key only",
+  "steps": "Walk through all 20 pages with Tab",
+  "expected": "Every stop has a name and a visible ring and is on the screen; nothing traps the focus (WCAG 2.1.1, 2.4.7)",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "KBD-03",
+  "area": "Accessibility: keyboard",
+  "title": "Labels and descriptions",
+  "steps": "On every page of both apps, compare all ids and what refers to them",
+  "expected": "No id is used twice; every label and description points at something",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "REC-01",
+  "area": "Records",
+  "title": "A record that does not exist",
+  "steps": "Open 30 record pages and edit forms",
+  "expected": "The page says which it is; no form opens; one message, not two",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "REC-02",
+  "area": "Records",
+  "title": "A record while the server is down",
+  "steps": "Open 30 record pages and edit forms",
+  "expected": "The page says which it is; no form opens; one message, not two",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "REC-03",
+  "area": "Records",
+  "title": "A record that the role may not see",
+  "steps": "Open 30 record pages and edit forms",
+  "expected": "The page says which it is; no form opens; one message, not two",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "REC-04",
+  "area": "Records",
+  "title": "A record with the connection cut",
+  "steps": "Open 30 record pages and edit forms",
+  "expected": "The page says which it is; no form opens; one message, not two",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "REC-05",
+  "area": "Records",
+  "title": "Half of a record does not load",
+  "steps": "Let the settings of an app and the roles of a flow fail with 503 and 403 while the edit page opens",
+  "expected": "The form does not open, so a save cannot wipe what the person did not see",
+  "passedIn": "v0.2.1"
+ },
+ {
+  "id": "NAV-01",
+  "area": "Navigation",
+  "title": "Back right after a save",
+  "steps": "Create a policy, press Back in the first instant; five times",
+  "expected": "An empty form each time; one policy each",
   "passedIn": "v0.2.1"
  }
 ]

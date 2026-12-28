@@ -41,7 +41,7 @@ func TestClientCreateRequestDto_Validate(t *testing.T) {
 
 	t.Run("display_name too short", func(t *testing.T) {
 		d := validClientCreate()
-		d.DisplayName = "short"
+		d.DisplayName = "S"
 		require.Error(t, d.Validate())
 	})
 

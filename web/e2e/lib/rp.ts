@@ -26,6 +26,8 @@ export class RelyingParty {
   constructor(
     private readonly page: Page,
     readonly clientId: string,
+    /** Where the relying party lives: RP, or OTHER_RP on another domain. */
+    private readonly origin: string = RP,
   ) {}
 
   /** Navigates to the authorization endpoint (OIDC Core 3.1.2.1). */
@@ -36,7 +38,7 @@ export class RelyingParty {
     const query = new URLSearchParams({
       response_type: 'code',
       client_id: this.clientId,
-      redirect_uri: `${RP}/cb`,
+      redirect_uri: `${this.origin}/cb`,
       scope: 'openid profile email',
       state: this.state,
       nonce: this.nonce,
@@ -49,7 +51,7 @@ export class RelyingParty {
 
   /** Waits for the redirect back and returns its query, state checked. */
   async callback(): Promise<URLSearchParams> {
-    await expect(this.page).toHaveURL(new RegExp(`^${RP}/cb\\?`))
+    await expect(this.page).toHaveURL(new RegExp(`^${this.origin}/cb\\?`))
     const params = new URL(this.page.url()).searchParams
     expect(params.get('state')).toBe(this.state)
     return params
@@ -65,7 +67,7 @@ export class RelyingParty {
       form: {
         grant_type: 'authorization_code',
         code: code!,
-        redirect_uri: `${RP}/cb`,
+        redirect_uri: `${this.origin}/cb`,
         client_id: this.clientId,
         code_verifier: this.verifier,
       },

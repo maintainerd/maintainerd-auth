@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"go.opentelemetry.io/otel/codes"
 )
 
@@ -78,6 +79,9 @@ func (s *mfaService) EnrollEmailOTP(ctx context.Context, userID int64, emailAddr
 		BodyPlain: rendered.BodyPlain,
 	}); sendErr != nil {
 		slog.ErrorContext(ctx, "email OTP enrollment send failed", "error", sendErr, "email", logging.Sanitize(emailAddr))
+		if err := security.OTPUndelivered(); err != nil {
+			return err
+		}
 	}
 
 	if existing != nil {
@@ -111,16 +115,16 @@ func (s *mfaService) VerifyEmailOTP(ctx context.Context, userID int64, emailAddr
 
 	otpRecord, lerr := s.smsOtpRepo.FindValid(ctx, userID, "email", emailAddr)
 	if lerr != nil || otpRecord == nil {
-		return apperror.OnMiss(lerr, apperror.NewUnauthorized("invalid or expired email code"))
+		return apperror.OnMiss(lerr, apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid or expired email code"))
 	}
 
 	if subtle.ConstantTimeCompare([]byte(otpRecord.OTPHash), []byte(crypto.HashAuthorizationCode(code))) != 1 {
 		_ = s.smsOtpRepo.RecordFailure(ctx, otpRecord.UserOTPID, smsStepUpMaxFailed)
-		return apperror.NewUnauthorized("invalid email code")
+		return apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid email code")
 	}
 	if err := s.smsOtpRepo.MarkUsed(ctx, otpRecord.UserOTPID); err != nil {
 		if errors.Is(err, notifier.ErrOTPAlreadyUsed) {
-			return apperror.NewUnauthorized("invalid or expired email code")
+			return apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid or expired email code")
 		}
 		return apperror.NewInternal("failed to mark email OTP used", err)
 	}

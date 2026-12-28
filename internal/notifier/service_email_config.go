@@ -23,6 +23,7 @@ type EmailConfigServiceDataResult struct {
 	Host            string
 	Port            int
 	Username        string
+	PasswordSet     bool // whether one is stored; the value never leaves
 	FromAddress     string
 	FromName        string
 	ReplyTo         string
@@ -91,6 +92,7 @@ func toEmailConfigServiceDataResult(ec *EmailConfig) *EmailConfigServiceDataResu
 		Host:            ec.Host,
 		Port:            ec.Port,
 		Username:        ec.Username,
+		PasswordSet:     ec.PasswordEncrypted != "",
 		FromAddress:     ec.FromAddress,
 		FromName:        ec.FromName,
 		ReplyTo:         ec.ReplyTo,

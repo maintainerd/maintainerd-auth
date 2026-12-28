@@ -579,7 +579,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 			return err
 		}
 		if existingClient != nil {
-			return apperror.NewConflict(name + " auth client already exists")
+			return apperror.NewConflict("a client named " + name + " already exists")
 		}
 
 		clientID, err := generateUniqueClientIdentifier(txCtx, s.clientRepo)
@@ -894,7 +894,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 				return err
 			}
 			if existingClient != nil && existingClient.ClientUUID != ClientUUID {
-				return apperror.NewConflict(name + " auth client already exists")
+				return apperror.NewConflict("a client named " + name + " already exists")
 			}
 		}
 

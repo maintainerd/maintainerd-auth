@@ -204,20 +204,20 @@ func TestLockoutRecordFailure_ConcurrentAttemptsLockOnce(t *testing.T) {
 	require.NoError(t, env.DB.Raw(`SELECT failed_count FROM user_lockouts WHERE tenant_id = ? AND identifier = ?`, a.tenant, identifier).Scan(&count).Error)
 	assert.Equal(t, n, count, "no attempt is lost")
 
-	locked, err := repo.IsLocked(context.Background(), a.tenant, identifier)
+	locked, err := repo.LockStatus(context.Background(), a.tenant, identifier)
 	require.NoError(t, err)
-	assert.True(t, locked)
+	assert.True(t, locked.Locked)
 
 	// The lock is per tenant: the same identifier elsewhere is not locked (TST-001 case 7).
 	other := seedTenant(t)
-	locked, err = repo.IsLocked(context.Background(), other.tenant, identifier)
+	locked, err = repo.LockStatus(context.Background(), other.tenant, identifier)
 	require.NoError(t, err)
-	assert.False(t, locked)
+	assert.False(t, locked.Locked)
 
 	require.NoError(t, repo.ClearLockout(context.Background(), a.tenant, identifier))
-	locked, err = repo.IsLocked(context.Background(), a.tenant, identifier)
+	locked, err = repo.LockStatus(context.Background(), a.tenant, identifier)
 	require.NoError(t, err)
-	assert.False(t, locked)
+	assert.False(t, locked.Locked)
 }
 
 // race runs fn n times concurrently, released together by a start barrier.

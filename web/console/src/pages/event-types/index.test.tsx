@@ -41,6 +41,13 @@ describe("EventTypesPage switches by permission (UIX-272)", () => {
     expect(setMutate).toHaveBeenCalledWith({ event_type_id: "t2", enabled: true }, expect.anything())
   })
 
+  it("shows no switch when the saved states did not load: each would read on (UIX-372)", () => {
+    tenantTypesMock.mockReturnValue({ data: undefined, isError: true })
+    render(["webhook-endpoint:read", "webhook-endpoint:update"])
+    expect(screen.queryAllByRole("switch")).toHaveLength(0)
+    expect(screen.getByText(/failed to load|couldn't load|could not/i)).toBeInTheDocument()
+  })
+
   it("shows state but no switch to a read-only webhook-endpoint:read admin", () => {
     render(["webhook-endpoint:read"])
     expect(screen.queryAllByRole("switch")).toHaveLength(0)

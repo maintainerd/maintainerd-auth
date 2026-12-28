@@ -71,7 +71,15 @@ func (s *accountService) DeleteAccount(ctx context.Context, userID int64, curren
 		return nil, apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 	if user.Password != nil && !security.ComparePassword([]byte(*user.Password), []byte(currentPassword)) {
-		return nil, apperror.NewUnauthorized("invalid current password")
+		return nil, apperror.NewUnauthorizedWithCode(apperror.CodeInvalidPassword, "invalid current password")
+	}
+	// A tenant without its owner has nobody who can hand it on (IDP-054).
+	owner, err := s.userRepo.IsTenantOwner(ctx, userID, user.TenantID)
+	if err != nil {
+		return nil, apperror.NewInternal("could not resolve tenant ownership", err)
+	}
+	if owner {
+		return nil, apperror.NewConflict("You are the owner of this organization. Transfer the ownership to another member before you delete your account.")
 	}
 	if s.anonymizer == nil || s.erasureRepo == nil || s.db == nil {
 		return nil, apperror.NewInternal("account deletion is unavailable", nil)

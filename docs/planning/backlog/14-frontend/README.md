@@ -27,6 +27,13 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-295](UIX-295-a-failed-write-is-sent-twice-mutations-retry-on-5xx.md) | 🟠 High | Bug | A failed write is sent twice: the console retries every mutation once on a 5xx | Confirmed |
 | ✅ Done | [UIX-325](UIX-325-log-out-signs-the-user-back-in-when-a-request-is-running.md) | 🟠 High | Bug | The console's "Log out" signs the user back in when a request is still running | Confirmed |
 | ✅ Done | [UIX-328](UIX-328-solid-destructive-buttons-have-an-invisible-label.md) | 🟠 High | Bug | Solid destructive buttons have an invisible label | Confirmed |
+| ✅ Done | [UIX-333](UIX-333-unfinished-setup-and-refused-token.md) | 🟠 High | Bug | A setup left half-way cannot be finished, and a wrong setup token is not explained | Confirmed |
+| ✅ Done | [UIX-334](UIX-334-sign-in-errors-look-like-notes.md) | 🟠 High | Usability | Error messages are grey and worded for developers | Confirmed |
+| ✅ Done | [UIX-335](UIX-335-no-second-factor-freezes-the-form.md) | 🟠 High | Bug | An admin without a second factor cannot save sensitive settings and is not told why | Confirmed |
+| ✅ Done | [UIX-336](UIX-336-verification-code-never-sent.md) | 🟠 High | Bug | Sign-in asks for a verification code that was never sent | Confirmed |
+| ✅ Done | [UIX-363](UIX-363-search-from-a-later-page.md) | 🟠 High | Bug | Searching or filtering from a later page of a list said "No results" although there were some | Confirmed |
+| ✅ Done | [UIX-369](UIX-369-editing-a-user-rewrites-custom-data.md) | 🟠 High | Bug | Editing a user in the console rewrites their custom data | Confirmed |
+| ✅ Done | [UIX-372](UIX-372-a-form-opens-only-with-the-whole-record.md) | 🟠 High | Bug | Saving an app or a sign-up flow could erase settings that had not loaded | Confirmed |
 | ✅ Done | [UIX-004](UIX-004-one-error-model-codes-404-vs-403-and-limits.md) | 🟡 Medium | Bug | The console branches on one backend error code; 403, 5xx and the new codes all read as "not found" or a generic toast | Confirmed |
 | ✅ Done | [UIX-005](UIX-005-suspended-tenant-and-oauth-callback-errors-have-no-screen.md) | 🟡 Medium | Bug | A suspended or unavailable tenant and OAuth callback errors have no screen: admins bounce through SSO or land on "No access" | Confirmed |
 | ✅ Done | [UIX-006](UIX-006-signing-key-lifecycle-has-no-console-page.md) | 🟡 Medium | Feature gap | The signing-key lifecycle (list, rotate, retire, mark compromised) has no console page | Confirmed |
@@ -114,6 +121,23 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-323](UIX-323-service-policy-and-provider-tab-rows-nest-a-button-inside-a-button.md) | 🟡 Medium | Bug | Service, policy and identity-provider tab rows nest the "Open menu" button inside a role=button row | Confirmed |
 | ✅ Done | [UIX-324](UIX-324-select-all-takes-rows-the-search-has-filtered-out.md) | 🟡 Medium | Bug | Select All picks the rows of the previous search while the new results are loading | Confirmed |
 | ✅ Done | [UIX-326](UIX-326-closed-sign-up-drops-the-applications-request.md) | 🟡 Medium | Bug | A sign-up link to an app whose sign-up is closed loses the app's request | Confirmed |
+| ✅ Done | [UIX-332](UIX-332-a-sign-in-shows-up-to-eight-different-loading-screens.md) | 🟡 Medium | Usability | A sign-in shows up to eight different loading screens | Confirmed |
+| ✅ Done | [UIX-338](UIX-338-first-click-on-save-is-lost.md) | 🟡 Medium | Bug | The first click on Save does nothing when the last field is wrong | Confirmed |
+| ✅ Done | [UIX-339](UIX-339-client-form-limits-and-dead-switches.md) | 🟡 Medium | Bug | The client form refuses short names and has two switches that do nothing | Confirmed |
+| ✅ Done | [UIX-341](UIX-341-console-page-structure.md) | 🟡 Medium | Accessibility | Tabs without names, dead help links and a page structure screen readers trip over | Confirmed |
+| ✅ Done | [UIX-342](UIX-342-console-on-a-phone.md) | 🟡 Medium | Usability | The console breaks in places on a phone | Confirmed |
+| ✅ Done | [UIX-344](UIX-344-setup-redirect-loop.md) | 🟡 Medium | Bug | The console can go round in a circle after the admin step | Confirmed |
+| ✅ Done | [UIX-345](UIX-345-console-on-a-tablet.md) | 🟡 Medium | Usability | Console lists run off the screen on a tablet | Confirmed |
+| ✅ Done | [UIX-346](UIX-346-dark-theme-faint-text.md) | 🟡 Medium | Accessibility | Small text in list cards cannot be read on a dark theme | Confirmed |
+| ✅ Done | [UIX-347](UIX-347-account-pages-on-a-phone.md) | 🟡 Medium | Usability / Accessibility | The account pages break on a phone, Enter does nothing in some forms, and the phone page cannot be found | Confirmed |
+| ✅ Done | [UIX-356](UIX-356-tab-left-open-after-sign-out.md) | 🟡 Medium | Bug | A tab left open after signing out keeps showing the account | Confirmed |
+| ✅ Done | [UIX-360](UIX-360-delivery-list-says-why.md) | 🟡 Medium | Bug | The delivery list does not say why a delivery failed; a switched-off webhook still got replays | Confirmed |
+| ✅ Done | [UIX-361](UIX-361-raw-field-names-in-errors.md) | 🟡 Medium | Bug | Form errors named fields by their internal key, twice; workload identity said the wrong thing | Confirmed |
+| ✅ Done | [UIX-362](UIX-362-theme-primary-colour-half-applied.md) | 🟡 Medium | Bug | A new primary colour left the buttons in the old one; themes accepted text that is not a colour | Confirmed |
+| ✅ Done | [UIX-364](UIX-364-read-only-role-sees-write-buttons-on-user-tabs.md) | 🟡 Medium | Bug | A read-only role sees write buttons on the tabs of a user | Confirmed |
+| ✅ Done | [UIX-365](UIX-365-offline-and-leaving-a-form-lose-people-and-text.md) | 🟡 Medium | Bug | Offline looks like an empty system, and the menu drops unsaved text | Confirmed |
+| ✅ Done | [UIX-370](UIX-370-keyboard-focus-and-zoom.md) | 🟡 Medium | Bug | Keyboard and zoom: lost focus, no way past the menu, labels that tick the wrong box | Confirmed |
+| ✅ Done | [UIX-371](UIX-371-an-outage-is-not-a-missing-record.md) | 🟡 Medium | Bug | An outage was reported as a deleted record on every edit form | Confirmed |
 | ✅ Done | [UIX-014](UIX-014-console-data-access-one-service-style-and-hooks-only.md) | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
 | ✅ Done | [UIX-015](UIX-015-console-dead-code-after-the-identity-split.md) | ⚪ Low | Tech debt | Dead console code left by the move of self-service and sign-in to the identity app | Confirmed |
 | ✅ Done | [UIX-016](UIX-016-oversized-forms-and-copied-server-error-mapping.md) | ⚪ Low | Maintainability | Two forms are thousands of lines of `useState`, and the server-field-error mapping is copied into ten forms | Confirmed |
@@ -184,4 +208,22 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-329](UIX-329-search-shortcut-hint-is-a-white-chip-and-shows-a-mac-key.md) | ⚪ Low | Design | The search shortcut hint is a white chip and shows a Mac key to everyone | Confirmed |
 | ⬜ Todo | [UIX-330](UIX-330-identity-app-entry-chunk-over-budget.md) | ⚪ Low | Performance | The hosted login app's entry chunk is over its 500 KB budget | Confirmed |
 | ✅ Done | [UIX-331](UIX-331-error-message-covers-the-submit-button.md) | ⚪ Low | Usability | An error message covers the form's submit button | Confirmed |
+| ✅ Done | [UIX-337](UIX-337-links-without-access.md) | ⚪ Low | Usability | The dashboard links to pages the role cannot open | Confirmed |
+| ✅ Done | [UIX-340](UIX-340-open-tab-out-of-view.md) | ⚪ Low | Usability | The open tab can be out of view | Confirmed |
+| ✅ Done | [UIX-343](UIX-343-card-titles-are-headings.md) | ⚪ Low | Accessibility | Sections of a console page are not headings | Confirmed |
+| ✅ Done | [UIX-348](UIX-348-settings-forms-and-decimals.md) | ⚪ Low | Usability | Settings forms accept decimals the server refuses, and the focus stays far from the first error | Confirmed |
+| ✅ Done | [UIX-349](UIX-349-duplicates-order-and-emails-in-lists.md) | ⚪ Low | Usability | A new record is on the last page, users are listed without their email, and duplicate names are worded oddly | Confirmed |
+| ✅ Done | [UIX-350](UIX-350-long-names-widen-the-page.md) | ⚪ Low | Usability | A long name makes the page wider than the screen | Confirmed |
+| ✅ Done | [UIX-351](UIX-351-invitation-names-nobody-gender-required.md) | ⚪ Low | Usability | An invitation does not say who invites, and signing up demands a gender | Confirmed |
+| ✅ Done | [UIX-352](UIX-352-late-focus-jump.md) | ⚪ Low | Bug | The jump to the first error interrupts somebody already correcting the form | Confirmed |
+| ✅ Done | [UIX-353](UIX-353-menus-keep-old-rights.md) | ⚪ Low | Bug | Menus and buttons keep the rights of a role that is gone | Confirmed |
+| ✅ Done | [UIX-354](UIX-354-sign-in-returns-empty-form.md) | ⚪ Low | Bug | A sign-in that hits a limit brings the empty form back without a word | Confirmed |
+| ✅ Done | [UIX-355](UIX-355-try-again-in-1799-seconds.md) | ⚪ Low | Bug | "You can try again in 1,799 seconds", and nobody else can sign in meanwhile | Confirmed |
+| ✅ Done | [UIX-357](UIX-357-device-codes-and-approval-wording.md) | ⚪ Low | Bug | A device code must be typed with its dash; the approval and sign-out pages speak protocol | Confirmed |
+| ✅ Done | [UIX-358](UIX-358-provider-names-and-first-sign-in.md) | ⚪ Low | Bug | Providers are named after their type, and a first sign-in asks for the name again | Confirmed |
+| ✅ Done | [UIX-359](UIX-359-text-message-sign-in-page.md) | ⚪ Low | Bug | The page that signs in by text message says "Validation failed" and holds on to a wrong number | Confirmed |
+| ✅ Done | [UIX-366](UIX-366-messages-ignore-the-design.md) | ⚪ Low | Bug | Pop-up messages ignore the design and the dark theme | Confirmed |
+| ✅ Done | [UIX-367](UIX-367-sms-settings-report-one-field-at-a-time.md) | ⚪ Low | Bug | SMS settings report one missing field at a time and keep the old account | Confirmed |
+| ✅ Done | [UIX-368](UIX-368-login-app-says-validation-failed.md) | ⚪ Low | Bug | The login app says "Validation failed" without a reason | Confirmed |
+| ✅ Done | [UIX-373](UIX-373-a-focused-option-row-shows-a-ring.md) | ⚪ Low | Bug | A focused role row could not be told apart with the keyboard | Confirmed |
 <!-- index:end -->

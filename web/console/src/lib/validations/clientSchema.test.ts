@@ -30,8 +30,6 @@ const validClient = {
   brandingId: "__none__",
   accessTokenLifetime: 3600,
   refreshTokenLifetime: 604800,
-  refreshTokenRotation: false,
-  multiResourceRefreshToken: false,
   jwks: "",
   jwksUri: "",
   serviceId: "__none__",
@@ -101,7 +99,7 @@ describe("clientSchema basics", () => {
     ["name", "", "abc", /name is required/i],
     ["displayName", "", "My Client App", /display name is required/i],
     ["displayName", "        ", "  My Client App  ", /display name is required/i], // TEN-028
-    ["displayName", "Short", "Long enough", /at least 8/i],
+    ["displayName", "S", "Pinelog", /at least 2/i],
     ["displayName", "a".repeat(201), "a".repeat(200), /not exceed 200/i],
     ["domain", "ab", "", /at least 3/i],
   ])("checks the %s length rule (%j invalid, %j valid)", async (path, invalid, valid, message) => {
@@ -228,8 +226,8 @@ describe("clientSchema token and session rules", () => {
   })
 
   it.each([
-    ["sessionIdleTimeout", /idle timeout must be a number/i],
-    ["sessionAbsoluteTimeout", /absolute timeout must be a number/i],
+    ["sessionIdleTimeout", /idle timeout must be a whole number/i],
+    ["sessionAbsoluteTimeout", /absolute timeout must be a whole number/i],
   ])("requires %s to be blank or a number of seconds", async (path, message) => {
     expect(await errorAt(path, { [path]: "" })).toBeUndefined()
     expect(await errorAt(path, { [path]: "900" })).toBeUndefined()

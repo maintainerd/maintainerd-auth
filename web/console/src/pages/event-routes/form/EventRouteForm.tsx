@@ -2,8 +2,10 @@ import { useEffect, useMemo } from "react"
 import { useLocation, useNavigate, useParams } from "react-router-dom"
 import { Controller, useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
-import { Button, Card, CardContent, CardHeader, CardTitle } from "@maintainerd/maintainerd-ui"
+import { Button, Card, CardContent, CardHeader } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import { FormSelectField, FormSubmitButton, FormSwitchField, type SelectOption } from "@/components/form"
 import { ConfirmationDialog } from "@/components/dialog"
@@ -34,7 +36,7 @@ export default function EventRouteForm() {
   const backTo = navState?.from ?? EVENT_ROUTES_LIST_URL
   const backLabel = navState?.backLabel ?? t("eventRoutes.navigation.backToList")
 
-  const { data: route, isLoading: isLoadingRoute } = useEventRoute(routeId)
+  const { data: route, isLoading: isLoadingRoute, error: loadError } = useEventRoute(routeId)
   const { data: routes, refetch: refetchRoutes } = useEventRoutes()
   const { data: eventTypes } = useEventTypes()
   const createMutation = useCreateEventRoute()
@@ -58,6 +60,8 @@ export default function EventRouteForm() {
 
   const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty)
   const busy = isLoadingRoute || isSubmitting || createMutation.isPending || updateMutation.isPending
+
+  const routeMissing = isEditing && !isLoadingRoute && !route
 
   const onSubmit = async (data: EventRouteFormData) => {
     try {
@@ -97,7 +101,10 @@ export default function EventRouteForm() {
           }
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={routeId || "create"}>
+        {routeMissing ? (
+          <RecordUnavailable error={loadError} notFoundTitle={t("eventRoutes.form.notFoundTitle")} notFoundDescription={t("eventRoutes.form.notFoundDescription")} backLabel={backLabel} onBack={() => navigate(backTo)} />
+        ) : (
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={routeId || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("eventRoutes.form.card.title")}</CardTitle>
@@ -107,7 +114,7 @@ export default function EventRouteForm() {
               {isEditing ? (
                 <div className="space-y-1">
                   <p className="text-sm font-medium">{t("eventRoutes.form.eventType.label")}</p>
-                  <code className="rounded bg-muted px-2 py-0.5 font-mono text-sm">{route?.event_type_key ?? LOADING_PLACEHOLDER}</code>
+                  <code className="rounded bg-muted px-2 py-0.5 font-mono text-sm break-all">{route?.event_type_key ?? LOADING_PLACEHOLDER}</code>
                 </div>
               ) : (
                 <Controller
@@ -146,7 +153,7 @@ export default function EventRouteForm() {
             </CardContent>
           </Card>
 
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={busy}>
               {t("common.actions.cancel")}
             </Button>
@@ -157,6 +164,7 @@ export default function EventRouteForm() {
             />
           </div>
         </form>
+        )}
 
         <ConfirmationDialog
           open={isPromptOpen}

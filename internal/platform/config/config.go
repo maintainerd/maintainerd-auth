@@ -154,6 +154,14 @@ var (
 	OAuthTokenClientRatePerMinute int
 	OAuthTokenFailRatePerMinute   int
 
+	// PublicRatePerMinute is every request one address may send to the public
+	// API per minute. AuthFailRatePerMinute is the failed sign-ins and session
+	// renewals per address and route. AuthRatePerMinute counts all requests to
+	// the routes that create an account or send a message (PLT-064).
+	PublicRatePerMinute   int
+	AuthFailRatePerMinute int
+	AuthRatePerMinute     int
+
 	// WebUIImgSrcOrigins lists extra https origins, space separated, that the
 	// console and identity SPA CSP img-src allows (PLT-040).
 	WebUIImgSrcOrigins string
@@ -362,6 +370,9 @@ func Init() error {
 	GRPCMaxConcurrentStreams = parseIntAtLeast("GRPC_MAX_CONCURRENT_STREAMS", 1, 100)
 	OAuthTokenClientRatePerMinute = parseIntDefault(GetEnvOrDefault("OAUTH_TOKEN_CLIENT_RATE_PER_MINUTE", "600"), 600)
 	OAuthTokenFailRatePerMinute = parseIntDefault(GetEnvOrDefault("OAUTH_TOKEN_FAIL_RATE_PER_MINUTE", "10"), 10)
+	PublicRatePerMinute = parseIntAtLeast("PUBLIC_RATE_PER_MINUTE", 1, 600)
+	AuthFailRatePerMinute = parseIntAtLeast("AUTH_FAIL_RATE_PER_MINUTE", 1, 20)
+	AuthRatePerMinute = parseIntAtLeast("AUTH_RATE_PER_MINUTE", 1, 10)
 	// A budget below 1 would answer 429 to every request, so it is never valid.
 	if OAuthTokenClientRatePerMinute < 1 {
 		OAuthTokenClientRatePerMinute = 600

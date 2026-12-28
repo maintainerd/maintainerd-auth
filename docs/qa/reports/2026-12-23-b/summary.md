@@ -319,4 +319,3 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-REG-120 | cross-tenant isolation › C-REG-120 another tenant's flow is not found in this console: details, edit; every request answers 404 and nothing changes | ✅ |  |
 | C-REG-121 | cross-tenant isolation › C-REG-121 a flow cannot be built on another tenant's client, or given another tenant's role | ✅ |  |
 
-The Playwright HTML report for this run is [`html/index.html`](html/index.html) (open it with `npx playwright show-report <dir>/html`).

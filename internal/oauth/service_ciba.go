@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -16,6 +18,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -178,7 +181,10 @@ func (s *oauthCIBAService) Initiate(ctx context.Context, req OAuthCIBARequestDTO
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 
-	_ = s.sendCIBANotificationEmail(ctx, user, client, req.BindingMessage)
+	// The email is the only way the person hears of the request.
+	if err := s.sendCIBANotificationEmail(ctx, user, client, req.BindingMessage, rawAuthReqID); err != nil {
+		slog.WarnContext(ctx, "ciba: approval email not sent", "client_id", client.ClientID, "error", err)
+	}
 
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:    client.TenantID,
@@ -402,7 +408,7 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 			return nil, apperror.NewOAuthInvalidGrant("auth_req_id has already been redeemed")
 		}
 	default:
-		return nil, apperror.NewOAuthInvalidGrant("unexpected CIBA status")
+		return nil, apperror.NewOAuthInvalidGrant("auth_req_id has already been used")
 	}
 
 	if record.UserID == nil {
@@ -449,27 +455,28 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 	return result, nil
 }
 
-func (s *oauthCIBAService) sendCIBANotificationEmail(ctx context.Context, user *User, client *Client, bindingMessage string) error {
+func (s *oauthCIBAService) sendCIBANotificationEmail(ctx context.Context, user *User, client *Client, bindingMessage, authReqID string) error {
 	if user.Email == "" {
 		return nil
 	}
-	clientName := "an application"
-	if client != nil {
-		clientName = client.DisplayName
+	tenantID := client.TenantID
+	// A tenant answers on its own subdomain, the system tenant on the bare host.
+	tenantName, isSystem := "", true
+	if client.Tenant != nil {
+		tenantName, isSystem = client.Tenant.Name, client.Tenant.IsSystem
 	}
-
-	var tenantID int64
-	if client != nil {
-		tenantID = client.TenantID
-	}
+	approveURL := shared.FrontendURL(shared.FrontendSurfaceIdentity, tenantName, isSystem, "/ciba") +
+		"?" + url.Values{"auth_req_id": {authReqID}}.Encode()
 
 	data := struct {
 		ClientName     string
 		BindingMessage string
+		ApproveURL     string
 		LogoURL        string
 	}{
-		ClientName:     clientName,
+		ClientName:     client.DisplayName,
 		BindingMessage: bindingMessage,
+		ApproveURL:     approveURL,
 		LogoURL:        email.GetLogoURL(ctx, s.mailer, tenantID),
 	}
 	rendered, err := email.RenderTemplate(ctx, s.mailer, "user:ciba:notification", tenantID, data)

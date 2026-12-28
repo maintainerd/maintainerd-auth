@@ -275,4 +275,3 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-ROL-142 | cross-tenant isolation › C-ROL-142 another tenant's permission and policy cannot be put on this tenant's role | ✅ |  |
 | C-ROL-143 | cross-tenant isolation › C-ROL-143 creating a role with the name another tenant uses succeeds: uniqueness is per tenant | ✅ |  |
 
-The Playwright HTML report for this run is [`html/index.html`](html/index.html) (open it with `npx playwright show-report <dir>/html`).

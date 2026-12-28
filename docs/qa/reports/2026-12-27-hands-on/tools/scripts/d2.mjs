@@ -1,0 +1,4 @@
+import { chromium } from '@playwright/test'; import { st } from './op.mjs'
+const b=await chromium.launch(); const x=await b.newContext({viewport:{width:1280,height:720},ignoreHTTPSErrors:true}); const p=await x.newPage()
+p.on('response',async r=>{if(/api\/v1/.test(r.url()))console.log(r.status(),r.request().method(),r.url().slice(0,170),r.status()>=400?(await r.text()).slice(0,250):'')});p.on('framenavigated',f=>console.log('NAV',f.url().slice(0,200)))
+await p.goto('https://app.pinelog.test/');await p.waitForTimeout(500);await p.getByRole('button',{name:'Sign in'}).click();await p.getByLabel(/Email or username/).fill('maya.santos');await p.getByLabel(/^Password/).fill(st.NP);await p.getByRole('button',{name:'Sign in'}).click();await p.waitForTimeout(5000);await p.screenshot({path:'d.png'});await b.close()

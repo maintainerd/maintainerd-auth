@@ -33,10 +33,12 @@ import {
   User,
 } from "lucide-react"
 
+const REPO = "https://github.com/maintainerd/maintainerd-auth"
+
 const resourceLinks: { titleKey: ParseKeys; icon: typeof BookOpen; href: string }[] = [
-  { titleKey: "components.topNav.resources.documentation", icon: BookOpen, href: "#" },
-  { titleKey: "components.topNav.resources.apiReference", icon: Code2, href: "#" },
-  { titleKey: "components.topNav.resources.community", icon: MessageSquare, href: "#" },
+  { titleKey: "components.topNav.resources.documentation", icon: BookOpen, href: `${REPO}/blob/main/docs/overview.md` },
+  { titleKey: "components.topNav.resources.apiReference", icon: Code2, href: `${REPO}/blob/main/docs/openapi.yaml` },
+  { titleKey: "components.topNav.resources.community", icon: MessageSquare, href: `${REPO}/issues` },
 ]
 
 // shortcut: the package's SidebarTrigger hard-codes an English "Toggle Sidebar"
@@ -89,9 +91,9 @@ export function AppTopNav() {
           data-console-top-control
           className="size-10 bg-white/5 text-[var(--md-top-control-text,#cbd5e1)] hover:bg-white/10 hover:text-white active:!bg-white/15 active:!text-white"
         />
-        <img src={logoSrc} alt={logoLabel} className="h-7 w-auto shrink-0" />
+        <img src={logoSrc} alt={logoLabel} className="h-7 w-auto shrink-0 max-[359px]:hidden" />
         {showLogoLabel && (
-          <span className="min-w-0 hidden md:inline">
+          <span className="hidden min-w-0 whitespace-nowrap lg:inline">
             <div
               data-console-top-logo-label
               className={`font-semibold leading-none text-white ${logoDetail ? "text-sm" : "text-lg"}`}
@@ -99,14 +101,15 @@ export function AppTopNav() {
               {logoLabel}
             </div>
             {logoDetail && (
-              <div className="mt-1 truncate text-[11px] leading-none text-[var(--md-top-control-text,#cbd5e1)]/70">
+              <div className="mt-1 truncate text-[11px] leading-none text-[var(--md-top-control-text,#cbd5e1)]/90">
                 {logoDetail}
               </div>
             )}
           </span>
         )}
-        <div className="hidden items-center gap-2 sm:flex ml-6">
-          <FeatureSearch className="w-80" />
+        <div className="flex min-w-0 items-center lg:ml-6">
+          {/* An icon on a phone. */}
+          <FeatureSearch className="w-10 md:w-72 lg:w-80" />
         </div>
       </div>
 
@@ -150,7 +153,7 @@ export function AppTopNav() {
             >
               <Avatar className="h-8 w-8 shrink-0">
                 <AvatarImage src={undefined} alt={displayName} />
-                <AvatarFallback className="bg-white/10 text-xs text-white">
+                <AvatarFallback className="bg-current/10 text-xs text-inherit">
                   {initials}
                 </AvatarFallback>
               </Avatar>

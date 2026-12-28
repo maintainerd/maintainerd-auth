@@ -22,6 +22,15 @@ func TestOAuthAuthorizeHandler_HandleBrokerCallback(t *testing.T) {
 		assert.Equal(t, http.StatusFound, w.Code)
 		assert.Equal(t, "https://identity.example.com/login?error=invalid_request", w.Header().Get("Location"))
 	})
+	t.Run("a link goes on to the account page, whatever the provider answered", func(t *testing.T) {
+		h := NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{linkReturn: map[string]string{"link": "https://identity.example.com/account/identities?state=link"}})
+		for _, query := range []string{"code=c&state=link", "error=access_denied&state=link"} {
+			r := withChiParam(httptest.NewRequest(http.MethodGet, "/oauth/callback/google?"+query, nil), "idp_identifier", "google")
+			w := httptest.NewRecorder()
+			h.HandleBrokerCallback(w, r)
+			assert.Equal(t, "https://identity.example.com/account/identities?state=link", w.Header().Get("Location"), query)
+		}
+	})
 	t.Run("service error redirects to login carrying the service's error code", func(t *testing.T) {
 		svc := &mockOAuthAuthorizeService{handleCallbackFn: func(context.Context, string, string, string) (string, string, *apperror.OAuthError) {
 			return "", "", apperror.NewOAuthInvalidRequest("invalid broker session")

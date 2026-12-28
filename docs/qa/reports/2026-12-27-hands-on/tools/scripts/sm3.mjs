@@ -1,0 +1,7 @@
+import * as q from './qa.mjs'
+import {readFileSync} from 'node:fs'
+const ID='https://identity.auth.maintainerd.local';const S=(v,l,n=420)=>q.show(v,l,n)
+const code=()=>{const m=[...readFileSync('server.log','utf8').matchAll(/log provider.*?\D(\d{6})\D/g)].map(x=>x[1]);return m[m.length-1]}
+const p=await q.user('smsp');const W=ms=>p.waitForTimeout(ms)
+await p.step('codes with text messages only',async()=>{await p.goto(ID+'/account/mfa');await W(2000);if(/login/.test(p.url())){await q.signin(p,'petra@acme.test','Early-Bird-55!',ID+'/login');await p.getByRole('button',{name:/Send code/}).click();await W(1500);await p.getByRole('textbox').last().fill(code());await p.getByRole('button',{name:/^Verify/}).click().catch(()=>{});await W(3500);await p.goto(ID+'/account/mfa');await W(2000)}await p.s('hub');await p.getByText('Backup codes').first().click();await W(1200);console.log(p.url());await p.getByRole('button',{name:/Generate codes/}).click();await W(1500);await q.D(p,'dialog',400);const d=p.getByRole('dialog').last();const sb=d.getByRole('button',{name:/Send code/});if(await sb.count()){await sb.click();await W(1200);await d.getByRole('textbox').last().fill(code());await d.getByRole('button',{name:/Verify/}).click();await W(1800);await q.D(p,'dialog 2',300)}await p.getByRole('button',{name:/Reveal/}).click();await W(300);await p.s('codes');await q.D(p,'codes',400)})
+await p.keep();await q.end()

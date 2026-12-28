@@ -32,9 +32,9 @@ type RegistrationFlowReader interface {
 	FlowRoleIDs(ctx context.Context, registrationFlowID int64) ([]int64, error)
 }
 
-// RoleHolder answers whether the inviter holds a role (user.UserService).
-type RoleHolder interface {
-	HoldsRole(ctx context.Context, userID, roleID int64) (bool, error)
+// RoleGranter answers whether the inviter may hand out a role (user.UserService).
+type RoleGranter interface {
+	MayGrantRole(ctx context.Context, userID, tenantID, roleID int64) (bool, error)
 }
 
 // UserEmailReader answers whether a tenant already has a user with an email
@@ -47,6 +47,7 @@ type UserEmailReader interface {
 // TenantSlugReader names the invite's tenant for its link (tenant.TenantService).
 type TenantSlugReader interface {
 	TenantSlug(ctx context.Context, tenantID int64) (name string, isSystem bool, err error)
+	TenantDisplayName(ctx context.Context, tenantID int64) (string, error)
 }
 
 // RegistrationFlow is only the Invite.RegistrationFlow relation the invite

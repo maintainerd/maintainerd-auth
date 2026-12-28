@@ -78,22 +78,23 @@ export function ListingToolbar<TRow>({
   )
 
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex flex-1 items-center gap-2">
+    <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-1 basis-auto items-center gap-2 sm:min-w-72">
         <Input
           placeholder={searchPlaceholder}
+          aria-label={searchPlaceholder}
           value={searchInput}
           onChange={(e) => handleSearchChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          className="w-full bg-background sm:w-80"
+          className="w-full min-w-0 bg-background sm:max-w-80"
         />
 
         {filterGroups.length > 0 && (
           <Popover open={isFilterOpen} onOpenChange={setIsFilterOpen}>
             <PopoverTrigger asChild>
               <Button data-md-filter-button variant="outline" className="relative bg-background">
-                <Filter className="mr-2 h-4 w-4" />
-                <span className="hidden sm:inline">{t("components.dataTable.filters")}</span>
+                <Filter className="h-4 w-4 sm:mr-2" />
+                <span className="sr-only sm:not-sr-only">{t("components.dataTable.filters")}</span>
                 {activeFilterCount > 0 && (
                   <Badge variant="destructive" className="ml-2 h-5 w-5 rounded-full p-0 text-xs">
                     {activeFilterCount}
@@ -142,8 +143,8 @@ export function ListingToolbar<TRow>({
         {extraActions}
         {onCreate && (
           <Button onClick={onCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            <span className="hidden sm:inline">{createLabel ?? t("components.dataTable.new")}</span>
+            <Plus className="h-4 w-4 sm:mr-2" />
+            <span className="sr-only sm:not-sr-only">{createLabel ?? t("components.dataTable.new")}</span>
           </Button>
         )}
       </div>

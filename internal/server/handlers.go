@@ -138,7 +138,7 @@ func initHandlers(application *Application) *handlers {
 		userConsent:         user.NewUserConsentHandler(application.UserConsentService, application.UserService),
 		userTrustedDevice:   user.NewUserTrustedDeviceHandler(application.UserTrustedDeviceService, application.UserService),
 		smsLogin:            authn.NewSMSLoginHandler(application.SMSLoginService),
-		mfa:                 mfa.NewMFAHandler(application.MFAService, application.WebAuthnService),
+		mfa:                 mfa.NewMFAHandler(application.MFAService, application.WebAuthnService, application.UserService),
 		federation:          idp.NewFederationHandler(application.FederationService),
 		eventConfig:         event.NewConfigHandler(application.EventTypeService, application.TenantEventTypeConfigService),
 		eventManagement:     event.NewManagementHandler(application.EventRouteService),

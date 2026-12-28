@@ -3,18 +3,17 @@ import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { FormProvider, useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { ArrowLeft, AlertCircle } from "lucide-react"
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Separator,
   Skeleton,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormInputField,
@@ -27,7 +26,7 @@ import { brandingSchema, loginPageCopyDraft, type BrandingFormData } from "@/lib
 import { useBranding, useCreateBranding, useUpdateBranding } from "@/hooks/useBranding"
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
-import { tokensFromMetadata, metadataFromTokens } from "../themeTokens"
+import { invalidColorTokens, tokenLabel, tokensFromMetadata, metadataFromTokens } from "../themeTokens"
 import {
   authUiTemplatePresentationFromMetadata,
   authUiTemplatePresentationMetadata,
@@ -78,7 +77,7 @@ export default function BrandingForm() {
   const backTo = navState?.from ?? listUrl
   const backLabel = navState?.backLabel ?? t("branding.themes.backToList")
 
-  const { data: branding, isLoading: isFetching } = useBranding(brandingId)
+  const { data: branding, isLoading: isFetching, error: loadError } = useBranding(brandingId)
   const createMutation = useCreateBranding()
   const updateMutation = useUpdateBranding()
 
@@ -145,6 +144,12 @@ export default function BrandingForm() {
   const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty)
 
   const onSubmit = async (data: BrandingFormData) => {
+    // The setting may sit in a closed section, so the message names it.
+    const wrongColors = invalidColorTokens(data.tokens)
+    if (wrongColors.length > 0) {
+      showError(t("branding.themes.form.wrongColors", { settings: wrongColors.map(tokenLabel).join(", ") }))
+      return
+    }
     const selectedUiTemplate = getAuthUiTemplate(data.ui_template)
     const loginPages = loginPagePreviewsFromMetadata(branding?.metadata).map((page) => ({
       ...page,
@@ -253,12 +258,7 @@ export default function BrandingForm() {
             title={t("branding.themes.form.editTitle")}
             description={t("branding.themes.form.loadingDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("branding.themes.details.notFoundTitle")} description={t("branding.themes.details.notFoundDescription")}>
-            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("branding.themes.details.notFoundTitle")} notFoundDescription={t("branding.themes.details.notFoundDescription")} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} />
         </div>
       </DetailsContainer>
     )
@@ -283,7 +283,7 @@ export default function BrandingForm() {
         />
 
         <FormProvider {...form}>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={brandingId || "create"}>
+          <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={brandingId || "create"}>
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">{t("branding.themes.form.basicTitle")}</CardTitle>
@@ -328,7 +328,7 @@ export default function BrandingForm() {
             <BrandingThemeSections savedMetadata={branding?.metadata} disabled={isLoading} />
 
             <FormErrorSummary errors={errors} />
-            <div className="flex justify-end gap-3">
+            <div className="flex flex-wrap justify-end gap-3">
               <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isLoading}>
                 {t("common.actions.cancel")}
               </Button>

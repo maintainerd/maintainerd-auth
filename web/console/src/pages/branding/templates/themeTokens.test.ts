@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 import systemThemeDefaults from "./systemThemeDefaults.json"
 import {
+  withPrimaryColor,
+  tokenId,
+  invalidColorTokens,
+  isCssColor,
   BADGE_GROUP_MEMBERS,
   DEFAULT_TOKENS,
   STATUS_BADGE_TYPES,
@@ -414,5 +418,42 @@ describe("themeTokens", () => {
       expect(DEFAULT_TOKENS[id], id).toBeTruthy()
     }
     expect(DEFAULT_TOKENS["colors.textMuted"]).toBe(systemThemeDefaults.default.colors.textMuted)
+  })
+})
+
+describe("colour settings", () => {
+  it("takes what a browser can show and nothing else", () => {
+    for (const ok of ["", undefined, "#fff", "#2563eb", "#2563eb80", "rgba(0,0,0,.4)", "rgb(37 99 235)", "navy", "transparent"]) expect(isCssColor(ok), String(ok)).toBe(true)
+    for (const bad of ["#zzz", "#12345", "red;}body{display:none}", "url(https://example.com/x)", "12px"]) expect(isCssColor(bad), bad).toBe(false)
+  })
+  it("finds the wrong ones among all settings, and none among the defaults", () => {
+    expect(invalidColorTokens(DEFAULT_TOKENS)).toEqual([])
+    expect(invalidColorTokens({ ...DEFAULT_TOKENS, "colors.primary": "#zzz" }).map(tokenId)).toEqual(["colors.primary"])
+  })
+})
+
+describe("withPrimaryColor", () => {
+  const button = "components.primaryButton"
+  it("takes along the settings that repeated it, with a darker hover", () => {
+    const next = withPrimaryColor(DEFAULT_TOKENS, DEFAULT_TOKENS, "#0a7d3c")
+    expect(next["colors.primary"]).toBe("#0a7d3c")
+    expect(next[`${button}.background`]).toBe("#0a7d3c")
+    expect(next[`${button}.hoverColor`]).toBe("#096a33")
+    expect(next["colors.textPrimary"]).toBe(DEFAULT_TOKENS["colors.textPrimary"])
+  })
+  it("catches up a theme whose primary was changed before", () => {
+    const old = { ...DEFAULT_TOKENS, "colors.primary": "#7c2d92" }
+    expect(withPrimaryColor(old, old, "#0a7d3c")[`${button}.background`]).toBe("#0a7d3c")
+  })
+  it("leaves a setting that was given its own colour", () => {
+    const mine = { ...DEFAULT_TOKENS, [`${button}.background`]: "#ff0000" }
+    expect(withPrimaryColor(mine, DEFAULT_TOKENS, "#0a7d3c")[`${button}.background`]).toBe("#ff0000")
+    expect(withPrimaryColor(mine, mine, "#0a7d3c")[`${button}.background`]).toBe("#ff0000")
+  })
+  it("does not take others along while a colour is being typed", () => {
+    const typed = [..."#fff000"].reduce((tokens, _, i) => withPrimaryColor(tokens, DEFAULT_TOKENS, "#fff000".slice(0, i + 1)), DEFAULT_TOKENS)
+    expect(typed[`${button}.background`]).toBe("#fff000")
+    expect(typed[`${button}.textColor`]).toBe("#ffffff")
+    expect(typed["colors.cardBackground"]).toBe(DEFAULT_TOKENS["colors.cardBackground"])
   })
 })

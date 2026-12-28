@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react"
-import { AlertCircle, ArrowLeft } from "lucide-react"
 import { useNavigate, useParams, useLocation } from "react-router-dom"
 import { useForm, Controller, type Resolver } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
@@ -8,11 +7,11 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Skeleton,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormInputField,
@@ -20,6 +19,7 @@ import {
   FormSubmitButton,
   FormTextareaField,
   type SelectOption,
+  applyServerErrors,
 } from "@/components/form"
 import { FormUrlField, FormScopeField, FormSwitchSubContainer } from "@/components/inputs"
 import { ConfirmationDialog } from "@/components/dialog"
@@ -46,6 +46,18 @@ import { useTranslation } from "react-i18next"
 // A sample value, not copy: it shows the pattern syntax.
 const SUBJECT_PATTERN_EXAMPLE = "repo:my-org/my-repo:*"
 
+const BACKEND_FIELD_MAP: Record<string, keyof WorkloadIdentityFormData> = {
+  client_uuid: "client_id",
+  client_id: "client_id",
+  name: "name",
+  "description": "description",
+  issuer_url: "issuer_url",
+  audience: "audience",
+  subject_claim: "subject_claim",
+  subject_pattern: "subject_pattern",
+  allowed_scopes: "allowed_scopes",
+}
+
 let rowSeq = 0
 const nextRowId = () => `mapping-${++rowSeq}`
 
@@ -61,7 +73,7 @@ export default function WorkloadIdentityAddOrUpdateForm() {
   const backTo = navState?.from ?? "/workload-identity"
   const backLabel = navState?.backLabel ?? t("workloadIdentity.details.back")
 
-  const { data: federation, isLoading: isFetching } = useWorkloadIdentity(federationId || "")
+  const { data: federation, isLoading: isFetching, error: loadError } = useWorkloadIdentity(federationId || "")
   const createMutation = useCreateWorkloadIdentity()
   const updateMutation = useUpdateWorkloadIdentity()
 
@@ -218,13 +230,11 @@ export default function WorkloadIdentityAddOrUpdateForm() {
       // The server owns rules the console cannot check — a live OIDC probe of the
       // issuer, and name uniqueness. Route those onto the offending field instead of
       // leaving a red toast beside a form that looks valid.
-      const parsed = parseError(error)
-      const message = parsed.message ?? ""
-      if (/issuer/i.test(message)) {
-        setError("issuer_url", { message })
-      } else if (/name/i.test(message) && /exists/i.test(message)) {
-        setError("name", { message })
-      }
+      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
+        ["subject pattern", "subject_pattern"],
+        ["issuer", "issuer_url"],
+        ["name already exists", "name"],
+      ])
       showError(error)
     }
   }
@@ -273,12 +283,7 @@ export default function WorkloadIdentityAddOrUpdateForm() {
             title={t("workloadIdentity.form.editFederation")}
             description={pageDescription}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("workloadIdentity.details.notFoundTitle")} description={t("workloadIdentity.form.notFoundDescription")}>
-            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("workloadIdentity.details.notFoundTitle")} notFoundDescription={t("workloadIdentity.form.notFoundDescription")} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} />
         </div>
       </DetailsContainer>
     )
@@ -295,7 +300,7 @@ export default function WorkloadIdentityAddOrUpdateForm() {
           description={pageDescription}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("workloadIdentity.form.basicInfo")}</CardTitle>
@@ -469,7 +474,7 @@ export default function WorkloadIdentityAddOrUpdateForm() {
             </CardContent>
           </Card>
 
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <Button
               type="button"
               variant="outline"

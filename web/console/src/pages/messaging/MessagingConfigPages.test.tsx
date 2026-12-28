@@ -108,6 +108,7 @@ describe("SMSConfigPage", () => {
     renderWithProviders(<SMSConfigPage />)
     const limit = screen.getByLabelText(/Daily Send Limit/i)
     await waitFor(() => expect(limit).toHaveValue(1000))
+    fireEvent.change(screen.getByRole("textbox", { name: /From Number/i }), { target: { value: "2025550143" } })
     fireEvent.change(limit, { target: { value: "5" } })
     await u().click(save())
     expect(await screen.findByText("Provider must be one of: twilio, sns, vonage")).toBeInTheDocument()

@@ -58,11 +58,11 @@ func TestAuthEventRepository_FindPaginated(t *testing.T) {
 
 	// Tenant-scoped capped count runs FIRST, without ORDER BY (DAT-025).
 	mock.ExpectQuery(`SELECT count\(\*\) FROM \(SELECT 1 FROM "auth_events" WHERE actor_user_id = \$1 AND target_user_id = \$2 AND category = \$3 AND event_type ILIKE \$4 AND severity = \$5 AND result = \$6 AND created_at >= \$7 AND created_at <= \$8 AND tenant_id = \$9 LIMIT \$10\) AS capped`).
-		WithArgs(actorID, targetID, category, eventType+"%", severity, resultValue, from, to, tenantID, database.CountCap+1).
+		WithArgs(actorID, targetID, category, database.EscapeLike(eventType)+"%", severity, resultValue, from, to, tenantID, database.CountCap+1).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
 	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE actor_user_id = \$1 AND target_user_id = \$2 AND category = \$3 AND event_type ILIKE \$4 AND severity = \$5 AND result = \$6 AND created_at >= \$7 AND created_at <= \$8 AND tenant_id = \$9 ORDER BY created_at DESC, auth_event_id DESC LIMIT \$10`).
-		WithArgs(actorID, targetID, category, eventType+"%", severity, resultValue, from, to, tenantID, 10).
+		WithArgs(actorID, targetID, category, database.EscapeLike(eventType)+"%", severity, resultValue, from, to, tenantID, 10).
 		WillReturnRows(authEventRows().AddRow(1, eventUUID, tenantID, "10.0.0.1", category, eventType, severity, resultValue, []byte(`{}`), to))
 
 	repo := NewAuthEventRepository(db)
@@ -410,6 +410,19 @@ func TestAuthEventRepository_FindPaginated_Search(t *testing.T) {
 		WillReturnRows(authEventRows())
 
 	_, err := NewAuthEventRepository(db).FindPaginated(context.Background(), AuthEventRepositoryGetFilter{TenantID: &tenantID, Search: &term, Page: 1, Limit: 10})
+	require.NoError(t, err)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// A term that names users finds their events as well.
+func TestAuthEventRepository_FindPaginated_SearchUsers(t *testing.T) {
+	db, mock := newAuthEventMockGormDB(t)
+	tenantID, term := int64(1), "maya"
+	where := `event_type ILIKE \$1 ESCAPE '\\' OR host\(ip_address\) ILIKE \$2 ESCAPE '\\' OR actor_user_id IN \(\$3\) OR target_user_id IN \(\$4\)`
+	mock.ExpectQuery(`SELECT count.*` + where).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	mock.ExpectQuery(`SELECT \* FROM "auth_events".*` + where).WillReturnRows(authEventRows())
+
+	_, err := NewAuthEventRepository(db).FindPaginated(context.Background(), AuthEventRepositoryGetFilter{TenantID: &tenantID, Search: &term, SearchUserIDs: []int64{7}, Page: 1, Limit: 10})
 	require.NoError(t, err)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }

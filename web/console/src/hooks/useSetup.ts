@@ -12,6 +12,7 @@ import {
   createAdmin,
   completeSetup,
   getSetupStatus,
+  setSetupToken,
 } from '@/services'
 import type { CreateAdminRequest, SetupStatusData } from '@/services/api/setup/types'
 
@@ -59,6 +60,14 @@ export function useControlledMode(): boolean {
   return data === true
 }
 
+// The setup endpoints answer 401 for one reason: the setup token. It is
+// forgotten, so the form asks again instead of resending the refused one.
+function setupTokenRefused(error: unknown): boolean {
+  if ((error as { status?: number } | null)?.status !== 401) return false
+  setSetupToken('')
+  return true
+}
+
 export function useSetupTenant() {
   const navigate = useNavigate()
   const { showError, showSuccess } = useToast()
@@ -73,6 +82,7 @@ export function useSetupTenant() {
         navigate('/setup/admin')
         return { success: true, data: response }
       } catch (error: unknown) {
+        if (setupTokenRefused(error)) return { success: false, tokenRefused: true }
         if (error instanceof Error) {
           showError(error, i18n.t('components.hooks.setup.createTenantFailed'))
           return { success: false, message: error.message }
@@ -118,6 +128,7 @@ export function useSetupAdmin() {
         window.location.replace('/')
         return { success: true }
       } catch (error: unknown) {
+        if (setupTokenRefused(error)) return { success: false, tokenRefused: true }
         if (error instanceof Error) {
           showError(error, i18n.t('components.hooks.setup.completeSetupFailed'))
           return { success: false, message: error.message }

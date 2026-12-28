@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import i18n from 'i18next'
-import { EMPTY_VALUE, formatDateTime, formatNumber, formatRelative, toDatetimeLocalInput, toRfc3339 } from './format'
+import { EMPTY_VALUE, formatDateTime, formatNumber, formatRelative, formatWait, toDatetimeLocalInput, toRfc3339 } from './format'
 
 // One instant, read in UTC so the assertions do not depend on the machine's zone.
 const AT = '2026-12-05T15:04:05Z'
@@ -146,5 +146,22 @@ describe("round trip", () => {
   it("maps a cleared field to null in both directions", () => {
     expect(toRfc3339(toDatetimeLocalInput(null))).toBeNull()
     expect(toDatetimeLocalInput(toRfc3339(""))).toBeNull()
+  })
+})
+
+describe('formatWait (UIX-355)', () => {
+  it.each([
+    [1, '1 second'],
+    [90, '90 seconds'],
+    [91, '2 minutes'],
+    [1799, '30 minutes'],
+    [7200, '120 minutes'],
+    [7201, '3 hours'],
+  ])('%i seconds are %s', (seconds, text) => {
+    expect(formatWait(seconds)).toBe(text)
+  })
+
+  it('speaks the asked language', () => {
+    expect(formatWait(1799, { locale: 'de' })).toBe('30 Minuten')
   })
 })

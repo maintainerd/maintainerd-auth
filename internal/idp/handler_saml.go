@@ -66,7 +66,7 @@ func (h *FederationHandler) SAMLCallback(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	http.Redirect(w, r, result.RedirectURI, http.StatusFound) // nosemgrep
+	http.Redirect(w, r, result.RedirectURI, http.StatusFound) // #nosec G710 -- the registered redirect_uri of the pending request // nosemgrep
 }
 
 // ExchangeSAMLCode exchanges a short-lived SAML code for access/ID/refresh tokens.
@@ -206,5 +206,5 @@ func (h *FederationHandler) SAMLMetadata(w http.ResponseWriter, r *http.Request)
 
 	w.Header().Set("Content-Type", "application/samlmetadata+xml")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(xmlBytes) //nolint:gosec // G705: fixed or allow-listed Content-Type, global nosniff and CSP // nosemgrep
+	_, _ = w.Write(xmlBytes) // #nosec G705 -- fixed or allow-listed Content-Type, global nosniff and CSP // nosemgrep
 }

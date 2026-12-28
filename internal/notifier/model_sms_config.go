@@ -19,6 +19,7 @@ type SMSConfig struct {
 	AuthTokenEncrypted string    `gorm:"column:auth_token_encrypted;type:text"`
 	FromNumber         string    `gorm:"column:from_number;type:varchar(50)"`
 	SenderID           string    `gorm:"column:sender_id;type:varchar(50)"`
+	Region             string    `gorm:"column:region;type:varchar(50);not null"`
 	TestMode           bool      `gorm:"column:test_mode;not null;default:false"`
 	// No `default:` tag: GORM would drop an explicit 0 (no limit) on insert and
 	// the column default would win (PLT-059).

@@ -2,6 +2,7 @@ package apperror
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -52,7 +53,7 @@ func Classify(err error) Classified {
 	case errors.As(err, &conflict):
 		return Classified{Kind: KindConflict, Message: conflict.Error(), Code: conflict.Code}
 	case errors.As(err, &forbidden):
-		return Classified{Kind: KindForbidden, Message: forbidden.Error()}
+		return Classified{Kind: KindForbidden, Message: forbidden.Error(), Code: forbidden.Code}
 	case errors.As(err, &unauthorized):
 		return Classified{Kind: KindUnauthorized, Message: unauthorized.Error(), Code: unauthorized.Code}
 	case errors.As(err, &validation):
@@ -80,6 +81,29 @@ func Classify(err error) Classified {
 		return Classified{Kind: KindNotFound, Message: "The record no longer exists"}
 	case errors.Is(err, gorm.ErrForeignKeyViolated):
 		return Classified{Kind: KindValidation, Message: "A referenced record does not exist"}
+	}
+	return classifyRefusedValue(err)
+}
+
+// classifyRefusedValue covers what the database refuses to store. That is the
+// caller's value, whatever form let it pass: a NUL character, which no text
+// column can hold, answered 500 (PLT-066).
+func classifyRefusedValue(err error) Classified {
+	var refused interface{ SQLState() string }
+	if errors.As(err, &refused) {
+		switch refused.SQLState() {
+		case "22021", "22P05":
+			return Classified{Kind: KindValidation, Message: "The text contains a character that cannot be stored"}
+		case "22001":
+			return Classified{Kind: KindValidation, Message: "A value is too long"}
+		case "22003":
+			return Classified{Kind: KindValidation, Message: "A number is out of range"}
+		}
+	}
+	// The driver refuses a number the column cannot hold before it is sent, with
+	// a plain error that has no code.
+	if m := err.Error(); strings.Contains(m, "greater than maximum value for int") || strings.Contains(m, "less than minimum value for int") {
+		return Classified{Kind: KindValidation, Message: "A number is out of range"}
 	}
 	return Classified{Kind: KindInternal}
 }

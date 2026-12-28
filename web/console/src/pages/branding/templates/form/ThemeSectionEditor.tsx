@@ -1,8 +1,9 @@
 import { type ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { ChevronDown, Lock } from "lucide-react"
-import { Card, CardContent, CardTitle, Input } from "@maintainerd/maintainerd-ui"
-import { tokenId, tokenLabel, hexToColorInputValue, type ThemeSection, type ThemeToken } from "../themeTokens"
+import { Card, CardContent, Input } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
+import { tokenId, tokenLabel, hexToColorInputValue, isCssColor, type ThemeSection, type ThemeToken } from "../themeTokens"
 import type { AuthUiTemplatePresentation, AuthUiTemplate } from "@/lib/branding/authUiTemplates"
 import type { LoginPagePreview } from "@/lib/branding/loginPageContent"
 import { ButtonTypePreview, ListingPreview, SubContainerPreview, OptionCardPreview, CardComponentPreview, AlertPreview } from "./ComponentPreviews"
@@ -98,7 +99,7 @@ export function ThemeSectionEditor({
                 <div key={group.component} className="space-y-4">
                   <div className="flex items-baseline justify-between gap-4">
                     <div>
-                      <h4 className="text-sm font-semibold">{t(group.titleKey)}</h4>
+                      <h3 className="text-sm font-semibold">{t(group.titleKey)}</h3>
                       <p className="text-xs text-muted-foreground">{t(group.descriptionKey)}</p>
                     </div>
                     <span className="shrink-0 text-xs font-medium text-muted-foreground">
@@ -203,12 +204,14 @@ function ThemeTokenRow({
   if (token.kind === "heading") {
     return (
       <div className="py-2 first:pt-0">
-        <h4 className="text-sm font-semibold">{label}</h4>
+        <h3 className="text-sm font-semibold">{label}</h3>
       </div>
     )
   }
 
   const isColor = token.kind === "color"
+  const notAColor = isColor && !isCssColor(value)
+  const errorId = `${tokenId(token)}-error`
 
   return (
     <div className="grid grid-cols-1 items-center gap-2 py-3 sm:grid-cols-[1fr_300px]">
@@ -245,6 +248,8 @@ function ThemeTokenRow({
             placeholder={COLOR_SAMPLE}
             className="font-mono text-sm"
             aria-label={t("branding.themes.editor.value", { label })}
+            aria-invalid={notAColor || undefined}
+            aria-describedby={notAColor ? errorId : undefined}
           />
         </div>
       ) : token.kind === "select" ? (
@@ -269,6 +274,9 @@ function ThemeTokenRow({
           placeholder={token.path.join(".") === "font.family" ? FONT_FAMILY_SAMPLE : SIZE_SAMPLE}
           aria-label={t("branding.themes.editor.value", { label })}
         />
+      )}
+      {notAColor && (
+        <p id={errorId} role="alert" className="text-sm text-destructive sm:col-start-2">{t("branding.themes.editor.notAColor")}</p>
       )}
     </div>
   )

@@ -23,7 +23,7 @@ func TestMFAHandler_EnrollRejectsMalformedDestination(t *testing.T) {
 			return nil
 		},
 	}
-	h := NewMFAHandler(svc, &mockWebAuthnService{})
+	h := NewMFAHandler(svc, &mockWebAuthnService{}, manageAnyone{})
 
 	cases := []struct {
 		name string
@@ -56,10 +56,10 @@ func TestMFARequestDTOs_Validate(t *testing.T) {
 		{"totp required", TOTPVerifyRequestDTO{}.Validate(), false},
 		{"totp non-digit", TOTPVerifyRequestDTO{Code: "12345a"}.Validate(), false},
 		{"totp too short", TOTPVerifyRequestDTO{Code: "123"}.Validate(), false},
-		{"sms enroll ok", SMSEnrollRequestDTO{Phone: "+15551234567"}.Validate(), true},
-		{"sms enroll bad phone", SMSEnrollRequestDTO{Phone: "abc"}.Validate(), false},
-		{"sms verify ok", SMSVerifyRequestDTO{Phone: "+15551234567", Code: "123456"}.Validate(), true},
-		{"sms verify missing code", SMSVerifyRequestDTO{Phone: "+15551234567"}.Validate(), false},
+		{"sms enroll ok", (&SMSEnrollRequestDTO{Phone: "+15551234567"}).Validate(), true},
+		{"sms enroll bad phone", (&SMSEnrollRequestDTO{Phone: "abc"}).Validate(), false},
+		{"sms verify ok", (&SMSVerifyRequestDTO{Phone: "+15551234567", Code: "123456"}).Validate(), true},
+		{"sms verify missing code", (&SMSVerifyRequestDTO{Phone: "+15551234567"}).Validate(), false},
 		{"email enroll ok", EmailOTPEnrollRequestDTO{Email: "a@example.com"}.Validate(), true},
 		{"email enroll bad", EmailOTPEnrollRequestDTO{Email: "a@"}.Validate(), false},
 		{"email verify missing code", EmailOTPVerifyRequestDTO{Email: "a@example.com"}.Validate(), false},

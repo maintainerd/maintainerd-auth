@@ -277,7 +277,7 @@ type fakeRoles struct {
 	asked []string
 }
 
-func (f *fakeRoles) HoldsRole(_ context.Context, userID, roleID int64) (bool, error) {
+func (f *fakeRoles) MayGrantRole(_ context.Context, userID, _, roleID int64) (bool, error) {
 	f.asked = append(f.asked, fmt.Sprintf("%d/%d", userID, roleID))
 	return f.held[roleID], f.err
 }
@@ -290,6 +290,10 @@ type fakeTenants struct {
 
 func (f fakeTenants) TenantSlug(context.Context, int64) (string, bool, error) {
 	return f.name, f.isSystem, f.err
+}
+
+func (f fakeTenants) TenantDisplayName(context.Context, int64) (string, error) {
+	return f.name, nil
 }
 
 // failingTemplates ends a send at the email step, after the link is built.
@@ -462,7 +466,7 @@ func TestInviteService_SendInvite_FlowRoles(t *testing.T) {
 		asked   []string
 	}{
 		"holds every role": {&fakeFlows{flow: flow, roleIDs: []int64{11, 12}}, &fakeRoles{held: map[int64]bool{11: true, 12: true}}, "", []string{"2/11", "2/12"}},
-		"misses one role":  {&fakeFlows{flow: flow, roleIDs: []int64{11, 12}}, &fakeRoles{held: map[int64]bool{11: true}}, "you cannot grant roles you do not possess", []string{"2/11", "2/12"}},
+		"misses one role":  {&fakeFlows{flow: flow, roleIDs: []int64{11, 12}}, &fakeRoles{held: map[int64]bool{11: true}}, "you cannot grant a role that you could not assign to a user yourself", []string{"2/11", "2/12"}},
 		"role read error":  {&fakeFlows{flow: flow, roleIDs: []int64{11}}, &fakeRoles{err: assert.AnError}, assert.AnError.Error(), []string{"2/11"}},
 		"flow roles error": {&fakeFlows{flow: flow, rolesErr: assert.AnError}, &fakeRoles{}, assert.AnError.Error(), nil},
 	}

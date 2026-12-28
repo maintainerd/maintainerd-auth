@@ -16,12 +16,12 @@
         {
           "label": "Users",
           "path": "/users",
-          "keywords": ["people", "members", "accounts", "user list", "directory"]
+          "keywords": ["people", "members", "accounts", "user list", "directory", "person", "erase", "unlock"]
         },
         {
           "label": "Invitations",
           "path": "/invites",
-          "keywords": ["invite", "pending", "signup", "send invite"]
+          "keywords": ["invite", "pending", "send invite", "sign up"]
         },
         {
           "label": "Roles",
@@ -46,7 +46,7 @@
         {
           "label": "Registration Flows",
           "path": "/registration-flows",
-          "keywords": ["signup", "register", "flows", "user onboarding"]
+          "keywords": ["signup", "register", "flows", "user onboarding", "sign up"]
         }
       ]
     },
@@ -61,7 +61,7 @@
         {
           "label": "Clients",
           "path": "/clients",
-          "keywords": ["oauth", "client", "credentials", "secrets"]
+          "keywords": ["oauth", "client", "credentials", "secrets", "application", "api key", "redirect"]
         },
         {
           "label": "Workload Identity",
@@ -126,17 +126,28 @@
         {
           "label": "Lockout Policy",
           "path": "/security/lockout/configure",
-          "keywords": ["lockout", "brute force", "attempts", "block"]
+          "keywords": ["lockout", "brute force", "attempts", "block", "locked"]
         },
         {
           "label": "Registration Configuration",
           "path": "/security/registration/configure",
-          "keywords": ["registration", "signup", "allowlist", "domains"]
+          "keywords": ["registration", "signup", "allowlist", "domains", "sign up"]
         },
         {
           "label": "Threat Detection",
           "path": "/security/threat/configure",
           "keywords": ["threat", "anomaly", "suspicious", "detection", "security events"]
+        },
+        {
+          "label": "IP Restrictions",
+          "path": "/security?tab=ip-restrictions",
+          "keywords": ["ip", "address", "allow", "block", "deny", "network"]
+        },
+        {
+          "label": "Signing Keys",
+          "path": "/security?tab=signing-keys",
+          "keywords": ["key", "rotate", "jwks", "certificate"],
+          "access": "/security/keys"
         }
       ]
     },
@@ -146,7 +157,22 @@
         {
           "label": "Branding",
           "path": "/branding",
-          "keywords": ["look", "theme", "logo", "colors", "templates", "email template", "sms template"]
+          "keywords": ["look", "overview"]
+        },
+        {
+          "label": "Themes",
+          "path": "/branding?tab=themes",
+          "keywords": ["theme", "colour", "color", "logo", "dark", "light", "login page"]
+        },
+        {
+          "label": "Email Templates",
+          "path": "/branding?tab=email-templates",
+          "keywords": ["email", "mail", "template", "message", "invitation email", "reset email"]
+        },
+        {
+          "label": "SMS Templates",
+          "path": "/branding?tab=sms-templates",
+          "keywords": ["sms", "text message", "template"]
         }
       ]
     },
@@ -176,12 +202,32 @@
         {
           "label": "Monitoring",
           "path": "/monitoring",
-          "keywords": ["overview", "analytics", "audit", "logs"]
+          "keywords": ["overview", "analytics"]
         },
         {
           "label": "Events & Webhooks",
           "path": "/events",
           "keywords": ["events", "webhook", "subscriptions", "deliveries"]
+        },
+        {
+          "label": "Sign-in Logs",
+          "path": "/monitoring?tab=logs",
+          "keywords": ["sign in", "login", "log", "history", "failed", "export"]
+        },
+        {
+          "label": "Audit Log",
+          "path": "/monitoring?tab=audit",
+          "keywords": ["audit", "log", "changes", "history", "who changed"]
+        },
+        {
+          "label": "Event Routes",
+          "path": "/events?tab=routes",
+          "keywords": ["rabbitmq", "broker", "queue", "route"]
+        },
+        {
+          "label": "Event Types",
+          "path": "/events?tab=types",
+          "keywords": ["event", "catalog", "switch off"]
         }
       ]
     },

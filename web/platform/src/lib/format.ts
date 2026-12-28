@@ -149,3 +149,14 @@ export function toDatetimeLocalInput(value: string | null | undefined): string |
     `T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`
   )
 }
+
+/**
+ * A waiting time in the unit a person thinks in, rounded up: "45 seconds",
+ * "30 minutes", "3 hours". A lockout read "1,799 seconds" (UIX-355).
+ */
+export function formatWait(seconds: number, options: Pick<FormatOptions, 'locale'> = {}): string {
+  const [size, unit] = seconds <= 90 ? [1, 'second'] : seconds <= 7200 ? [60, 'minute'] : [3600, 'hour']
+  const locale = currentLocale(options.locale)
+  return memo(numberFormats, `${locale}|wait|${unit}`, () =>
+    new Intl.NumberFormat(locale, { style: 'unit', unit: unit as string, unitDisplay: 'long' })).format(Math.ceil(seconds / (size as number)))
+}

@@ -490,8 +490,6 @@ type OAuthClientRegistrationRequestDTO struct {
 	PolicyURI                string   `json:"policy_uri"`
 	TOSURI                   string   `json:"tos_uri"`
 	Contacts                 []string `json:"contacts"`
-	// Additional fields used internally to associate the client with a tenant/IDP.
-	IdentityProviderID int64 `json:"identity_provider_id"`
 }
 
 // OAuthClientRegistrationResponseDTO is the JSON body returned by

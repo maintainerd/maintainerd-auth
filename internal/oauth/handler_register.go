@@ -2,10 +2,13 @@ package oauth
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	validation "github.com/go-ozzo/ozzo-validation/v4"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
@@ -36,12 +39,12 @@ func (h *OAuthRegisterHandler) Register(w http.ResponseWriter, r *http.Request) 
 
 	var req OAuthClientRegistrationRequestDTO
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		resp.Error(w, http.StatusBadRequest, "invalid JSON body")
+		invalidClientMetadata("invalid JSON body").WriteJSON(w)
 		return
 	}
 
 	if err := req.Validate(); err != nil {
-		resp.ValidationError(w, err)
+		registrationRefusal(err).WriteJSON(w)
 		return
 	}
 
@@ -75,6 +78,16 @@ func (h *OAuthRegisterHandler) Read(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeOAuthJSON(w, http.StatusOK, result)
+}
+
+// registrationRefusal gives a failed validation the error code of RFC 7591
+// §3.2.2: standard client libraries read that, not our own error envelope.
+func registrationRefusal(err error) *apperror.OAuthError {
+	var fields validation.Errors
+	if errors.As(err, &fields) && fields["redirect_uris"] != nil {
+		return invalidRedirectURI(err.Error())
+	}
+	return invalidClientMetadata(err.Error())
 }
 
 // registrationTenantID resolves the tenant a registration is scoped to. It comes

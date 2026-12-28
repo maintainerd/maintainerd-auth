@@ -49,6 +49,7 @@ Against the owner's expectation:
 | ✅ Done | [IAM-037](IAM-037-policy-document-accepts-empty-action-and-resource-strings.md) | 🟡 Medium | Bug | The server stores a policy statement whose action or resource is an empty string | Confirmed |
 | ✅ Done | [IAM-039](IAM-039-policy-whitespace-version-returns-500.md) | 🟡 Medium | Bug | A whitespace-only policy version passes validation and the API answers 500 | Confirmed |
 | ✅ Done | [IAM-046](IAM-046-saving-a-user-undoes-another-admins-suspension.md) | 🟡 Medium | Bug | Saving a user undoes another admin's suspension | Confirmed |
+| ✅ Done | [IAM-047](IAM-047-owner-cannot-hand-out-own-roles.md) | 🟡 Medium | Bug | An administrator cannot put a role of the own tenant into a registration flow or an invitation | Confirmed |
 | ✅ Done | [IAM-022](IAM-022-federation-outbound-fetch-hardening-gaps.md) | ⚪ Low | Security | The outbound OIDC discovery/JWKS client misses some internal address ranges, reads unbounded bodies, and accepts plain-http jwks_uri | Confirmed |
 | ✅ Done | [IAM-023](IAM-023-authorization-path-errors-swallowed.md) | ⚪ Low | Bug | Errors on authorization paths are swallowed: permission-resolution failures mint permission-less m2m credentials, and PDP lookup failures look like policy denials | Confirmed |
 | ✅ Done | [IAM-024](IAM-024-grpc-rate-limiter-hygiene.md) | ⚪ Low | Best practice | The gRPC rate limiter is per-process, never evicts entries, and does not throttle failed authentication | Confirmed |
@@ -60,6 +61,7 @@ Against the owner's expectation:
 | ✅ Done | [IAM-038](IAM-038-policy-name-unique-regardless-of-version.md) | ⚪ Low | Bug | A policy name is unique per tenant whatever the version, but the service checks name+version: a duplicate with another version gets a generic 409 no form can place | Confirmed |
 | ✅ Done | [IAM-040](IAM-040-server-length-limits-count-bytes-not-characters.md) | ⚪ Low | Bug | Request length limits count bytes, so a description under the limit in characters is refused | Confirmed |
 | ✅ Done | [IAM-041](IAM-041-service-name-rules-not-enforced-by-server.md) | ⚪ Low | Bug | The API accepts service names with spaces and capitals, a blank version, and treats "QA-X" and "qa-x" as two services | Confirmed |
+| ✅ Done | [IAM-048](IAM-048-policy-resource-with-space.md) | ⚪ Low | Bug | A policy resource with a space is accepted and can never match | Confirmed |
 <!-- index:end -->
 
 In-flight files touched by findings: IAM-003, IAM-010, IAM-011, IAM-012, IAM-015, IAM-016, IAM-023.

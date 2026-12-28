@@ -6,11 +6,11 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Alert,
   AlertDescription,
   AlertTitle,
 } from '@maintainerd/maintainerd-ui'
+import { CardTitle } from '@/components/card/CardTitle'
 import { PasswordRequirements } from '@/components/inputs'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
@@ -219,7 +219,7 @@ export default function PasswordPoliciesFormPage() {
           description={t('security.passwordPolicy.form.description')}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t('security.passwordPolicy.form.complexity.title')}</CardTitle>
@@ -376,7 +376,7 @@ export default function PasswordPoliciesFormPage() {
               {t('security.passwordPolicy.form.restoreDefaults')}
             </Button>
             <FormErrorSummary errors={errors} />
-            <div className="flex justify-end gap-3">
+            <div className="flex flex-wrap justify-end gap-3">
               <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
                 {t('common.actions.cancel')}
               </Button>

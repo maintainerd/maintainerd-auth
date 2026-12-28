@@ -3,7 +3,6 @@ package idp
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -222,12 +221,8 @@ func (h *FederationHandler) StartIdentityLink(w http.ResponseWriter, r *http.Req
 		resp.ValidationError(w, err)
 		return
 	}
-	if strings.TrimSpace(req.ProviderIdentifier) == "" || strings.TrimSpace(req.RedirectURI) == "" {
-		resp.Error(w, http.StatusBadRequest, "provider_identifier and redirect_uri are required")
-		return
-	}
 
-	// The service validates redirect_uri against this client's registered URIs.
+	// A redirect_uri of the client's own is validated against its registered ones.
 	clientID := int64(0)
 	if auth.Client != nil {
 		clientID = auth.Client.ClientID

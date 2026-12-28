@@ -23,7 +23,7 @@ const (
 	maxPolicyStatementEntries = 100
 )
 
-// policyActionPattern is one action: printable, no whitespace.
+// policyActionPattern is one action or resource: no whitespace.
 var policyActionPattern = regexp.MustCompile(`^[^\s]+$`)
 
 // policySidPattern is a statement id: it is echoed in decisions and audit.
@@ -77,7 +77,10 @@ func (s PolicyStatement) Validate() error {
 		validation.Field(&s.Resource,
 			validation.Required.Error("Statement must contain at least one resource"),
 			validation.RuneLength(1, maxPolicyStatementEntries).Error("Statement must contain between 1 and "+strconv.Itoa(maxPolicyStatementEntries)+" resources"),
-			validation.Each(shared.NotBlank("Statement resource must be a non-empty string")),
+			validation.Each(
+				shared.NotBlank("Statement resource must be a non-empty string"),
+				validation.Match(policyActionPattern).Error("Statement resource must not contain spaces"),
+			),
 			validation.By(validateStatementMRNResources),
 		),
 	)

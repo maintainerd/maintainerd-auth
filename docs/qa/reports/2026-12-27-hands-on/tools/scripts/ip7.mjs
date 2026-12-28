@@ -1,0 +1,9 @@
+import * as q from './qa.mjs'
+const GI='https://globex.identity.auth.maintainerd.local'
+const S=(v,l)=>q.show(v,l,460)
+const nav=v=>v.on('framenavigated',f=>{if(f===v.mainFrame())console.log('   nav',f.url().slice(8,170))})
+const start=async(v,who,pw)=>{await v.goto(GI+'/login');await v.waitForTimeout(2000);await v.getByRole('button',{name:/Acme staff/}).first().click();await v.waitForTimeout(3000);const p=v.getByLabel(/^Password/).first();if(who&&await p.count()){await v.getByRole('textbox',{name:/Email/}).fill(who);await p.fill(pw);await v.getByRole('button',{name:'Sign in',exact:true}).click();await v.waitForTimeout(4000)}}
+const v=await q.user('jules2',{fresh:true});nav(v)
+await v.step('petra all the way',async()=>{await start(v,'petra@acme.test','Early-Bird-55!');const c=v.getByRole('button',{name:/Create Profile/});if(await c.count()){await v.locator('#first-name').fill('Petra');await v.locator('#last-name').fill('Smid');await c.click();await v.waitForTimeout(3500)}await S(v,'after profile');await v.s('br1');const al=v.getByRole('button',{name:/Allow|Accept|Authorize/});if(await al.count()){await al.first().click();await v.waitForTimeout(4500);await S(v,'after consent');await v.s('br2')}const c2=v.getByRole('button',{name:/Create Profile/});if(await c2.count()&&/globex/.test(v.url())){console.log('prefilled',JSON.stringify(await v.evaluate(()=>[...document.querySelectorAll('input')].map(i=>[i.id,i.value]))));await v.s('br3');await c2.click();await v.waitForTimeout(3500);await S(v,'globex account');await v.goto(GI+'/account/identities');await v.waitForTimeout(2000);await S(v,'linked');await v.s('br4')}})
+await v.step('again in the same browser',async()=>{await v.getByRole('button',{name:/Sign out/}).or(v.getByRole('link',{name:/Sign out/})).first().click();await v.waitForTimeout(2500);await start(v);await S(v,'second time')})
+await q.end()

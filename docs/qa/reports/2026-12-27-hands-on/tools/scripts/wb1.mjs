@@ -1,0 +1,11 @@
+import * as q from './qa.mjs'
+import {readFileSync,existsSync,writeFileSync,rmSync} from 'node:fs'
+import {createHmac} from 'node:crypto'
+const a=await q.user('admin');const W=ms=>a.waitForTimeout(ms);const m=a.locator('main').last()
+const errs=async()=>console.log('   errs:',(await a.locator('main .text-destructive,main [role=alert]').allInnerTexts()).filter(x=>x&&x.trim()!=='*').join(' | ').slice(0,400))
+const log=()=>existsSync('hook.log')?readFileSync('hook.log','utf8').trim().split('\n').map(JSON.parse):[]
+let secret=''
+await a.step('bad addresses',async()=>{for(const u of ['http://x.example.com','https://169.254.169.254/','https://10.0.0.1/','ftp://x','https://user:pw@hooks.pinelog.test/','https://localhost/','nope']){await a.goto(q.CON+'/webhooks/create');await W(1500);await a.locator('#payload-url').fill(u);await m.getByRole('button',{name:/^Create Webhook/}).click();await q.su(a);await W(900);console.log(' ',u,a.url().slice(40,80));await errs()}})
+await a.step('create, all events off',async()=>{await a.goto(q.CON+'/webhooks/create');await W(1800);await a.locator('#payload-url').fill('https://hooks.pinelog.test/in');console.log('all events',await a.locator('#subscribe-to-all-events').getAttribute('aria-checked'));if(await a.locator('#subscribe-to-all-events').getAttribute('aria-checked')==='true')await a.locator('#subscribe-to-all-events').click();await m.getByRole('button',{name:/^Create Webhook/}).click();await q.su(a);await W(1500);await q.D(a,'secret',500);await a.s('wh-secret');const d=a.getByRole('dialog').last();secret=await d.locator('input').first().inputValue().catch(()=>'');if(!secret)secret=((await d.innerText()).match(/whsec_\S+|[A-Za-z0-9_-]{32,}/)||[])[0];console.log('secret len',secret?.length);writeFileSync('qa/hook.secret',secret||'');for(const n of [/Done|I've saved|Close|I have/]){const b=d.getByRole('button',{name:n});if(await b.count())await b.first().click()}await W(1500);console.log(a.url())})
+await a.step('events tab',async()=>{if(!/webhooks\/[0-9a-f-]{36}/.test(a.url())){await a.goto(q.CON+'/events');await W(1800);await q.row(a,'/in').getByRole('button',{name:/menu/i}).click();await a.getByRole('menuitem',{name:/View/}).click();await W(1500)}await a.getByRole('tab',{name:'Events'}).click();await W(1200);await q.M(a,'events',900);await a.s('wh-events')})
+await q.end()

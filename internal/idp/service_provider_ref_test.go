@@ -187,3 +187,21 @@ func TestIdentityProviderService_ProviderIsSystem(t *testing.T) {
 		})
 	}
 }
+
+func TestIdentityProviderService_ProviderDisplayName(t *testing.T) {
+	for name, tc := range map[string]struct {
+		found *IdentityProvider
+		err   error
+		want  string
+	}{
+		"found":        {found: &IdentityProvider{TenantID: 9, DisplayName: "Acme staff"}, want: "Acme staff"},
+		"other tenant": {found: &IdentityProvider{TenantID: 10, DisplayName: "Not yours"}},
+		"miss":         {},
+		"read error":   {err: assert.AnError},
+	} {
+		repo := &mockIdentityProviderRepo{findByIDFn: func(any, ...string) (*IdentityProvider, error) { return tc.found, tc.err }}
+		got, err := (&identityProviderService{idpRepo: repo}).ProviderDisplayName(context.Background(), 9, 5)
+		require.ErrorIs(t, err, tc.err, name)
+		assert.Equal(t, tc.want, got, name)
+	}
+}

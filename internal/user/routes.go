@@ -483,6 +483,13 @@ func DataErasureAdminRoute(
 		r.With(middleware.PermissionMiddleware([]string{"user:delete"}), middleware.RequireStepUp).
 			Post("/users/{user_uuid}/erasure-requests", handler.RequestAdmin)
 
+		// A scheduled erasure cannot be undone once it ran, so it has to be seen,
+		// and taken back, before that.
+		r.With(middleware.PermissionMiddleware([]string{"user:read"})).
+			Get("/users/{user_uuid}/erasure-requests", handler.GetActive)
+		r.With(middleware.PermissionMiddleware([]string{"user:update"}), middleware.RequireStepUp).
+			Delete("/users/{user_uuid}/erasure-requests", handler.CancelAdmin)
+
 		// Cancel a user's pending self-service deletion and re-enable the
 		// account (D1). Restoring an account is a user:update, step-up like the
 		// other admin changes to a user.

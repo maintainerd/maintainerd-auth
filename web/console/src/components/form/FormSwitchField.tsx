@@ -50,7 +50,7 @@ export function FormSwitchField({
     <Field className={cn(containerClassName)}>
       <div className={cn(
         "flex items-center",
-        layout === "horizontal" ? "justify-between" : "flex-col items-start gap-2"
+        layout === "horizontal" ? "justify-between gap-4" : "flex-col items-start gap-2"
       )}>
         <div className="space-y-0.5 flex-1">
           <FieldLabel

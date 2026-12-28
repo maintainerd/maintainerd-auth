@@ -147,9 +147,13 @@ const scopeList = (raw: string): string[] =>
 export const optionalSeconds = (raw: string): number | null =>
   raw.trim() === '' ? null : Number(raw)
 
+// The server's limits (validation_client_lifetimes.go).
+const MONTH_IN_SECONDS = 2_592_000
+const YEAR_IN_SECONDS = 31_536_000
+
 const isBlankOrSeconds = (raw: string) => {
   const seconds = optionalSeconds(raw)
-  return seconds === null || Number.isFinite(seconds)
+  return seconds === null || (Number.isInteger(seconds) && seconds >= 1 && seconds <= YEAR_IN_SECONDS)
 }
 
 /** A repeatable URI list (redirect, logout, web origins). */
@@ -170,8 +174,8 @@ export const clientSchema = yup.object({
     // Trim first: a display name of blanks is empty (TEN-028).
     .trim()
     .required(lazyT('validation.client.displayNameRequired'))
-    // Mirrors validation_client.go Length(8, 200).
-    .test(minChars(8, lazyT('validation.client.displayNameMin', { min: 8 })))
+    // Mirrors validation_client.go Length(2, 200).
+    .test(minChars(2, lazyT('validation.client.displayNameMin', { min: 2 })))
     .test(maxChars(200, lazyT('validation.client.displayNameMax', { max: 200 }))),
   clientType: yup
     .string()
@@ -250,18 +254,20 @@ export const clientSchema = yup.object({
   // ── Tokens (chk_clients_token_ttl_order) ──
   accessTokenLifetime: yup
     .number()
+    .integer(lazyT('validation.number.wholeNumber'))
     .defined()
-    .moreThan(0, lazyT('validation.client.accessTokenTtlPositive')),
+    .moreThan(0, lazyT('validation.client.accessTokenTtlPositive'))
+    .max(MONTH_IN_SECONDS, lazyT('validation.client.accessTokenTtlMax', { max: MONTH_IN_SECONDS })),
   refreshTokenLifetime: yup
     .number()
+    .integer(lazyT('validation.number.wholeNumber'))
     .defined()
     // A refresh token shorter than the access token can never be used.
     .test('refresh-after-access', lazyT('validation.client.refreshTokenTtlOrder'), function (ttl) {
       return ttl >= this.parent.accessTokenLifetime
     })
-    .moreThan(0, lazyT('validation.client.refreshTokenTtlPositive')),
-  refreshTokenRotation: yup.boolean().defined(),
-  multiResourceRefreshToken: yup.boolean().defined(),
+    .moreThan(0, lazyT('validation.client.refreshTokenTtlPositive'))
+    .max(YEAR_IN_SECONDS, lazyT('validation.client.refreshTokenTtlMax', { max: YEAR_IN_SECONDS })),
 
   // ── Keys (validateAdvancedClientConfig, the private_key_jwt arm of the matrix) ──
   jwks: yup

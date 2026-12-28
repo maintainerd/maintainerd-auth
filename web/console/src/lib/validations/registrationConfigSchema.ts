@@ -16,6 +16,7 @@ export const registrationConfigSchema = yup.object({
     .number()
     .typeError(lazyT('validation.number.required'))
     .required(lazyT('validation.number.required'))
+    .integer(lazyT('validation.number.wholeNumber'))
     .min(1, lazyT('validation.number.atLeast', { min: 1 }))
     .max(8760, lazyT('validation.number.cannotExceed', { max: 8760 })),
   captcha_on_signup: yup.boolean().required(),
@@ -23,6 +24,7 @@ export const registrationConfigSchema = yup.object({
     .number()
     .typeError(lazyT('validation.number.required'))
     .required(lazyT('validation.number.required'))
+    .integer(lazyT('validation.number.wholeNumber'))
     .min(1, lazyT('validation.number.atLeast', { min: 1 }))
     .max(10000, lazyT('validation.number.cannotExceed', { max: 10000 })),
   account_deletion_grace_days: yup

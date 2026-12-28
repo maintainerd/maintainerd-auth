@@ -427,6 +427,7 @@ func (h *LoginHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 		if cookieClient {
 			cookie.ClearAuthCookies(w)
 		}
+		middleware.NothingAttempted(r.Context())
 		resp.Error(w, http.StatusUnauthorized, "Refresh token is required")
 		return
 	}

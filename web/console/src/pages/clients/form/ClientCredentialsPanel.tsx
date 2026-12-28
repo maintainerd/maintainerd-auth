@@ -5,11 +5,11 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Label,
   Alert,
   AlertDescription,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { CopyableCode } from "@/components/inputs"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"

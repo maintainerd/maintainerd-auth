@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
@@ -405,10 +406,31 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 	return nil
 }
 
-// HoldsRole implements UserService.
-func (s *userService) HoldsRole(ctx context.Context, userID, roleID int64) (bool, error) {
+// MayGrantRole implements UserService. A role that somebody holds, or could
+// assign to a user directly: user:update, and every elevated permission the
+// role carries (assertCanGrantRoles). Anything less would let an invitation or
+// a registration flow confer more than its author can.
+func (s *userService) MayGrantRole(ctx context.Context, userID, tenantID, roleID int64) (bool, error) {
 	ur, err := s.userRoleRepo.FindByUserIDAndRoleID(ctx, userID, roleID)
-	return ur != nil, err
+	if err != nil || ur != nil {
+		return ur != nil, err
+	}
+	held, err := s.userRepo.EffectivePermissions(ctx, userID, tenantID)
+	if err != nil {
+		return false, err
+	}
+	if !slices.Contains(shared.PermissionNames(held), "user:update") {
+		return false, nil
+	}
+	role, err := s.roleRepo.FindByID(ctx, roleID, "RolePermissions.Permission")
+	if err != nil || role == nil {
+		return false, err
+	}
+	granting := make([]shared.PermissionRef, len(role.RolePermissions))
+	for i, rp := range role.RolePermissions {
+		granting[i] = shared.PermissionRef{ID: rp.Permission.PermissionID, Name: rp.Permission.Name}
+	}
+	return shared.FirstUnheldElevatedPermissionRef(granting, held) == "", nil
 }
 
 // EmailTaken implements UserService.

@@ -44,7 +44,7 @@ const LoginPage = () => {
     <LoginLayout branding={currentTenant?.branding}>
       <div className="flex flex-col gap-8 text-center">
         <div className="flex flex-col items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">{t('status.login.title', { companyName })}</h1>
+          <h1 className="[overflow-wrap:anywhere] text-2xl font-semibold tracking-tight">{t('status.login.title', { companyName })}</h1>
           <p className="max-w-xs text-sm text-muted-foreground">
             {t('status.login.subtitle')}
           </p>

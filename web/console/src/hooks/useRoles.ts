@@ -63,6 +63,7 @@ export function useRoles(params?: RoleQueryParams, options?: { enabled?: boolean
  */
 export function useRole(roleId: string) {
   return useQuery({
+    meta: { silent: true }, // the page says why the record did not load (UIX-371)
     queryKey: roleKeys.detail(roleId),
     queryFn: () => fetchRoleById(roleId),
     enabled: !!roleId,

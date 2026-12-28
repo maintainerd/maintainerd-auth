@@ -306,6 +306,16 @@ describe("console theme runtime", () => {
     expect(root.style.getPropertyValue("color-scheme")).toBe("")
   })
 
+  it("gives a list card's icon and small text the theme's own colours (UIX-346)", () => {
+    const vars = consoleThemeVariablesFromBranding({
+      metadata: { colors: { textMuted: "#9ca5b3" }, components: { iconContainer: { background: "#20262d", textColor: "#9ca5b3" } } },
+    } as never)
+
+    expect(vars?.["--md-listing-meta-text"]).toBe("#9ca5b3")
+    expect(vars?.["--md-listing-icon-bg"]).toBe("#20262d")
+    expect(vars?.["--md-listing-icon-text"]).toBe("#9ca5b3")
+  })
+
   it("activates only when bootstrap branding exists and clears back to hardcoded fallback", () => {
     applyConsoleTheme(branding({ colors: { topPanelBackground: "#010203" } }, "Tenant Name"))
 

@@ -9,7 +9,7 @@ import { useClientsList } from "@/hooks/useClients"
 
 // Sort id is the API column (backend allow-list), not the display column id —
 // "Created" would be rejected by the backend sanitizer and silently fall back.
-const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
+const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: true }]
 const SEARCH_FIELDS = ["search"]
 
 export function ClientListing({ tableInCard }: { tableInCard?: boolean } = {}) {

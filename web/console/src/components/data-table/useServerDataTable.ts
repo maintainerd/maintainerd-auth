@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useSearchParams } from "react-router-dom"
+import { useLocation, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import type {
   ColumnDef,
@@ -136,6 +136,19 @@ function clampToGroupArity(
   return clamped
 }
 
+/** The page and size a URL asks for, when they are numbers the server takes. */
+function paginationFromUrl(params: URLSearchParams, defaultPageSize: number): PaginationState {
+  const page = Number(params.get("page"))
+  const limit = Number(params.get("limit"))
+  return {
+    pageIndex: Number.isInteger(page) && page > 1 ? page - 1 : 0,
+    pageSize: Number.isInteger(limit) && limit > 0 && limit <= MAX_PAGE_SIZE ? limit : defaultPageSize,
+  }
+}
+
+/** The server's own bound on one page. */
+const MAX_PAGE_SIZE = 100
+
 /**
  * The shared engine for server-driven listing tables: URL-synced search / filters /
  * sorting / pagination, API-param assembly, and the TanStack table — so a listing
@@ -155,7 +168,7 @@ export function useServerDataTable<TRow, TParams = Record<string, unknown>>({
   const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const [search, setSearch] = React.useState(() => searchParams.get("search") || "")
+  const [search, setSearchState] = React.useState(() => searchParams.get("search") || "")
   const [filters, setFiltersState] = React.useState<ListingFilters>(() => {
     const initial: ListingFilters = {}
     for (const group of filterGroups) {
@@ -167,10 +180,10 @@ export function useServerDataTable<TRow, TParams = Record<string, unknown>>({
     const sortBy = searchParams.get("sortBy")
     return sortBy ? [{ id: sortBy, desc: searchParams.get("sortOrder") === "desc" }] : defaultSort
   })
-  const [pagination, setPagination] = React.useState<PaginationState>(() => ({
-    pageIndex: Math.max(0, Number(searchParams.get("page") || 1) - 1),
-    pageSize: Number(searchParams.get("limit") || defaultPageSize),
-  }))
+  const [pagination, setPagination] = React.useState<PaginationState>(() => paginationFromUrl(searchParams, defaultPageSize))
+  // Page 5 of the old result is not page 5 of the new one, and is often past its
+  // end: a search from a later page said "No results" although there were some.
+  const toFirstPage = React.useCallback(() => setPagination((prev) => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 })), [])
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
 
@@ -204,13 +217,21 @@ export function useServerDataTable<TRow, TParams = Record<string, unknown>>({
   const rowCount = data?.total ?? 0
   const totalIsEstimate = data?.total_is_estimate ?? false
 
+  // Past the last page, by the address or because its last row was deleted.
+  const lastPageIndex = Math.max(0, Math.ceil(rowCount / pagination.pageSize) - 1)
+  React.useEffect(() => {
+    if (data && !totalIsEstimate && rows.length === 0 && pagination.pageIndex > lastPageIndex) {
+      setPagination((prev) => ({ ...prev, pageIndex: lastPageIndex }))
+    }
+  }, [data, rows.length, totalIsEstimate, pagination.pageIndex, lastPageIndex])
+
   const table = useReactTable({
     data: rows,
     columns,
     pageCount: Math.ceil(rowCount / pagination.pageSize) || 0,
     manualPagination: true,
     manualSorting: true,
-    onSortingChange: setSorting,
+    onSortingChange: (next) => { setSorting(next); toFirstPage() },
     onPaginationChange: setPagination,
     onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: setColumnVisibility,
@@ -220,8 +241,11 @@ export function useServerDataTable<TRow, TParams = Record<string, unknown>>({
     state: { sorting, pagination, columnFilters, columnVisibility },
   })
 
-  // Mirror state to the URL so listings are shareable / bookmarkable.
+  // Mirror state to the URL so listings are shareable / bookmarkable. Not once the
+  // person has gone back already: it would put the list over the page they went to.
+  const { pathname } = useLocation()
   React.useEffect(() => {
+    if (window.location.pathname !== pathname) return
     const params = new URLSearchParams(searchParams)
     // An empty search, filter or sort must leave the URL, not just be skipped:
     // `params` starts from the current URL, so a key that is only never set again
@@ -243,7 +267,7 @@ export function useServerDataTable<TRow, TParams = Record<string, unknown>>({
     params.set("page", String(pagination.pageIndex + 1))
     params.set("limit", String(pagination.pageSize))
     setSearchParams(params, { replace: true })
-  }, [search, filters, sorting, pagination, filterGroups, searchParams, setSearchParams])
+  }, [search, filters, sorting, pagination, filterGroups, searchParams, setSearchParams, pathname])
 
   const activeFilters = React.useMemo(() => {
     const chips: string[] = []
@@ -257,15 +281,29 @@ export function useServerDataTable<TRow, TParams = Record<string, unknown>>({
   // Every write to filter state goes through the clamp, so a single-select group
   // can never hold the two values that would serialize to an unmatchable "a,b".
   const setFilters = React.useCallback(
-    (next: ListingFilters) => setFiltersState(clampToGroupArity(filterGroups, next)),
-    [filterGroups],
+    (next: ListingFilters) => {
+      setFiltersState(clampToGroupArity(filterGroups, next))
+      toFirstPage()
+    },
+    [filterGroups, toFirstPage],
   )
+
+  // The search box reports its value once when it appears. That is no new search,
+  // and must not take a reload of page 2 back to page 1.
+  const searchRef = React.useRef(search)
+  const setSearch = React.useCallback((next: string) => {
+    if (next === searchRef.current) return
+    searchRef.current = next
+    setSearchState(next)
+    toFirstPage()
+  }, [toFirstPage])
 
   const clearFilters = React.useCallback(() => {
     const cleared: ListingFilters = {}
     for (const group of filterGroups) cleared[group.key] = []
     setFiltersState(cleared)
-  }, [filterGroups])
+    toFirstPage()
+  }, [filterGroups, toFirstPage])
 
   return {
     table,

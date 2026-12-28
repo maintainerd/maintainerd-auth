@@ -4,7 +4,7 @@ import { Radio } from "lucide-react"
 import { Card, CardContent, Skeleton, Switch } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card/InformationCard"
 import { EmptyState } from "@/components/details"
-import { useEventTypes } from "@/hooks/useEventTypes"
+import { useEventTypes, useTenantEventTypes } from "@/hooks/useEventTypes"
 import { useWebhookSubscriptions, useAddWebhookSubscription, useRemoveWebhookSubscription } from "@/hooks/useWebhooks"
 import { useToast } from "@/hooks/useToast"
 import { useCan } from "@/hooks/useAccess"
@@ -30,6 +30,8 @@ export function WebhookEvents({ webhookId }: WebhookEventsProps) {
   const mayUpdate = useCan("webhook-endpoint:update")
   const { t } = useTranslation()
   const { data: eventTypes, isLoading, isError } = useEventTypes()
+  const { data: overrides } = useTenantEventTypes()
+  const isOffEverywhere = (uuid: string) => !!overrides?.some((o) => o.event_type_id === uuid && !o.enabled)
   const { data: subscriptions } = useWebhookSubscriptions(webhookId)
   const addSubscription = useAddWebhookSubscription()
   const removeSubscription = useRemoveWebhookSubscription()
@@ -124,7 +126,7 @@ export function WebhookEvents({ webhookId }: WebhookEventsProps) {
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex items-center gap-2">
-                          <code className="rounded bg-muted px-2 py-0.5 font-mono text-sm font-medium">
+                          <code className="rounded bg-muted px-2 py-0.5 font-mono text-sm break-all font-medium">
                             {type.key}
                           </code>
                           {type.version > 1 && (
@@ -133,6 +135,9 @@ export function WebhookEvents({ webhookId }: WebhookEventsProps) {
                         </div>
                         {type.description && (
                           <p className="text-sm text-muted-foreground">{type.description}</p>
+                        )}
+                        {isOffEverywhere(type.uuid) && (
+                          <p className="text-sm text-warning-text">{t("webhooks.events.offEverywhere")}</p>
                         )}
                       </div>
                       <Switch

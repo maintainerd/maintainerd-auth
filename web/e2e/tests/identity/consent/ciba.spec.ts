@@ -49,12 +49,12 @@ test.describe('CIBA approval', () => {
     const client = await createClient(operator, { grantTypes: [CIBA_GRANT] })
     await signInToIdentity(page, user)
     await page.goto('/ciba')
-    await expect(page.getByRole('alert')).toHaveText('Authentication request is missing.')
-    await expect(page.getByRole('button', { name: 'Approve' })).toBeDisabled()
+    await expect(page.getByRole('alert')).toHaveText('This link is not complete. Open it again from the email.')
+    await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0)
 
     await page.goto('/ciba?auth_req_id=does-not-exist')
     await expect(page.getByRole('alert')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Approve' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0)
 
     const request = await startCiba(client.clientId, user.email)
     await page.goto(`/ciba?auth_req_id=${request.authReqId}`)
@@ -62,7 +62,7 @@ test.describe('CIBA approval', () => {
     await expect(page.getByRole('heading', { name: 'Request approved' })).toBeVisible()
     await page.goto(`/ciba?auth_req_id=${request.authReqId}`)
     await expect(page.getByRole('alert')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Approve' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0)
     for (const path of ['/api/v1/oauth/ciba/approve', '/api/v1/oauth/ciba/deny']) {
       const again = await pageForm(page, path, { auth_req_id: request.authReqId })
       expect(again.status, path).toBeGreaterThanOrEqual(400)
@@ -122,7 +122,7 @@ test.describe('CIBA approval', () => {
       await bobPage.goto(`/ciba?auth_req_id=${request.authReqId}`)
       await expect(bobPage.getByRole('alert')).toBeVisible()
       await expect(bobPage.getByText('Code 1234')).toHaveCount(0)
-      await expect(bobPage.getByRole('button', { name: 'Approve' })).toBeDisabled()
+      await expect(bobPage.getByRole('button', { name: 'Approve' })).toHaveCount(0)
       for (const path of ['/api/v1/oauth/ciba/approve', '/api/v1/oauth/ciba/deny']) {
         const res = await pageForm(bobPage, path, { auth_req_id: request.authReqId })
         expect(res.status, path).toBe(400)

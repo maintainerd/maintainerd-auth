@@ -102,7 +102,7 @@ export default function MagicLinkPage() {
 
   // The same splash every other transition uses — only the message changes.
   if (status === "verifying") {
-    return <AppLoadingScreen branding={currentTenant?.branding} message={t("loginPages.magic-link-verifying.title")} />
+    return <AppLoadingScreen message={t("loginPages.magic-link-verifying.title")} />
   }
 
   return (

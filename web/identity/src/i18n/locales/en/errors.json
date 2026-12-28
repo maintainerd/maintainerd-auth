@@ -16,6 +16,7 @@
     "step_up_required": "This application requires two-step verification.",
     "tenant_unavailable": "Sign-in for this organization is unavailable. Contact your administrator.",
     "rate_limited": "Too many attempts. Wait a short while and try again.",
+    "invalid_credentials": "The email, username or password is incorrect.",
     "account_locked": "Your account is temporarily locked after too many attempts.",
     "email_not_verified": "Verify your email address to continue.",
     "phone_not_verified": "Verify your phone number to continue.",
@@ -28,8 +29,8 @@
     "tooManyAttempts": "Too many attempts. Wait a short while and try again.",
     "accountLocked": "Your account is temporarily locked after too many attempts.",
     "maintenance": "The system is currently undergoing maintenance.",
-    "timeout": "Request timeout",
-    "network": "Network error",
+    "timeout": "The server took too long to answer. Please try again.",
+    "network": "We could not reach the server. Check your internet connection and try again.",
     "unknown": "Unknown error occurred"
   },
   "unexpected": "An unexpected error occurred",

@@ -74,6 +74,17 @@ describe("tenant member dialogs accept one click (UIX-267)", () => {
     expect(inviteMock).toHaveBeenCalledWith({ email: "new@example.com", role: "member" })
   })
 
+  it("Invite starts with the owner for a tenant that has none (TEN-031)", async () => {
+    inviteMock.mockResolvedValue({})
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    renderWithProviders(<InviteMemberDialog tenantId="t-1" open onOpenChange={vi.fn()} canInviteOwner />)
+
+    expect(screen.getByText(/It becomes active when its owner accepts/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/Email/), "owner@example.com{Enter}")
+
+    await waitFor(() => expect(inviteMock).toHaveBeenCalledWith({ email: "owner@example.com", role: "owner" }))
+  })
+
   it("Transfer ownership sends one request for a double click", async () => {
     const finish = pending(transferMock)
     const user = userEvent.setup({ pointerEventsCheck: 0 })

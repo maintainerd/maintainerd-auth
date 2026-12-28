@@ -269,5 +269,5 @@ export default function OAuthAuthorizePage() {
 
   // The same splash every other transition uses — only the message changes —
   // so moving from the bootstrap splash to authorizing never swaps designs.
-  return <AppLoadingScreen branding={currentTenant?.branding} message={loadingCopy.title} />
+  return <AppLoadingScreen message={loadingCopy.title} />
 }

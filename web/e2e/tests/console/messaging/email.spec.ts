@@ -46,7 +46,6 @@ test.describe('email delivery form', () => {
       await form.open()
       await fillAll(form, secretValue('smtp'))
       await form.choose(form.select('Encryption'), 'SSL')
-      await form.testMode.click()
       await form.save.click()
       await expect(toast(page, SAVED)).toBeVisible()
       await expect(page).toHaveURL(/\/messaging\?tab=email$/)
@@ -61,12 +60,10 @@ test.describe('email delivery form', () => {
         reply_to: VALID.reply_to,
         encryption: 'ssl',
         logo_url: VALID.logo_url,
-        test_mode: true,
       })
       for (const shown of [VALID.host, '2525', VALID.username, VALID.from_address, VALID.from_name, VALID.reply_to]) {
         await expect(page.getByText(shown, { exact: false }).first(), shown).toBeVisible()
       }
-      await expect(page.getByText(/test mode/i).first()).toBeVisible()
     })
   })
 
@@ -86,7 +83,7 @@ test.describe('email delivery form', () => {
       const put = await operator.raw('GET', EMAIL_API)
       const text = await put.text()
       expect(text).not.toContain(secret)
-      expect(Object.keys(JSON.parse(text).data).filter((k) => /pass|secret|token|credential/i.test(k)), 'no secret-looking field in the response').toEqual([])
+      expect(Object.keys(JSON.parse(text).data).filter((k) => /pass|secret|token|credential/i.test(k)), 'only whether one is stored').toEqual(['password_set'])
       expect(await pageText(page)).not.toContain(secret)
 
       await form.open()

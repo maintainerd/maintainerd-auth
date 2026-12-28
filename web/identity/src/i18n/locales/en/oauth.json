@@ -20,8 +20,8 @@
     "deny": "Deny"
   },
   "ciba": {
-    "missing": "Authentication request is missing.",
-    "notPending": "This request is no longer pending.",
+    "missing": "This link is not complete. Open it again from the email.",
+    "notPending": "This request is not for you, has expired, or was already answered. If you are waiting for a sign-in, start it again.",
     "failed": "The request could not be completed.",
     "titleNamed": "Confirm sign in to {client}",
     "bindingMessage": "Check that your other screen shows: <message>{message}</message>"

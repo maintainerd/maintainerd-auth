@@ -96,6 +96,11 @@ export function NavMain({ sections }: { sections: NavSection[] }) {
     })
   }, [activeGroups])
 
+  // On a short window the menu scrolls: keep the current page's entry in sight.
+  useEffect(() => {
+    document.querySelector<HTMLElement>("[data-console-sidebar-item][data-active=true]")?.scrollIntoView?.({ block: "nearest" })
+  }, [location.pathname])
+
   const toggleItem = (title: string) => {
     const newOpenItems = new Set(openItems)
     if (newOpenItems.has(title)) {

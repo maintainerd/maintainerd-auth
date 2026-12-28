@@ -32,7 +32,7 @@ test.describe('tenant members', () => {
     const tenant = await operator.tenant('qa-mem')
     const user = await seedUser({ label: 'qa-mem' })
     await openMembers(page, tenant)
-    await expect(page.getByText('No members yet')).toBeVisible()
+    await expect(page.getByText('This tenant has no owner yet')).toBeVisible()
     const dialog = await openAddMember(page, user.username)
     await expect(dialog.getByText(user.email)).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Add Member', exact: true })).toBeDisabled()
@@ -170,7 +170,7 @@ test.describe('tenant members', () => {
     expect((await listMembers(operator, tenant.id)).filter((m) => m.role === 'owner')).toHaveLength(1)
   })
 
-  test('C-TEN-69 invite a member (the send is stubbed, the stack has no email provider): Send invitation waits for a valid email; toast names the address; one POST', async ({ page, operator }) => {
+  test('C-TEN-69 invite the first owner (the send is stubbed, the stack has no email provider): Send invitation waits for a valid email; toast names the address; one POST', async ({ page, operator }) => {
     const tenant = await operator.tenant('qa-inv')
     await openMembers(page, tenant)
     await page.getByRole('button', { name: 'Invite', exact: true }).click()
@@ -188,7 +188,7 @@ test.describe('tenant members', () => {
     await page.route(`**/api/v1/tenants/${tenant.id}/members/invites`, (route) => route.fulfill({ status: 201, json: { success: true, data: {}, message: 'Invitation sent' } }))
     const res = await expectExactlyOneWrite(page, invite(tenant.id), () => send.click(), () => expect(toast(page, `Invitation sent to ${email}`)).toBeVisible())
     expect(res.status()).toBe(201)
-    expect(JSON.parse(res.request().postData() ?? '{}')).toMatchObject({ email, role: 'member' })
+    expect(JSON.parse(res.request().postData() ?? '{}')).toMatchObject({ email, role: 'owner' })
     await expect(dialog).toBeHidden()
   })
 
@@ -275,9 +275,9 @@ test.describe('tenant members', () => {
     await page.keyboard.press('Escape')
     await memberAction(page, user.email, 'Remove Member')
     const dialog = page.getByRole('dialog', { name: 'Remove Member' })
-    await expect(dialog).toContainText('from the tenant?')
+    await expect(dialog).toContainText(`remove "${user.username}" from this tenant?`)
     await expect(dialog).toContainText('every session it holds is signed out')
-    const confirm = dialog.getByRole('button', { name: 'Delete', exact: true })
+    const confirm = dialog.getByRole('button', { name: 'Remove Member', exact: true })
     await expect(confirm).toBeDisabled()
     await dialog.getByRole('textbox').fill(user.username)
     await expectExactlyOneWrite(page, removeMember(tenant.id), () => rapidClick(confirm), () => expect(toast(page, 'Member removed successfully')).toBeVisible())
@@ -297,7 +297,7 @@ test.describe('tenant members', () => {
     await memberAction(page, user.email, 'Remove Member')
     await dialog.getByRole('textbox').fill(user.username)
     await page.route(/\/members\/[^/]+$/, (route) => (route.request().method() === 'DELETE' ? route.fulfill(SERVER_ERROR) : route.continue()))
-    await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Remove Member', exact: true }).click()
     await expect(toast(page, SERVER_ERROR_TEXT)).toBeVisible()
     await expect(toast(page, 'Member removed successfully')).toHaveCount(0)
     expect(await listMembers(operator, tenant.id)).toHaveLength(1)
@@ -428,7 +428,7 @@ test.describe('tenant members', () => {
     const dialog = page.getByRole('dialog', { name: 'Invite member' })
     await dialog.getByRole('textbox', { name: /Email/ }).fill(`${uniqueName('qa-nomail')}@e2e.test`)
     await dialog.getByRole('button', { name: 'Send invitation' }).click()
-    await expect(toast(page, /email delivery is not set up/)).toBeVisible()
+    await expect(toast(page, /email delivery is not set up/i)).toBeVisible()
   })
 
   // UIX-226 / UIX-219 put the submit-once guard on the role and client dialogs; the tenant member dialogs

@@ -1,16 +1,19 @@
 import { useEffect } from 'react'
 import { useLocation, useNavigate, useRouteError } from 'react-router-dom'
-import { AlertCircle, RefreshCw } from 'lucide-react'
+import { AlertCircle, RefreshCw, WifiOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button, StatusMessage } from '@maintainerd/maintainerd-ui'
+import { usePageFailure } from '@maintainerd/auth-platform/hooks/usePageFailure'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { useTenant } from '@/hooks/useTenant'
 
-// A lazy page whose chunk is gone: the app was redeployed under the open tab.
-function isChunkLoadError(error: unknown): boolean {
-  const e = error as { name?: string; message?: string } | null
-  return e?.name === 'ChunkLoadError' || /dynamically imported module|Importing a module script failed/i.test(e?.message ?? '')
-}
+const reloadPage = () => window.location.reload()
+
+const FAILURES = {
+  offline: { icon: WifiOff, tone: 'info', titleKey: 'components.errorBoundary.offlineTitle', descriptionKey: 'components.errorBoundary.offlineDescription' },
+  reload: { icon: RefreshCw, tone: 'info', titleKey: 'components.errorBoundary.newVersionTitle', descriptionKey: 'components.errorBoundary.newVersionDescription' },
+  error: { icon: AlertCircle, tone: 'danger', titleKey: 'components.errorBoundary.errorTitle', descriptionKey: 'components.errorBoundary.errorDescription' },
+} as const
 
 /**
  * The one error page (UIX-013), as a route `errorElement` (UIX-011). On the
@@ -37,22 +40,19 @@ export function RouteErrorBoundary({ variant = 'page' }: { variant?: 'page' | 's
 function ErrorState({ error, variant, onRetry }: { error: unknown; variant: 'page' | 'shell'; onRetry: () => void }) {
   const { currentTenant } = useTenant()
   const { t } = useTranslation()
-  const chunk = isChunkLoadError(error)
+  const failure = usePageFailure(error, reloadPage)
+  const { icon, tone, titleKey, descriptionKey } = FAILURES[failure]
   const message = (
     <StatusMessage
       alert
       variant={variant}
-      icon={chunk ? RefreshCw : AlertCircle}
-      tone={chunk ? 'info' : 'danger'}
-      title={chunk ? t('components.errorBoundary.newVersionTitle') : t('components.errorBoundary.errorTitle')}
-      description={
-        chunk
-          ? t('components.errorBoundary.newVersionDescription')
-          : t('components.errorBoundary.errorDescription')
-      }
+      icon={icon}
+      tone={tone}
+      title={t(titleKey)}
+      description={t(descriptionKey)}
     >
-      {chunk || variant === 'page' ? (
-        <Button onClick={() => window.location.reload()}>{t('components.errorBoundary.reloadPage')}</Button>
+      {failure !== 'error' || variant === 'page' ? (
+        <Button onClick={reloadPage}>{t('components.errorBoundary.reloadPage')}</Button>
       ) : (
         <Button variant="outline" onClick={onRetry}>{t('common.actions.tryAgain')}</Button>
       )}

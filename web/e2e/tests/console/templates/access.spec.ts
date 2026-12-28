@@ -69,7 +69,7 @@ for (const kind of [EMAIL, SMS]) {
         if (kind.key === 'email') {
           await operator.api('PUT', `${kind.api}/${idOf(kind, original)}`, { subject: `Subject ${marker}`, body_html: `<h1>Heading ${marker}</h1>`, body_plain: `Plain ${marker}`, status: 'active' })
         } else {
-          await operator.api('PUT', `${kind.api}/${idOf(kind, original)}`, { description: `Description ${marker}`, message: `Code ${marker}`, status: 'active' })
+          await operator.api('PUT', `${kind.api}/${idOf(kind, original)}`, { description: `Description ${marker}`, message: `Code ${marker} {{.OTP}}`, status: 'active' })
         }
         await page.goto(`/branding/${kind.tab}/${idOf(kind, original)}`)
         await expect(page.getByRole('heading', { name: original.name })).toBeVisible()
@@ -78,8 +78,8 @@ for (const kind of [EMAIL, SMS]) {
           await page.getByRole('tab', { name: 'Preview' }).click()
           await expect(page.frameLocator('iframe[sandbox]').getByText(`Heading ${marker}`)).toBeVisible()
         } else {
-          await expect(page.getByText(`Code ${marker}`)).toBeVisible()
-          await expect(page.getByText(`${`Code ${marker}`.length} characters`)).toBeVisible()
+          await expect(page.getByText(`Code ${marker} {{.OTP}}`)).toBeVisible()
+          await expect(page.getByText(`${`Code ${marker} {{.OTP}}`.length} characters`)).toBeVisible()
         }
       })
     })

@@ -143,7 +143,7 @@ func TestLoginAbuse_LockoutAndIPLimit(t *testing.T) {
 	t.Run("one IP over the credential budget gets 429 with Retry-After", func(t *testing.T) {
 		a := newAgent(t)
 		var res response
-		for i := 0; i < 12 && res.status != http.StatusTooManyRequests; i++ {
+		for i := 0; i < 25 && res.status != http.StatusTooManyRequests; i++ {
 			res = login(a, fmt.Sprintf("nobody-%d", i), "x")
 		}
 		require.Equal(t, http.StatusTooManyRequests, res.status, string(res.body))

@@ -30,6 +30,10 @@ func validateWebhookURL(ctx context.Context, raw string, resolve bool, resolver 
 	if parsed.Scheme != "https" {
 		return fmt.Errorf("webhook URL must use https")
 	}
+	// They would be stored and shown in clear; the signature proves the sender.
+	if parsed.User != nil {
+		return fmt.Errorf("webhook URL must not contain a username or password")
+	}
 
 	host := parsed.Hostname()
 	if host == "" {
@@ -37,7 +41,7 @@ func validateWebhookURL(ctx context.Context, raw string, resolve bool, resolver 
 	}
 	if ip := net.ParseIP(host); ip != nil {
 		if security.IsDisallowedOutbound(host, ip) {
-			return fmt.Errorf("webhook URL host is not allowed")
+			return fmt.Errorf("webhook URL must not lead to a private or internal address")
 		}
 		return nil
 	}

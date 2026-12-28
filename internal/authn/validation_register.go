@@ -18,7 +18,7 @@ func (r *RegisterRequestDTO) Validate() error {
 		*r.Email = security.SanitizeInput(*r.Email)
 	}
 	if r.Phone != nil {
-		*r.Phone = security.SanitizeInput(*r.Phone)
+		*r.Phone = valid.StoredPhone(security.SanitizeInput(*r.Phone))
 	}
 
 	return validation.ValidateStruct(r,

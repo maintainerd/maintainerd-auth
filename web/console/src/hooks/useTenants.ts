@@ -66,6 +66,7 @@ export function useTenants(params?: TenantListParams) {
 /** Single tenant by id — disabled until an id is available. */
 export function useTenantById(tenantId?: string) {
   return useQuery({
+    meta: { silent: true }, // the page says why the record did not load (UIX-371)
     queryKey: tenantKeys.detail(tenantId ?? ""),
     queryFn: () => fetchTenantById(tenantId as string),
     enabled: !!tenantId,

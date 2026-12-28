@@ -21,8 +21,8 @@ export async function phoneCodeAfter(mark: number): Promise<string> {
         for (const line of readFileSync(SERVER_LOG).subarray(mark).toString('utf8').split('\n')) {
           if (!line.startsWith('{')) continue
           try {
-            const entry = JSON.parse(line) as { msg?: string; otp?: string }
-            if (entry.msg?.includes('phone-verification OTP') && /^\d{6}$/.test(entry.otp ?? '')) {
+            const entry = JSON.parse(line) as { purpose?: string; otp?: string }
+            if (entry.purpose === 'phone verification' && /^\d{6}$/.test(entry.otp ?? '')) {
               code = entry.otp!
               return true
             }

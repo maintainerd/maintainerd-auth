@@ -82,6 +82,8 @@ func (e *ConflictError) Error() string {
 // permission to perform the requested operation.
 type ForbiddenError struct {
 	Reason string
+	// Code is an optional stable machine-readable code.
+	Code string
 }
 
 func (e *ForbiddenError) Error() string {
@@ -221,6 +223,12 @@ func NewForbidden(reason string) *ForbiddenError {
 	return &ForbiddenError{Reason: reason}
 }
 
+// NewForbiddenWithCode creates a [ForbiddenError] that also carries a stable
+// code, for refusals a client must act on.
+func NewForbiddenWithCode(code, reason string) *ForbiddenError {
+	return &ForbiddenError{Reason: reason, Code: code}
+}
+
 // NewUnauthorized creates an [UnauthorizedError] with the given reason.
 // Pass an empty string to use the default "authentication failed" message.
 //
@@ -258,6 +266,14 @@ func NewTooManyRequests(reason string) *TooManyRequestsError {
 func NewTooManyRequestsAfter(reason string, retryAfter time.Duration) *TooManyRequestsError {
 	return &TooManyRequestsError{Reason: reason, RetryAfter: retryAfter}
 }
+
+// Codes of a 401 about the password or one-time code that was sent, not about
+// the session: a browser app must not refresh its token and send it again, which
+// would count as a second wrong try (AUN-031).
+const (
+	CodeInvalidPassword = "invalid_password"
+	CodeInvalidCode     = "invalid_code"
+)
 
 // CodeAccountLocked is the code of a sign-in refused because the account is
 // locked out, whichever store noticed it (AUN-025).

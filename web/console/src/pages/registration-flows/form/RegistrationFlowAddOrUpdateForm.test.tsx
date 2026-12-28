@@ -295,6 +295,13 @@ describe("RegistrationFlowAddOrUpdateForm", () => {
       expect(container.querySelector(".animate-pulse")).toBeTruthy()
     })
 
+    it("does not open when the assigned roles did not load: a save would remove them (UIX-372)", () => {
+      useRegistrationFlowRolesMock.mockReturnValue({ data: undefined, isLoading: false, error: { status: 503 } })
+      renderWithProviders(<RegistrationFlowAddOrUpdateForm />)
+      expect(screen.getByRole("heading", { name: "Couldn't load this page" })).toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: /update/i })).not.toBeInTheDocument()
+    })
+
     it("shows the not-found state for a missing flow", () => {
       useRegistrationFlowMock.mockReturnValue({ data: undefined, isLoading: false })
       renderWithProviders(<RegistrationFlowAddOrUpdateForm />)

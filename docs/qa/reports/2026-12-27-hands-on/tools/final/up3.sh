@@ -1,0 +1,11 @@
+cd /tmp/film; P="-h 127.0.0.1 -p 5544 -U maintainerd"; Q="psql $P final -At"
+start(){ L=$1; shift; bash /tmp/film/stopit.sh; env "$@" setsid nohup bash run-final.sh > up_$L.log 2>&1 < /dev/null & echo $! > server.pid; for i in $(seq 1 60); do curl -s --noproxy "*" http://127.0.0.1:8082/ready | grep -q ready.: && break; curl -s --noproxy "*" http://127.0.0.1:8082/ready | grep -q "status.:.ready" && break; sleep 0.5; done; curl -s --noproxy "*" http://127.0.0.1:8082/ready; echo; }
+C=$($Q -c "select string_agg(quote_ident(column_name),',') from information_schema.columns where table_name='users' and column_name not in ('user_id','user_uuid','username','email','phone')")
+i=0; for ph in '+63 917-555 0101' '+639175550102' '+63 (917) 555-0103' '+63 917 555 0104' '+639175550104'; do i=$((i+1)); $Q -qc "insert into users(user_uuid,username,email,phone,$C) select gen_random_uuid(),'old$i','old$i@acme.test','$ph',$C from users where username='alex@acme.test' or email='alex@acme.test' limit 1"; done
+CC=$($Q -c "select string_agg(quote_ident(column_name),',') from information_schema.columns where table_name='clients' and column_name not in ('client_id','client_uuid','name','identifier','is_system','is_default')")
+$Q -c "insert into clients(client_uuid,name,identifier,$CC) select gen_random_uuid(),'pinelog-old','pinelog-old-identifier-0001',$CC from clients order by client_id desc limit 1" 
+$Q -c "update email_templates set body_html='<p>own words {{.BindingMessage}}</p>' where name='user:ciba:notification' and tenant_id=(select max(tenant_id) from tenants)"
+sums(){ for t in $($Q -c "select tablename from pg_tables where schemaname='public' order by 1"); do echo "$t $($Q -c "select count(*),md5(coalesce(string_agg(x::text,'|' order by x::text),'')) from (select * from $t) x")"; done; }
+bash /tmp/film/stopit.sh; sums > /tmp/s1.txt
+pg_dump $P -Fc final > /tmp/up020.dump
+start new BIN=/tmp/film/auth; echo "== versions"; $Q -c "select version from schema_migrations order by version desc limit 4"; bash /tmp/film/stopit.sh; sums > /tmp/s2.txt; diff /tmp/s1.txt /tmp/s2.txt | cut -c1-90; $Q -c "select username,phone from users order by 1" -c "select tenant_id,body_html like '%ApproveURL%',left(body_html,40) from email_templates where name='user:ciba:notification'" -c "select region from sms_config limit 2"

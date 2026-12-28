@@ -8,6 +8,7 @@ import { InformationCard } from "@/components/card"
 import { EmptyState } from "@/components/details"
 import { DataTablePagination, RowActions, usePaginationTable, type RowActionItem } from "@/components/data-table"
 import { useUserIdentities, useUnlinkUserIdentity } from "@/hooks/useUsers"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { UserIdentity } from "@/services/api/users/types"
 import { type PaginationState } from "@tanstack/react-table"
@@ -20,6 +21,7 @@ const formatConnected = (value: string) => formatDateTime(value, "dateLong")
 
 export function UserIdentities({ userId }: UserIdentitiesProps) {
   const { t } = useTranslation()
+  const mayUpdate = useCan("user:update")
   const { showSuccess, showError } = useToast()
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
@@ -51,7 +53,7 @@ export function UserIdentities({ userId }: UserIdentitiesProps) {
   })
 
   // Never strand a user: only offer unlink when they have more than one identity.
-  const canUnlink = (data?.total ?? 0) > 1
+  const canUnlink = mayUpdate && (data?.total ?? 0) > 1
 
   const identityActions = (identity: UserIdentity): RowActionItem[] =>
     canUnlink

@@ -9,9 +9,9 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Skeleton,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
 import {
@@ -23,7 +23,7 @@ import {
   applyServerErrors,
   type SelectOption,
 } from "@/components/form"
-import { FormEmailField, FormUrlField, FormSwitchSubContainer } from "@/components/inputs"
+import { FormEmailField, FormUrlField } from "@/components/inputs"
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { ConfirmationDialog } from "@/components/dialog"
@@ -46,7 +46,7 @@ const SAMPLE_REPLY_TO = "support@example.com"
 
 const schema = yup.object({
   host: yup.string().max(255, lazyT("messaging.emailConfig.validation.maxLength", { max: 255 })),
-  port: yup.number().transform((v) => (isNaN(v) ? undefined : v)).min(1, lazyT("messaging.emailConfig.validation.portRange")).max(65535, lazyT("messaging.emailConfig.validation.portRange")),
+  port: yup.number().transform((v) => (isNaN(v) ? undefined : v)).integer(lazyT("validation.number.wholeNumber")).min(1, lazyT("messaging.emailConfig.validation.portRange")).max(65535, lazyT("messaging.emailConfig.validation.portRange")),
   username: yup.string().max(255, lazyT("messaging.emailConfig.validation.maxLength", { max: 255 })),
   password: yup.string(),
   from_address: yup.string().max(255, lazyT("messaging.emailConfig.validation.maxLength", { max: 255 })).email(lazyT("messaging.emailConfig.validation.email")).required(lazyT("messaging.emailConfig.validation.fromAddressRequired")),
@@ -62,7 +62,6 @@ const schema = yup.object({
       message: lazyT("messaging.emailConfig.validation.logoUrlProtocol"),
     })
     .default(""),
-  test_mode: yup.boolean(),
 })
 
 type FormData = yup.InferType<typeof schema>
@@ -92,7 +91,6 @@ const BACKEND_FIELD_MAP: Record<string, keyof FormData> = {
   from_name: "from_name",
   reply_to: "reply_to",
   logo_url: "logo_url",
-  test_mode: "test_mode",
 }
 
 export default function EmailConfigPage() {
@@ -112,7 +110,7 @@ export default function EmailConfigPage() {
     formState: { errors, isSubmitting, isDirty },
   } = useForm<FormData>({
     resolver: yupResolver(schema) as Resolver<FormData>,
-    defaultValues: { from_address: "", encryption: "tls", test_mode: false },
+    defaultValues: { from_address: "", encryption: "tls" },
     mode: "onTouched",
     reValidateMode: "onChange",
   })
@@ -129,13 +127,11 @@ export default function EmailConfigPage() {
       reply_to: data.reply_to || "",
       encryption: data.encryption || "tls",
       logo_url: data.logo_url || "",
-      test_mode: data.test_mode ?? false,
     })
   }, [data, reset])
 
   const encryptionOptions: SelectOption[] = ENCRYPTION_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))
 
-  const isConfigured = Boolean(data?.provider && data?.from_address)
 
   const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty)
 
@@ -152,7 +148,6 @@ export default function EmailConfigPage() {
       from_name: formData.from_name,
       reply_to: formData.reply_to,
       logo_url: formData.logo_url,
-      test_mode: formData.test_mode,
       ...(formData.password ? { password: formData.password } : {}),
     }
     try {
@@ -165,7 +160,8 @@ export default function EmailConfigPage() {
     }
   }
 
-  const secretDescription = isConfigured
+  const hasPassword = Boolean(data?.password_set)
+  const secretDescription = hasPassword
     ? t("messaging.shared.secretKeep")
     : t("messaging.shared.secretNew")
 
@@ -217,7 +213,7 @@ export default function EmailConfigPage() {
           description={t("messaging.emailConfig.description")}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("messaging.emailConfig.smtpTitle")}</CardTitle>
@@ -255,7 +251,7 @@ export default function EmailConfigPage() {
                 />
                 <FormPasswordField
                   label={t("messaging.emailConfig.password")}
-                  placeholder={isConfigured ? t("messaging.shared.secretUnchanged") : t("messaging.emailConfig.passwordPlaceholder")}
+                  placeholder={hasPassword ? t("messaging.shared.secretUnchanged") : t("messaging.emailConfig.passwordPlaceholder")}
                   description={secretDescription}
                   disabled={isBusy}
                   error={errors.password?.message}
@@ -279,25 +275,11 @@ export default function EmailConfigPage() {
                 <FormEmailField label={t("messaging.emailConfig.replyTo")} placeholder={SAMPLE_REPLY_TO} disabled={isBusy} error={errors.reply_to?.message} {...register("reply_to")} />
                 <FormUrlField label={t("messaging.emailConfig.logoUrl")} placeholder="https://example.com/logo.png" disabled={isBusy} error={errors.logo_url?.message} {...register("logo_url")} />
               </div>
-
-              <Controller
-                name="test_mode"
-                control={control}
-                render={({ field }) => (
-                  <FormSwitchSubContainer
-                    label={t("messaging.shared.testMode")}
-                    description={t("messaging.shared.testModeDescription")}
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                    disabled={isBusy}
-                  />
-                )}
-              />
             </CardContent>
           </Card>
 
           <FormErrorSummary errors={errors} />
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
               {t("common.actions.cancel")}
             </Button>

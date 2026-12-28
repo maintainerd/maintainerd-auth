@@ -3,7 +3,7 @@
     "cancel": "Cancel",
     "back": "Back",
     "backToSignIn": "Back to sign in",
-    "backToLogin": "Back to login",
+    "backToLogin": "Back to sign in",
     "tryAgain": "Try again",
     "continue": "Continue",
     "save": "Save",
@@ -18,10 +18,12 @@
   },
   "status": {
     "loading": "Loading…",
+    "loadFailed": "This could not be loaded.",
     "splash": "{message}…"
   },
   "a11y": {
-    "authenticationForm": "Authentication form"
+    "authenticationForm": "Authentication form",
+    "skipToContent": "Skip to content"
   },
   "unsavedChanges": {
     "title": "Discard changes?",

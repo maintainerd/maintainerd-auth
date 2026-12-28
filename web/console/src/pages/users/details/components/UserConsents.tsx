@@ -5,6 +5,7 @@ import { InformationCard } from "@/components/card"
 import { EmptyState } from "@/components/details"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUserConsents, useWithdrawUserConsent } from "@/hooks/useUsers"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { formatDateTime } from "@/lib/format"
 
@@ -27,6 +28,7 @@ export function UserConsents({ userId }: UserConsentsProps) {
   const { t } = useTranslation()
   const { data, isLoading, isError } = useUserConsents(userId)
   const consents = (data ?? []) as ConsentRow[]
+  const mayUpdate = useCan("user:update")
   const { showSuccess, showError } = useToast()
   const withdrawMutation = useWithdrawUserConsent()
 
@@ -39,7 +41,7 @@ export function UserConsents({ userId }: UserConsentsProps) {
     }
   }
 
-  const consentActions = (consent: ConsentRow): RowActionItem[] => [
+  const consentActions = (consent: ConsentRow): RowActionItem[] => !mayUpdate ? [] : [
     {
       key: "withdraw",
       label: t("users.consents.withdraw"),

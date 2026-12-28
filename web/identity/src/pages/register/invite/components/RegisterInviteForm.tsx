@@ -5,12 +5,13 @@ import { useNavigate, useSearchParams, Link } from "react-router-dom"
 import { AlertCircle, Mail } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
 import { FormSubmitButton, FormPasswordField, PasswordRequirements, FormConsentCheckbox, applyServerErrors } from "@/components/form"
-import { Field, FieldLabel, FieldGroup, Button, FormSkeleton } from "@maintainerd/maintainerd-ui"
+import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
+import { Field, FieldLabel, FieldGroup, Button } from "@maintainerd/maintainerd-ui"
 import { useAuth } from "@/hooks/useAuth"
 import { useTenant } from "@/hooks/useTenant"
 import { useToast } from "@/hooks/useToast"
 import { resolvePostAuthRoute, loginSuccessRoute } from "@/utils/postAuthRoute"
-import { rememberOAuthReturnTo, clearOAuthReturnTo, rememberInviteCallback } from "@/utils/oauthRedirect"
+import { rememberReturnTo, clearReturnTo, rememberInviteCallback } from "@/utils/oauthRedirect"
 import { useInviteContext } from "@/hooks/useInviteContext"
 import * as yup from "yup"
 import { lazyT } from "@/i18n"
@@ -134,10 +135,10 @@ const RegisterInviteForm = () => {
         return
       }
       const oauthReturnTo = dest === loginSuccessRoute()
-        ? rememberOAuthReturnTo(searchParams.get('return_to'))
+        ? rememberReturnTo(searchParams.get('return_to'))
         : null
       if (dest === loginSuccessRoute() && !oauthReturnTo) {
-        clearOAuthReturnTo()
+        clearReturnTo()
       }
       navigate(oauthReturnTo || dest, { replace: true })
     } catch (error: unknown) {
@@ -149,12 +150,7 @@ const RegisterInviteForm = () => {
   }
 
   if (inviteCheck.state === 'checking') {
-    return (
-      <div role="status">
-        <FormSkeleton fields={3} />
-        <span className="sr-only">{t('register.invite.checking')}</span>
-      </div>
-    )
+    return <AppLoadingScreen message={t('register.invite.checking')} />
   }
 
   if (inviteCheck.state === 'invalid') {
@@ -249,7 +245,7 @@ const RegisterInviteForm = () => {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)}>
+      <form noValidate onSubmit={handleSubmit(onSubmit)}>
         <FieldGroup>
           {registerError && (
             <div

@@ -2,21 +2,21 @@ import { useState, useEffect } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useForm, Controller, type Resolver } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { ArrowLeft, AlertCircle, TriangleAlert } from "lucide-react"
+import { TriangleAlert } from "lucide-react"
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Skeleton,
   Alert,
   AlertDescription,
   Label,
   Checkbox,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormTextareaField,
@@ -74,7 +74,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
   const backTo = navState?.from ?? listingUrl
   const backLabel = navState?.backLabel ?? t("registrationFlows.details.back")
 
-  const { data: registrationFlow, isLoading: isFetchingRegistrationFlow } = useRegistrationFlow(registrationFlowId || "")
+  const { data: registrationFlow, isLoading: isFetchingRegistrationFlow, error: flowError } = useRegistrationFlow(registrationFlowId || "")
   const createRegistrationFlowMutation = useCreateRegistrationFlow()
   const updateRegistrationFlowMutation = useUpdateRegistrationFlow()
 
@@ -82,6 +82,9 @@ export default function RegistrationFlowAddOrUpdateForm() {
 
   const { data: clientsData } = useClients({
     name: clientSearchValue || undefined,
+    // Nobody signs up through a machine client, or an inactive one.
+    client_type: 'traditional,spa,mobile',
+    status: 'active',
     limit: 10,
     page: 1,
     sort_by: 'name',
@@ -98,11 +101,14 @@ export default function RegistrationFlowAddOrUpdateForm() {
   const roleOptions = assignableFlowRoles(rolesData?.rows)
 
   // The flow's currently-assigned roles, needed to hydrate the picker on edit.
-  const { data: existingRolesData, isLoading: isFetchingFlowRoles } = useRegistrationFlowRoles(
+  const { data: existingRolesData, isLoading: isFetchingFlowRoles, error: rolesError } = useRegistrationFlowRoles(
     registrationFlowId || "",
     { page: 1, limit: 100 },
     { enabled: isEditing },
   )
+  // A save replaces the role set, so the form does not open without it: saved
+  // like that, the flow lost every role it had (UIX-372).
+  const loadError = flowError ?? rolesError
 
   const {
     register,
@@ -138,7 +144,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
   const isHydrating = isEditing && (isFetchingRegistrationFlow || isFetchingFlowRoles)
 
   useEffect(() => {
-    if (!isEditing || !registrationFlow || isFetchingFlowRoles) return
+    if (!isEditing || !registrationFlow || !existingRolesData) return
 
     reset({
       name: registrationFlow.name,
@@ -150,9 +156,9 @@ export default function RegistrationFlowAddOrUpdateForm() {
         (field): field is (typeof REGISTRATION_FIELDS)[number]["value"] =>
           REGISTRATION_FIELDS.some((option) => option.value === field),
       ),
-      roleIds: (existingRolesData?.rows ?? []).map((role) => role.role_id),
+      roleIds: existingRolesData.rows.map((role) => role.role_id),
     })
-  }, [isEditing, registrationFlow, existingRolesData, isFetchingFlowRoles, reset])
+  }, [isEditing, registrationFlow, existingRolesData, reset])
 
   const isLoading =
     isFetchingRegistrationFlow ||
@@ -256,7 +262,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
     )
   }
 
-  if (isEditing && !isFetchingRegistrationFlow && !registrationFlow) {
+  if (isEditing && (!registrationFlow || !existingRolesData)) {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
@@ -266,12 +272,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
             title={t("registrationFlows.form.editFlow")}
             description={t("registrationFlows.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("registrationFlows.details.notFoundTitle")} description={t("registrationFlows.details.notFoundDescription")}>
-            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("registrationFlows.details.notFoundTitle")} notFoundDescription={t("registrationFlows.details.notFoundDescription")} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} />
         </div>
       </DetailsContainer>
     )
@@ -295,7 +296,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
           warningMessage={t("registrationFlows.form.systemWarning")}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={registrationFlowId || "create"}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={registrationFlowId || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("registrationFlows.form.basicInfo.title")}</CardTitle>
@@ -346,11 +347,13 @@ export default function RegistrationFlowAddOrUpdateForm() {
                 <Alert variant="destructive">
                   <TriangleAlert className="size-4" />
                   <AlertDescription>
-                    <Trans
-                      i18nKey="registrationFlows.form.renameWarning"
-                      values={{ name: nameValue }}
-                      components={{ code: <code className="font-mono" /> }}
-                    />
+                    <p>
+                      <Trans
+                        i18nKey="registrationFlows.form.renameWarning"
+                        values={{ name: nameValue }}
+                        components={{ code: <code className="font-mono break-all" /> }}
+                      />
+                    </p>
                   </AlertDescription>
                 </Alert>
               )}
@@ -508,7 +511,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
           </Card>
 
           <FormErrorSummary errors={errors} />
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <Button
               type="button"
               variant="outline"

@@ -81,7 +81,7 @@ else
     -keyout "$CERT_DIR/auth.maintainerd.local.key" \
     -out    "$CERT_DIR/auth.maintainerd.local.crt" \
     -subj "/CN=auth.maintainerd.local" \
-    -addext "subjectAltName=DNS:console.auth.maintainerd.local,DNS:identity.auth.maintainerd.local,DNS:console-api.auth.maintainerd.local,DNS:identity-api.auth.maintainerd.local" \
+    -addext "subjectAltName=DNS:console.auth.maintainerd.local,DNS:identity.auth.maintainerd.local,DNS:console-api.auth.maintainerd.local,DNS:identity-api.auth.maintainerd.local,DNS:*.console.auth.maintainerd.local,DNS:*.identity.auth.maintainerd.local" \
     2>/dev/null
   echo "✓ Generated a self-signed TLS certificate in $CERT_DIR/"
 fi
@@ -110,7 +110,9 @@ fi
 
 # 5) Pull the released image and start.
 docker compose pull
-docker compose up -d || fail "Could not start, see the message above. If port 80 or 443 is in use, stop the program that uses it, then run this again."
+# A container whose port was taken stays behind without its network, and starting
+# it again later leaves it unreachable: remove it, so the next run makes a new one.
+docker compose up -d || { docker compose rm -sf nginx >/dev/null 2>&1; fail "Could not start, see the message above. If port 80 or 443 is in use, stop the program that uses it, then run this again."; }
 printf "Waiting for maintainerd-auth"
 for _ in $(seq 1 60); do
   if curl -fsSk --max-time 5 --resolve identity-api.auth.maintainerd.local:443:127.0.0.1 \

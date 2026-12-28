@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"log/slog"
+	"net"
 	"strings"
 	"time"
 
@@ -23,6 +25,10 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
 )
+
+// errPasskeysNeedDomain answers every passkey step on an installation that is
+// reached by an IP address or a bare host name (PLT-071).
+var errPasskeysNeedDomain = apperror.NewValidation("Passkeys need a domain name. This installation is reached by an address where browsers do not offer them.")
 
 const webAuthnSessionPrefix = "webauthn:session:"
 const webAuthnSessionTTL = 5 * time.Minute
@@ -62,6 +68,7 @@ type WebAuthnService interface {
 type webAuthnService struct {
 	db                  *gorm.DB
 	wa                  *webauthn.WebAuthn
+	passkeysOff         bool // the address has no domain name (PLT-071)
 	rpID                string
 	users               UserAccounts
 	mfaWebAuthnCredRepo UserMFAWebAuthnCredentialRepository
@@ -96,18 +103,27 @@ func NewWebAuthnService(
 		return nil, fmt.Errorf("webauthn service requires a non-nil challenge repository")
 	}
 
-	wa, err := webauthn.New(&webauthn.Config{
-		RPDisplayName: "maintainerd",
-		RPID:          rpID,
-		RPOrigins:     rpOrigins,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("webauthn init: %w", err)
+	// Browsers offer passkeys only under a domain name (or localhost). Under an IP
+	// address or a bare host name the rest of the product works, so start without them.
+	var wa *webauthn.WebAuthn
+	passkeysOff := lacksDomain(rpID)
+	if passkeysOff {
+		slog.WarnContext(context.Background(), "passkeys are off: they need a domain name or localhost; set WEBAUTHN_RP_ID", "rp_id", rpID)
+	} else {
+		var err error
+		if wa, err = webauthn.New(&webauthn.Config{
+			RPDisplayName: "maintainerd",
+			RPID:          rpID,
+			RPOrigins:     rpOrigins,
+		}); err != nil {
+			return nil, fmt.Errorf("webauthn init: %w", err)
+		}
 	}
 
 	return &webAuthnService{
 		db:                  db,
 		wa:                  wa,
+		passkeysOff:         passkeysOff,
 		rpID:                rpID,
 		users:               users,
 		mfaWebAuthnCredRepo: mfaWebAuthnCredRepo,
@@ -149,6 +165,9 @@ func (s *webAuthnService) BeginRegistration(ctx context.Context, userID int64) (
 		return nil, err
 	}
 
+	if s.passkeysOff {
+		return nil, errPasskeysNeedDomain
+	}
 	creation, session, err := beginWebAuthnRegistration(s.wa, wu)
 	if err != nil {
 		span.RecordError(err)
@@ -287,6 +306,9 @@ func (s *webAuthnService) BeginAuthentication(ctx context.Context, userID int64)
 		return nil, apperror.NewValidation("No passkey is registered for this account")
 	}
 
+	if s.passkeysOff {
+		return nil, errPasskeysNeedDomain
+	}
 	assertion, session, err := beginWebAuthnLogin(s.wa, wu)
 	if err != nil {
 		span.RecordError(err)
@@ -539,6 +561,15 @@ func rpIDFromHostname(hostname string) string {
 	return host
 }
 
+// lacksDomain reports whether host is an IP address or a bare host name such as
+// "auth-server". A malformed name is neither: that is a mistake to stop at.
+func lacksDomain(host string) bool {
+	if net.ParseIP(host) != nil || strings.HasPrefix(host, "[") {
+		return true
+	}
+	return host != "localhost" && !strings.ContainsAny(host, ". ") && host != ""
+}
+
 // waForOrigin builds a per-request WebAuthn verifier whose single allowed origin is
 // the ceremony's actual origin (taken from the signed clientData). maintainerd is
 // multi-tenant: every regular tenant is served from its own subdomain
@@ -551,6 +582,9 @@ func rpIDFromHostname(hostname string) string {
 // WebAuthn ceremonies to origins under rp.id, the signature covers the clientData origin,
 // and the challenge is single-use and server-issued.
 func (s *webAuthnService) waForOrigin(origin string) (*webauthn.WebAuthn, error) {
+	if s.passkeysOff {
+		return nil, errPasskeysNeedDomain
+	}
 	origin = strings.TrimSpace(origin)
 	if origin == "" {
 		return nil, apperror.NewValidation("WebAuthn origin missing")

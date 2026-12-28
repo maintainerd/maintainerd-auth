@@ -544,6 +544,7 @@ func (m *mockOAuthConsentService) RevokeGrant(ctx context.Context, grantUUID uui
 // ---------------------------------------------------------------------------
 
 type mockOAuthAuthorizeService struct {
+	linkReturn            map[string]string
 	authorizeFn           func(context.Context, OAuthAuthorizeRequestDTO, int64) (*OAuthAuthorizeResult, *apperror.OAuthError)
 	startBrokerFn         func(context.Context, OAuthAuthorizeRequestDTO) (*OAuthAuthorizeResult, *apperror.OAuthError)
 	handleCallbackFn      func(context.Context, string, string, string) (string, string, *apperror.OAuthError)
@@ -573,6 +574,10 @@ func (m *mockOAuthAuthorizeService) HandleCallback(ctx context.Context, idpIdent
 	}
 	return "https://app.example.com/cb?code=maintainerd-code&state=abc", "", nil
 }
+func (m *mockOAuthAuthorizeService) LinkReturnURL(_ context.Context, _, state, _, _ string) string {
+	return m.linkReturn[state]
+}
+
 func (m *mockOAuthAuthorizeService) ResolveBrokerErrorRedirect(ctx context.Context, idpIdentifier, state, errCode, errDesc string) string {
 	if m.resolveBrokerErrFn != nil {
 		return m.resolveBrokerErrFn(ctx, idpIdentifier, state, errCode, errDesc)

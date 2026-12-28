@@ -5,6 +5,147 @@ All notable changes to maintainerd-auth will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.2.1] — 2026-12-28
+
+How this release was tested: [test report](docs/releases/v0.2.1/test-report.md). What the scanners found: [security report](docs/releases/v0.2.1/security-report.md).
+
+### Changed
+
+- **Go 1.27** and every Go package, web package and GitHub action up to date; no known vulnerability is left in the tools that build and test the product either
+- **Passkeys and IP addresses** (PLT-071): browsers offer passkeys only under a domain name or `localhost`. A server that is reached by an IP address or a bare host name starts with passkeys off and says so in the log
+- **Release documents** (PLT-072): a release cannot be published without its notes, a test report and a security report, linked from each other and from SECURITY.md. The test cases are one list that only grows, grouped by the release in which each first passed
+
+### Fixed
+- **Signing in works for an app on another domain than Maintainerd Auth (OAU-047).** The password
+  was accepted and the user was sent back to the login page.
+- One steady loading screen during sign-in, the same in both apps, instead of up to eight
+  different ones (UIX-332).
+- The console returns to the setup wizard when it was left before its last step, and a wrong setup
+  token is explained on its field (UIX-333).
+- An owner without a second factor can save sensitive settings: the dialog offers to set one up
+  instead of freezing the form (UIX-335).
+- The console signs in silently when you are already signed in. Its security header blocked that, so
+  every visit waited five seconds (OAU-048).
+- A sign-in that asks for an email verification code now also sends it (UIX-336).
+- After completing a profile you return to the app you came from, also in a new tab (OAU-049).
+- Error messages are red under every theme and worded for people (UIX-334).
+- The first click on Save is no longer lost when the last field is wrong (UIX-338).
+- A wrong current password or code is sent, and counted, once (AUN-031).
+- "Code sent" is no longer shown when the message could not be sent, and a phone number needs its
+  country code (AUN-033).
+- An app's display name may be short, and two switches that did nothing are gone (UIX-339).
+- The dashboard links only to pages your role can open (UIX-337).
+- Trusted devices, consents and connected apps show the right time when the server does not run in
+  UTC (PLT-062).
+- Each second factor has one control in the MFA settings instead of two (UIX-339).
+- The open tab is always in view on narrow windows (UIX-340).
+- Browser tabs are named after their page, the help links work, and screen readers get a cleaner
+  page structure (UIX-341).
+- The console's lists and forms fit a phone (UIX-342).
+- Sections of a console page are headings a screen reader can list (UIX-343).
+- The console no longer goes round between the setup wizard and the start page when setup has an admin
+  but was not marked complete (UIX-344).
+- `setup.sh` recovers when it is run again after port 80 or 443 was in use (PLT-063).
+- The console's lists fit a tablet, where the menu now starts closed, and phones have the page search
+  (UIX-345).
+- People behind one internet address no longer lock each other out of signing in: only failed attempts
+  count per address. New settings `PUBLIC_RATE_PER_MINUTE`, `AUTH_FAIL_RATE_PER_MINUTE` and
+  `AUTH_RATE_PER_MINUTE` (PLT-064).
+- Small text and icons of list cards follow the theme, so they can be read on a dark one (UIX-346).
+- The account pages fit a phone, Enter sends the second-factor, phone, invitation and confirmation forms,
+  the security page shows the username and links to the phone number, and the sign-out page says that you
+  are signed out (UIX-347).
+- **SMS through Vonage and Amazon SNS works.** Neither got the credentials that were saved. SNS has a region
+  field, a message that Vonage refuses is reported, and settings that can never send are refused (PLT-065).
+  This adds a column to `sms_config` (migration 084).
+- The "Test mode" switch of email and SMS delivery is gone: it never held a message back (PLT-065).
+- Text with a NUL character is refused with a reason instead of a server error (PLT-066).
+- Settings forms ask for whole numbers, and a refused form puts the focus on its first error (UIX-348).
+- Lists start with the newest record, the user list shows emails, and a taken name is worded clearly
+  (UIX-349).
+- Long names, identifiers and emails wrap instead of widening the page (UIX-350).
+- The quickstart serves further tenants on their own addresses (PLT-067).
+- The console can invite the first owner of a new tenant, whose link now opens the sign-up form instead
+  of "Sign-in is unavailable"; the member search covers every page (TEN-031).
+- A second factor that the tenant does not allow no longer blocks its owner from
+  setting up one that it does. Invited owners of new tenants could not do any
+  important action. A factor that cannot be read now refuses the sign-in instead
+  of skipping the second step (AUN-034).
+- After a refused save the cursor moves to the first error at once, and never while somebody is already
+  correcting another field (UIX-352).
+- "Add Member" lists the tenant's own users in the tenant's own console, instead of saying that everybody
+  is a member already (TEN-032).
+- **An administrator could remove the second factor of the tenant's owner**, or of an account with more
+  rights than their own. Both resets are refused now, like every other change to such an account; the
+  operator runbook has the recovery steps (AUN-035).
+- Menus and pages follow at once when somebody's rights change while they work (UIX-353).
+- **Maintenance mode and a tight request limit locked the operators out** of the console they are switched
+  off in. Signing in to the console works during both, for whoever may change these settings. Visitors see
+  the maintenance message instead of "unable to connect to our servers", and "Try again" leads back (TEN-033).
+- An IP rule that would block the address it is made from is refused (IDP-052).
+- A sign-in stopped by a rate limit says so instead of showing the empty form again (UIX-354).
+- "Notify User On Lockout" sends the email it promises, every lockout is in the event log, and the wait shown
+  is what is left of the lock (AUN-036), in minutes instead of "1,799 seconds" (UIX-355).
+- Overdue invitations read "Expired" at once and can be sent again (IDP-053).
+- **The owner of a tenant could delete the own account**, which left the tenant without anybody to hand it on.
+  The ownership has to be transferred first (IDP-054).
+- After signing out in one tab, or everywhere, the other tabs of the account pages go to the sign-in page
+  instead of showing the account. A list that could not be loaded says so, not "none found" (UIX-356).
+- Backup codes are easier to copy from paper: two groups of five without look-alikes, and capitals, spaces and
+  dashes do not matter. Existing codes keep working (AUN-037).
+- **Approving a sign-in on another device works**: the email had no link to the request, so nobody could answer it.
+  Migration 085 adds it to existing templates (OAU-050).
+- A device code may be typed without its dash, and the approval and sign-out pages explain a refusal in plain words
+  (UIX-357).
+- **A registration flow or an invitation can hand out the tenant's own roles.** It refused every role that its
+  author does not hold, also for the owner (IAM-047).
+- **The phone number that a sign-up requires is kept** once the email is verified, and numbers are stored in one
+  form, so the spelling with spaces is the same number. Migration 086 rewrites existing ones (IDP-055).
+- **Connecting a sign-in provider to an existing account works**, from the account page (IDP-057) and when the
+  address is found to be taken during sign-in (IDP-056). The first never worked on any installation. No second
+  callback address is needed at the provider.
+- Providers go by the name you gave them, the first sign-in with one fills in the person's name, and disconnecting
+  an account asks first (UIX-358).
+- Backup codes are there for every second factor, not only for the authenticator app (AUN-038).
+- Signing in by text message explains a wrong number and lets you correct it (UIX-359).
+- A webhook receiver that redirects no longer loses the event while the delivery looks fine: redirects are not followed and count as a failure (PLT-068)
+- The webhook delivery list says why a delivery failed, a switched-off webhook gets no replays, and quarantined webhooks explain themselves (UIX-360)
+- A policy resource with a space, which could never match, is refused (IAM-048)
+- Form errors no longer show internal field names, and workload identity names the real conflict, the client its tokens act as and the permissions they carry (UIX-361)
+- Email and SMS templates that lack their link or code, or use an unknown variable, are refused, and so is a mail host that is not a host name (PLT-069)
+- A new primary colour in a theme also reaches the buttons, and a value that is not a colour is refused (UIX-362)
+- The sign-in log and its export say who it was, can be searched by email, and the CSV no longer runs formulas in a spreadsheet; the audit log starts with the newest entry (DAT-031)
+- A search or filter from a later page of a list starts at page 1 again, `%` and `_` are searched for as typed, and Ctrl K finds every page (UIX-363)
+- An erasure an administrator scheduled is shown on the user's page with its date and can be cancelled until it starts (IDP-058)
+- **Registering an app through the API follows the standard (RFC 7591)** (OAU-051). `identity_provider_id` is no longer asked for, an app that uses only `client_credentials` needs no redirect address, refusals carry the standard error codes, and the answer includes `scope`. A redirect address with a wildcard host is refused, also in the console: it could never match
+- A read-only role no longer sees buttons on a user's tabs and on webhook deliveries that the server would refuse (UIX-364)
+- **Losing the connection says so** (UIX-365). A list no longer looks empty and a save no longer spins forever; what you typed stays, and pages load again when the connection is back
+- Leaving a form with unsaved text by the menu, the feature search or the browser's back button asks first, like Cancel does (UIX-365)
+- **An address that belongs to no organization says so** instead of "Service unavailable", and the people of a deleted organization are signed out properly (MTN-025). The delete dialog now says that the data is erased after 30 days and the name is reserved until then
+- **An app's token and session lifetimes are checked** (TEN-034): whole seconds, at most 30 days for access tokens and one year for the others. A value that could not be used was dropped with a "saved", and a very large one was a server error
+- Pop-up messages follow the design and the dark theme (UIX-366)
+- The SMS settings report every missing field at once, forget the old provider's account and explain that 0 means no daily limit (UIX-367)
+- The login app says what is wrong with a field instead of "Validation failed" (UIX-368)
+- **Editing a user no longer rewrites their custom data** (UIX-369). Numbers, true/false and objects set through the API became text with every save in the console, which also broke the `address` claim. Users with a key like `employee_id` can be edited, the last field can be removed, and unfinished fields are reported instead of dropped
+- **Keyboard and zoom** (UIX-370): "Skip to content" is the first Tab stop in both apps, a focused tab is visible, and the layouts hold at 400 % zoom. On the token settings a click on an access-token claim's label changed the ID-token claim of the same name; no longer
+- Editing an app or a sign-up flow never erases settings that did not load: the form opens only with the whole record (UIX-372).
+- An edit form says when the server is down or access is refused, instead of "not found", and a failure is reported once (UIX-371).
+- The second factor works for a person who came from an app earlier in the same tab; it was refused before (AUN-039).
+- **Keyboard** (UIX-373): a focused row in the lists to pick roles and addresses has the same blue ring as every other control
+- Invitation emails name the organization (`{{.Organization}}`, new tenants only; existing templates are
+  kept), and the profile step no longer demands a gender (UIX-351).
+
+### Changed
+- A tenant member with the role **Admin** administers the tenant: the membership brings the `super-admin`
+  role and loses it again. Before, an invited admin saw an empty console. Only the owner, or the platform
+  operator from the root console, makes admins. Existing admins are left as they are: set them to Member
+  and back to Admin to give them the rights (MTN-024).
+
+### Added
+- The session list marks the browser you are using (AUN-032).
+
 ## [0.2.0] — 2026-12-27
 
 The summary by area of everything since 0.1.0 is in the

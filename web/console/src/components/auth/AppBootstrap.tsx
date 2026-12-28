@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { Navigate, useLocation, useMatches } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { authStatusOf, isSetupPath, markTenantUnavailable, resolveBootState, sessionQuery, tenantQuery, useReportBootVerdict } from '@/app/boot'
+import { authStatusOf, isSetupPath, markTenantUnavailable, resolveBootState, sessionQuery, tenantQuery, unfinishedSetupQuery, useReportBootVerdict } from '@/app/boot'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { API_CONFIG } from '@/services/api/config'
 import { onTenantUnavailable } from '@/services/api/errors'
@@ -25,6 +25,10 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
   const tenant = useQuery({ ...tenantQuery, enabled: !setup })
   // Last, so a settled session verdict means the whole sequence has finished.
   const session = useQuery({ ...sessionQuery, enabled: setup || tenant.isSuccess })
+  const status = authStatusOf(session)
+  // Only an anonymous visitor can be somebody who has not finished the wizard.
+  const mayBeUnfinished = !setup && status === 'anonymous' && tenant.data?.currentTenant?.is_system === true
+  const unfinished = useQuery({ ...unfinishedSetupQuery, enabled: mayBeUnfinished })
 
   // Any response saying the tenant is suspended, inactive or in maintenance,
   // at boot or mid-session (UIX-005). Subscribed before the first request.
@@ -34,7 +38,8 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
     pathname,
     isPublic: isPublicAccess(access),
     tenant: tenant.data,
-    auth: { status: authStatusOf(session) },
+    auth: { status: mayBeUnfinished && unfinished.isPending ? 'unknown' : status },
+    unfinishedSetup: mayBeUnfinished ? unfinished.data : null,
     identityFallback: API_CONFIG.IDENTITY_BASE_URL,
   })
   useReportBootVerdict(boot.phase)
@@ -49,7 +54,9 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
     case 'service-unavailable':
       return <ServiceUnavailablePage />
     case 'misconfigured':
-      return <ServiceUnavailablePage misconfigured />
+      return <ServiceUnavailablePage reason="misconfigured" />
+    case 'unknown-address':
+      return <ServiceUnavailablePage reason="unknownAddress" />
     default:
       return <RouteGuard>{children}</RouteGuard>
   }

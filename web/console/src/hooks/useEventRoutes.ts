@@ -52,6 +52,7 @@ export function useEventRoutesList(params: Record<string, unknown>) {
 
 export function useEventRoute(routeId: string | undefined) {
   return useQuery({
+    meta: { silent: true }, // the page says why the record did not load (UIX-371)
     queryKey: eventRouteKeys.detail(routeId ?? ''),
     queryFn: () => fetchEventRouteById(routeId!),
     enabled: !!routeId,

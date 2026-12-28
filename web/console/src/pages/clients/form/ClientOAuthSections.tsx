@@ -1,6 +1,7 @@
 import { Trans, useTranslation } from "react-i18next"
 import { useFormContext } from "react-hook-form"
-import { Card, CardContent, CardHeader, CardTitle, Label } from "@maintainerd/maintainerd-ui"
+import { Card, CardContent, CardHeader, Label } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import {
   FormInputField,
   FormCheckboxField,
@@ -83,8 +84,6 @@ export function ClientOAuthSections({
     allowRegistration,
     allowMagicLink,
     brandingId,
-    refreshTokenRotation,
-    multiResourceRefreshToken,
     serviceId,
     dpopRequired,
     backchannelLogoutUri,
@@ -183,7 +182,7 @@ export function ClientOAuthSections({
             description={t("clients.form.oauth.scopesDescription")}
           />
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <FormSwitchSubContainer
               id="requireConsent"
               label={t("clients.form.oauth.requireConsent")}
@@ -248,7 +247,7 @@ export function ClientOAuthSections({
           </p>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <FormInputField
               label={t("clients.form.tokens.accessLifetime")}
               type="number"
@@ -258,7 +257,7 @@ export function ClientOAuthSections({
               onChange={(e) => set("accessTokenLifetime", parseInt(e.target.value) || 3600)}
               error={errors.accessTokenLifetime?.message}
               disabled={isLoading}
-              description={t("clients.form.tokens.accessLifetimeCurrent", { hours: String(accessTokenLifetime / 3600) })}
+              description={t("clients.form.tokens.accessLifetimeCurrent", { hours: accessTokenLifetime / 3600 })}
             />
 
             <FormInputField
@@ -269,27 +268,9 @@ export function ClientOAuthSections({
               onChange={(e) => set("refreshTokenLifetime", parseInt(e.target.value) || 604800)}
               error={errors.refreshTokenLifetime?.message}
               disabled={isLoading}
-              description={t("clients.form.tokens.refreshLifetimeCurrent", { days: String(refreshTokenLifetime / 86400) })}
+              description={t("clients.form.tokens.refreshLifetimeCurrent", { days: refreshTokenLifetime / 86400 })}
             />
           </div>
-
-          <FormSwitchSubContainer
-            id="refreshTokenRotation"
-            label={t("clients.form.tokens.rotation")}
-            description={t("clients.form.tokens.rotationDescription")}
-            checked={refreshTokenRotation}
-            onCheckedChange={(checked) => set("refreshTokenRotation", checked)}
-            disabled={isLoading}
-          />
-
-          <FormSwitchSubContainer
-            id="multiResourceRefreshToken"
-            label={t("clients.form.tokens.mrrt")}
-            description={t("clients.form.tokens.mrrtDescription")}
-            checked={multiResourceRefreshToken}
-            onCheckedChange={(checked) => set("multiResourceRefreshToken", checked)}
-            disabled={isLoading}
-          />
         </CardContent>
       </Card>
 
@@ -430,7 +411,7 @@ export function ClientOAuthSections({
             description={t("clients.form.stepUp.idTokenAlgDescription")}
           />
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <FormInputField
               label={t("clients.form.stepUp.idleTimeout")}
               type="number"

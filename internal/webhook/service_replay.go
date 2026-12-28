@@ -8,6 +8,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 // ReplayFunc delivers one stored event to one endpoint again (NewReplayFn).
@@ -47,11 +49,14 @@ func NewReplayService(d ReplayServiceDeps) (ReplayService, error) {
 }
 
 // ReplayToEndpoint re-delivers the event to one of the tenant's endpoints, or
-// returns errEndpointNotFound.
+// returns errEndpointNotFound. One that is switched off receives nothing.
 func (s *replayService) ReplayToEndpoint(ctx context.Context, tenantID int64, endpointUUID, eventID uuid.UUID) error {
 	ep, err := s.endpoints.FindByUUIDAndTenantID(ctx, endpointUUID, tenantID)
 	if err != nil || ep == nil {
 		return errEndpointNotFound
+	}
+	if ep.Status != shared.StatusActive {
+		return apperror.NewConflict("This webhook is switched off. Activate it, then replay the delivery")
 	}
 	if err := s.replay(ctx, *ep, eventID, true); err != nil {
 		return err

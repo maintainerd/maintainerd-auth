@@ -58,6 +58,7 @@ export function useServicesList(params: Record<string, unknown>) {
  */
 export function useService(serviceId: string) {
   return useQuery({
+    meta: { silent: true }, // the page says why the record did not load (UIX-371)
     queryKey: serviceKeys.detail(serviceId),
     queryFn: () => fetchServiceById(serviceId),
     enabled: !!serviceId,

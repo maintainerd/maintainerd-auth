@@ -125,7 +125,7 @@ describe("ClientApis", () => {
 
     const dialog = await screen.findByRole("dialog")
     await u().type(within(dialog).getByRole("textbox"), "Billing API")
-    await u().click(within(dialog).getByRole("button", { name: "Delete" }))
+    await u().click(within(dialog).getByRole("button", { name: "Remove" }))
 
     await waitFor(() =>
       expect(removeApiMutateAsync).toHaveBeenCalledWith({ clientId: "c1", apiId: "a1" }),
@@ -166,7 +166,7 @@ describe("ClientApis", () => {
 
     const dialog = await screen.findByRole("dialog")
     await u().type(within(dialog).getByRole("textbox"), "Billing API")
-    await u().click(within(dialog).getByRole("button", { name: "Delete" }))
+    await u().click(within(dialog).getByRole("button", { name: "Remove" }))
 
     await waitFor(() => expect(showErrorMock).toHaveBeenCalledWith(err))
   })

@@ -3,17 +3,17 @@ import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { useForm, Controller, useFieldArray } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { AlertCircle, ArrowLeft, Plus } from "lucide-react"
+import { Plus } from "lucide-react"
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Skeleton,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormInputField,
@@ -61,7 +61,7 @@ export default function PolicyAddOrUpdateForm() {
   const backLabel = navState?.backLabel ?? (backTo === `/policies` ? t("policies.form.backLabel") : t("common.actions.back"))
 
   // Fetch existing policy if editing
-  const { data: policyData, isLoading: isFetchingPolicy } = usePolicy(policyId || '')
+  const { data: policyData, isLoading: isFetchingPolicy, error: loadError } = usePolicy(policyId || '')
   const createPolicyMutation = useCreatePolicy()
   const updatePolicyMutation = useUpdatePolicy()
 
@@ -230,12 +230,7 @@ export default function PolicyAddOrUpdateForm() {
             title={t("policies.form.editPolicy")}
             description={t("policies.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("policies.form.notFoundTitle")} description={t("policies.form.notFoundDescription")}>
-            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("policies.form.notFoundTitle")} notFoundDescription={t("policies.form.notFoundDescription")} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} />
         </div>
       </DetailsContainer>
     )
@@ -259,7 +254,7 @@ export default function PolicyAddOrUpdateForm() {
           warningMessage={t("policies.form.systemWarning")}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={policyId || "create"}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={policyId || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("policies.form.basicInfo")}</CardTitle>
@@ -296,7 +291,6 @@ export default function PolicyAddOrUpdateForm() {
                 rows={3}
                 disabled={isLoading}
                 error={errors.description?.message}
-                required
                 {...register("description")}
               />
 
@@ -322,7 +316,7 @@ export default function PolicyAddOrUpdateForm() {
 
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <CardTitle className="text-base">{t("policies.form.statementsTitle")}</CardTitle>
                   <p className="mt-1.5 text-sm text-muted-foreground">
@@ -361,7 +355,7 @@ export default function PolicyAddOrUpdateForm() {
           </Card>
 
           <FormErrorSummary errors={errors} />
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <Button
               type="button"
               variant="outline"

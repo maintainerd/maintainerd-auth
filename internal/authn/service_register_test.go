@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -1129,6 +1130,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
+		mock.ExpectExec("INSERT INTO user_mfa_emails").WillReturnResult(sqlmock.NewResult(1, 1))
 		mock.ExpectCommit()
 		m := defaultRegPublicMocks()
 		m.invite.findByTokenFn = func(_ string) (*Invite, error) { return validInvite(), nil }
@@ -1144,6 +1146,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 		initTestJWTKeysService(t)
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
+		mock.ExpectExec("INSERT INTO user_mfa_emails").WillReturnResult(sqlmock.NewResult(1, 1))
 		mock.ExpectCommit()
 		m := defaultRegPublicMocks()
 		m.invite.findByTokenFn = func(_ string) (*Invite, error) { return validInvite(), nil }
@@ -1163,6 +1166,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 		initTestJWTKeysService(t)
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
+		mock.ExpectExec("INSERT INTO user_mfa_emails").WillReturnResult(sqlmock.NewResult(1, 1))
 		mock.ExpectCommit()
 		m := defaultRegPublicMocks()
 		m.invite.findByTokenFn = func(_ string) (*Invite, error) { return validInvite(), nil }
@@ -1215,6 +1219,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 		initTestJWTKeysService(t)
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
+		mock.ExpectExec("INSERT INTO user_mfa_emails").WillReturnResult(sqlmock.NewResult(1, 1))
 		mock.ExpectCommit()
 		m := defaultRegPublicMocks()
 		owner := shared.TenantRoleOwner
@@ -1229,6 +1234,39 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 		_, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.NoError(t, err)
 		assert.Equal(t, []string{"1:owner"}, joiner.joined)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	// AUN-034: a factor the tenant forbids is never enrolled for the invited
+	// account; one that cannot be stored rolls the account back.
+	t.Run("a tenant without email codes gets no email factor", func(t *testing.T) {
+		initTestJWTKeysService(t)
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		m := defaultRegPublicMocks()
+		m.invite.findByTokenFn = func(_ string) (*Invite, error) { return validInvite(), nil }
+		settings := &mockSecuritySettingRepo{findDefaultByTenantIDFn: func(int64) (*secpolicy.SecuritySetting, error) {
+			return &secpolicy.SecuritySetting{MFAConfig: datatypes.JSON(`{"allow_email_otp":false,"allowed_methods":["totp","webauthn"]}`)}, nil
+		}}
+		svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
+			m.userIdentity, m.role, m.invite, settings, nil, nil, jwt.Minter{})
+		_, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
+		require.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("an email factor that cannot be stored rolls back", func(t *testing.T) {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectExec("INSERT INTO user_mfa_emails").WillReturnError(errors.New("db down"))
+		mock.ExpectRollback()
+		m := defaultRegPublicMocks()
+		m.invite.findByTokenFn = func(_ string) (*Invite, error) { return validInvite(), nil }
+		svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
+			m.userIdentity, m.role, m.invite, nil, nil, nil, jwt.Minter{})
+		_, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
+		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -1985,25 +2023,25 @@ func TestRegisterService_HostedSessionClient(t *testing.T) {
 	tenant := &Tenant{TenantID: 7, Name: "acme"}
 	app := &Client{ClientID: 1, TenantID: 7, Name: "rp", Status: shared.StatusActive, Tenant: tenant}
 	hosted := &Client{ClientID: 2, TenantID: 7, Name: shared.SystemClientNameAuthIdentity, IsSystem: true, Status: shared.StatusActive, Tenant: tenant}
-	lookup := func(found *Client, err error) *registerService {
-		return &registerService{clientRepo: &mockClientRepo{findSystemByTenantIdentifierNameFn: func(tenantName, name string) (*Client, error) {
+	lookup := func(found *Client, err error) ClientRepository {
+		return &mockClientRepo{findSystemByTenantIdentifierNameFn: func(tenantName, name string) (*Client, error) {
 			assert.Equal(t, "acme", tenantName)
 			assert.Equal(t, shared.SystemClientNameAuthIdentity, name)
 			return found, err
-		}}}
+		}}
 	}
 
-	assert.Same(t, hosted, lookup(hosted, nil).hostedSessionClient(context.Background(), app), "an app's client is replaced by the hosted login")
-	assert.Same(t, hosted, (&registerService{}).hostedSessionClient(context.Background(), hosted), "the hosted login stays, with no lookup")
-	assert.Same(t, app, lookup(nil, nil).hostedSessionClient(context.Background(), app), "no hosted client: the named one")
-	assert.Same(t, app, lookup(nil, errors.New("db down")).hostedSessionClient(context.Background(), app), "a failed lookup keeps the named client")
+	assert.Same(t, hosted, hostedSessionClient(context.Background(), lookup(hosted, nil), app), "an app's client is replaced by the hosted login")
+	assert.Same(t, hosted, hostedSessionClient(context.Background(), nil, hosted), "the hosted login stays, with no lookup")
+	assert.Same(t, app, hostedSessionClient(context.Background(), lookup(nil, nil), app), "no hosted client: the named one")
+	assert.Same(t, app, hostedSessionClient(context.Background(), lookup(nil, errors.New("db down")), app), "a failed lookup keeps the named client")
 	other := *hosted
 	other.TenantID = 8
-	assert.Same(t, app, lookup(&other, nil).hostedSessionClient(context.Background(), app), "another tenant's client is never used")
+	assert.Same(t, app, hostedSessionClient(context.Background(), lookup(&other, nil), app), "another tenant's client is never used")
 	inactive := *hosted
 	inactive.Status = shared.StatusInactive
-	assert.Same(t, app, lookup(&inactive, nil).hostedSessionClient(context.Background(), app), "an inactive hosted client is not used")
+	assert.Same(t, app, hostedSessionClient(context.Background(), lookup(&inactive, nil), app), "an inactive hosted client is not used")
 	noTenant := &Client{ClientID: 3, TenantID: 7, Status: shared.StatusActive}
-	assert.Same(t, noTenant, (&registerService{}).hostedSessionClient(context.Background(), noTenant), "a client whose tenant is unknown stays")
-	assert.Nil(t, (&registerService{}).hostedSessionClient(context.Background(), nil))
+	assert.Same(t, noTenant, hostedSessionClient(context.Background(), nil, noTenant), "a client whose tenant is unknown stays")
+	assert.Nil(t, hostedSessionClient(context.Background(), nil, nil))
 }

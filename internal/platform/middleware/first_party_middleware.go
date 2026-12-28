@@ -81,6 +81,10 @@ func RequireFirstPartyClient(resolver FirstPartyClientResolver) func(http.Handle
 			audience := strings.TrimSpace(StringClaim(rawClaims, "aud"))
 			if clientID == "" || audience == "" || audience != clientID ||
 				!resolver.IsFirstPartyClient(r.Context(), clientID) {
+				if anonymous := withoutDeletedClientToken(r, resolver, clientID); anonymous != nil {
+					next.ServeHTTP(w, anonymous)
+					return
+				}
 				resp.ErrorWithCode(w, http.StatusForbidden, "insufficient_scope",
 					"this token was issued to a third-party application and cannot manage the account")
 				return

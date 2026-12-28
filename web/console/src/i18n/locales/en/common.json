@@ -39,5 +39,8 @@
     "revoked": "Revoked",
     "quarantined": "Quarantined",
     "deprecated": "Deprecated"
+  },
+  "a11y": {
+    "skipToContent": "Skip to content"
   }
 }

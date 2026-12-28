@@ -2,12 +2,14 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Badge, Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { User, Calendar, Mail, Globe, Clock, Languages, Check, Plus, type LucideIcon } from "lucide-react"
+import { genderOptions } from "@/lib/constants/dropdownOptions"
 import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
 import { EmptyState } from "@/components/details"
 import { DataTablePagination, usePaginationTable } from "@/components/data-table"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
 import { useUserProfiles, useDeleteUserProfile, useSetUserProfileAsDefault } from "@/hooks/useUsers"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { UserProfile } from "@/services/api/users/types"
 import { ProfileFormDialog } from "./ProfileFormDialog"
@@ -33,6 +35,7 @@ export function UserProfiles({ userId }: UserProfilesProps) {
   const [isSetDefaultOpen, setIsSetDefaultOpen] = useState(false)
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | undefined>()
 
+  const mayUpdate = useCan("user:update")
   const { showSuccess, showError } = useToast()
   const deleteProfileMutation = useDeleteUserProfile()
   const setAsDefaultMutation = useSetUserProfileAsDefault()
@@ -116,12 +119,12 @@ export function UserProfiles({ userId }: UserProfilesProps) {
         title={t("users.profiles.title")}
         description={t("users.profiles.description")}
         icon={User}
-        action={
+        action={mayUpdate && (
           <Button onClick={handleCreateProfile} size="sm" className="gap-2">
             <Plus className="h-4 w-4" />
             {t("users.profiles.create")}
           </Button>
-        }
+        )}
       >
       <div className="space-y-4">
         {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
@@ -145,7 +148,7 @@ export function UserProfiles({ userId }: UserProfilesProps) {
                 const legal = legalName(profile)
                 const subParts = [
                   profile.display_name?.trim() && legal && legal !== name ? legal : null,
-                  profile.gender ? profile.gender.charAt(0).toUpperCase() + profile.gender.slice(1) : null,
+                  genderOptions.find((o) => o.value === profile.gender)?.label ?? profile.gender,
                 ].filter(Boolean)
 
                 const attributes: { icon: LucideIcon; value: string }[] = []
@@ -180,7 +183,7 @@ export function UserProfiles({ userId }: UserProfilesProps) {
                         )}
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <h4 className="text-sm font-medium">{name}</h4>
+                            <h3 className="text-sm font-medium">{name}</h3>
                             {profile.is_default && (
                               <Badge variant="secondary" className="gap-1 font-normal">
                                 <Check className="size-3" />

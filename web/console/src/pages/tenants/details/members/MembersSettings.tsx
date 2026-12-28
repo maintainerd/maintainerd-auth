@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { AlertCircle, Users, Search, Plus, Mail } from "lucide-react"
 import { Input, Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
@@ -10,6 +10,7 @@ import { AddMemberDialog } from "./AddMemberDialog"
 import { TransferOwnershipDialog } from "./TransferOwnershipDialog"
 import { useTenantMembers, useDeleteTenantMember, useMemberPermissions } from "@/hooks/useTenantMembers"
 import { InviteMemberDialog, UpdateMemberRoleDialog } from "./MemberRoleDialogs"
+import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
 import { useToast } from "@/hooks/useToast"
 import { errorKind } from "@/services/api/errors"
 import { useTenant } from '@/hooks/useTenant'
@@ -30,7 +31,8 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
   const { currentTenant } = useTenant()
   const tenantId = propTenantId || currentTenant?.tenant_id || ''
   
-  const [searchQuery, setSearchQuery] = useState("")
+  // The server searches: the page in view is not the whole list (TEN-031).
+  const { searchInput, debouncedValue: search, handleSearchChange, handleKeyDown } = useDebouncedSearch()
   const [addMemberDialogOpen, setAddMemberDialogOpen] = useState(false)
   const [inviteOpen, setInviteOpen] = useState(false)
   const [roleMember, setRoleMember] = useState<TenantMember | null>(null)
@@ -59,9 +61,13 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
     pageSize: 10,
   })
 
+  // A search starts on its first page.
+  useEffect(() => setPagination((p) => ({ ...p, pageIndex: 0 })), [search])
+
   const { data, isLoading, error } = useTenantMembers(tenantId, {
     limit: pagination.pageSize,
     page: pagination.pageIndex + 1,
+    search: search || undefined,
     sort_by: 'created_at',
     sort_order: 'desc'
   })
@@ -93,17 +99,6 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
     manualPagination: true,
   })
 
-  // Filter data based on search query (client-side filtering)
-  const filteredData = useMemo(() => {
-    const rows = data?.data?.rows
-    if (!searchQuery || !rows) return rows || []
-    return rows.filter((member: TenantMember) =>
-      member.user.fullname.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      member.user.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      member.user.username.toLowerCase().includes(searchQuery.toLowerCase())
-    )
-  }, [data?.data?.rows, searchQuery])
-
   // Handle delete member
   const handleDeleteMember = async () => {
     if (!deleteMemberDialog.memberId) return
@@ -126,13 +121,15 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
       >
         <div className="space-y-4">
           {/* Search filter and Add button */}
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div className="relative w-full max-w-sm">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder={t("tenants.members.settings.searchPlaceholder")}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label={t("tenants.members.settings.searchPlaceholder")}
+                value={searchInput}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                onKeyDown={handleKeyDown}
                 className="pl-8"
               />
             </div>
@@ -165,17 +162,17 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
               />
             )}
 
-            {!error && !isLoading && filteredData && filteredData.length === 0 && (
+            {!error && !isLoading && tableData.length === 0 && (
               <EmptyState
                 icon={Users}
-                title={searchQuery ? t("tenants.members.settings.noResultsTitle") : t("tenants.members.settings.emptyTitle")}
-                description={searchQuery ? t("tenants.members.settings.noResultsDescription") : t("tenants.members.settings.emptyDescription")}
+                title={search ? t("tenants.members.settings.noResultsTitle") : perms.needsOwner ? t("tenants.members.settings.noOwnerTitle") : t("tenants.members.settings.emptyTitle")}
+                description={search ? t("tenants.members.settings.noResultsDescription") : perms.needsOwner ? t("tenants.members.settings.noOwnerDescription") : t("tenants.members.settings.emptyDescription")}
               />
             )}
 
-            {filteredData && filteredData.length > 0 && (
+            {tableData.length > 0 && (
               <div className="space-y-2">
-                {filteredData.map((member: TenantMember) => {
+                {tableData.map((member: TenantMember) => {
                   const isOwner = member.role === 'owner'
                   // The root tenant's owner is fixed (MTN-011); only the owner
                   // or root IT transfers or re-roles (TEN-003).
@@ -207,7 +204,7 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
           </div>
 
           {/* Pagination controls */}
-          {data && data.data && data.data.rows && data.data.rows.length > 0 && !searchQuery && (
+          {data && data.data && data.data.rows && data.data.rows.length > 0 && (
             <div className="pt-4 border-t">
               <DataTablePagination table={table} rowCount={data.data.total} />
             </div>
@@ -221,8 +218,9 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
         onOpenChange={setAddMemberDialogOpen}
         tenantId={tenantId}
         canAssignOwner={perms.canAssignOwner}
+        canMakeAdmin={perms.canChangeRoles}
       />
-      <InviteMemberDialog tenantId={tenantId} open={inviteOpen} onOpenChange={setInviteOpen} />
+      <InviteMemberDialog tenantId={tenantId} canInviteOwner={perms.needsOwner} canMakeAdmin={perms.canChangeRoles} open={inviteOpen} onOpenChange={setInviteOpen} />
       <UpdateMemberRoleDialog tenantId={tenantId} member={roleMember} onOpenChange={(open) => { if (!open) setRoleMember(null) }} />
 
       {/* Transfer Ownership Dialog */}
@@ -250,6 +248,7 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
         }}
         onConfirm={handleDeleteMember}
         title={t("tenants.members.item.remove")}
+        confirmLabel={t("tenants.members.item.remove")}
         description={
           deleteMemberDialog.memberName
             ? t("tenants.members.settings.removeNamed", { name: deleteMemberDialog.memberName })

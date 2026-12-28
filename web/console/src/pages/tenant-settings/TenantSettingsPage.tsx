@@ -5,7 +5,8 @@ import { useTranslation } from "react-i18next"
 import { ConfirmationDialog } from "@/components/dialog"
 import { DetailsContainer } from "@/components/container"
 import { PageHeader } from "@/components/layout"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@maintainerd/maintainerd-ui"
+import { DetailTabs } from "@/components/details/DetailTabs"
+import { TabsContent, TabsList, TabsTrigger } from "@maintainerd/maintainerd-ui"
 import {
   AuditSettingsPanel,
   MaintenanceSettingsPanel,
@@ -95,12 +96,8 @@ export function TenantSettingsPage() {
           description={t("tenantSettings.page.description")}
         />
 
-        <Tabs
-          value={tab}
-          onValueChange={selectTab}
-          className="space-y-6"
-        >
-          <TabsList className="h-auto flex-wrap justify-start">
+        <DetailTabs value={tab} onValueChange={selectTab}>
+          <TabsList>
             {tabs.map((settingsTab) => (
               <TabsTrigger key={settingsTab.value} value={settingsTab.value} className="gap-2">
                 <settingsTab.icon className="size-4" />
@@ -123,7 +120,7 @@ export function TenantSettingsPage() {
           <TabsContent value="maintenance">
             <MaintenanceSettingsPanel onDirtyChange={handleDirtyChange} />
           </TabsContent>
-        </Tabs>
+        </DetailTabs>
 
         <ConfirmationDialog
           open={isPromptOpen}

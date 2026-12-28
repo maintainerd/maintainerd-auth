@@ -130,7 +130,7 @@ export function PermissionFormDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <FormInputField
             label={t("apis.permissionDialog.nameLabel")}
             placeholder={t("apis.permissionDialog.namePlaceholder")}

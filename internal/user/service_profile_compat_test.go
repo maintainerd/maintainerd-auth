@@ -1,9 +1,12 @@
 package user
 
 import (
+	"errors"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestComputeFullname(t *testing.T) {
@@ -114,4 +117,30 @@ func TestHydrateUserSettingTransients(t *testing.T) {
 		hydrateUserSettingTransients(s)
 		assert.Nil(t, s.PreferredLanguage)
 	})
+}
+
+// UIX-341: the tenant members list showed a blank name.
+func TestWithNames(t *testing.T) {
+	display := "Alex Rivera"
+	users := &mockUserRepo{
+		findByIDFn:   func(any, ...string) (*User, error) { return &User{UserID: 7}, nil },
+		findByUUIDFn: func(any, ...string) (*User, error) { return nil, nil },
+	}
+	named := WithNames(users, &mockProfileRepo{findDefaultByUserIDFn: func(id int64) (*Profile, error) {
+		assert.Equal(t, int64(7), id)
+		return &Profile{DisplayName: &display}, nil
+	}})
+
+	u, err := named.FindByID(t.Context(), int64(7))
+	require.NoError(t, err)
+	assert.Equal(t, display, u.Fullname)
+
+	missing, err := named.FindByUUID(t.Context(), uuid.New())
+	require.NoError(t, err)
+	assert.Nil(t, missing)
+
+	unreadable := WithNames(users, &mockProfileRepo{findDefaultByUserIDFn: func(int64) (*Profile, error) { return nil, errors.New("down") }})
+	u, err = unreadable.FindByID(t.Context(), int64(7))
+	require.NoError(t, err)
+	assert.Empty(t, u.Fullname)
 }

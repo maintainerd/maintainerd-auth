@@ -43,8 +43,8 @@ function RecoveryNotice({
           ? <AlertCircle className="size-6 text-destructive" />
           : <KeyRound className="size-6 text-success-text" />}
       </div>
-      <h1 className="text-2xl font-bold">{title}</h1>
-      <p className="text-muted-foreground">{children}</p>
+      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      <p className="text-sm text-muted-foreground">{children}</p>
     </div>
   )
 }
@@ -163,8 +163,8 @@ export default function BackupCodeRecoveryPage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-muted">
             <KeyRound className="size-6" />
           </div>
-          <h1 className="text-2xl font-bold">{t("loginPages.backup-code-recovery.title")}</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl font-semibold tracking-tight">{t("loginPages.backup-code-recovery.title")}</h1>
+          <p className="text-sm text-muted-foreground">
             {t("login.recovery.subtitle")}
           </p>
         </div>

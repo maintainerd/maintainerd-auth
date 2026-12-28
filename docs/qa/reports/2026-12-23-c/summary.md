@@ -384,4 +384,3 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-WHK-112 | webhooks: permission denied for a lesser role › C-WHK-112 H an admin with no webhook permission gets "You don't have access" on the list and 403 from the API | ✅ |  |
 | C-WHK-113 | webhooks: permission denied for a lesser role › C-WHK-113 H a webhook-endpoint:create-only admin cannot read back what they created (create does not imply read) | ✅ |  |
 
-The Playwright HTML report for this run is [`html/index.html`](html/index.html) (open it with `npx playwright show-report <dir>/html`).

@@ -3,6 +3,7 @@ package oauth
 import (
 	"context"
 	"errors"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -65,4 +66,30 @@ func TestRegister_RedirectURIsAndSecrets(t *testing.T) {
 	require.Empty(t, code)
 	assert.Nil(t, created.SecretEncrypted, "only client_secret_jwt needs a reversible secret")
 	assert.NotNil(t, created.SecretHash)
+}
+
+// RFC 7591 asks for a redirect URI only where a flow sends the browser back.
+// An app that signs in as itself registers as machine-to-machine, with no
+// sign-in method attached: nobody signs in to it.
+func TestRegister_MachineToMachine(t *testing.T) {
+	db, mock := newMockDB(t)
+	mock.ExpectBegin()
+	mock.ExpectCommit()
+	var created *Client
+	svc := newOAuthRegisterSvc(db,
+		&mockClientRepo{createFn: func(c *Client) (*Client, error) { c.ClientID = 10; created = c; return c, nil }},
+		&mockClientURIRepo{}, &mockTenantRepo{}, &mockAuthEventService{})
+
+	res, oerr := svc.Register(context.Background(), OAuthClientRegistrationRequestDTO{
+		ClientName: "Nightly job", GrantTypes: []string{GrantTypeClientCredentials}, Scope: "orders:read",
+	}, 1)
+
+	require.Nil(t, oerr)
+	assert.Equal(t, shared.ClientTypeM2M, created.ClientType)
+	assert.Nil(t, created.Domain)
+	assert.NotEmpty(t, res.ClientSecret)
+	assert.Empty(t, res.RedirectURIs)
+	assert.Equal(t, "orders:read", res.Scope, "RFC 7591 §3.2.1: what was registered is returned")
+	assert.Empty(t, res.ResponseTypes)
+	require.NoError(t, mock.ExpectationsWereMet())
 }

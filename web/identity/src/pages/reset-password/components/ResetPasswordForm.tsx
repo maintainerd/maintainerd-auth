@@ -185,7 +185,7 @@ const ResetPasswordForm = () => {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)}>
+      <form noValidate onSubmit={handleSubmit(onSubmit)}>
         {/* Hidden identifier so password managers update the right saved entry. */}
         <input type="text" name="username" autoComplete="username" value={account?.username || account?.email || ""} readOnly hidden />
         <FieldGroup>

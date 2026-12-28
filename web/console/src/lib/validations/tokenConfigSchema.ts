@@ -6,6 +6,7 @@ export const tokenConfigSchema = yup.object({
     .number()
     .typeError(lazyT('validation.number.required'))
     .required(lazyT('validation.number.required'))
+    .integer(lazyT('validation.number.wholeNumber'))
     .min(0, lazyT('validation.number.cannotBeNegative'))
     .max(300, lazyT('validation.number.cannotExceed', { max: 300 })),
   signing_algorithm: yup

@@ -1,7 +1,9 @@
 package notifier
 
 import (
+	"net"
 	"net/url"
+	"regexp"
 	"strings"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
@@ -66,6 +68,7 @@ func (r EmailConfigUpdateRequestDTO) Validate() error {
 		),
 		validation.Field(&r.Host,
 			validation.RuneLength(0, 255).Error("Host must not exceed 255 characters"),
+			validation.By(mailHost),
 		),
 		validation.Field(&r.Port,
 			validation.When(r.Port != 0, validation.Min(1), validation.Max(65535).Error("Port must be between 1 and 65535")),
@@ -78,4 +81,17 @@ func (r EmailConfigUpdateRequestDTO) Validate() error {
 			httpURLRule,
 		),
 	)
+}
+
+var hostNamePattern = regexp.MustCompile(`^[A-Za-z0-9_]([A-Za-z0-9_.-]*[A-Za-z0-9_])?\.?$`)
+
+// mailHost refuses what can never be dialled: a URL, a host:port or a text with
+// spaces. Saved, it stopped every email and nobody was told. Empty stays allowed:
+// it is a configuration that is not finished yet.
+func mailHost(value any) error {
+	host, _ := value.(string)
+	if host == "" || net.ParseIP(host) != nil || hostNamePattern.MatchString(host) {
+		return nil
+	}
+	return validation.NewError("validation_mail_host", "Host must be a server name such as smtp.example.com, without https://, port or spaces")
 }

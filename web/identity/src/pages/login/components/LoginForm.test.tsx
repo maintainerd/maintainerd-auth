@@ -140,7 +140,7 @@ describe('LoginForm passwordless sign-in', () => {
 
   it('does not resume a stale OAuth return after direct login', async () => {
     const user = userEvent.setup()
-    sessionStorage.setItem('maintainerd_auth_oauth_return_to', '/authorize?client_id=old-client&response_type=code')
+    sessionStorage.setItem('maintainerd_auth_return_to', '/authorize?client_id=old-client&response_type=code')
     loginMock.mockResolvedValueOnce({
       mfaRequired: false,
       account: {
@@ -163,7 +163,7 @@ describe('LoginForm passwordless sign-in', () => {
 
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/login-success', { replace: true }))
     expect(navigateMock).not.toHaveBeenCalledWith(expect.stringContaining('/authorize'), expect.anything())
-    expect(sessionStorage.getItem('maintainerd_auth_oauth_return_to')).toBeNull()
+    expect(sessionStorage.getItem('maintainerd_auth_return_to')).toBeNull()
   })
 
   // UIX-115: a re-authentication asked for by an account page lands back on it.
@@ -195,6 +195,18 @@ describe('LoginForm passwordless sign-in', () => {
   })
 
   // UIX-104: routing follows the typed code, not the backend sentence.
+  it('words a wrong email or password for the person, not in the API terms (UIX-334)', async () => {
+    const user = userEvent.setup()
+    loginMock.mockRejectedValueOnce({ message: 'Invalid credentials', code: 'invalid_credentials' })
+    renderWithProviders(<LoginForm />, { route: '/login', path: '/login' })
+
+    await user.type(screen.getByRole('textbox', { name: /email/i }), 'user@example.com')
+    await user.type(screen.getByLabelText(/password/i), 'Password123!')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The email, username or password is incorrect.')
+  })
+
   it('routes email_not_verified by code whatever the wording', async () => {
     const user = userEvent.setup()
     loginMock.mockRejectedValueOnce({ message: 'Please confirm your address first', code: 'email_not_verified' })
@@ -204,7 +216,7 @@ describe('LoginForm passwordless sign-in', () => {
     await user.type(screen.getByLabelText(/password/i), 'Password123!')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/email-verification', { replace: true }))
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith({ pathname: '/email-verification', search: '' }, { replace: true, state: { sendCode: true } }))
     // UIX-246: the address is handed to the verification step.
     expect(sessionStorage.getItem('register_email')).toBe('user@example.com')
   })
@@ -218,7 +230,7 @@ describe('LoginForm passwordless sign-in', () => {
     await user.type(screen.getByLabelText(/password/i), 'Password123!')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/email-verification', { replace: true }))
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith({ pathname: '/email-verification', search: '' }, { replace: true, state: { sendCode: true } }))
     expect(sessionStorage.getItem('register_email')).toBeNull()
   })
 
@@ -265,8 +277,9 @@ describe('LoginForm passwordless sign-in', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('account is temporarily locked')
     expect(screen.getByRole('link', { name: 'use a backup code' })).toHaveAttribute('href', '/recovery?request_id=req-1')
-    expect(screen.getByRole('status')).toHaveTextContent('30 seconds')
-    expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled()
+    expect(screen.getByRole('timer')).toHaveTextContent('30 seconds')
+    // Another account may sign in, or the lock was lifted (UIX-355).
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled()
     expect(navigateMock).not.toHaveBeenCalled()
   })
 

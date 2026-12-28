@@ -50,7 +50,7 @@ describe('API client error mapping (UIX-004, UIX-005)', () => {
     const err = (await get('/x', { adapter: failWith(400, { error: 'invalid_grant', error_description: 'code expired' }) })
       .catch((e) => e)) as { code?: string; message: string }
     expect(err.code).toBe('invalid_grant')
-    expect(err.message).toBe('code expired')
+    expect(err.message).toBe('Code expired')
   })
 
   it('reports tenant_unavailable once to the boot layer and shows no toast for it', async () => {

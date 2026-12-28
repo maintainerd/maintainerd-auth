@@ -200,4 +200,3 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-WLI-74 | keyboard, axe and translation keys › C-WLI-74 the attribute mapping editor: Add, type in both boxes, Remove mapping, all by keyboard; the controls are named | ✅ |  |
 | C-WLI-75 | server errors on load and leaving the form › C-WLI-75 after a create, the browser Back shows an empty form and sends nothing | ❌ | [UIX-282](../../../planning/backlog/14-frontend/UIX-282-workload-identity-form-keeps-submitted-values-after-back.md) |
 
-The Playwright HTML report for this run is [`html/index.html`](html/index.html) (open it with `npx playwright show-report <dir>/html`).

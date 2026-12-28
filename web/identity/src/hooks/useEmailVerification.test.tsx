@@ -19,7 +19,7 @@ describe('useEmailVerification', () => {
   it('verifies with the email and code', async () => {
     const { result } = renderHook(() => useVerifyEmail(), { wrapper })
     await act(() => result.current.mutateAsync({ email: 'a@b.c', otp: '123456' }))
-    expect(verifyEmail).toHaveBeenCalledWith('a@b.c', '123456')
+    expect(verifyEmail).toHaveBeenCalledWith('a@b.c', '123456', undefined)
   })
 
   it('resends to the email', async () => {

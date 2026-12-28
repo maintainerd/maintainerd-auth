@@ -28,7 +28,7 @@ docker run -d \
   -p 8081:8081 -p 3001:3001 \
   -p 127.0.0.1:8080:8080 -p 127.0.0.1:3000:3000 -p 127.0.0.1:8082:8082 \
   --env-file .env \
-  xreyc/maintainerd-auth:0.2.0
+  xreyc/maintainerd-auth:0.2.1
 ```
 
 To try it on your own machine, use the [quick start](../../examples/quickstart/README.md) instead.
@@ -41,7 +41,7 @@ readable by that uid — prefer `--env-file` / a secret manager over bind mounts
 ```yaml
 services:
   auth:
-    image: xreyc/maintainerd-auth:0.2.0
+    image: xreyc/maintainerd-auth:0.2.1
     ports:
       - "8081:8081"
       - "3001:3001"
@@ -183,6 +183,15 @@ raise `OAUTH_TOKEN_CLIENT_RATE_PER_MINUTE`. The limit covers every client of the
 instance; there is no per-client setting. Raise `OAUTH_TOKEN_FAIL_RATE_PER_MINUTE`
 only for many users behind one IP, because it slows secret guessing.
 
+### Sign-in budgets per address
+
+The public API counts per IP address, and a company or a school is one address.
+Successful sign-ins are not limited. Failed ones are, at 20 a minute, and so are
+sign-ups and requests that send a message, at 10 a minute. When many people start
+at the same time from one place, raise `AUTH_RATE_PER_MINUTE` for sign-ups and
+`PUBLIC_RATE_PER_MINUTE` (600) for everything together. Behind a proxy, set
+`TRUSTED_PROXY_CIDRS` first: without it everybody has the proxy's address.
+
 ### Session stickiness
 
 Cookie-based sessions (`__Host-access_token`) don't require stickiness — the JWT is self-contained. If using reference tokens, all instances share the same Redis denylist.
@@ -228,6 +237,40 @@ If `APP_ENCRYPTION_KEY` is lost:
 1. Encrypted data at rest (TOTP secrets, WebAuthn credentials, provider configs) is **unrecoverable**
 2. Generate a new key and restart
 3. Users will need to re-enroll MFA and providers will need reconfiguration
+
+### An owner lost the second factor
+
+The owner signs in with one of the ten backup codes and sets up a new factor. Without a
+code, nobody inside the tenant can help: administrators cannot reset the owner's second
+factor, or they could weaken the account above theirs.
+
+- **Any tenant but the root one:** a platform administrator opens the tenant in the root
+  console and reassigns the ownership to another member, with a reason. The new owner
+  resets the second factor on the Users page and transfers the ownership back.
+- **The root tenant**, whose owner never changes: remove the factors in the database, then
+  let the owner sign in with the password and set up a new one at once.
+
+  ```sql
+  BEGIN;
+  UPDATE users SET is_totp_enabled = FALSE, is_webauthn_enabled = FALSE WHERE username = 'the-owner' AND tenant_id = (SELECT tenant_id FROM tenants WHERE is_system);
+  DELETE FROM user_mfa_totp_secrets WHERE user_id = (SELECT user_id FROM users WHERE username = 'the-owner' AND tenant_id = (SELECT tenant_id FROM tenants WHERE is_system));
+  DELETE FROM user_mfa_webauthn_credentials WHERE user_id = (SELECT user_id FROM users WHERE username = 'the-owner' AND tenant_id = (SELECT tenant_id FROM tenants WHERE is_system));
+  DELETE FROM user_mfa_phones WHERE user_id = (SELECT user_id FROM users WHERE username = 'the-owner' AND tenant_id = (SELECT tenant_id FROM tenants WHERE is_system));
+  DELETE FROM user_mfa_emails WHERE user_id = (SELECT user_id FROM users WHERE username = 'the-owner' AND tenant_id = (SELECT tenant_id FROM tenants WHERE is_system));
+  COMMIT;
+  ```
+
+### Nobody can sign in any more
+
+From v0.2.1 on, maintenance mode and a tenant's own request limit do not stop an administrator who may change
+them, and an IP rule that would block its author is refused. If a tenant is locked out all the same, or runs an older
+version, switch the setting off in the database. Replace `acme` with the tenant's name; the change works within a minute.
+
+```sql
+UPDATE tenant_settings SET maintenance_config = maintenance_config || '{"enabled": false}', rate_limit_config = rate_limit_config || '{"enabled": false}'
+ WHERE tenant_id = (SELECT tenant_id FROM tenants WHERE name = 'acme');
+UPDATE ip_restriction_rules SET status = 'inactive' WHERE tenant_id = (SELECT tenant_id FROM tenants WHERE name = 'acme');
+```
 
 ### First-run setup
 

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -32,8 +33,8 @@ func (m *mockLockoutRepo) RecordFailure(_ context.Context, _ int64, _, _ string,
 	m.lastRules = rules
 	return m.recordResult, nil
 }
-func (m *mockLockoutRepo) IsLocked(_ context.Context, _ int64, _ string) (bool, error) {
-	return m.isLockedResponse, nil
+func (m *mockLockoutRepo) LockStatus(_ context.Context, _ int64, _ string) (LockStatus, error) {
+	return LockStatus{Locked: m.isLockedResponse}, nil
 }
 func (m *mockLockoutRepo) ClearLockout(_ context.Context, _ int64, _ string) error {
 	m.clearCalled = true
@@ -52,17 +53,14 @@ func (l *lockoutEvents) Log(_ context.Context, in authevent.AuthEventInput) {
 	l.logged = append(l.logged, in)
 }
 
-// notify_user_on_lockout must record the lockout, but only on the
-// transition into a lock (JustLocked) and only when the tenant enabled it. It
-// used to fire only from the dead Redis path, so a real DB lockout never
-// notified anyone.
+// A lockout is recorded once, on the transition into a lock (JustLocked).
 func TestRecordLockoutFailure_Notify(t *testing.T) {
-	t.Run("fires once when a fresh lock is applied and notify is on", func(t *testing.T) {
+	t.Run("fires once when a fresh lock is applied", func(t *testing.T) {
 		events := &lockoutEvents{}
 		repo := &mockLockoutRepo{recordResult: LockoutResult{Locked: true, JustLocked: true}}
 		svc := &loginService{lockoutRepo: repo, authEventService: events}
 
-		svc.recordLockoutFailure(context.Background(), 1, "user@x.test",
+		svc.recordLockoutFailure(context.Background(), 1, "user@x.test", nil,
 			&security.RateLimitConfig{Enabled: true, NotifyUserOnLockout: true})
 
 		assert.True(t, repo.recordCalled)
@@ -76,28 +74,17 @@ func TestRecordLockoutFailure_Notify(t *testing.T) {
 		repo := &mockLockoutRepo{recordResult: LockoutResult{Locked: true, JustLocked: false}}
 		svc := &loginService{lockoutRepo: repo, authEventService: events}
 
-		svc.recordLockoutFailure(context.Background(), 1, "user@x.test",
+		svc.recordLockoutFailure(context.Background(), 1, "user@x.test", nil,
 			&security.RateLimitConfig{Enabled: true, NotifyUserOnLockout: true})
 
 		assert.Empty(t, events.logged, "no notification without a fresh lock transition")
-	})
-
-	t.Run("does not fire when notify is off", func(t *testing.T) {
-		events := &lockoutEvents{}
-		repo := &mockLockoutRepo{recordResult: LockoutResult{Locked: true, JustLocked: true}}
-		svc := &loginService{lockoutRepo: repo, authEventService: events}
-
-		svc.recordLockoutFailure(context.Background(), 1, "user@x.test",
-			&security.RateLimitConfig{Enabled: true, NotifyUserOnLockout: false})
-
-		assert.Empty(t, events.logged)
 	})
 
 	t.Run("does nothing when lockout is disabled", func(t *testing.T) {
 		repo := &mockLockoutRepo{}
 		svc := &loginService{lockoutRepo: repo}
 
-		svc.recordLockoutFailure(context.Background(), 1, "user@x.test",
+		svc.recordLockoutFailure(context.Background(), 1, "user@x.test", nil,
 			&security.RateLimitConfig{Enabled: false})
 
 		assert.False(t, repo.recordCalled)
@@ -170,8 +157,8 @@ func (m *countingLockoutRepo) RecordFailure(_ context.Context, _ int64, id, _ st
 	m.fails[id]++
 	return LockoutResult{Locked: m.fails[id] >= m.max, JustLocked: m.fails[id] == m.max}, nil
 }
-func (m *countingLockoutRepo) IsLocked(_ context.Context, _ int64, id string) (bool, error) {
-	return m.fails[id] >= m.max, nil
+func (m *countingLockoutRepo) LockStatus(_ context.Context, _ int64, id string) (LockStatus, error) {
+	return LockStatus{Locked: m.fails[id] >= m.max}, nil
 }
 func (m *countingLockoutRepo) ClearLockout(_ context.Context, _ int64, id string) error {
 	delete(m.fails, id)
@@ -249,8 +236,8 @@ func (m *keyedLockoutRepo) RecordFailure(_ context.Context, _ int64, id, _ strin
 	m.recorded = append(m.recorded, id)
 	return LockoutResult{}, nil
 }
-func (m *keyedLockoutRepo) IsLocked(_ context.Context, _ int64, id string) (bool, error) {
-	return m.locked[id], nil
+func (m *keyedLockoutRepo) LockStatus(_ context.Context, _ int64, id string) (LockStatus, error) {
+	return LockStatus{Locked: m.locked[id]}, nil
 }
 func (m *keyedLockoutRepo) ClearLockout(context.Context, int64, string) error     { return nil }
 func (m *keyedLockoutRepo) DeleteStale(context.Context, time.Time) (int64, error) { return 0, nil }
@@ -292,7 +279,9 @@ func TestAccountLockedAnswer(t *testing.T) {
 	policy := &security.RateLimitConfig{Enabled: true, LockoutDuration: 15 * time.Minute}
 
 	t.Run("DB lockout", func(t *testing.T) {
-		svc := &loginService{lockoutRepo: &mockLockoutRepo{isLockedResponse: true}}
+		now := time.Now()
+		until := now.Add(15 * time.Minute)
+		svc := &loginService{lockoutRepo: &untilLockoutRepo{status: LockStatus{Locked: true, Until: &until}}, clock: clock.NewFake(now)}
 		err := svc.checkLockout(context.Background(), 1, "uid:7", policy)
 		var locked *apperror.TooManyRequestsError
 		require.ErrorAs(t, err, &locked)
@@ -302,9 +291,10 @@ func TestAccountLockedAnswer(t *testing.T) {
 	})
 
 	t.Run("answer renders as 429 with the code and Retry-After", func(t *testing.T) {
+		svc := &loginService{lockoutRepo: &mockLockoutRepo{}}
 		for _, err := range []error{
-			accountLockedError(policy),
-			accountLockedError(nil),
+			svc.limiterLocked(context.Background(), 1, "u", policy),
+			svc.limiterLocked(context.Background(), 1, "u", nil),
 		} {
 			w := httptest.NewRecorder()
 			resp.HandleServiceError(w, httptest.NewRequest(http.MethodPost, "/login", nil), "Login failed", err)
@@ -359,4 +349,76 @@ func TestLoginPublic_ShedHashingIsUnavailableNotAFailure(t *testing.T) {
 		require.ErrorAs(t, err, &unavailable, who)
 	}
 	assert.Empty(t, lockouts.fails, "a shed sign-in must not count toward the lockout")
+}
+
+// untilLockoutRepo holds one lock, with or without an end.
+type untilLockoutRepo struct {
+	mockLockoutRepo
+	status LockStatus
+}
+
+func (m *untilLockoutRepo) LockStatus(context.Context, int64, string) (LockStatus, error) {
+	return m.status, nil
+}
+
+// AUN-036: the wait is what is left of the lock, not its full length, and a lock
+// that only an administrator lifts promises no wait at all.
+func TestLockedAnswerSaysWhatIsLeft(t *testing.T) {
+	now := time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC)
+	policy := &security.RateLimitConfig{Enabled: true, LockoutDuration: 30 * time.Minute}
+	at := func(d time.Duration) *time.Time { t := now.Add(d); return &t }
+	for name, c := range map[string]struct {
+		status LockStatus
+		want   time.Duration
+	}{
+		"four minutes left": {LockStatus{Locked: true, Until: at(4 * time.Minute)}, 4 * time.Minute},
+		"ending right now":  {LockStatus{Locked: true, Until: at(0)}, time.Second},
+		"without an end":    {LockStatus{Locked: true}, 0},
+	} {
+		svc := &loginService{lockoutRepo: &untilLockoutRepo{status: c.status}, clock: clock.NewFake(now)}
+		for from, err := range map[string]error{
+			"stored lock": svc.checkLockout(context.Background(), 1, "u", policy),
+			"limiter":     svc.limiterLocked(context.Background(), 1, "u", policy),
+		} {
+			var locked *apperror.TooManyRequestsError
+			require.ErrorAs(t, err, &locked, name+", "+from)
+			assert.Equal(t, c.want, locked.RetryAfter, name+", "+from)
+		}
+	}
+	var locked *apperror.TooManyRequestsError
+	unknown := &loginService{lockoutRepo: &mockLockoutRepo{}}
+	require.ErrorAs(t, unknown.limiterLocked(context.Background(), 1, "u", policy), &locked)
+	assert.Equal(t, 30*time.Minute, locked.RetryAfter, "a lock the store does not know takes the configured time")
+}
+
+// AUN-036: "Notify User On Lockout" sends an email; the event is logged either way.
+func TestLockoutNotice(t *testing.T) {
+	verified := &User{UserID: 9, Email: "ann@x.test", IsEmailVerified: true}
+	for name, c := range map[string]struct {
+		user   *User
+		notify bool
+		want   string
+	}{
+		"the holder is told":    {verified, true, "ann@x.test"},
+		"switched off":          {verified, false, ""},
+		"no such account":       {nil, true, ""},
+		"an unverified address": {&User{Email: "victim@x.test"}, true, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sent := make(chan string, 1)
+			events := &lockoutEvents{}
+			svc := &loginService{
+				lockoutRepo: &mockLockoutRepo{recordResult: LockoutResult{Locked: true, JustLocked: true}}, authEventService: events,
+				notify: func(_ context.Context, _ int64, to, _ string) { sent <- to },
+			}
+			svc.recordLockoutFailure(context.Background(), 1, "ann", c.user, &security.RateLimitConfig{Enabled: true, NotifyUserOnLockout: c.notify})
+			require.Len(t, events.logged, 1, "the lockout is always in the log")
+			got := ""
+			select {
+			case got = <-sent:
+			case <-time.After(50 * time.Millisecond):
+			}
+			assert.Equal(t, c.want, got)
+		})
+	}
 }

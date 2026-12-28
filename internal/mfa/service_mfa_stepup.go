@@ -22,6 +22,10 @@ import (
 	"go.opentelemetry.io/otel/codes"
 )
 
+// codeNoSecondFactor tells the step-up dialog to offer setting up a factor
+// instead of asking for one (UIX-335).
+const codeNoSecondFactor = "no_second_factor"
+
 // IssueStepUpChallenge issues a short-lived challenge token that authorizes
 // a step-up authentication flow. The client must complete one of the
 // allowedMethods then call VerifyStepUp.
@@ -37,12 +41,15 @@ func (s *mfaService) IssueStepUpChallenge(ctx context.Context, userUUID string, 
 	if err != nil {
 		return nil, err
 	}
+	if len(allowedMethods) == 0 {
+		return nil, apperror.NewForbiddenWithCode(codeNoSecondFactor, "no second factor is set up on this account")
+	}
 	allowedMethods = filterMethodsByPolicy(allowedMethods, policy)
 	if policy != nil {
 		allowedMethods = preferMethodFirst(allowedMethods, policy.PreferredMethod)
 	}
 	if len(allowedMethods) == 0 {
-		return nil, apperror.NewForbidden("no MFA methods are permitted by tenant policy")
+		return nil, apperror.NewForbiddenWithCode(codeNoSecondFactor, "no MFA methods are permitted by tenant policy")
 	}
 
 	token, err := generateStepUpChallengeToken(ctx, userUUID, time.Duration(policy.StepUpTTLSeconds())*time.Second, allowedMethods)
@@ -98,19 +105,12 @@ func (s *mfaService) SendStepUpSMS(ctx context.Context, userID int64) error {
 	}
 
 	tenantID := mfaUserTenantID(ctx, s.users, userID)
-	provider, smsErr := sms.NewProviderFromConfig(ctx, s.messenger, tenantID)
-	if smsErr != nil {
-		slog.WarnContext(ctx, "SMS provider init failed; MFA step-up OTP not delivered", "error", smsErr, "phone", phoneRecord.Phone, "otp", security.RedactedOTP(otpCode))
-	} else if provider != nil {
-		data := struct{ OTP string }{OTP: otpCode}
-		msg, tplErr := sms.RenderTemplate(ctx, s.messenger, "sms:mfa:stepup", tenantID, data)
-		if tplErr != nil {
-			slog.WarnContext(ctx, "SMS template render failed, using fallback", "error", tplErr)
-			msg = fmt.Sprintf("Your step-up code is: %s", otpCode)
-		}
-		if sendErr := provider.Send(ctx, phoneRecord.Phone, msg); sendErr != nil {
-			slog.ErrorContext(ctx, "SMS step-up send failed", "error", sendErr)
-		}
+	provider, providerErr := sms.NewProviderFromConfig(ctx, s.messenger, tenantID)
+	if err := sms.SendOTP(ctx, s.messenger, provider, providerErr, sms.OTPMessage{
+		TenantID: tenantID, Phone: phoneRecord.Phone, Code: otpCode,
+		Template: "sms:mfa:stepup", Fallback: "Your step-up code is: ", Purpose: "MFA step-up",
+	}); err != nil {
+		return err
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -180,6 +180,9 @@ func (s *mfaService) SendStepUpEmailOTP(ctx context.Context, userID int64) error
 		BodyPlain: rendered.BodyPlain,
 	}); sendErr != nil {
 		slog.ErrorContext(ctx, "email OTP send failed", "error", sendErr)
+		if err := security.OTPUndelivered(); err != nil {
+			return err
+		}
 	}
 
 	span.SetStatus(codes.Ok, "")

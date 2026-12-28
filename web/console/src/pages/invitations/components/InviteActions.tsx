@@ -26,8 +26,8 @@ export function InviteActions({ invite }: InviteActionsProps) {
     },
   ]
 
-  // Resend / revoke only make sense while the invitation is still pending.
-  if (invite.status === "pending") {
+  // A pending invitation is sent again or withdrawn, an expired one sent again (IDP-053).
+  if (invite.status === "pending" || invite.status === "expired") {
     items.push(
       {
         key: "resend",
@@ -42,6 +42,10 @@ export function InviteActions({ invite }: InviteActionsProps) {
           }
         },
       },
+    )
+  }
+  if (invite.status === "pending") {
+    items.push(
       {
         key: "revoke",
         label: t("invitations.actions.revoke"),

@@ -19,7 +19,7 @@ export function BrandingLinkFields({ disabled }: { disabled: boolean }) {
   return (
     <div className="space-y-4">
       <div>
-        <h4 className="text-sm font-semibold">{t("branding.themes.form.linksTitle")}</h4>
+        <h3 className="text-sm font-semibold">{t("branding.themes.form.linksTitle")}</h3>
         <p className="text-xs text-muted-foreground">
           {t("branding.themes.form.linksDescription")}
         </p>

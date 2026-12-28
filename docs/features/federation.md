@@ -32,7 +32,7 @@ There are four entry paths into federation. All converge on the shared provision
 
 ### 1. Direct OIDC token exchange — `POST /federation/token`
 
-For frontends that already hold an upstream `id_token` and want a maintainerd session. Off by default: the provider must have `allow_token_exchange = true` (console: "Allow token exchange"), otherwise `403`. The route sits behind the credential chain (10 req/min/IP, tenant IP/maintenance/status gates), like `/login`.
+For frontends that already hold an upstream `id_token` and want a maintainerd session. Off by default: the provider must have `allow_token_exchange = true` (console: "Allow token exchange"), otherwise `403`. The route sits behind the credential chain (20 failed attempts/min/IP, tenant IP/maintenance/status gates), like `/login`.
 
 1. Look up the active `IdentityProvider` by `provider_identifier`; require `status = active` and `allow_token_exchange`.
 2. Verify the `external_token` via OIDC discovery against the provider's `issuer` + `provider_client_id` (`validateOIDCToken`). The token is single-use: its SHA-256 is recorded until `exp`, and a second exchange returns `401`.
@@ -93,7 +93,7 @@ An authenticated user can attach or remove additional provider identities (`user
 
 - `GET /account/identities` — list built-in + external identities.
 - `POST /account/identities/link` — attach from a pasted upstream `id_token` (OIDC).
-- `POST /account/identities/link/start` + `/link/callback` — OAuth2 redirect linking; the start request is bound to the caller's `user_id` (CSRF defense), stored single-use with PKCE + nonce (10-min TTL), and the callback exchanges the code server-side.
+- `POST /account/identities/link/start` + `/link/callback` — OAuth2 redirect linking; the start request is bound to the caller's `user_id` (CSRF defense), stored single-use with PKCE + nonce (10-min TTL), and the callback exchanges the code server-side. The provider sends the browser to the sign-in callback, `/api/v1/oauth/callback/{identifier}`, which passes a link on to `/account/identities`; so one address at the provider serves both (IDP-057). A client may name a registered `redirect_uri` of its own instead.
 - `DELETE /account/identities/{identity_uuid}` — unlink (the built-in system identity can never be unlinked).
 - `AdminUnlinkIdentity` — a tenant admin unlinks another user's identity, strictly tenant-scoped (cross-tenant target reported as `NotFound`).
 

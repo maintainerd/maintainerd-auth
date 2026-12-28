@@ -133,7 +133,7 @@ func (r *webhookEndpointRepository) FindPaginated(ctx context.Context, filter We
 		query = query.Where("status IN ?", filter.Status)
 	}
 	if filter.URL != nil && *filter.URL != "" {
-		query = query.Where("url ILIKE ?", "%"+*filter.URL+"%")
+		query = query.Where("url ILIKE ?", "%"+database.EscapeLike(*filter.URL)+"%")
 	}
 
 	query = query.Order(database.SanitizeOrder(filter.SortBy, filter.SortOrder, "created_at DESC"))

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -221,4 +222,14 @@ func TestUserTrustedDeviceHandler_GetUserDevices_Success(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.GetUserDevices(w, r)
 	require.Equal(t, http.StatusOK, w.Code)
+}
+
+// PLT-062: a server that does not run in UTC labelled its local time as UTC, so
+// the page showed it hours ahead.
+func TestToDeviceDTO_TimesAreUTC(t *testing.T) {
+	at := time.Date(2026, 12, 27, 22, 31, 0, 0, time.FixedZone("PST", 8*60*60))
+	dto := toDeviceDTO(UserTrustedDevice{TrustedUntil: at, CreatedAt: at, LastSeenAt: &at})
+	for _, got := range []string{dto.TrustedUntil, dto.CreatedAt, dto.LastSeenAt} {
+		assert.Equal(t, "2026-12-27T14:31:00Z", got)
+	}
 }

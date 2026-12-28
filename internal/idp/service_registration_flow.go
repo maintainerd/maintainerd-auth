@@ -134,7 +134,7 @@ type registrationFlowService struct {
 	roleRepo                 RoleRepository
 	clientRepo               ClientRepository
 	actors                   ActorReader
-	userRoleRepo             UserRoleRepository
+	roles                    RoleGranter
 	inviteCounter            RegistrationFlowInviteCounter
 	rolePermissionReader     RolePermissionNameReader
 	audit                    *auditlog.Recorder
@@ -149,7 +149,7 @@ type RegistrationFlowServiceDeps struct {
 	RoleRepo                 RoleRepository
 	ClientRepo               ClientRepository
 	Actors                   ActorReader
-	UserRoleRepo             UserRoleRepository
+	Roles                    RoleGranter
 	InviteCounter            RegistrationFlowInviteCounter
 	RolePermissionReader     RolePermissionNameReader
 	Audit                    *auditlog.Recorder
@@ -167,7 +167,7 @@ func NewRegistrationFlowService(d RegistrationFlowServiceDeps) (RegistrationFlow
 		roleRepo:                 d.RoleRepo,
 		clientRepo:               d.ClientRepo,
 		actors:                   d.Actors,
-		userRoleRepo:             d.UserRoleRepo,
+		roles:                    d.Roles,
 		inviteCounter:            d.InviteCounter,
 		rolePermissionReader:     d.RolePermissionReader,
 		audit:                    d.Audit,
@@ -252,9 +252,9 @@ func assertFlowMutable(flow *RegistrationFlow, action string) error {
 //  3. the role must carry NO management-plane permission (shared.IsElevatedPermission).
 //     Privileged onboarding goes through an invite, which is signed, single-use
 //     and email-bound. This is the cap that makes a guessable selector safe;
-//  4. the acting admin may only grant roles they themselves possess — without
-//     it, `registration-flow:update` would confer strictly more power than
-//     `user:invite`, which is the real escalation path.
+//  4. the acting admin may only grant roles they hold or could assign to a user
+//     directly — without it, `registration-flow:update` would confer strictly
+//     more power than `user:invite`, which is the real escalation path.
 func (s *registrationFlowService) assertRolesGrantable(ctx context.Context, actorUser *shared.ActorRef, roles []*Role) error {
 
 	for _, role := range roles {
@@ -276,12 +276,12 @@ func (s *registrationFlowService) assertRolesGrantable(ctx context.Context, acto
 			)
 		}
 
-		held, err := s.userRoleRepo.FindByUserIDAndRoleID(ctx, actorUser.UserID, role.RoleID)
+		ok, err := s.roles.MayGrantRole(ctx, actorUser.UserID, role.TenantID, role.RoleID)
 		if err != nil {
 			return err
 		}
-		if held == nil {
-			return apperror.NewValidation("you cannot grant roles you do not possess")
+		if !ok {
+			return apperror.NewValidation("you cannot grant a role that you could not assign to a user yourself")
 		}
 	}
 	return nil
@@ -420,6 +420,23 @@ func (s *registrationFlowService) Create(ctx context.Context, in RegistrationFlo
 	})
 }
 
+// signUpClient resolves the client a new flow belongs to: active, of this
+// tenant, and one that people sign up through.
+func (s *registrationFlowService) signUpClient(ctx context.Context, clientUUID uuid.UUID, tenantID int64) (*Client, error) {
+	client, err := s.clientRepo.FindByUUID(ctx, clientUUID)
+	// Another tenant's client answers like a missing one (no existence oracle).
+	if err != nil || client == nil || client.TenantID != tenantID {
+		return nil, apperror.OnMiss(err, apperror.NewNotFound("auth client"))
+	}
+	if client.Status != shared.StatusActive {
+		return nil, apperror.NewValidation("auth client is inactive or deleted")
+	}
+	if client.ClientType == shared.ClientTypeM2M {
+		return nil, apperror.NewValidation("nobody can register through a machine-to-machine client")
+	}
+	return client, nil
+}
+
 func (s *registrationFlowService) create(ctx context.Context, in RegistrationFlowCreateInput) (*RegistrationFlowServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "registrationFlow.create")
 	defer span.End()
@@ -434,14 +451,9 @@ func (s *registrationFlowService) create(ctx context.Context, in RegistrationFlo
 			return err
 		}
 
-		// Find auth client
-		client, err := s.clientRepo.FindByUUID(ctx, in.ClientUUID)
-		// Another tenant's client answers like a missing one (no existence oracle).
-		if err != nil || client == nil || client.TenantID != in.TenantID {
-			return apperror.OnMiss(err, apperror.NewNotFound("auth client"))
-		}
-		if client.Status != shared.StatusActive {
-			return apperror.NewValidation("auth client is inactive or deleted")
+		client, err := s.signUpClient(ctx, in.ClientUUID, in.TenantID)
+		if err != nil {
+			return err
 		}
 
 		// Check if name already exists

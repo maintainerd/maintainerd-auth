@@ -8,9 +8,9 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Skeleton,
 } from '@maintainerd/maintainerd-ui'
+import { CardTitle } from '@/components/card/CardTitle'
 import { DetailsContainer } from '@/components/container'
 import { FormPageHeader } from '@/components/header'
 import { FormInputField, FormSelectField, FormCheckboxField, FormSubmitButton, applyServerErrors, FormErrorSummary } from '@/components/form'
@@ -157,7 +157,7 @@ export default function TokenConfigPage() {
           description={t('security.tokens.form.description')}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t('security.tokens.form.jwt.title')}</CardTitle>
@@ -185,6 +185,7 @@ export default function TokenConfigPage() {
                 {KNOWN_CLAIMS.map((claim) => (
                   <FormCheckboxField
                     key={`id-${claim.value}`}
+                    id={`id-token-claim-${claim.value}`}
                     label={claim.label}
                     checked={formValues.additional_id_token_claims.includes(claim.value)}
                     onCheckedChange={(checked) => handleUpdate({ additional_id_token_claims: toggleClaim(formValues.additional_id_token_claims, claim.value, checked) })}
@@ -208,6 +209,7 @@ export default function TokenConfigPage() {
                 {KNOWN_CLAIMS.map((claim) => (
                   <FormCheckboxField
                     key={`access-${claim.value}`}
+                    id={`access-token-claim-${claim.value}`}
                     label={claim.label}
                     checked={formValues.additional_access_token_claims.includes(claim.value)}
                     onCheckedChange={(checked) => handleUpdate({ additional_access_token_claims: toggleClaim(formValues.additional_access_token_claims, claim.value, checked) })}
@@ -219,7 +221,7 @@ export default function TokenConfigPage() {
           </Card>
 
           <FormErrorSummary errors={errors} />
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
               {t('common.actions.cancel')}
             </Button>

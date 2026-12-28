@@ -39,7 +39,7 @@ export default function PolicyDetailsPage() {
   const { data: policy, isLoading, isError, error } = usePolicy(policyId || "")
 
   const { data: servicesData } = useServicesByPolicy({
-    policyId: policyId || "",
+    policyId: policy?.policy_id ?? "",
     page: 1,
     limit: 1,
   })

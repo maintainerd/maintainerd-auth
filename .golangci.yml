@@ -44,6 +44,10 @@ linters:
     - goconst # R23
     - dupl # R18
   settings:
+    goconst:
+      # Repeated values of struct fields and call arguments (log fields, routes,
+      # permission names) read better in place than as constants.
+      exclude-types: [Call, CompositeLit]
     exhaustive:
       # A default branch is a deliberate catch-all, not a missed case.
       default-signifies-exhaustive: true
@@ -119,15 +123,6 @@ linters:
       # httptest URLs. Production code is held to both (TST-024 case 8).
       - path: _test\.go
         linters: [forcetypeassert, gosec]
-      # scope: G120 (form parsed without a body limit) cannot see that every
-      # plane caps the body at 1 MiB (mountCommonMiddleware,
-      # TestEveryPlaneCapsTheRequestBody).
-      - linters: [gosec]
-        text: '^G120:'
-      # scope: G706 (log injection) does not know that logs are JSON, which
-      # escapes the values.
-      - linters: [gosec]
-        text: '^G706:'
       # scope: the ARC-016 rules apply to production code. Tests repeat
       # fixtures and build long tables on purpose.
       - path: _test\.go
@@ -473,7 +468,6 @@ linters:
       - {linters: [gocyclo], path: '^internal/invite/service_invite\.go$', text: 'of func `(?:\(\*inviteService\)\.ResendInvite|\(\*inviteService\)\.send)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/mfa/service_mfa\.go$', text: 'of func `(?:\(\*mfaService\)\.verifyFactor)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/mfa/service_mfa_admin\.go$', text: 'of func `(?:\(\*mfaService\)\.adminResetMFAMethod)` is high'} # ARC-013
-      - {linters: [gocyclo], path: '^internal/mfa/service_mfa_sms\.go$', text: 'of func `(?:\(\*mfaService\)\.EnrollSMS)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/mfa/service_mfa_stepup\.go$', text: 'of func `(?:\(\*mfaService\)\.VerifyStepUp)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/oauth/authentication\.go$', text: 'of func `(?:validateAssertionClaims)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/oauth/handler_authorize\.go$', text: 'of func `(?:\(\*OAuthAuthorizeHandler\)\.Authorize)` is high'} # ARC-013
@@ -549,7 +543,6 @@ linters:
       - {linters: [revive], path: '^internal/mfa/service_mfa\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:logMFAChange)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/mfa/service_webauthn\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewWebAuthnService)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/notifier/service_email_config\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Update)[\[(]'} # ARC-012
-      - {linters: [revive], path: '^internal/notifier/service_sms_config\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Update)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/oauth/routes\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:OAuthInternalRouteWithRegistration|OAuthPublicRoute)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/oauth/service_authorize\.go$', text: '^file-length-limit'} # ARC-013
       - {linters: [revive], path: '^internal/oauth/service_authorize\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewOAuthAuthorizeService)[\[(]'} # ARC-012
@@ -567,7 +560,7 @@ linters:
       - {linters: [revive], path: '^internal/secpolicy/service_ip_restriction\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create|GetAll|Update)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/secpolicy/service_setting\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:updateConfig|updateConfigByDefinition)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/setup/service_setup\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewSetupService)[\[(]'} # ARC-012
-      - {linters: [revive], path: '^internal/tenant/service_member\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:authorizeTenantLifecycleChange)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/tenant/service_member_access\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:authorizeTenantLifecycleChange)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/user/routes\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:AccountRoute|UserRoute)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/user/service_account\.go$', text: '^file-length-limit'} # ARC-013
       - {linters: [revive], path: '^internal/user/service_profile\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:CreateOrUpdateProfile|CreateOrUpdateSpecificProfile|GetAll|applyProfileFields)[\[(]'} # ARC-012

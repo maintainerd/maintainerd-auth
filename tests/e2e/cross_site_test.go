@@ -256,3 +256,28 @@ func TestDeviceFlow_SingleIssuance(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, res.status, "a device code is redeemed once: %s", res.body)
 	assert.NotContains(t, string(res.body), "slow_down")
 }
+
+// TestCrossSiteSPA_HostedSignIn (OAU-047): signing in on the hosted login for an
+// app on another registrable domain leaves the hosted login's own session in the
+// browser: it reads the account, which the login page does before it returns to
+// the app, and it answers the app's authorize request. Tokens returned in the
+// body stay the app's and cannot read the account.
+func TestCrossSiteSPA_HostedSignIn(t *testing.T) {
+	spa, _ := crossSiteSPA(t)
+	_, op := admin(t)
+	user, pass := newUser(t, op)
+
+	b := browserLogin(t, spa.ClientID, user, pass)
+	res := b.do(http.MethodGet, pub("/api/v1/account/"), "", nil)
+	require.Equal(t, http.StatusOK, res.status, string(res.body))
+	ts := codeTokens(t, b, spa.ClientID, "openid profile offline_access")
+	require.NotEmpty(t, ts.IDToken)
+
+	res = newAgent(t).do(http.MethodPost, pub("/api/v1/login?client_id="+url.QueryEscape(spa.ClientID)), "",
+		map[string]string{"username": user, "password": pass})
+	require.Equal(t, http.StatusOK, res.status, string(res.body))
+	var direct tokenSet
+	res.decode(t, &direct)
+	res = newAgent(t).do(http.MethodGet, pub("/api/v1/account/"), direct.AccessToken, nil)
+	assert.Equal(t, http.StatusForbidden, res.status, string(res.body))
+}

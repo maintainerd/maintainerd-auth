@@ -36,7 +36,7 @@ export function ClientConfig({ clientId }: ClientConfigProps) {
             <section key={section.title} className="space-y-4">
               {sectionIndex > 0 && <div className="border-t" />}
               <div className="space-y-0.5">
-                <h4 className="text-sm font-semibold">{section.title}</h4>
+                <h3 className="text-sm font-semibold">{section.title}</h3>
                 <p className="text-sm text-muted-foreground">{section.description}</p>
               </div>
               <div className="grid gap-4 md:grid-cols-2">

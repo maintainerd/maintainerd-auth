@@ -41,7 +41,8 @@ import {
 } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
 import { useAuth } from "@/hooks/useAuth"
-import { useUserAccess } from "@/hooks/useAccess"
+import { useCan, useUserAccess } from "@/hooks/useAccess"
+import { USER_MFA_RESET } from "@/lib/access"
 import { useStatusLabel } from "@/components/badges"
 import { STATUS_ACTIONS } from "../../components/userStatusActions"
 import { EMPTY_VALUE, formatDateTime } from "@/lib/format"
@@ -72,6 +73,7 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
+  const mayResetMfa = useCan(USER_MFA_RESET)
   const deleteUserMutation = useDeleteUser()
   const verifyEmailMutation = useVerifyUserEmail()
   const verifyPhoneMutation = useVerifyUserPhone()
@@ -214,10 +216,10 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
                   <Phone className="mr-2 size-4" />
                   {t("users.header.markPhoneVerified")}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setShowResetMfaDialog(true)}>
+                {mayResetMfa && <DropdownMenuItem onClick={() => setShowResetMfaDialog(true)}>
                   <ShieldOff className="mr-2 size-4" />
                   {t("users.header.resetMfa")}
-                </DropdownMenuItem>
+                </DropdownMenuItem>}
                 <DropdownMenuItem onClick={() => setShowForcePasswordDialog(true)}>
                   <KeyRound className="mr-2 size-4" />
                   {t("users.header.forcePasswordChange")}

@@ -48,7 +48,7 @@ export function StatementField({
     <div className="space-y-4 rounded-lg border bg-background p-4">
       <div className="flex items-center justify-between">
         <div>
-          <h4 className="text-sm font-medium">{t("policies.statementField.title", { number: statementIndex + 1 })}</h4>
+          <h3 className="text-sm font-medium">{t("policies.statementField.title", { number: statementIndex + 1 })}</h3>
           <p className="text-sm text-muted-foreground">
             {t("policies.statementField.description")}
           </p>

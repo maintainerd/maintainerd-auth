@@ -212,7 +212,7 @@ func (h *EmailVerificationHandler) verifyEmail(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	response, err := h.emailVerificationService.VerifyEmail(r.Context(), req.Email, req.OTP, clientID, tenantID) // nosemgrep
+	response, err := h.emailVerificationService.VerifyEmail(r.Context(), req.Email, req.OTP, req.Phone, clientID, tenantID) // nosemgrep
 	if err != nil {
 		security.RecordFailedAttempt(r.Context(), throttleKey)
 		resp.HandleServiceError(w, r, "Failed to verify email", err)

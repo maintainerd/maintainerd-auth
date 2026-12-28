@@ -136,7 +136,7 @@ export default function MFAPage() {
         </div>
 
         {/* Recovery */}
-        {totpOn && canShow("backup_code", backupCount > 0) && (
+        {isProtected && canShow("backup_code", backupCount > 0) && (
           <div>
             <h2 className="mb-2 px-1 text-sm font-medium text-muted-foreground">{t("mfa.overview.recoveryHeading")}</h2>
             <Card className="overflow-hidden py-0">
@@ -147,7 +147,7 @@ export default function MFAPage() {
                   description={t("mfa.overview.backupCodesDescription")}
                   active={backupCount > 0}
                   activeLabel={backupCount > 0 ? t("mfa.overview.backupCodesRemaining", { count: backupCount }) : undefined}
-                  onClick={() => navigate("/account/mfa/totp")}
+                  onClick={() => navigate("/account/mfa/backup-codes")}
                 />
               </CardContent>
             </Card>
@@ -182,7 +182,7 @@ function ResetAllMFA() {
     <div>
       <h2 className="mb-2 px-1 text-sm font-medium text-muted-foreground">{t("mfa.overview.reset.heading")}</h2>
       <Card className="border-destructive/30">
-        <CardContent className="flex items-center justify-between gap-4">
+        <CardContent className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="text-sm font-medium">{t("mfa.overview.reset.title")}</p>
             <p className="mt-0.5 text-sm text-muted-foreground">
@@ -234,18 +234,18 @@ function MethodRow({ icon: Icon, title, description, active, activeLabel, onClic
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-4 px-4 py-4 text-left transition-colors hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none first:rounded-t-xl last:rounded-b-xl"
+      className="flex w-full items-center gap-4 px-4 py-4 text-left transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring first:rounded-t-xl last:rounded-b-xl"
     >
       <ListingItemIcon className="size-10">
         <Icon className="size-5" />
       </ListingItemIcon>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="text-sm font-medium">{title}</p>
           <StatusBadge active={active} />
           {active && activeLabel && <span className="text-xs text-muted-foreground">{t("mfa.overview.activeLabel", { label: activeLabel })}</span>}
         </div>
-        <p className="mt-0.5 truncate text-sm text-muted-foreground">{description}</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
         <span className="hidden sm:inline">{active ? t("mfa.overview.manage") : t("mfa.overview.setUp")}</span>

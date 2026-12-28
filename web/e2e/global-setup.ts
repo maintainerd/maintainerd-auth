@@ -3,7 +3,7 @@ import { dirname } from 'node:path'
 import type { APIRequestContext } from '@playwright/test'
 import { Authenticator, currentStep } from './lib/totp'
 import { api, call, CONSOLE_API, IDENTITY_API, login, NEXT_PASSWORD, PASSWORD, SETUP_TOKEN } from './lib/stack'
-import { RP, SEED_FILE, type Seed, type SeedUser } from './lib/seed'
+import { OTHER_RP, RP, SEED_FILE, type Seed, type SeedUser } from './lib/seed'
 
 // Seeds the freshly booted stack once, through its public APIs only, the way
 // tests/integration/harness seeds the Go e2e tier: first-run setup (system
@@ -71,14 +71,14 @@ export default async function globalSetup(): Promise<void> {
   )
   const identityClientId = clients.rows.find((c) => c.name === 'auth-identity')!.identifier
 
-  const registerClient = async (name: string, requireConsent: boolean) => {
+  const registerClient = async (name: string, requireConsent: boolean, origin = RP) => {
     const created = await call<Client>(consoleApi, 'POST', '/api/v1/clients', {
       token: op,
       body: {
         name,
         display_name: `Playwright ${name}`,
         client_type: 'spa',
-        domain: new URL(RP).hostname,
+        domain: new URL(origin).hostname,
         status: 'active',
         identity_provider_id: providerId,
         config: {
@@ -90,8 +90,8 @@ export default async function globalSetup(): Promise<void> {
       },
     })
     for (const [type, uri] of [
-      ['redirect_uri', `${RP}/cb`],
-      ['logout_uri', `${RP}/logged-out`],
+      ['redirect_uri', `${origin}/cb`],
+      ['logout_uri', `${origin}/logged-out`],
     ]) {
       await call(consoleApi, 'POST', `/api/v1/clients/${created.client.client_id}/uris`, { token: op, body: { uri, type } })
     }
@@ -148,11 +148,17 @@ export default async function globalSetup(): Promise<void> {
     identityClientId,
     rpClientId: await registerClient('e2e-rp', false),
     consentClientId: await registerClient('e2e-rp-consent', true),
+    otherRpClientId: await registerClient('e2e-other-rp', false, OTHER_RP),
+    otherConsentClientId: await registerClient('e2e-other-consent', true, OTHER_RP),
     suspendedTenant: 'suspended-co',
     // lib/qa/operator.ts: each parallel worker seeds through its own admin, so
     // no two workers ever spend the same TOTP step.
     qaOperators: await Promise.all(Array.from({ length: QA_OPERATORS }, (_, i) => readyUser(`qa-operator-${i}`, { admin: true, totp: true }))),
     users: {
+      otherSite: await readyUser('other-site'),
+      otherSiteTotp: await readyUser('other-site-totp', { totp: true }),
+      otherSiteForced: { username: (await createUser('other-site-forced')).username, password: PASSWORD },
+      otherSiteConsent: await readyUser('other-site-consent'),
       consoleSession: await readyUser('console-session', { admin: true }),
       consoleStepUp: await readyUser('console-stepup', { admin: true, totp: true }),
       password: await readyUser('password'),

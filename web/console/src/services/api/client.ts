@@ -3,6 +3,7 @@
  * Base HTTP client with common functionality like error handling, timeouts, etc.
  */
 
+import { formatWait } from '@/lib/format'
 import axios, { type AxiosError, type AxiosInstance, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
 import { API_CONFIG, API_ENDPOINTS } from './config'
 import { clearOAuthSession } from './oauth/session'
@@ -274,7 +275,7 @@ function toApiError(error: AxiosError): ApiError {
     const backendMessage = typeof backendSentence === 'string' && backendSentence.trim() !== '' ? backendSentence : undefined
     let errorMessage = backendMessage || friendlyMessageForStatus(status)
     if (status === 429 && !backendMessage && retryAfter && retryAfter > 0) {
-      errorMessage = i18n.t('errors.api.tooManyRequestsRetry', { seconds: retryAfter })
+      errorMessage = i18n.t('errors.api.tooManyRequestsRetry', { wait: formatWait(retryAfter) })
     }
     const errorDetails = data?.details || undefined
 
@@ -289,7 +290,7 @@ function toApiError(error: AxiosError): ApiError {
 
     // Attach the original response data for more detailed error handling
     apiError.responseData = {
-      error: errorMessage,
+      error: apiError.message,
       details: errorDetails,
       success: data?.success
     }
@@ -305,7 +306,7 @@ function toApiError(error: AxiosError): ApiError {
   } else if (error.request) {
     // Request was made but no response received
     return new ApiError({
-      message: error.message || i18n.t('errors.api.network'),
+      message: i18n.t('errors.api.network'),
       status: 0,
       code: 'NETWORK_ERROR',
     })

@@ -16,7 +16,7 @@ import type { TenantBootstrap } from '@/services/api/tenants/types'
 import { setTenantBootstrapContext } from '@/utils/clientContext'
 import { needsSession, type RouteHandle } from '@/utils/postAuthRoute'
 
-export type BootState = { phase: 'loading' } | { phase: 'service-unavailable' } | { phase: 'ready' }
+export type BootState = { phase: 'loading' } | { phase: 'service-unavailable' } | { phase: 'unknown-address' } | { phase: 'ready' }
 
 /**
  * Where the session stands.
@@ -81,14 +81,53 @@ export function endSession(queryClient: QueryClient): void {
   queryClient.setQueryData(bootKeys.session, null)
 }
 
+let checking: Promise<void> | null = null
+
+/**
+ * Asks the server whether the session this tab believes in still exists, once at
+ * a time. It may have ended elsewhere: a sign-out in another tab, "sign out
+ * everywhere", an administrator. Then the guard leads to the sign-in page instead
+ * of leaving somebody's data on the screen (UIX-356).
+ */
+export function checkSession(queryClient: QueryClient): Promise<void> {
+  const known = queryClient.getQueryData<AccountEntity | null>(bootKeys.session)
+  if (!known) return Promise.resolve()
+  checking ??= validateAuthentication()
+    .then((fresh) => {
+      // Somebody else signed in: nothing of the first person may stay.
+      if (fresh?.user_id !== known.user_id) endSession(queryClient)
+      if (fresh) queryClient.setQueryData(bootKeys.session, fresh)
+    })
+    // No verdict: an outage is not a sign-out.
+    .catch(() => undefined)
+    .finally(() => { checking = null })
+  return checking
+}
+
+/** What the status page is told: the tenant's maintenance notice, and where to go back to. */
+export interface ServiceUnavailableState {
+  maintenance: { message?: string; until?: number }
+  from: string
+}
+
 /**
  * Routes the client's service-level redirects (maintenance, suspended tenant)
  * through the router: the module-level interceptor cannot navigate. A state
  * seen before registration is replayed on it. Returns the unregister.
  */
 export function routeLimitRedirects(navigate: NavigateFunction): () => void {
-  setLimitRedirectHandler((kind) => {
-    navigate(kind === 'tenant_unavailable' ? '/tenant-unavailable' : '/service-unavailable', { replace: true })
+  setLimitRedirectHandler((redirect) => {
+    if (redirect.kind === 'tenant_unavailable') {
+      navigate('/tenant-unavailable', { replace: true })
+      return
+    }
+    const { pathname, search } = window.location
+    // A second refusal of the same page load must not make the status page its own way back.
+    if (pathname === '/service-unavailable') return
+    navigate('/service-unavailable', {
+      replace: true,
+      state: { maintenance: { message: redirect.message, until: redirect.until }, from: pathname + search } satisfies ServiceUnavailableState,
+    })
   })
   return () => setLimitRedirectHandler(null)
 }
@@ -104,7 +143,11 @@ export function resolveBootState({ route, tenant, auth }: BootInput): BootState 
   if (auth.status === 'unknown') return { phase: 'loading' }
   // Sign-in and OAuth pages still work from an explicit client_id when the
   // domain lookup fails, so they render without a tenant.
-  if (!tenant.currentTenant && tenant.error && !route.tenantOptional) return { phase: 'service-unavailable' }
+  if (!tenant.currentTenant && tenant.error && !route.tenantOptional) {
+    // The server answered that no tenant has this host: not an outage.
+    const unknown = (tenant.error as { status?: number }).status === 404
+    return { phase: unknown ? 'unknown-address' : 'service-unavailable' }
+  }
   // An undetermined session (429/5xx on /account) is not "signed out": flow
   // pages render and the guard holds them in place, but an account page has
   // nothing to show, so it says the service is unreachable and offers a retry.

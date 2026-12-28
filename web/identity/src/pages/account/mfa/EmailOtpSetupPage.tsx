@@ -10,6 +10,7 @@ import {
   CardTitle,
   CardDescription,
 } from "@maintainerd/maintainerd-ui"
+import { LoadFailed } from "@/components/LoadFailed"
 import { FormCodeField, FormEmailField } from "@/components/inputs"
 import { ListingItemIcon } from "@/components/details/ListingItemCard"
 import { useAuth } from "@/hooks/useAuth"
@@ -24,7 +25,7 @@ export default function EmailOtpSetupPage() {
   const { account } = useAuth()
   const { showSuccess, showError } = useToast()
 
-  const { data, isLoading } = useMfaStatus({ retry: false })
+  const { data, isLoading, isError, refetch } = useMfaStatus({ retry: false })
   const enabled = data?.is_email_otp_available ?? false
 
   const [step, setStep] = useState<"idle" | "verify">("idle")
@@ -59,6 +60,10 @@ export default function EmailOtpSetupPage() {
 
   if (isLoading) {
     return <MFASetupShell><MfaSetupSkeleton /></MFASetupShell>
+  }
+  // Unread, every factor would look switched off.
+  if (isError) {
+    return <MFASetupShell><LoadFailed onRetry={() => void refetch()} /></MFASetupShell>
   }
 
   // ── Manage (already enabled) ──────────────────────────────────────────────
@@ -117,7 +122,13 @@ export default function EmailOtpSetupPage() {
               </div>
             </div>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent>
+            {/* A form, so that Enter sends it. */}
+            <form
+              noValidate
+              className="space-y-4"
+              onSubmit={(e) => { e.preventDefault(); if (email.trim()) void send(email.trim()) }}
+            >
             <FormEmailField
               id="email"
               label={t("mfa.emailOtp.emailLabel")}
@@ -127,13 +138,14 @@ export default function EmailOtpSetupPage() {
               onChange={(e) => setEmail(e.target.value)}
               description={t("mfa.emailOtp.emailDescription")}
             />
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => navigate(MFA_HUB_ROUTE)}>{t("common.actions.cancel")}</Button>
-              <Button onClick={() => void send(email.trim())} disabled={!email.trim() || sendMutation.isPending}>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button type="button" variant="outline" onClick={() => navigate(MFA_HUB_ROUTE)}>{t("common.actions.cancel")}</Button>
+              <Button type="submit" disabled={!email.trim() || sendMutation.isPending}>
                 <Mail className="mr-2 size-4" />
                 {sendMutation.isPending ? t("mfa.emailOtp.sending") : t("mfa.emailOtp.send")}
               </Button>
             </div>
+            </form>
           </CardContent>
         </Card>
       )}
@@ -144,7 +156,13 @@ export default function EmailOtpSetupPage() {
             <CardTitle className="text-base">{t("mfa.emailOtp.verifyTitle")}</CardTitle>
           <CardDescription>{t("mfa.emailOtp.verifyDescription", { email })}</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent>
+            {/* A form, so that Enter sends it. */}
+            <form
+              noValidate
+              className="space-y-4"
+              onSubmit={(e) => { e.preventDefault(); if (code.length === 6) void verify({ email, code }) }}
+            >
             <FormCodeField
               id="email-otp-code"
               label={t("mfa.emailOtp.codeLabel")}
@@ -155,12 +173,13 @@ export default function EmailOtpSetupPage() {
               error={verifyMutation.error?.message}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
             />
-            <div className="flex justify-between gap-2">
-              <Button variant="ghost" onClick={() => { setStep("idle"); setCode("") }}>{t("common.actions.back")}</Button>
-              <Button disabled={code.length !== 6 || verifyMutation.isPending} onClick={() => void verify({ email, code })}>
+            <div className="flex flex-wrap justify-between gap-2">
+              <Button type="button" variant="ghost" onClick={() => { setStep("idle"); setCode("") }}>{t("common.actions.back")}</Button>
+              <Button disabled={code.length !== 6 || verifyMutation.isPending} type="submit">
                 {verifyMutation.isPending ? t("mfa.emailOtp.verifying") : t("mfa.emailOtp.verifyAndEnable")}
               </Button>
             </div>
+            </form>
           </CardContent>
         </Card>
       )}

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { buildFirstPartyBrokerAuthorizeUrl, consumePendingOAuthFlow } from './oauthFlow'
+import { buildFirstPartyBrokerAuthorizeUrl, consumePendingSignIn } from './oauthFlow'
 
 // jsdom provides window.crypto.getRandomValues; stub subtle.digest for PKCE so the
 // test is deterministic and doesn't depend on a real SHA-256 implementation.
@@ -37,7 +37,7 @@ describe('buildFirstPartyBrokerAuthorizeUrl', () => {
       continueTo: '/oauth/authorize?client_id=console',
     })
     const state = new URLSearchParams(url.split('?')[1]).get('state') as string
-    const flow = consumePendingOAuthFlow(state)
+    const flow = consumePendingSignIn(state)
     expect(flow).not.toBeNull()
     expect(flow?.clientId).toBe('surface-client')
     expect(flow?.redirectUri).toBe(`${window.location.origin}/callback`)

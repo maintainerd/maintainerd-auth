@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -469,6 +470,25 @@ func TestAccountHandler_ListSessions(t *testing.T) {
 		w := httptest.NewRecorder()
 		NewAccountHandler(&mockAccountService{}, sessSvc).ListSessions(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
+	})
+
+	t.Run("marks the session the request arrived on (AUN-032)", func(t *testing.T) {
+		here := uuid.New()
+		sessSvc := &mockSessionService{listSessionsFn: func(int64) ([]*SessionDataResult, error) {
+			return []*SessionDataResult{{SessionID: uuid.NewString()}, {SessionID: here.String()}}, nil
+		}}
+		r := withAuthUser(httptest.NewRequest(http.MethodGet, "/account/sessions", nil))
+		r = middleware.WithJWTClaims(r, &middleware.JWTClaims{SessionID: here.String()})
+		w := httptest.NewRecorder()
+		NewAccountHandler(&mockAccountService{}, sessSvc).ListSessions(w, r)
+
+		var body struct {
+			Data []SessionDataResult `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+		require.Len(t, body.Data, 2)
+		assert.False(t, body.Data[0].IsCurrent)
+		assert.True(t, body.Data[1].IsCurrent)
 	})
 }
 

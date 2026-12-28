@@ -520,11 +520,18 @@ func (m *mockTenantIDs) TenantIDByUUID(_ context.Context, id uuid.UUID) (int64, 
 
 type mockRoleRepo struct {
 	mockBaseRepo[Role]
+	findByIDFn              func(any, ...string) (*Role, error)
 	findByUUIDFn            func(any, ...string) (*Role, error)
 	findByNameAndTenantIDFn func(string, int64) (*Role, error)
 	findPaginatedFn         func(RoleRepositoryGetFilter) (*PaginationResult[Role], error)
 }
 
+func (m *mockRoleRepo) FindByID(_ context.Context, id any, p ...string) (*Role, error) {
+	if m.findByIDFn != nil {
+		return m.findByIDFn(id, p...)
+	}
+	return nil, nil
+}
 func (m *mockRoleRepo) FindByUUID(_ context.Context, id any, p ...string) (*Role, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
@@ -1357,7 +1364,9 @@ func (m *mockUserRepo) CountByStatus(_ context.Context, tenantID int64, status s
 
 func (m *mockUserService) CountByStatus(context.Context, int64, string) (int64, error) { return 0, nil }
 
-func (m *mockUserService) HoldsRole(context.Context, int64, int64) (bool, error)   { return false, nil }
+func (m *mockUserService) MayGrantRole(context.Context, int64, int64, int64) (bool, error) {
+	return false, nil
+}
 func (m *mockUserService) EmailTaken(context.Context, int64, string) (bool, error) { return false, nil }
 
 func (m *mockUserService) FindInTenant(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*TenantUser, error) {

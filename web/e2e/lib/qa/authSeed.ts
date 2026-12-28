@@ -23,9 +23,8 @@ export function slug(prefix: string, max = 40): string {
 // --- clients and registration flows -----------------------------------------
 
 /**
- * A flow can only carry custom roles its author holds ("you cannot grant roles
- * you do not possess"; system roles are refused), and an invitation to such a
- * flow can only be sent by someone who holds them too. Giving the shared
+ * A flow can only carry custom roles its author holds or could assign to a user
+ * (IAM-047); system roles are refused. This author holds the role. Giving the shared
  * seeding admin a role would revoke its own session, so the role goes to a
  * separate super-admin whose own management client is the `author`.
  */

@@ -230,7 +230,7 @@ export const DEFAULT_LOGIN_PAGE_PREVIEWS: Record<LoginPagePreviewId, LoginPagePr
     title: "Two-step verification",
     subtitle: "MFA is required but no supported factor is available. Contact your administrator.",
     elements: [
-      { type: "button", label: "Back to login", variant: "ghost" },
+      { type: "button", label: "Back to sign in", variant: "ghost" },
     ],
   },
   "magic-link-verifying": {
@@ -289,9 +289,9 @@ export const DEFAULT_LOGIN_PAGE_PREVIEWS: Record<LoginPagePreviewId, LoginPagePr
     title: "Sign in with SMS",
     subtitle: "Enter your phone number to receive a one-time code",
     elements: [
-      { type: "link", label: "Back to login" },
+      { type: "link", label: "Back to sign in" },
       { type: "field", label: "Phone Number", value: "+1234567890", kind: "tel" },
-      { type: "button", label: "Send Code" },
+      { type: "button", label: "Send code" },
     ],
   },
   "sms-login-phone-required": {
@@ -301,10 +301,10 @@ export const DEFAULT_LOGIN_PAGE_PREVIEWS: Record<LoginPagePreviewId, LoginPagePr
     title: "Sign in with SMS",
     subtitle: "Enter your phone number to receive a one-time code",
     elements: [
-      { type: "link", label: "Back to login" },
+      { type: "link", label: "Back to sign in" },
       { type: "alert", tone: "warning", text: "Your phone must be verified before you can sign in. Enter your number to receive a code." },
       { type: "field", label: "Phone Number", value: "+1234567890", kind: "tel" },
-      { type: "button", label: "Send Code" },
+      { type: "button", label: "Send code" },
     ],
   },
   "sms-login-code": {
@@ -314,10 +314,10 @@ export const DEFAULT_LOGIN_PAGE_PREVIEWS: Record<LoginPagePreviewId, LoginPagePr
     title: "Sign in with SMS",
     subtitle: "Enter the verification code sent to +1234567890",
     elements: [
-      { type: "link", label: "Back to login" },
+      { type: "link", label: "Back to sign in" },
       { type: "readonly", label: "Phone Number", value: "+1234567890" },
       { type: "field", label: "Verification Code", value: "000000", kind: "code" },
-      { type: "button", label: "Verify & Sign In" },
+      { type: "button", label: "Verify & sign in" },
       { type: "button", label: "Resend code", variant: "ghost" },
     ],
   },
@@ -445,7 +445,7 @@ export const DEFAULT_LOGIN_PAGE_PREVIEWS: Record<LoginPagePreviewId, LoginPagePr
       { type: "field", label: "Verification code", value: "000000", kind: "code" },
       { type: "button", label: "Verify email" },
       { type: "button", label: "Didn't receive a code? Resend", variant: "ghost" },
-      { type: "button", label: "Back to login", variant: "ghost" },
+      { type: "button", label: "Back to sign in", variant: "ghost" },
     ],
   },
   "verify-email-success": {
@@ -467,7 +467,7 @@ export const DEFAULT_LOGIN_PAGE_PREVIEWS: Record<LoginPagePreviewId, LoginPagePr
     elements: [
       { type: "field", label: "Email", value: "you@company.com", kind: "email" },
       { type: "button", label: "Send reset instructions" },
-      { type: "link", label: "Back to login" },
+      { type: "link", label: "Back to sign in" },
     ],
   },
   "forgot-password-sent": {
@@ -477,7 +477,7 @@ export const DEFAULT_LOGIN_PAGE_PREVIEWS: Record<LoginPagePreviewId, LoginPagePr
     title: "Check your email",
     subtitle: "If an account exists with this email, password reset instructions will arrive shortly.",
     elements: [
-      { type: "button", label: "Back to login" },
+      { type: "button", label: "Back to sign in" },
     ],
   },
   "reset-password-form": {
@@ -511,7 +511,7 @@ export const DEFAULT_LOGIN_PAGE_PREVIEWS: Record<LoginPagePreviewId, LoginPagePr
     subtitle: "This password reset link is invalid or has expired. Please request a new one.",
     elements: [
       { type: "button", label: "Request new reset link" },
-      { type: "button", label: "Back to login", variant: "outline" },
+      { type: "button", label: "Back to sign in", variant: "outline" },
     ],
   },
   "backup-code-recovery": {
@@ -521,9 +521,9 @@ export const DEFAULT_LOGIN_PAGE_PREVIEWS: Record<LoginPagePreviewId, LoginPagePr
     title: "Backup Code Recovery",
     subtitle: "Enter one of your saved backup codes to regain access to your account.",
     elements: [
-      { type: "link", label: "Back to login" },
+      { type: "link", label: "Back to sign in" },
       { type: "field", label: "Backup Code", value: "Enter your backup code", kind: "code" },
-      { type: "button", label: "Recover Account" },
+      { type: "button", label: "Recover account" },
     ],
   },
   "phone-verification-loading": {
@@ -539,7 +539,7 @@ export const DEFAULT_LOGIN_PAGE_PREVIEWS: Record<LoginPagePreviewId, LoginPagePr
   },
   "phone-verification-send": {
     id: "phone-verification-send",
-    label: "Phone Verification: Send Code",
+    label: "Phone Verification: Send code",
     group: "Account",
     title: "Verify Phone",
     subtitle: "Confirm your phone number with a one-time code sent by SMS.",
@@ -721,9 +721,7 @@ export const DEFAULT_LOGIN_PAGE_PREVIEWS: Record<LoginPagePreviewId, LoginPagePr
     title: "Confirm sign in",
     subtitle: "",
     elements: [
-      { type: "alert", tone: "error", text: "Authentication request is missing." },
-      { type: "button", label: "Approve" },
-      { type: "button", label: "Deny", variant: "outline" },
+      { type: "alert", tone: "error", text: "This request is not for you, has expired, or was already answered. If you are waiting for a sign-in, start it again." },
     ],
   },
   "oauth-ciba-approved": {
@@ -793,8 +791,8 @@ export const DEFAULT_LOGIN_PAGE_PREVIEWS: Record<LoginPagePreviewId, LoginPagePr
     id: "oauth-end-session",
     label: "End Session",
     group: "OAuth",
-    title: "Signing out",
-    subtitle: "Completing the logout request.",
+    title: "You're signed out",
+    subtitle: "You can close this page or sign in again.",
     elements: [],
   },
   "account-locked": {

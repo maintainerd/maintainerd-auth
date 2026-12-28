@@ -1,8 +1,10 @@
 {
   "errorBoundary": {
-    "newVersionTitle": "A new version is available",
+    "offlineTitle": "You are offline",
+    "offlineDescription": "This page will open as soon as your internet connection is back.",
+    "newVersionTitle": "This page needs a reload",
     "errorTitle": "Something went wrong",
-    "newVersionDescription": "This page was updated while it was open. Reload to continue.",
+    "newVersionDescription": "The page was updated while it was open, or the connection was interrupted. Reload to continue.",
     "errorDescription": "An unexpected error occurred. Reloading the page usually resolves it."
   },
   "consentCheckbox": {
@@ -78,7 +80,8 @@
     "title": "Confirm it's you",
     "description": "This is a sensitive action. Verify with a second factor to continue.",
     "preparing": "Preparing verification…",
-    "noFactor": "No second factor is available on your account. Set up MFA first to perform this action.",
+    "noFactor": "No second factor is available on your account. Set one up to perform this action.",
+    "setUpFactor": "Set up a second factor",
     "methodLabel": "Verification method",
     "usePasskeyHint": "Use your passkey to continue.",
     "sending": "Sending…",

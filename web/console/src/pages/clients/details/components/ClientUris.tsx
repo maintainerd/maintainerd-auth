@@ -49,7 +49,7 @@ export function ClientUris({ client }: ClientUrisProps) {
             <section key={type} className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h4 className="text-sm font-semibold">{URI_KEYS[type] ? t(`clients.uris.types.${URI_KEYS[type]}.label`) : type}</h4>
+                  <h3 className="text-sm font-semibold">{URI_KEYS[type] ? t(`clients.uris.types.${URI_KEYS[type]}.label`) : type}</h3>
                   <p className="text-sm text-muted-foreground">{URI_KEYS[type] ? t(`clients.uris.types.${URI_KEYS[type]}.description`) : t("clients.uris.fallbackDescription")}</p>
                 </div>
                 <Badge variant="outline" className="text-xs">

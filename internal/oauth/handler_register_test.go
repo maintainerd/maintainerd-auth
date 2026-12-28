@@ -53,7 +53,7 @@ func TestOAuthRegisterHandler_Register(t *testing.T) {
 	})
 
 	t.Run("validation error returns 400", func(t *testing.T) {
-		r := withUser(jsonReq(t, http.MethodPost, "/oauth/register", map[string]any{}))
+		r := withUser(jsonReq(t, http.MethodPost, "/oauth/register", map[string]any{"token_endpoint_auth_method": "magic"}))
 		w := httptest.NewRecorder()
 		NewOAuthRegisterHandler(&mockOAuthRegisterService{}).Register(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
@@ -66,9 +66,8 @@ func TestOAuthRegisterHandler_Register(t *testing.T) {
 			},
 		}
 		r := withUser(jsonReq(t, http.MethodPost, "/oauth/register", map[string]any{
-			"client_name":          "My App",
-			"redirect_uris":        []string{"https://example.com/cb"},
-			"identity_provider_id": 1,
+			"client_name":   "My App",
+			"redirect_uris": []string{"https://example.com/cb"},
 		}))
 		w := httptest.NewRecorder()
 		NewOAuthRegisterHandler(svc).Register(w, r)
@@ -84,9 +83,8 @@ func TestOAuthRegisterHandler_Register(t *testing.T) {
 			},
 		}
 		r := withUser(jsonReq(t, http.MethodPost, "/oauth/register", map[string]any{
-			"client_name":          "My App",
-			"redirect_uris":        []string{"https://example.com/cb"},
-			"identity_provider_id": 1,
+			"client_name":   "My App",
+			"redirect_uris": []string{"https://example.com/cb"},
 		}))
 		w := httptest.NewRecorder()
 		NewOAuthRegisterHandler(svc).Register(w, r)
@@ -134,4 +132,18 @@ func TestOAuthRegisterHandler_Read(t *testing.T) {
 		// The secret is issued once at registration and never readable again.
 		assert.Empty(t, resp.ClientSecret)
 	})
+}
+
+// RFC 7591 §3.2.2: a refusal carries a code a standard client library knows.
+func TestOAuthRegisterHandler_RefusalCodes(t *testing.T) {
+	for want, body := range map[string]map[string]any{
+		"invalid_client_metadata": {"client_name": "App", "token_endpoint_auth_method": "magic"},
+		"invalid_redirect_uri":    {"client_name": "App", "redirect_uris": make([]string, 11)},
+	} {
+		w := httptest.NewRecorder()
+		NewOAuthRegisterHandler(&mockOAuthRegisterService{}).Register(w, withUser(jsonReq(t, http.MethodPost, "/oauth/register", body)))
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Contains(t, w.Body.String(), `"error":"`+want+`"`)
+		assert.Contains(t, w.Body.String(), "error_description")
+	}
 }

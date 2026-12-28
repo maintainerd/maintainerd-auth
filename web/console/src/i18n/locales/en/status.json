@@ -38,6 +38,10 @@
     "description": "The page you're looking for doesn't exist or may have moved.",
     "backToDashboard": "Back to dashboard"
   },
+  "unknownAddress": {
+    "title": "Nothing here at this address",
+    "description": "No organization uses this web address. Check the spelling, or ask the person who gave it to you. The organization may have been deleted."
+  },
   "serviceUnavailable": {
     "misconfiguredTitle": "Console is not configured",
     "title": "Service unavailable",

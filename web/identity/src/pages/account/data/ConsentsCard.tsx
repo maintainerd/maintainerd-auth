@@ -2,6 +2,7 @@ import { FileCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { SettingsCard } from '@/components/card'
 import { SettingsActionRow } from '@/components/settings'
+import { LoadFailed } from '@/components/LoadFailed'
 import { Button, ListSkeleton } from '@maintainerd/maintainerd-ui'
 import { useToast } from '@/hooks/useToast'
 import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
@@ -23,7 +24,7 @@ const CONSENT_LABEL_KEYS = {
 export function ConsentsCard() {
   const { t } = useTranslation()
   const { showError, showSuccess } = useToast()
-  const { data: ledger = [], isLoading } = useConsents()
+  const { data: ledger = [], isLoading, isError, refetch } = useConsents()
   const withdraw = useWithdrawConsent({
     onSuccess: () => showSuccess(t('account.data.consents.withdrawn')),
     onError: (err) => showError(err, t('account.data.consents.withdrawError')),
@@ -35,7 +36,8 @@ export function ConsentsCard() {
   return (
     <SettingsCard title={t('account.data.consents.title')} description={t('account.data.consents.description')} icon={FileCheck} contentClassName="space-y-2">
       {isLoading && <ListSkeleton rows={2} label={t('account.data.consents.loading')} />}
-      {!isLoading && consents.length === 0 && <p className="text-sm text-muted-foreground">{t('account.data.consents.empty')}</p>}
+      {isError && <LoadFailed onRetry={() => void refetch()} />}
+      {!isLoading && !isError && consents.length === 0 && <p className="text-sm text-muted-foreground">{t('account.data.consents.empty')}</p>}
       {consents.map((consent) => (
         <SettingsActionRow
           key={consent.consent_type}

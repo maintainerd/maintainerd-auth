@@ -63,7 +63,7 @@ type inviteService struct {
 	clients           ClientReader
 	emailTemplateRepo branding.EmailTemplateRepository
 	registrationFlows RegistrationFlowReader
-	roles             RoleHolder
+	roles             RoleGranter
 	users             UserEmailReader
 	tenants           TenantSlugReader
 	ttl               time.Duration
@@ -80,7 +80,7 @@ type InviteServiceDeps struct {
 	Clients           ClientReader
 	EmailTemplateRepo branding.EmailTemplateRepository
 	RegistrationFlows RegistrationFlowReader
-	Roles             RoleHolder
+	Roles             RoleGranter
 	Users             UserEmailReader
 	Tenants           TenantSlugReader
 	TTL               time.Duration
@@ -245,12 +245,12 @@ func (s *inviteService) send(
 				return err
 			}
 			for _, roleID := range flowRoleIDs {
-				held, err := s.roles.HoldsRole(txCtx, userID, roleID)
+				ok, err := s.roles.MayGrantRole(txCtx, userID, tenantID, roleID)
 				if err != nil {
 					return err
 				}
-				if !held {
-					return apperror.NewValidation("you cannot grant roles you do not possess")
+				if !ok {
+					return apperror.NewValidation("you cannot grant a role that you could not assign to a user yourself")
 				}
 			}
 		}
@@ -469,12 +469,18 @@ func (s *inviteService) requireEmailDelivery(ctx context.Context, tenantID int64
 }
 
 func (s *inviteService) sendInviteEmail(ctx context.Context, tenantID int64, to, inviteURL string) error {
+	organization, err := s.tenants.TenantDisplayName(ctx, tenantID)
+	if err != nil {
+		return apperror.NewInternal("failed to read the tenant's name", err)
+	}
 	data := struct {
-		InviteURL string
-		LogoURL   string
+		InviteURL    string
+		LogoURL      string
+		Organization string
 	}{
-		InviteURL: inviteURL,
-		LogoURL:   email.GetLogoURL(ctx, s.mailer, tenantID),
+		InviteURL:    inviteURL,
+		LogoURL:      email.GetLogoURL(ctx, s.mailer, tenantID),
+		Organization: organization,
 	}
 
 	rendered, err := branding.RenderEmail(ctx, s.emailTemplateRepo, "user:invite", tenantID, data)

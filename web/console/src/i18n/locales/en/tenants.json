@@ -19,7 +19,7 @@
     "view": "View Details",
     "edit": "Edit Tenant",
     "delete": "Delete Tenant",
-    "deleteDescription": "This will permanently delete this tenant, including all users, roles, and configuration.",
+    "deleteDescription": "The tenant stops working at once, with all its users, roles, and configuration. This cannot be undone. Its data is erased after 30 days, and its name cannot be used again before that.",
     "deleted": "Tenant deleted successfully",
     "statusUpdated": "Tenant status updated to {status}",
     "activate": "Activate Tenant",
@@ -48,7 +48,7 @@
     "lastUpdated": "Last updated",
     "backToDetails": "Back to Tenant Details",
     "edit": "Edit",
-    "deleteDescription": "This action cannot be undone. This will permanently delete the tenant and all associated users, roles, and configuration."
+    "deleteDescription": "The tenant stops working at once, with all its users, roles, and configuration. This cannot be undone. Its data is erased after 30 days, and its name cannot be used again before that."
   },
   "urls": {
     "title": "Access URLs",
@@ -59,7 +59,7 @@
   },
   "members": {
     "roleLabel": "Role",
-    "roleHint": "Admins can add and remove members. Ownership moves only through Transfer Ownership.",
+    "roleHint": "Admins can do everything here except rename the tenant, change member roles and transfer it. Members get only what their roles on the Users page allow.",
     "roles": {
       "member": "Member",
       "admin": "Admin",
@@ -80,15 +80,18 @@
     "invite": {
       "title": "Invite member",
       "description": "They join this tenant when they accept the emailed invitation.",
+      "ownerHint": "This tenant has no owner yet. It becomes active when its owner accepts the invitation.",
       "email": "Email",
       "send": "Send invitation",
       "success": "Invitation sent to {email}"
     },
     "add": {
       "title": "Add Member to Tenant",
-      "description": "Select a user and assign them a role for this tenant. Members are drawn from the system tenant's shared user pool.",
+      "description": "Choose one of the platform's operators and a role. They get an account of their own in this tenant.",
+      "descriptionOwn": "Choose one of your users and a role. To bring in somebody new, send an invitation instead.",
+      "loadError": "The users could not be loaded. Close this window and try again.",
       "roleLabel": "Member Role",
-      "roleHint": "Admins can add and remove members. Owners also rename the tenant, change roles and transfer ownership; a tenant has one owner.",
+      "roleHintOwner": "The owner runs the tenant and is the only one who can rename or transfer it. A tenant has one owner.",
       "selectUser": "Select User",
       "searchPlaceholder": "Search users by name or email…",
       "loadingUsers": "Loading users…",
@@ -112,10 +115,12 @@
       "noResultsDescription": "No members match your search.",
       "emptyTitle": "No members yet",
       "emptyDescription": "Add members to give users access to this tenant.",
+      "noOwnerTitle": "This tenant has no owner yet",
+      "noOwnerDescription": "Invite its owner by email. The tenant becomes active when they accept.",
       "removed": "Member removed successfully",
       "removeNamed": "Are you sure you want to remove \"{name}\" from this tenant?",
       "removeUnnamed": "Are you sure you want to remove this member from the tenant?",
-      "removeConfirmation": "Their account in this tenant is deactivated and every session it holds is signed out. Add them again to restore access."
+      "removeConfirmation": "Their account in this tenant is deactivated and every session it holds is signed out. To restore access, activate the account on the Users page, then add them again."
     },
     "transfer": {
       "description": "Transfer ownership of this tenant to another member. The current owner will be demoted to a regular member.",

@@ -163,15 +163,11 @@ export const verifyEmailChange = (otp: string): Promise<void> =>
 // Sessions
 // ---------------------------------------------------------------------------
 
-// Mirrors user.SessionDataResult on the wire (internal/user/types.go). The
-// field names previously guessed at were session_id / last_active_at plus an
-// is_current flag: the first made every revoke call POST `undefined` (the
-// backend rejected it as an invalid UUID, so revoke silently never worked), the
-// second meant "Last active" never rendered, and the third does not exist on
-// the response at all — so `!is_current` was always true and the page offered
-// to revoke the session the user is currently sitting in.
+// Mirrors user.SessionDataResult on the wire (internal/user/types.go).
 export interface UserSession {
   session_id: string
+  /** The session this browser is using. */
+  is_current?: boolean
   ip_address?: string
   user_agent?: string
   created_at: string
@@ -268,8 +264,14 @@ const toUserSettingsRequest = (data: UserSettings): UserSettingsWire => ({
   timezone: data.timezone,
 })
 
+/** Somebody who never saved any has none (404), which is no failure. */
 export const fetchUserSettings = (): Promise<UserSettings> =>
-  get<ApiResponse<UserSettingsWire>>('/user-settings').then(r => fromWire((r.data ?? {}) as UserSettingsWire))
+  get<ApiResponse<UserSettingsWire>>('/user-settings')
+    .then(r => fromWire((r.data ?? {}) as UserSettingsWire))
+    .catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) return fromWire({} as UserSettingsWire)
+      throw error
+    })
 
 export const updateUserSettings = (data: UserSettings): Promise<void> =>
   post<ApiResponse<void>>('/user-settings', toUserSettingsRequest(data)).then(r => assertSuccess(r, 'components.api.failedTo.updateSettings'))
@@ -312,12 +314,12 @@ export const cancelAccountDeletion = (token: string): Promise<void> =>
 // Linked identities (external sign-in providers)
 // ---------------------------------------------------------------------------
 
-// Mirrors idp.IdentityDTO (internal/idp/types.go). `identity_provider_name` does
-// not exist on the wire — the friendly name is resolved from the connections
-// list.
+// Mirrors idp.IdentityDTO (internal/idp/types.go).
 export interface LinkedIdentity {
   identity_id: string
   provider: string
+  /** The configured provider, as its sign-in button names it. */
+  provider_name?: string
   sub?: string
   is_default?: boolean
   created_at?: string
@@ -331,13 +333,6 @@ interface StartLinkResult {
   state: string
 }
 
-/** Where the provider sends the user back. Must be a registered redirect URI. */
-const LINK_RETURN_PATH = '/account/identities'
-
-function linkRedirectURI(): string {
-  return `${window.location.origin}${LINK_RETURN_PATH}`
-}
-
 export const fetchLinkedIdentities = (): Promise<LinkedIdentity[]> =>
   get<ApiResponse<LinkedIdentity[]>>(API_ENDPOINTS.AUTH.ACCOUNT_IDENTITIES).then(r => r.data ?? [])
 
@@ -345,7 +340,6 @@ export const fetchLinkedIdentities = (): Promise<LinkedIdentity[]> =>
 export const startIdentityLink = (providerIdentifier: string): Promise<StartLinkResult> =>
   post<ApiResponse<StartLinkResult>>(API_ENDPOINTS.AUTH.ACCOUNT_IDENTITIES_LINK_START, {
     provider_identifier: providerIdentifier,
-    redirect_uri: linkRedirectURI(),
   }).then(r => {
     const link = unwrap(r, 'mfa.identities.startFailed')
     if (!link.authorization_url) {
@@ -358,7 +352,6 @@ export const completeIdentityLink = (state: string, code: string): Promise<void>
   post<ApiResponse<unknown>>(API_ENDPOINTS.AUTH.ACCOUNT_IDENTITIES_LINK_CALLBACK, {
     state,
     code,
-    redirect_uri: linkRedirectURI(),
   }).then(r => assertSuccess(r, 'mfa.identities.connectFailed'))
 
 export const unlinkIdentity = (uuid: string): Promise<void> =>

@@ -129,6 +129,8 @@ test.describe('isolation', () => {
     for (const route of await operator.api<{ event_type_id: string }[]>('GET', ROUTES_API)) expect(catalog.has(route.event_type_id)).toBe(true)
     await page.goto(`/event-routes/${stranger}/edit`)
     await expect(page.getByRole('heading', { name: /Edit/ })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Update Route' })).toBeVisible()
+    // The page says that the route is not there; it used to show a form without data (UIX-371).
+    await expect(page.getByRole('heading', { name: 'Event route not found' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Update Route' })).toHaveCount(0)
   })
 })

@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
-import i18n from '@/i18n'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { Button } from '@maintainerd/maintainerd-ui'
 import { errorMessage } from '@/services/api/errors'
@@ -24,8 +23,13 @@ export default function OAuthCIBAPage() {
   const [status, setStatus] = useState<'idle' | 'approved' | 'denied'>('idle')
   const [pending, setPending] = useState<'approve' | 'deny' | null>(null)
   const [submitError, setError] = useState<string | null>(authReqId ? null : t('oauth.ciba.missing'))
-  // A failed submit replaces the lookup failure, as it did when both shared one state.
-  const error = submitError ?? (requestQuery.error ? errorMessage(requestQuery.error, i18n.t('oauth.ciba.notPending')) : null)
+  // A 400 or 404 is a used, expired or foreign request, which the server names in
+  // protocol terms ("auth_req_id not found"); as on the device page (UIX-319).
+  const explain = (err: unknown, fallback: string) => {
+    const status = (err as { status?: number }).status
+    return status === 400 || status === 404 ? t('oauth.ciba.notPending') : errorMessage(err, fallback)
+  }
+  const error = submitError ?? (requestQuery.error ? explain(requestQuery.error, t('oauth.ciba.notPending')) : null)
   const { mutateAsync: decideOAuthCIBA } = useDecideOAuthCIBA()
 
   const submit = async (approved: boolean) => {
@@ -38,7 +42,7 @@ export default function OAuthCIBAPage() {
       await decideOAuthCIBA({ authReqId, approved })
       setStatus(approved ? 'approved' : 'denied')
     } catch (err) {
-      setError(errorMessage(err, t('oauth.ciba.failed')))
+      setError(explain(err, t('oauth.ciba.failed')))
       setPending(null)
     }
   }
@@ -90,14 +94,14 @@ export default function OAuthCIBAPage() {
           </div>
         )}
 
-        <div className="flex items-center gap-2">
-          <Button className="flex-1" onClick={() => submit(true)} disabled={pending !== null || !request}>
+        {request && <div className="flex items-center gap-2">
+          <Button className="flex-1" onClick={() => submit(true)} disabled={pending !== null}>
             {pending === 'approve' ? t('oauth.common.approving') : t('oauth.common.approve')}
           </Button>
-          <Button variant="outline" className="flex-1" onClick={() => submit(false)} disabled={pending !== null || !request}>
+          <Button variant="outline" className="flex-1" onClick={() => submit(false)} disabled={pending !== null}>
             {pending === 'deny' ? t('oauth.common.denying') : t('oauth.common.deny')}
           </Button>
-        </div>
+        </div>}
       </div>
     </LoginLayout>
   )

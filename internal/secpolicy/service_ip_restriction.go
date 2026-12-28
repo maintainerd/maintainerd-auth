@@ -7,6 +7,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 )
@@ -77,10 +80,55 @@ func (s *ipRestrictionRuleService) record(ctx context.Context, action string, r 
 	})
 }
 
+// change runs a rule change in one transaction and takes it back when it would
+// shut out the address it came from. One wrong rule locked its author and the
+// whole tenant out, and only the database could undo it (IDP-052). Somebody who
+// is shut out already may still repair the rules step by step, and the rules of
+// another tenant do not concern root IT's own sign-in.
+func (s *ipRestrictionRuleService) change(ctx context.Context, tenantID int64, write func(ctx context.Context) error) error {
+	ip := middleware.ClientIPFromContext(ctx)
+	if scope := tenancy.FromContext(ctx); scope != nil && scope.CrossTenant {
+		ip = ""
+	}
+	return s.audit.InTx(ctx, func(ctx context.Context) error {
+		before, err := s.allows(ctx, tenantID, ip)
+		if err != nil {
+			return err
+		}
+		if err := write(ctx); err != nil {
+			return err
+		}
+		after, err := s.allows(ctx, tenantID, ip)
+		if err != nil {
+			return err
+		}
+		if before && !after {
+			return apperror.NewValidation("this would block your own address, " + ip + ", and you could not sign in again; allow that address first")
+		}
+		return nil
+	})
+}
+
+// allows reports whether the tenant's active rules let ip in; no ip is let in.
+func (s *ipRestrictionRuleService) allows(ctx context.Context, tenantID int64, ip string) (bool, error) {
+	if ip == "" {
+		return true, nil
+	}
+	active, err := s.ipRestrictionRuleRepo.FindByTenantIDAndStatus(ctx, tenantID, shared.StatusActive)
+	if err != nil {
+		return false, err
+	}
+	rules := make([]middleware.IPRestriction, len(active))
+	for i, r := range active {
+		rules[i] = middleware.IPRestriction{Type: r.Type, IPAddress: r.IPAddress}
+	}
+	return middleware.IPAllowed(ip, rules), nil
+}
+
 // save writes a changed rule and its audit row in one transaction.
 func (s *ipRestrictionRuleService) save(ctx context.Context, action string, rule *IPRestrictionRule, before map[string]any) (*IPRestrictionRule, error) {
 	var updated *IPRestrictionRule
-	err := s.audit.InTx(ctx, func(ctx context.Context) error {
+	err := s.change(ctx, rule.TenantID, func(ctx context.Context) error {
 		var err error
 		if updated, err = s.ipRestrictionRuleRepo.UpdateByUUID(ctx, rule.IPRestrictionRuleUUID, rule); err != nil {
 			return err
@@ -179,7 +227,7 @@ func (s *ipRestrictionRuleService) Create(ctx context.Context, tenantID int64, d
 	}
 
 	var createdRule *IPRestrictionRule
-	err := s.audit.InTx(ctx, func(ctx context.Context) error {
+	err := s.change(ctx, tenantID, func(ctx context.Context) error {
 		var err error
 		if createdRule, err = s.ipRestrictionRuleRepo.Create(ctx, rule); err != nil {
 			return err
@@ -312,7 +360,7 @@ func (s *ipRestrictionRuleService) Delete(ctx context.Context, tenantID int64, i
 		return nil, apperror.NewNotFoundWithReason("ip restriction rule not found")
 	}
 
-	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+	err = s.change(ctx, tenantID, func(ctx context.Context) error {
 		if err := s.ipRestrictionRuleRepo.DeleteByUUID(ctx, ipRestrictionRuleUUID); err != nil {
 			return err
 		}

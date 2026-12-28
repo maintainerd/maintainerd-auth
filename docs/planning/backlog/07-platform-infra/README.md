@@ -27,6 +27,12 @@
 | ✅ Done | [PLT-056](PLT-056-a-burst-of-admin-writes-freezes-the-server.md) | 🟠 High | Bug | A burst of admin writes freezes the server: a transaction waits for a second database connection | Confirmed |
 | ✅ Done | [PLT-057](PLT-057-database-errors-are-logged-with-the-bound-values.md) | 🟠 High | Bug | The database library logs statements with their values, outside the server's logger | Confirmed |
 | ✅ Done | [PLT-061](PLT-061-the-image-does-not-read-the-mounted-env-file.md) | 🟠 High | Bug | The image does not read the `.env` mounted at `/.env`, so the quickstart does not start | Confirmed |
+| ✅ Done | [PLT-064](PLT-064-an-office-locks-itself-out.md) | 🟠 High | Availability | People behind one internet address lock each other out of signing in | Confirmed |
+| ✅ Done | [PLT-065](PLT-065-vonage-and-sns-cannot-send.md) | 🟠 High | Bug | Text messages can never be sent through Vonage or Amazon SNS | Confirmed |
+| ✅ Done | [PLT-068](PLT-068-webhook-redirects-lose-the-event.md) | 🟠 High | Bug | A redirecting webhook receiver loses the event, and the delivery looks fine | Confirmed |
+| ✅ Done | [PLT-069](PLT-069-message-templates-that-cannot-work.md) | 🟠 High | Bug | An email or SMS template without its link or code could be saved, and so could a mail server that can never be reached | Confirmed |
+| ✅ Done | [PLT-070](PLT-070-a-new-opentelemetry-does-not-stop-the-server.md) | 🟠 High | Bug | A server with OpenTelemetry on refused to start after the package update | Confirmed |
+| ✅ Done | [PLT-071](PLT-071-the-server-starts-without-a-domain-name.md) | 🟠 High | Bug | The server did not start under an IP address after the package update | Confirmed |
 | ✅ Done | [PLT-004](PLT-004-login-bcrypt-double-compare-timing-oracle.md) | 🟡 Medium | Security | Wrong-credential logins for existing users cost two bcrypt operations, unknown users cost one: a timing oracle for user enumeration and a 2x CPU amplifier | Confirmed |
 | ✅ Done | [PLT-005](PLT-005-default-trusted-proxy-ranges-allow-x-forwarded-for-spoofing.md) | 🟡 Medium | Security | Default trusted-proxy set covers all RFC1918/ULA space, and the right-to-left XFF walk skips private client IPs, so private-network clients can spoof their IP | Confirmed |
 | ✅ Done | [PLT-006](PLT-006-sms-log-provider-writes-otp-codes-to-logs.md) | 🟡 Medium | Security | Tenant-selectable `log` SMS provider writes full SMS bodies (OTP codes) and phone numbers to INFO logs in any environment | Confirmed |
@@ -55,6 +61,9 @@
 | ✅ Done | [PLT-053](PLT-053-branding-template-name-is-neither-required-nor-unique.md) | 🟡 Medium | Bug | POST /branding accepts a template with no name, and any number of templates with the same name, in any letter case | Confirmed |
 | ✅ Done | [PLT-058](PLT-058-a-clients-own-branding-never-shows.md) | 🟡 Medium | Bug | An application's own branding never shows on the hosted pages | Confirmed |
 | ✅ Done | [PLT-059](PLT-059-an-explicit-zero-is-stored-as-the-column-default.md) | 🟡 Medium | Bug | An explicit 0 is stored as the column default: webhooks lose a retry, "no SMS limit" becomes 1,000 | Confirmed |
+| ✅ Done | [PLT-063](PLT-063-quickstart-after-a-taken-port.md) | 🟡 Medium | Bug | Setup script cannot recover from a taken port | Confirmed |
+| ✅ Done | [PLT-067](PLT-067-quickstart-second-tenant.md) | 🟡 Medium | Usability | A second tenant cannot be opened in the quickstart | Confirmed |
+| ✅ Done | [PLT-072](PLT-072-every-release-carries-its-reports.md) | 🟡 Medium | Improvement | A release did not say how it was tested or what the scanners found | Confirmed |
 | ✅ Done | [PLT-018](PLT-018-at-rest-encryption-lacks-context-binding-and-key-derivation.md) | ⚪ Low | Best practice | At-rest encryption has no AAD/row binding, uses the raw env string as a single all-purpose AES key, and silently treats undecryptable untagged values as plaintext | Confirmed |
 | ✅ Done | [PLT-019](PLT-019-migration-advisory-lock-not-pinned-to-a-connection.md) | ⚪ Low | Bug | Migration advisory lock is taken and released on arbitrary pooled connections, and is incompatible with the PgBouncer transaction pooling the runbook recommends | Confirmed |
 | ✅ Done | [PLT-020](PLT-020-db-and-redis-transport-security-enforcement-is-shallow.md) | ⚪ Low | Security | Production DB check rejects only `sslmode=disable` (allowing downgradeable or unverified TLS), Redis TLS is never enforced, and `REDIS_ADDR=rediss://…` breaks dialing | Confirmed |
@@ -76,4 +85,6 @@
 | ✅ Done | [PLT-051](PLT-051-token-settings-cannot-be-saved-with-no-additional-claims.md) | ⚪ Low | Bug | The Token settings cannot be saved with no additional claims | Confirmed |
 | ✅ Done | [PLT-052](PLT-052-security-settings-without-a-maximum-accept-any-number.md) | ⚪ Low | Bug | Security settings with no maximum accept any number, however large | Confirmed |
 | ✅ Done | [PLT-060](PLT-060-deleting-a-record-twice-at-once-answers-500.md) | ⚪ Low | Bug | Deleting a record twice at once answers 500; two themes can share a name | Confirmed |
+| ✅ Done | [PLT-062](PLT-062-local-times-sent-as-utc.md) | ⚪ Low | Bug | Some times are hours off when the server does not run in UTC | Confirmed |
+| ✅ Done | [PLT-066](PLT-066-unstorable-text-answers-500.md) | ⚪ Low | Bug | Text with an invisible NUL character answers "server error" | Confirmed |
 <!-- index:end -->

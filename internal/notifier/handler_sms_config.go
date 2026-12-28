@@ -83,11 +83,7 @@ func (h *SMSConfigHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.smsConfigService.Update(
-		r.Context(), tenant.TenantID,
-		req.Provider, req.AccountSID, req.AuthToken,
-		req.FromNumber, req.SenderID, req.DailySendLimit, req.TestMode,
-	)
+	result, err := h.smsConfigService.Update(r.Context(), tenant.TenantID, SMSConfigInput(req))
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to update SMS config", err)
 		return
@@ -103,6 +99,7 @@ func toSMSConfigResponseDTO(sc *SMSConfigServiceDataResult) SMSConfigResponseDTO
 		AccountSID:       sc.AccountSID,
 		FromNumber:       sc.FromNumber,
 		SenderID:         sc.SenderID,
+		Region:           sc.Region,
 		TestMode:         sc.TestMode,
 		DailySendLimit:   sc.DailySendLimit,
 		Status:           sc.Status,

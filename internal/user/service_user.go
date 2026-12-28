@@ -184,8 +184,9 @@ type UserService interface {
 	GrantRoleByName(ctx context.Context, userUUID uuid.UUID, tenantID int64, roleName string) error
 	// CountByStatus counts the tenant's live users (those with an identity in it); status "" counts them all.
 	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
-	// HoldsRole reports whether the user is assigned the role.
-	HoldsRole(ctx context.Context, userID, roleID int64) (bool, error)
+	// MayGrantRole reports whether the user may hand out the role through an
+	// invitation or a registration flow (IAM-047).
+	MayGrantRole(ctx context.Context, userID, tenantID, roleID int64) (bool, error)
 	// EmailTaken reports whether tenantID already has a user with the email,
 	// compared case-insensitively (invite.UserEmailReader).
 	EmailTaken(ctx context.Context, tenantID int64, email string) (bool, error)

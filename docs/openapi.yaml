@@ -14,7 +14,7 @@ info:
     profile and part of MFA have full request/response schemas; the entries in the
     "Generated from the router" block give the route, plane, authentication and
     step-up requirement only.
-  version: 0.2.0
+  version: 0.2.1
   contact:
     name: Reyco Seguma
     url: https://github.com/maintainerd/maintainerd-auth
@@ -1319,6 +1319,10 @@ paths:
                   minLength: 4
                   maxLength: 12
                   description: Verification code sent to email
+                phone:
+                  type: string
+                  maxLength: 20
+                  description: The phone number given at sign-up. An unverified number is kept only when it is repeated here, and dropped otherwise.
       responses:
         '200':
           $ref: '#/components/responses/Success'
@@ -4364,7 +4368,7 @@ paths:
       tags: [Notifications]
       summary: Update (SMS Config)
       operationId: notifierSMSConfigUpdate
-      description: '`daily_send_limit` may not be negative and `from_number` must be a phone number (400). Changing the provider needs the new provider''s `auth_token`: without one the answer is 400 (PLT-047).'
+      description: '`daily_send_limit` may not be negative and `from_number` must be a phone number (400). Each provider is refused without what it needs to send: `twilio` account_sid, auth_token and from_number; `vonage` account_sid (API key), auth_token (API secret) and from_number or sender_id; `sns` region, and account_sid with auth_token or neither, to use the server''s own AWS credentials. An `auth_token` that is stored need not be sent again, but changing the provider needs the new provider''s own (PLT-047, PLT-065). `test_mode` is accepted and has no effect.'
       responses:
         '2XX':
           description: Success
@@ -4589,6 +4593,7 @@ paths:
       tags: [Tenants]
       summary: Get Members (Tenant)
       operationId: tenantTenantGetMembers
+      description: '`search` finds part of a username, an email or a profile name, over all pages. `role` is owner, admin or member.'
       responses:
         '2XX':
           description: Success
@@ -4631,8 +4636,9 @@ paths:
         Requires a step-up (acr 2) session. Emails an invite to join the tenant; the
         invitee registers an account of this tenant (nothing is copied from the root
         tenant) and becomes a member with `role` on acceptance. The owner and admins
-        invite `admin` and `member`; root IT (cross-tenant rule) invites the first
-        `owner` of an ownerless tenant, which activates a pending tenant. When no
+        invite a `member`. Only the owner or root IT (cross-tenant rule) invites an
+        `admin`, who gets the tenant's `super-admin` role (MTN-024). Root IT invites
+        the first `owner` of an ownerless tenant, which activates a pending tenant. When no
         email delivery is configured for the tenant (nor the system tenant) the
         answer is a 400 that says so and nothing is created (TEN-030).
       requestBody:
@@ -4682,7 +4688,9 @@ paths:
         Requires a step-up (acr 2) session. `role: owner` transfers ownership: the
         current owner transfers it, or root IT granted this tenant reassigns it to
         recover a tenant whose owner lost access, with a required `reason`; the
-        previous owner is notified. The root tenant's owner never changes.
+        previous owner is notified. The root tenant's owner never changes. `role: admin`
+        gives the member the tenant's `super-admin` role and `member` takes it back
+        (MTN-024).
       requestBody:
         required: true
         content:
@@ -4714,6 +4722,29 @@ paths:
       summary: Request Admin (Data Erasure)
       operationId: userDataErasureRequestAdmin
       description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [Users]
+      summary: Get Active (Data Erasure)
+      operationId: userDataErasureGetActive
+      description: The user's scheduled or running erasure, or null. Needs `user:read`.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [Users]
+      summary: Cancel Admin (Data Erasure)
+      operationId: userDataErasureCancelAdmin
+      description: >-
+        Cancels an erasure that has not started. 409 when the user asked for the
+        deletion: use `/users/{user_uuid}/deletion/cancel`. Needs `user:update`.
+        Requires a step-up (acr 2) session.
       responses:
         '2XX':
           description: Success
@@ -9260,7 +9291,7 @@ components:
           pattern: '^[a-z0-9_-]+$'
         display_name:
           type: string
-          minLength: 8
+          minLength: 2
           maxLength: 200
         client_type:
           type: string
@@ -9290,7 +9321,7 @@ components:
           pattern: '^[a-z0-9_-]+$'
         display_name:
           type: string
-          minLength: 8
+          minLength: 2
           maxLength: 200
         client_type:
           type: string
@@ -9378,8 +9409,8 @@ components:
           maxLength: 50
         display_name:
           type: string
-          minLength: 8
-          maxLength: 200
+          minLength: 2
+          maxLength: 100
         provider:
           type: string
           enum: [internal, cognito, auth0, google, facebook, github, microsoft, apple, linkedin, twitter]
@@ -9406,8 +9437,8 @@ components:
           maxLength: 50
         display_name:
           type: string
-          minLength: 8
-          maxLength: 200
+          minLength: 2
+          maxLength: 100
         provider:
           type: string
           enum: [internal, cognito, auth0, google, facebook, github, microsoft, apple, linkedin, twitter]
@@ -10160,7 +10191,6 @@ components:
 
     OAuthClientRegistrationRequest:
       type: object
-      required: [client_name, redirect_uris, identity_provider_id]
       properties:
         client_name:
           type: string
@@ -10170,8 +10200,8 @@ components:
           items:
             type: string
             format: uri
-          minItems: 1
           maxItems: 10
+          description: Required for the authorization_code grant, which is the default.
         grant_types:
           type: array
           items:
@@ -10208,10 +10238,6 @@ components:
           type: array
           items:
             type: string
-        identity_provider_id:
-          type: integer
-          format: int64
-          description: Internal identity provider ID to associate the client with
 
     OAuthClientRegistrationResponse:
       type: object
@@ -10359,21 +10385,31 @@ components:
           format: date-time
 
     # ── Auth Events ───────────────────────────────────────────
+    AuthEventPerson:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        login:
+          type: string
+          description: The email, or the username of an account without one.
     AuthEventResponse:
       type: object
       properties:
         auth_event_id:
           type: string
           format: uuid
-        tenant_id:
-          type: integer
-          format: int64
-        actor_user_id:
-          type: integer
-          format: int64
-        target_user_id:
-          type: integer
-          format: int64
+        actor:
+          description: Who did it. Absent when nobody was identified, or for a user of another tenant.
+          allOf:
+            - $ref: '#/components/schemas/AuthEventPerson'
+        target:
+          description: The user it was done to, when that is somebody else.
+          allOf:
+            - $ref: '#/components/schemas/AuthEventPerson'
         ip_address:
           type: string
         user_agent:

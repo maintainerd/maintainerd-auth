@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@maintainerd/maintainerd-ui"
 import { DropdownMenuContent } from "@/components/dropdown-menu"
+import { useCan } from "@/hooks/useAccess"
 import type { UserProfile } from "@/services/api/users/types"
 
 interface ProfileActionsProps {
@@ -19,6 +20,9 @@ interface ProfileActionsProps {
 
 export function ProfileActions({ profile, onEdit, onDelete, onSetAsDefault }: ProfileActionsProps) {
   const { t } = useTranslation()
+  const mayUpdate = useCan("user:update")
+  const mayDelete = useCan("user:delete") && !profile.is_default
+  if (!mayUpdate && !mayDelete) return null
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -28,21 +32,23 @@ export function ProfileActions({ profile, onEdit, onDelete, onSetAsDefault }: Pr
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => onEdit(profile)}>
-          <Edit className="mr-2 h-4 w-4" />
-          {t("users.profileActions.edit")}
-        </DropdownMenuItem>
-        
-        {!profile.is_default && (
+        {mayUpdate && (
+          <DropdownMenuItem onClick={() => onEdit(profile)}>
+            <Edit className="mr-2 h-4 w-4" />
+            {t("users.profileActions.edit")}
+          </DropdownMenuItem>
+        )}
+
+        {mayUpdate && !profile.is_default && (
           <DropdownMenuItem onClick={() => onSetAsDefault(profile)}>
             <CheckCircle className="mr-2 h-4 w-4" />
             {t("users.profileActions.setDefault")}
           </DropdownMenuItem>
         )}
 
-        {!profile.is_default && <DropdownMenuSeparator />}
-        
-        {!profile.is_default && (
+        {mayUpdate && mayDelete && <DropdownMenuSeparator />}
+
+        {mayDelete && (
           <DropdownMenuItem
             onClick={() => onDelete(profile)}
             className="text-destructive focus:text-destructive"

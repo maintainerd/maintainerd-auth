@@ -180,7 +180,7 @@ func (m *mockEmailConfigService) Update(ctx context.Context, tenantID int64, pro
 type mockSMSConfigService struct {
 	getFn       func(int64) (*SMSConfigServiceDataResult, error)
 	getStatusFn func(int64) (*ConfigStatusResult, error)
-	updateFn    func(int64, string, string, string, string, string, *int, *bool) (*SMSConfigServiceDataResult, error)
+	updateFn    func(int64, SMSConfigInput) (*SMSConfigServiceDataResult, error)
 }
 
 func (m *mockSMSConfigService) Get(ctx context.Context, tenantID int64) (*SMSConfigServiceDataResult, error) {
@@ -197,9 +197,9 @@ func (m *mockSMSConfigService) GetStatus(ctx context.Context, tenantID int64) (*
 	return &ConfigStatusResult{}, nil
 }
 
-func (m *mockSMSConfigService) Update(ctx context.Context, tenantID int64, provider, accountSID, authToken, fromNumber, senderID string, dailySendLimit *int, testMode *bool) (*SMSConfigServiceDataResult, error) {
+func (m *mockSMSConfigService) Update(ctx context.Context, tenantID int64, in SMSConfigInput) (*SMSConfigServiceDataResult, error) {
 	if m.updateFn != nil {
-		return m.updateFn(tenantID, provider, accountSID, authToken, fromNumber, senderID, nil, testMode)
+		return m.updateFn(tenantID, in)
 	}
 	return nil, nil
 }

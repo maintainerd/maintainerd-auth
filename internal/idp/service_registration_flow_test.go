@@ -53,7 +53,7 @@ type rfSvcMocks struct {
 	roleRepo       *mockRoleRepo
 	clientRepo     *mockClientRepo
 	actors         *mockActorReader
-	userRoleRepo   *mockUserRoleRepo
+	roles          *mockRoleGranter
 	inviteCounter  *mockRegistrationFlowInviteCounter
 	permNameReader *mockRolePermissionNameReader
 	audit          *captureAuditLogger
@@ -68,7 +68,7 @@ func newRFSvcMocks() *rfSvcMocks {
 		actors: &mockActorReader{
 			findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return testActor(), nil },
 		},
-		userRoleRepo:   &mockUserRoleRepo{},
+		roles:          &mockRoleGranter{},
 		inviteCounter:  &mockRegistrationFlowInviteCounter{},
 		permNameReader: &mockRolePermissionNameReader{},
 		audit:          &captureAuditLogger{},
@@ -80,18 +80,29 @@ func (m *rfSvcMocks) svc(db *gorm.DB) RegistrationFlowService {
 	rec, _ := auditlog.NewRecorder(m.audit, nil)
 	svc, _ := NewRegistrationFlowService(RegistrationFlowServiceDeps{
 		DB: db, RegistrationFlowRepo: m.flowRepo, RegistrationFlowRoleRepo: m.flowRoleRepo, RoleRepo: m.roleRepo,
-		ClientRepo: m.clientRepo, Actors: m.actors, UserRoleRepo: m.userRoleRepo,
+		ClientRepo: m.clientRepo, Actors: m.actors, Roles: m.roles,
 		InviteCounter: m.inviteCounter, RolePermissionReader: m.permNameReader, Audit: rec,
 	})
 	return svc
 }
 
 // grantsRole makes the acting user a holder of every role, satisfying the
-// "you cannot grant roles you do not possess" cap.
+// "you cannot grant a role that you could not assign to a user yourself" cap.
 func (m *rfSvcMocks) grantsRole() {
-	m.userRoleRepo.findByUserIDAndRoleIDFn = func(userID, roleID int64) (*UserRole, error) {
-		return &UserRole{UserRoleID: 1, UserID: userID, RoleID: roleID}, nil
+	m.roles.may = func(int64) (bool, error) { return true, nil }
+}
+
+type mockRoleGranter struct {
+	may   func(roleID int64) (bool, error)
+	asked []int64
+}
+
+func (m *mockRoleGranter) MayGrantRole(_ context.Context, userID, tenantID, roleID int64) (bool, error) {
+	m.asked = []int64{userID, tenantID, roleID}
+	if m.may == nil {
+		return false, nil
 	}
+	return m.may(roleID)
 }
 
 // expectTenantSelect mocks the tenant read inside loadActorForTenant. Every
@@ -478,6 +489,19 @@ func TestRegistrationFlowService_Create(t *testing.T) {
 		var nf *apperror.NotFoundError
 		assert.ErrorAs(t, err, &nf)
 		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("machine client is rejected", func(t *testing.T) {
+		db, mock := newMockGormDBRegex(t)
+		mock.ExpectBegin()
+		expectTenantSelect(mock, tenantID)
+		mock.ExpectRollback()
+		m := newRFSvcMocks()
+		m.clientRepo.findByUUIDFn = func(_ any, _ ...string) (*Client, error) {
+			return &Client{ClientID: 1, TenantID: tenantID, Status: shared.StatusActive, ClientType: shared.ClientTypeM2M}, nil
+		}
+		_, err := m.svc(db).Create(context.Background(), validCreateInput())
+		require.ErrorContains(t, err, "machine-to-machine")
 	})
 
 	t.Run("inactive client is rejected", func(t *testing.T) {
@@ -1246,10 +1270,10 @@ func TestRegistrationFlowService_GrantableRoleCap(t *testing.T) {
 			m.roleRepo.findByUUIDFn = func(_ any, _ ...string) (*Role, error) {
 				return &Role{RoleID: 10, RoleUUID: roleUUID, TenantID: tenantID, Status: shared.StatusActive}, nil
 			}
-			m.userRoleRepo.findByUserIDAndRoleIDFn = func(int64, int64) (*UserRole, error) { return nil, nil }
+			m.roles.may = func(int64) (bool, error) { return false, nil }
 		})
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "you cannot grant roles you do not possess")
+		assert.Contains(t, err.Error(), "you cannot grant a role that you could not assign to a user yourself")
 	})
 
 	t.Run("possession lookup error is propagated", func(t *testing.T) {
@@ -1257,28 +1281,22 @@ func TestRegistrationFlowService_GrantableRoleCap(t *testing.T) {
 			m.roleRepo.findByUUIDFn = func(_ any, _ ...string) (*Role, error) {
 				return &Role{RoleID: 10, RoleUUID: roleUUID, TenantID: tenantID, Status: shared.StatusActive}, nil
 			}
-			m.userRoleRepo.findByUserIDAndRoleIDFn = func(int64, int64) (*UserRole, error) {
-				return nil, errors.New("user role err")
-			}
+			m.roles.may = func(int64) (bool, error) { return false, errors.New("user role err") }
 		})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "user role err")
 	})
 
 	t.Run("possession is checked for the acting user and the exact role", func(t *testing.T) {
-		var gotUserID, gotRoleID int64
+		var roles *mockRoleGranter
 		err := runUpdateWithRole(t, func(m *rfSvcMocks) {
 			m.roleRepo.findByUUIDFn = func(_ any, _ ...string) (*Role, error) {
 				return &Role{RoleID: 10, RoleUUID: roleUUID, TenantID: tenantID, Status: shared.StatusActive}, nil
 			}
-			m.userRoleRepo.findByUserIDAndRoleIDFn = func(userID, roleID int64) (*UserRole, error) {
-				gotUserID, gotRoleID = userID, roleID
-				return nil, nil
-			}
+			roles = m.roles
 		})
 		require.Error(t, err)
-		assert.Equal(t, testActorUserID, gotUserID)
-		assert.Equal(t, int64(10), gotRoleID)
+		assert.Equal(t, []int64{testActorUserID, tenantID, 10}, roles.asked)
 	})
 }
 
@@ -1648,10 +1666,10 @@ func TestRegistrationFlowService_AssignRoles(t *testing.T) {
 		flow := buildRegistrationFlow()
 		m.flowRepo.findByUUIDAndTenantIDFn = func(uuid.UUID, int64, ...string) (*RegistrationFlow, error) { return flow, nil }
 		m.roleRepo.findByUUIDFn = func(_ any, _ ...string) (*Role, error) { return activeRole(), nil }
-		m.userRoleRepo.findByUserIDAndRoleIDFn = func(int64, int64) (*UserRole, error) { return nil, nil }
+		m.roles.may = func(int64) (bool, error) { return false, nil }
 		_, err := m.svc(db).AssignRoles(context.Background(), flow.RegistrationFlowUUID, tenantID, testUserUUID, []uuid.UUID{roleUUID})
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "you cannot grant roles you do not possess")
+		assert.Contains(t, err.Error(), "you cannot grant a role that you could not assign to a user yourself")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 

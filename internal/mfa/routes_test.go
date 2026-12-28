@@ -21,7 +21,7 @@ import (
 // remediation (to reset somebody else's factors).
 func TestMFAInternalRouteMountsStepUpAndAdminOnly(t *testing.T) {
 	router := chi.NewRouter()
-	MFAInternalRoute(router, NewMFAHandler(&mockMFAService{}, &mockWebAuthnService{}), nil, nil)
+	MFAInternalRoute(router, NewMFAHandler(&mockMFAService{}, &mockWebAuthnService{}, manageAnyone{}), nil, nil)
 
 	// Exhaustive, not a spot-check against a hand-maintained deny-list: the
 	// point of the split is that self-service factor management cannot come
@@ -61,7 +61,7 @@ func mountedRoutes(t *testing.T, r chi.Routes) map[string]bool {
 
 func TestMFAPublicRouteMountsOnlySelfServiceEndpoints(t *testing.T) {
 	router := chi.NewRouter()
-	MFAPublicRoute(router, NewMFAHandler(&mockMFAService{}, &mockWebAuthnService{}), nil, nil)
+	MFAPublicRoute(router, NewMFAHandler(&mockMFAService{}, &mockWebAuthnService{}, manageAnyone{}), nil, nil)
 
 	selfService := []struct {
 		method string
@@ -144,7 +144,7 @@ func TestSelfMFARoutes_EnrollmentIsGatedOnceAFactorExists(t *testing.T) {
 	router := chi.NewRouter()
 	mountSelfMFARoutes(router, NewMFAHandler(&mockMFAService{
 		userHasMFAFn: func(context.Context, int64) (bool, error) { return true, nil },
-	}, &mockWebAuthnService{}))
+	}, &mockWebAuthnService{}, manageAnyone{}))
 
 	for _, path := range mfaEnrollmentRoutes {
 		t.Run(path, func(t *testing.T) {
@@ -163,7 +163,7 @@ func TestSelfMFARoutes_FirstEnrollmentNeedsNoStepUp(t *testing.T) {
 	router := chi.NewRouter()
 	mountSelfMFARoutes(router, NewMFAHandler(&mockMFAService{
 		userHasMFAFn: func(context.Context, int64) (bool, error) { return false, nil },
-	}, &mockWebAuthnService{}))
+	}, &mockWebAuthnService{}, manageAnyone{}))
 
 	for _, path := range mfaEnrollmentRoutes {
 		t.Run(path, func(t *testing.T) {

@@ -3,44 +3,52 @@ import { CalendarClock } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Alert, AlertDescription, AlertTitle, Button } from "@maintainerd/maintainerd-ui"
 import { ConfirmationDialog } from "@/components/dialog"
-import { useCancelUserDeletion } from "@/hooks/useUsers"
+import { useCancelUserDeletion, useCancelUserErasure, useUserErasure } from "@/hooks/useUsers"
 import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { formatDateTime } from "@/lib/format"
 import type { User } from "@/services/api/users/types"
 
-// A self-service deletion is pending (D1): the account is disabled and erased
-// at deletion_scheduled_for unless someone cancels it first.
+// The data of this user will be erased at a known time: the user asked for it
+// (D1: the account is disabled until then), or an administrator did (the account
+// still works). Both can be taken back until it starts.
 export function UserDeletionNotice({ user, userId }: { user: User; userId: string }) {
   const { t } = useTranslation()
   const canCancel = useCan("user:update")
-  const cancelMutation = useCancelUserDeletion()
+  const { data: erasure } = useUserErasure(userId)
+  const cancelDeletion = useCancelUserDeletion()
+  const cancelErasure = useCancelUserErasure()
   const { showSuccess, showError } = useToast()
   const [confirming, setConfirming] = useState(false)
 
-  if (!user.deletion_scheduled_for) return null
-  const when = formatDateTime(user.deletion_scheduled_for, "dateTime")
+  const byUser = Boolean(user.deletion_scheduled_for)
+  const scheduledFor = user.deletion_scheduled_for ?? erasure?.scheduled_at
+  if (!scheduledFor) return null
+  const when = formatDateTime(scheduledFor, "dateTime")
+  const cancelMutation = byUser ? cancelDeletion : cancelErasure
+  const started = !byUser && erasure?.status !== "pending"
 
   const handleCancel = async () => {
     try {
       await cancelMutation.mutateAsync(userId)
-      showSuccess(t("users.deletionNotice.cancelled"))
+      showSuccess(t(byUser ? "users.deletionNotice.cancelled" : "users.erasureNotice.cancelled"))
       setConfirming(false)
     } catch (error) {
       showError(error)
     }
   }
 
+  const cancelLabel = t(byUser ? "users.deletionNotice.cancel" : "users.erasureNotice.cancel")
   return (
     <>
       <Alert variant="warning">
         <CalendarClock />
-        <AlertTitle>{t("users.deletionNotice.title", { when })}</AlertTitle>
+        <AlertTitle>{t(byUser ? "users.deletionNotice.title" : "users.erasureNotice.title", { when })}</AlertTitle>
         <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <span>{t("users.deletionNotice.body")}</span>
-          {canCancel && (
+          <span>{t(byUser ? "users.deletionNotice.body" : "users.erasureNotice.body")}</span>
+          {canCancel && !started && (
             <Button variant="outline" size="sm" className="shrink-0" onClick={() => setConfirming(true)}>
-              {t("users.deletionNotice.cancel")}
+              {cancelLabel}
             </Button>
           )}
         </AlertDescription>
@@ -50,9 +58,9 @@ export function UserDeletionNotice({ user, userId }: { user: User; userId: strin
         open={confirming}
         onOpenChange={setConfirming}
         onConfirm={handleCancel}
-        title={t("users.deletionNotice.dialogTitle")}
-        description={t("users.deletionNotice.dialogDescription")}
-        confirmText={t("users.deletionNotice.cancel")}
+        title={t(byUser ? "users.deletionNotice.dialogTitle" : "users.erasureNotice.dialogTitle")}
+        description={t(byUser ? "users.deletionNotice.dialogDescription" : "users.erasureNotice.dialogDescription")}
+        confirmText={cancelLabel}
         isLoading={cancelMutation.isPending}
       />
     </>

@@ -11,6 +11,7 @@ func (r EmailTemplateUpdateRequestDTO) Validate() error {
 			validation.Required.Error("Subject is required"),
 			validation.By(notBlank("Subject is required")),
 			validation.RuneLength(1, emailSubjectMaxLength).Error("Subject must be between 1 and 255 characters"),
+			validation.By(plainSubject),
 		),
 		validation.Field(&r.BodyHTML,
 			validation.Required.Error("Body HTML is required"),

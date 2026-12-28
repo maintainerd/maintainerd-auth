@@ -49,6 +49,7 @@ export function useEmailTemplatesList(params: Record<string, unknown>) {
  */
 export function useEmailTemplate(id: string) {
   return useQuery({
+    meta: { silent: true }, // the page says why the record did not load (UIX-371)
     queryKey: emailTemplateKeys.detail(id),
     queryFn: () => fetchEmailTemplateById(id),
     enabled: !!id,

@@ -43,7 +43,7 @@ func (h *ProfileHandler) UploadPicture(w http.ResponseWriter, r *http.Request) {
 	// +1 KiB of headroom for the multipart envelope, so a file exactly at the
 	// limit is not rejected for its boundary and headers.
 	r.Body = http.MaxBytesReader(w, r.Body, MaxProfilePictureBytes+1024)
-	if err := r.ParseMultipartForm(MaxProfilePictureBytes + 1024); err != nil {
+	if err := r.ParseMultipartForm(MaxProfilePictureBytes + 1024); err != nil { // #nosec G120 -- bounded by MaxBytesReader above
 		// Distinguish "too big" from "not a multipart body at all". Reporting
 		// every parse failure as 413 sent operators hunting for an oversized
 		// image when the real fault was a client that had labelled the request
@@ -188,7 +188,7 @@ func (h *ProfileHandler) GetPicture(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(picture.Data) //nolint:gosec // G705: fixed or allow-listed Content-Type, global nosniff and CSP // nosemgrep
+	_, _ = w.Write(picture.Data) // #nosec G705 -- fixed or allow-listed Content-Type, global nosniff and CSP // nosemgrep
 }
 
 func writePictureCacheHeaders(w http.ResponseWriter, etag string) {

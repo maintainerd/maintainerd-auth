@@ -1,8 +1,8 @@
 import { useNavigate } from "react-router-dom"
 import { useCan } from "@/hooks/useAccess"
 import { useTranslation } from "react-i18next"
-import { MessageSquare, Server, Phone, Hash, CalendarDays, Settings, FlaskConical } from "lucide-react"
-import { Button, Card, CardContent, Badge } from "@maintainerd/maintainerd-ui"
+import { MessageSquare, Server, Phone, Hash, CalendarDays, Settings } from "lucide-react"
+import { Button, Card, CardContent } from "@maintainerd/maintainerd-ui"
 import { SettingsViewSkeleton } from "@/components/details/SettingsViewSkeleton"
 import { DetailsContainer } from "@/components/container"
 import { DetailHeaderCard, StatusBadge, EmptyState, type DetailAttribute } from "@/components/details"
@@ -36,6 +36,7 @@ export default function SMSDeliveryPage({ standalone = true }: { standalone?: bo
         ...(data.sender_id
           ? [{ icon: Hash, label: t("messaging.smsDelivery.senderId"), value: data.sender_id }]
           : []),
+        ...(data.region ? [{ icon: Server, label: t("messaging.smsConfig.region"), value: data.region }] : []),
         { icon: Hash, label: t("messaging.smsDelivery.dailySendLimit"), value: String(data.daily_send_limit ?? 1000) },
         { icon: CalendarDays, label: t("messaging.smsDelivery.created"), value: formatDateTime(data.created_at, "dateTime") },
         { icon: CalendarDays, label: t("messaging.smsDelivery.lastUpdated"), value: formatDateTime(data.updated_at, "dateTime") },
@@ -68,6 +69,7 @@ export default function SMSDeliveryPage({ standalone = true }: { standalone?: bo
 
       {!isLoading && data && isConfigured && (
         <DetailHeaderCard
+          headingLevel={2}
           leading={
             <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <MessageSquare className="size-6" />
@@ -77,12 +79,6 @@ export default function SMSDeliveryPage({ standalone = true }: { standalone?: bo
           badge={
             <div className="flex items-center gap-2">
               <StatusBadge status={data.status || "active"} />
-              {data.test_mode && (
-                <Badge variant="secondary" className="gap-1 border-warning/30 bg-warning-subtle font-normal text-warning-text">
-                  <FlaskConical className="size-3" />
-                  {t("messaging.smsDelivery.testMode")}
-                </Badge>
-              )}
             </div>
           }
           subtitle={data.from_number || data.sender_id || t("messaging.smsDelivery.noSender")}

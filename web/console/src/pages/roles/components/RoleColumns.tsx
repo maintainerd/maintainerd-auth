@@ -17,14 +17,18 @@ export const roleColumns: ColumnDef<Role>[] = [
     cell: ({ row }) => {
       const role = row.original
       return (
-        <div className="flex flex-col gap-1 px-3 py-1 max-w-xs">
-          <div className="flex items-center gap-2">
-            <Shield className="size-4 text-muted-foreground shrink-0" />
-            <span className="font-medium">{role.name}</span>
-            <SystemBadge isSystem={role.is_system} />
-            {role.is_default && <Badge variant="outline" className="text-xs">{i18n.t("roles.columns.default")}</Badge>}
+        <div className="flex items-center gap-3 px-3 py-1 max-w-xs">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+            <Shield className="size-5" />
           </div>
-          <span className="text-sm text-muted-foreground truncate">{role.description}</span>
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex items-center gap-2">
+              <span className="font-medium">{role.name}</span>
+              <SystemBadge isSystem={role.is_system} />
+              {role.is_default && <Badge variant="outline" className="text-xs">{i18n.t("roles.columns.default")}</Badge>}
+            </div>
+            <span className="text-sm text-muted-foreground truncate">{role.description}</span>
+          </div>
         </div>
       )
     },

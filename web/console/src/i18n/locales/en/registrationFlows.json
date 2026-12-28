@@ -122,7 +122,7 @@
       "verificationLabel": "Require email verification",
       "verificationHint": "Require users to verify their email before completing onboarding, even when the tenant-wide policy is less strict.",
       "requiredFieldsLabel": "Required registration fields",
-      "requiredFieldsHint": "Username and password are always required. Select any additional fields this flow must collect."
+      "requiredFieldsHint": "Username and password are always required. Select any additional fields the registration link must collect. People you invite by email are not asked for a phone number."
     },
     "fields": {
       "name": "Name",

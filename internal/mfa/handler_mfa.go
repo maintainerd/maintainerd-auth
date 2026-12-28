@@ -1,6 +1,7 @@
 package mfa
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-webauthn/webauthn/protocol"
+	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cookie"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -19,6 +21,7 @@ import (
 type MFAHandler struct {
 	mfaSvc      MFAService
 	webAuthnSvc WebAuthnService
+	guard       AccountGuard
 }
 
 var (
@@ -26,8 +29,17 @@ var (
 	parseWebAuthnRequestResponse  = protocol.ParseCredentialRequestResponseBody
 )
 
-func NewMFAHandler(mfaSvc MFAService, webAuthnSvc WebAuthnService) *MFAHandler {
-	return &MFAHandler{mfaSvc: mfaSvc, webAuthnSvc: webAuthnSvc}
+// AccountGuard refuses an administrative change to an account more privileged
+// than the actor's: the tenant's owner, or a holder of permissions the actor
+// lacks (IDP-005). user.UserService satisfies it.
+type AccountGuard interface {
+	AssertCanManage(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) error
+}
+
+// NewMFAHandler builds the MFA handler. guard decides whose factors an
+// administrator may reset.
+func NewMFAHandler(mfaSvc MFAService, webAuthnSvc WebAuthnService, guard AccountGuard) *MFAHandler {
+	return &MFAHandler{mfaSvc: mfaSvc, webAuthnSvc: webAuthnSvc, guard: guard}
 }
 
 // RequireFreshStepUp gates a user's own destructive MFA self-service actions
@@ -589,6 +601,9 @@ func (h *MFAHandler) AdminResetMFA(w http.ResponseWriter, r *http.Request) {
 	}
 
 	targetUUID := chi.URLParam(r, "user_uuid")
+	if !h.mayResetFactorsOf(w, r, targetUUID, tenant.TenantID, actor.UserUUID) {
+		return
+	}
 
 	if err := h.mfaSvc.AdminResetMFA(r.Context(), targetUUID, actor.UserID, tenant.TenantID); err != nil {
 		resp.HandleServiceError(w, r, "Failed to reset MFA", err)
@@ -617,6 +632,9 @@ func (h *MFAHandler) AdminResetMFAMethod(w http.ResponseWriter, r *http.Request)
 
 	targetUUID := chi.URLParam(r, "user_uuid")
 	method := chi.URLParam(r, "method")
+	if !h.mayResetFactorsOf(w, r, targetUUID, tenant.TenantID, actor.UserUUID) {
+		return
+	}
 
 	if err := h.mfaSvc.AdminResetMFAMethod(r.Context(), targetUUID, method, actor.UserID, tenant.TenantID); err != nil {
 		resp.HandleServiceError(w, r, "Failed to reset MFA method", err)
@@ -624,6 +642,22 @@ func (h *MFAHandler) AdminResetMFAMethod(w http.ResponseWriter, r *http.Request)
 	}
 
 	resp.Success(w, nil, "MFA method reset successfully")
+}
+
+// mayResetFactorsOf answers the request itself when the actor may not manage the
+// target. A reset strips the account's protection, so it follows the rule of
+// every other change to somebody's account (AUN-035).
+func (h *MFAHandler) mayResetFactorsOf(w http.ResponseWriter, r *http.Request, target string, tenantID int64, actor uuid.UUID) bool {
+	targetUUID, err := uuid.Parse(target)
+	if err != nil {
+		resp.Error(w, http.StatusBadRequest, "Invalid user UUID")
+		return false
+	}
+	if err := h.guard.AssertCanManage(r.Context(), targetUUID, tenantID, actor); err != nil {
+		resp.HandleServiceError(w, r, "Failed to reset MFA", err)
+		return false
+	}
+	return true
 }
 
 func (h *MFAHandler) EnrollSMS(w http.ResponseWriter, r *http.Request) {

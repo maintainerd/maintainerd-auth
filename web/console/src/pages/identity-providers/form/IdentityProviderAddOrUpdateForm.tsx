@@ -2,20 +2,20 @@ import { useEffect, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useForm, Controller, type Resolver } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { ArrowLeft, AlertCircle, CheckCircle2, XCircle } from "lucide-react"
+import { CheckCircle2, XCircle } from "lucide-react"
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Skeleton,
   Alert,
   AlertDescription,
   AlertTitle,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormInputField,
@@ -93,7 +93,7 @@ export default function IdentityProviderAddOrUpdateForm() {
   const backLabel = navState?.backLabel ?? t("identityProviders.details.back")
 
   // Fetch existing provider if editing
-  const { data: providerData, isLoading: isFetchingProvider } = useIdentityProvider(providerId || '')
+  const { data: providerData, isLoading: isFetchingProvider, error: loadError } = useIdentityProvider(providerId || '')
   const createProviderMutation = useCreateIdentityProvider()
   const updateProviderMutation = useUpdateIdentityProvider()
   const [testResult, setTestResult] = useState<TestConnectionResult | null>(null)
@@ -370,12 +370,7 @@ export default function IdentityProviderAddOrUpdateForm() {
             title={t("identityProviders.form.editTitle")}
             description={t("identityProviders.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("identityProviders.form.notFoundTitle")} description={t("identityProviders.details.notFoundDescription")}>
-            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("identityProviders.form.notFoundTitle")} notFoundDescription={t("identityProviders.details.notFoundDescription")} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} />
         </div>
       </DetailsContainer>
     )
@@ -401,7 +396,7 @@ export default function IdentityProviderAddOrUpdateForm() {
         />
 
         {/* Form */}
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={providerId || "create"}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={providerId || "create"}>
           {/* Basic Information */}
           <Card>
             <CardHeader>
@@ -648,7 +643,8 @@ export default function IdentityProviderAddOrUpdateForm() {
           )}
 
           {/* Actions */}
-          <div className="flex items-center justify-between gap-3">
+          <FormErrorSummary errors={errors} />
+          <div className="flex flex-wrap items-center justify-between gap-3">
             {canTestConnection ? (
               <Button
                 type="button"
@@ -663,7 +659,6 @@ export default function IdentityProviderAddOrUpdateForm() {
               // discovery-based connection to test (OAuth2-only / SAML / built-in).
               <span />
             )}
-            <FormErrorSummary errors={errors} />
             <div className="flex items-center gap-3">
               <Button
                 type="button"

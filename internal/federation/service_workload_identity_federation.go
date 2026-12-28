@@ -11,6 +11,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -482,7 +483,7 @@ func (s *workloadIdentityFederationService) create(ctx context.Context, tenantID
 		// primitive from the server's network position. Log it, never return it.
 		slog.WarnContext(ctx, "workload identity federation issuer probe failed",
 			"issuer_url", logging.Sanitize(in.IssuerURL), "error", logging.Sanitize(err.Error()))
-		return nil, apperror.NewValidation("issuer_url is not a reachable OIDC issuer")
+		return nil, apperror.NewValidation(errWIFIssuerUnreachable)
 	}
 
 	subjectClaim := in.SubjectClaim
@@ -520,13 +521,26 @@ func (s *workloadIdentityFederationService) create(ctx context.Context, tenantID
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create failed")
 		if isUniqueViolation(err) {
-			return nil, apperror.NewConflict("a workload identity federation with this name already exists")
+			return nil, duplicateFederationConflict(err)
 		}
 		return nil, err
 	}
 
 	span.SetStatus(codes.Ok, "")
 	return &result, nil
+}
+
+// errWIFIssuerUnreachable is shown on the issuer field.
+const errWIFIssuerUnreachable = "issuer_url is not a reachable OIDC issuer: its /.well-known/openid-configuration did not answer as expected"
+
+// duplicateFederationConflict says which of the two unique rules was hit: the
+// name, or the trust itself (issuer, audience and subject pattern together).
+func duplicateFederationConflict(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.ConstraintName == "uq_workload_identity_federations_trust_key" {
+		return apperror.NewConflict("another federation already trusts this subject pattern from the same issuer and audience")
+	}
+	return apperror.NewConflict("a workload identity federation with this name already exists")
 }
 
 // Update mutates an existing federation, verifying tenant ownership.
@@ -579,8 +593,8 @@ func (s *workloadIdentityFederationService) update(ctx context.Context, tenantID
 			// fetched URL, which turned this into an arbitrary-GET-with-body-echo
 			// primitive from the server's network position. Log it, never return it.
 			slog.WarnContext(ctx, "workload identity federation issuer probe failed",
-				"issuer_url", in.IssuerURL, "error", err)
-			return nil, apperror.NewValidation("issuer_url is not a reachable OIDC issuer")
+				"issuer_url", logging.Sanitize(in.IssuerURL), "error", logging.Sanitize(err.Error()))
+			return nil, apperror.NewValidation(errWIFIssuerUnreachable)
 		}
 	}
 
@@ -619,7 +633,7 @@ func (s *workloadIdentityFederationService) update(ctx context.Context, tenantID
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update failed")
 		if isUniqueViolation(err) {
-			return nil, apperror.NewConflict("a workload identity federation with this name already exists")
+			return nil, duplicateFederationConflict(err)
 		}
 		return nil, err
 	}

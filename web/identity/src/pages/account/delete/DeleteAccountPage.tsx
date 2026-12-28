@@ -92,7 +92,7 @@ export default function DeleteAccountPage() {
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-warning-text" />
           <div className="space-y-1 text-sm text-warning-text">
             <p className="font-medium">{t('account.delete.warning.title')}</p>
-            <ul className="list-inside list-disc space-y-0.5">
+            <ul className="list-outside list-disc space-y-0.5 ps-4">
               <li>{t('account.delete.warning.signedOut')}</li>
               {graceDays > 0 ? (
                 <li>{t('account.delete.warning.erasedAfter', { days: graceDays })}</li>
@@ -127,7 +127,7 @@ export default function DeleteAccountPage() {
             </Button>
           </div>
         ) : (
-          <form
+          <form noValidate
             className="w-full space-y-4"
             onSubmit={form.handleSubmit((data) => {
               setFormError(null)

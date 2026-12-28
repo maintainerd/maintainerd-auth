@@ -14,6 +14,7 @@ vi.mock("@/hooks/useEventTypes", () => ({
     isLoading: false,
     isError: false,
   }),
+  useTenantEventTypes: () => ({ data: [{ event_type_id: "e2", enabled: false }, { event_type_id: "e1", enabled: true }] }),
 }))
 vi.mock("@/hooks/useWebhooks", () => ({
   useWebhookSubscriptions: () => ({ data: [{ event_type_id: "e2" }] }),
@@ -25,6 +26,11 @@ vi.mock("@/hooks/useToast", () => ({ useToast: () => ({ showSuccess: vi.fn(), sh
 beforeEach(() => vi.clearAllMocks())
 
 describe("WebhookEvents", () => {
+  it("says which events are turned off for the whole organization", () => {
+    renderWithProviders(<WebhookEvents webhookId="w1" />)
+    expect(screen.getAllByText(/Turned off for the whole organization/)).toHaveLength(1)
+  })
+
   it("disables every switch for a read-only role (UIX-290)", () => {
     renderWithProviders(<WebhookEvents webhookId="w1" />, { session: { permissions: ["webhook-endpoint:read"] } })
     for (const toggle of screen.getAllByRole("switch")) expect(toggle).toBeDisabled()

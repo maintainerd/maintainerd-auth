@@ -8,9 +8,9 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Skeleton,
 } from '@maintainerd/maintainerd-ui'
+import { CardTitle } from '@/components/card/CardTitle'
 import { DetailsContainer } from '@/components/container'
 import { FormPageHeader } from '@/components/header'
 import { FormInputField, FormSubmitButton, applyServerErrors, FormErrorSummary } from '@/components/form'
@@ -171,7 +171,7 @@ export default function ThreatDetectionPage() {
           description={t('security.threat.form.description')}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t('security.threat.form.engines.title')}</CardTitle>
@@ -226,7 +226,7 @@ export default function ThreatDetectionPage() {
           </Card>
 
           <FormErrorSummary errors={errors} />
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
               {t('common.actions.cancel')}
             </Button>

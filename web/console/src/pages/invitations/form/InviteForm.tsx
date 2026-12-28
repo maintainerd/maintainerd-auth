@@ -10,11 +10,11 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
 import { FormSelectField, FormSubmitButton, type SelectOption, applyServerErrors, FormErrorSummary } from "@/components/form"
@@ -128,7 +128,7 @@ export default function InviteForm() {
           </Alert>
         )}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("invitations.form.cardTitle")}</CardTitle>
@@ -169,7 +169,7 @@ export default function InviteForm() {
           </Card>
 
           <FormErrorSummary errors={errors} />
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <Button
               type="button"
               variant="outline"

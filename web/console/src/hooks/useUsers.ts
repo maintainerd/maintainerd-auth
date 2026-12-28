@@ -25,6 +25,7 @@ import {
   verifyUserPhone,
   resetUserMfa,
   resetUserMfaMethod,
+  type MembershipCandidate,
   type UserMfaMethod,
   fetchUserActivity,
   fetchRecentActivity,
@@ -36,6 +37,8 @@ import {
   fetchUserConsents,
   fetchUserTrustedDevices,
   createErasureRequest,
+  fetchUserErasure,
+  cancelUserErasure,
   revokeAllUserSessions,
   revokeUserDevice,
   withdrawUserConsent,
@@ -104,6 +107,7 @@ export function useUsersList(params: Record<string, unknown>) {
  */
 export function useUser(userId: string) {
   return useQuery({
+    meta: { silent: true }, // the page says why the record did not load (UIX-371)
     queryKey: userKeys.detail(userId),
     queryFn: () => fetchUserById(userId),
     enabled: !!userId,
@@ -491,8 +495,29 @@ export function useUserTrustedDevices(userId: string) {
  * Hook to create a data erasure request for a user
  */
 export function useCreateErasureRequest() {
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (userId: string) => createErasureRequest(userId),
+    onSuccess: (_data, userId) => queryClient.invalidateQueries({ queryKey: erasureKey(userId) }),
+  })
+}
+
+const erasureKey = (userId: string) => [...userKeys.all, 'erasure', userId] as const
+
+/** The user's scheduled erasure, or null. */
+export function useUserErasure(userId: string) {
+  return useQuery({
+    queryKey: erasureKey(userId),
+    queryFn: () => fetchUserErasure(userId),
+    enabled: !!userId,
+  })
+}
+
+export function useCancelUserErasure() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (userId: string) => cancelUserErasure(userId),
+    onSuccess: (_data, userId) => queryClient.invalidateQueries({ queryKey: erasureKey(userId) }),
   })
 }
 
@@ -564,19 +589,21 @@ export function useUnlockUser() {
 }
 
 /**
- * SYSTEM-tenant users that may be added as members of a tenant.
- *
- * The ordinary user list is pinned to the caller's own tenant, so outside the
- * system tenant every option it offered was guaranteed to 403. `enabled` lets a
- * dialog avoid fetching until it is actually open.
+ * The users that may be added as members of a tenant. The API takes the tenant's
+ * own accounts, and from root IT also the root tenant's (MTN-006), so root IT
+ * chooses among the platform's operators and everybody else among their own
+ * users, the only list they may read (TEN-032). `enabled` lets a dialog avoid
+ * fetching until it is actually open.
  */
 export function useMembershipCandidates(
   params?: { search?: string; page?: number; limit?: number },
-  options?: { enabled?: boolean },
+  options?: { enabled?: boolean; ownUsers?: boolean },
 ) {
+  const ownUsers = options?.ownUsers ?? false
   return useQuery({
-    queryKey: userKeys.membershipCandidates(params),
-    queryFn: () => fetchMembershipCandidates(params),
+    queryKey: [...userKeys.membershipCandidates(params), ownUsers],
+    queryFn: (): Promise<{ rows: MembershipCandidate[] }> =>
+      ownUsers ? fetchUsers({ ...params, status: 'active' }) : fetchMembershipCandidates(params),
     enabled: options?.enabled ?? true,
     placeholderData: keepPreviousData,
   })

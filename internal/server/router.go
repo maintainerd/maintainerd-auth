@@ -228,6 +228,11 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 		application.TenantGateResolver,
 		// A pending tenant's first owner registers from root IT's invite (MTN-006).
 		"/api/v1/register/invite",
+		// The page asks these on the way: whether there is a session, which a
+		// pending tenant never has, and whether the new password is good enough.
+		// Refused, it said that the organization is not available (TEN-031).
+		"/api/v1/refresh-token",
+		"/api/v1/password/check",
 	)
 
 	mountCommonMiddleware(r, securityMiddleware.CORSMiddleware(application.CORSOrigins))
@@ -242,13 +247,13 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 	r.Get("/readyz", handleReady(application, false))
 	r.Get("/livez", handleHealthz)
 
-	// Every other public route: 100 req/min per client (IPv6 per /64) across
-	// all paths; credential routes add their own per-route budget below.
+	// Every other public route: one budget per client (IPv6 per /64) across all
+	// paths; credential routes add their own per-route budget below.
 	routeMiddleware := []func(http.Handler) http.Handler{
 		// The token and introspection endpoints are machine-to-machine with
 		// their own per-client limiter (OAU-008, TOK-007); a busy backend or
 		// resource server on one IP must not hit the shared per-IP ceiling.
-		securityMiddleware.ClientRateLimitMiddleware(application.RedisClient, 100, time.Minute, "/api/v1/oauth/token", "/api/v1/oauth/introspect"),
+		securityMiddleware.ClientRateLimitMiddleware(application.RedisClient, config.PublicRatePerMinute, time.Minute, "/api/v1/oauth/token", "/api/v1/oauth/introspect"),
 	}
 	// Multi-issuer auth middleware: intercepts foreign OIDC ID tokens (Mode B)
 	// and resolves the principal before UserContextMiddleware runs. Maintainerd
@@ -261,8 +266,11 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 	// OpenID Connect discovery endpoints (root-level, fully public)
 	oauth.OAuthDiscoveryRoute(limited, h.oauthDiscovery)
 
-	// Tight rate limit for credential / credential-reset endpoints (10 req/min per IP)
-	authRateLimit := securityMiddleware.IPRateLimitMiddleware(application.RedisClient, 10, time.Minute)
+	// Per address: every request to the routes that create an account or send a
+	// message, and only the failed ones to the routes that check a credential. An
+	// office behind one address signs in all at once (PLT-064).
+	authRateLimit := securityMiddleware.IPRateLimitMiddleware(application.RedisClient, config.AuthRatePerMinute, time.Minute)
+	authFailLimit := securityMiddleware.FailedAttemptRateLimitMiddleware(application.RedisClient, config.AuthFailRatePerMinute, time.Minute)
 	// The token endpoint is machine-to-machine: it is limited per authenticated
 	// client, and per IP only on failed requests (OAU-008).
 	oauthTokenRateLimit := securityMiddleware.OAuthTokenRateLimitMiddleware(application.RedisClient, config.OAuthTokenFailRatePerMinute, config.OAuthTokenClientRatePerMinute, time.Minute)
@@ -285,12 +293,7 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 			rl.Use(authEndpointMaintenance)
 			rl.Use(authEndpointTenantStatus)
 			authn.RegisterPublicRoute(rl, h.register)
-			authn.LoginPublicRoute(rl, h.login)
 			authn.ForgotPasswordPublicRoute(rl, h.forgotPassword)
-			// Account recovery via backup code (unauthenticated). It verifies a
-			// password and mints a full token set, so it belongs behind the same
-			// per-IP ceiling and tenant gates as every other credential endpoint.
-			user.RecoveryRoute(rl, h.account)
 			// Cancelling a pending account deletion spends an emailed token,
 			// so it shares the reset-password ceiling (D1).
 			user.AccountDeletionCancelRoute(rl, h.account)
@@ -299,6 +302,18 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 			// codes/tokens, so they share the strict per-IP ceiling (AUN-003).
 			authn.EmailVerificationPublicRoute(rl, h.emailVerification)
 			authn.MagicLinkPublicRoute(rl, h.magicLink)
+		})
+		// Credential checks: only failed attempts spend the address's budget.
+		api.Group(func(rl chi.Router) {
+			rl.Use(authFailLimit)
+			rl.Use(authEndpointIPRestriction)
+			rl.Use(authEndpointMaintenance)
+			rl.Use(authEndpointTenantStatus)
+			authn.LoginPublicRoute(rl, h.login)
+			authn.MagicLinkVerifyPublicRoute(rl, h.magicLink)
+			// Account recovery via backup code verifies a password and mints a
+			// full token set, like a sign-in.
+			user.RecoveryRoute(rl, h.account)
 		})
 
 		// Remaining public authentication routes.
@@ -342,7 +357,7 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 
 		// Federation (public, no cookie auth). Its token-minting routes get the
 		// same strict limit and tenant gates as /login (IDP-011).
-		idp.FederationPublicRoute(api, h.federation, authRateLimit, authEndpointIPRestriction, authEndpointMaintenance, authEndpointTenantStatus)
+		idp.FederationPublicRoute(api, h.federation, authFailLimit, authEndpointIPRestriction, authEndpointMaintenance, authEndpointTenantStatus)
 		// SMS login (unauthenticated, client-scoped) — a credential entry point,
 		// so IP-restricted per the request's subdomain tenant.
 		api.Group(func(sms chi.Router) {

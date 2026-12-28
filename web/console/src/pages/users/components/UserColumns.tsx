@@ -31,7 +31,12 @@ export const userColumns: ColumnDef<User>[] = [
               {initials(user.username)}
             </AvatarFallback>
           </Avatar>
-          <span className="font-medium">{user.username}</span>
+          <div className="min-w-0">
+            <p className="font-medium">{user.username}</p>
+            {user.email && user.email !== user.username && (
+              <p className="max-w-80 truncate text-xs text-muted-foreground" title={user.email}>{user.email}</p>
+            )}
+          </div>
         </div>
       )
     },

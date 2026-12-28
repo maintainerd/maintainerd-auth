@@ -135,6 +135,7 @@ export function ClientApis({ clientId }: ClientApisProps) {
                     confirm: {
                       title: t("clients.apis.removeApiTitle"),
                       description: t("clients.apis.removeApiDescription"),
+                      confirmText: t("common.actions.remove"),
                       destructive: true,
                       itemName: item.api.display_name,
                     },
@@ -185,7 +186,7 @@ export function ClientApis({ clientId }: ClientApisProps) {
                       <div className="mt-4 border-t pt-4">
                         <div className="mb-3 flex items-center justify-between gap-3">
                           <div>
-                            <h4 className="text-sm font-semibold">{t("clients.apis.permissionsHeading")}</h4>
+                            <h3 className="text-sm font-semibold">{t("clients.apis.permissionsHeading")}</h3>
                             <p className="text-sm text-muted-foreground">{t("clients.apis.permissionsDescription")}</p>
                           </div>
                           {canAddPermission && (

@@ -66,7 +66,7 @@ describe("router error elements (UIX-011)", () => {
   it("a lazy page whose chunk is gone offers a reload, inside the shell", async () => {
     crash.dashboard = new TypeError("Failed to fetch dynamically imported module: /assets/dashboard.js")
     renderApp({ route: "/dashboard" })
-    expect(await screen.findByRole("heading", { name: "A new version is available" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "This page needs a reload" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Reload page" })).toBeInTheDocument()
     expect(screen.getByRole("link", { name: /user management/i })).toBeInTheDocument()
   })

@@ -12,10 +12,10 @@
     "other": "Something went wrong. Please try again."
   },
   "api": {
-    "tooManyRequestsRetry": "Too many requests. Please try again in {seconds, plural, one {# second} other {# seconds}}.",
+    "tooManyRequestsRetry": "Too many requests. Please try again in {wait}.",
     "stepUpCancelled": "Verification was cancelled. Nothing was changed.",
-    "timeout": "Request timeout",
-    "network": "Network error",
+    "timeout": "The server took too long to answer. Please try again.",
+    "network": "We could not reach the server. Check your internet connection and try again.",
     "unknown": "Unknown error occurred"
   },
   "unexpected": "An unexpected error occurred",

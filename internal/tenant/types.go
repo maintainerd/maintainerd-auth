@@ -247,7 +247,8 @@ type TenantMemberUpdateRoleRequestDTO struct {
 
 // TenantMemberFilterDTO for filtering tenant members
 type TenantMemberFilterDTO struct {
-	Role *string `json:"role"`
+	Role   *string `json:"role"`
+	Search *string `json:"search"`
 	PaginationRequestDTO
 }
 

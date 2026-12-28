@@ -4,8 +4,6 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
-	"fmt"
-	"log/slog"
 
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
@@ -13,8 +11,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
 	"go.opentelemetry.io/otel/codes"
 )
@@ -83,21 +79,12 @@ func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) 
 	}
 
 	tenantID := mfaUserTenantID(ctx, s.users, userID)
-	provider, smsErr := sms.NewProviderFromConfig(ctx, s.messenger, tenantID)
-	if smsErr != nil {
-		slog.WarnContext(ctx, "SMS provider init failed; MFA enrollment OTP not delivered", "error", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
-	} else if provider != nil {
-		data := struct{ OTP string }{OTP: otpCode}
-		msg, tplErr := sms.RenderTemplate(ctx, s.messenger, "sms:mfa:enroll", tenantID, data)
-		if tplErr != nil {
-			slog.WarnContext(ctx, "SMS template render failed, using fallback", "error", tplErr)
-			msg = fmt.Sprintf("Your MFA verification code is: %s", otpCode)
-		}
-		if sendErr := provider.Send(ctx, phone, msg); sendErr != nil {
-			slog.ErrorContext(ctx, "SMS enrollment send failed", "error", sendErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
-		}
-	} else {
-		slog.WarnContext(ctx, "no SMS provider configured; MFA enrollment OTP not delivered", "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
+	provider, providerErr := sms.NewProviderFromConfig(ctx, s.messenger, tenantID)
+	if err := sms.SendOTP(ctx, s.messenger, provider, providerErr, sms.OTPMessage{
+		TenantID: tenantID, Phone: phone, Code: otpCode,
+		Template: "sms:mfa:enroll", Fallback: "Your MFA verification code is: ", Purpose: "MFA enrollment",
+	}); err != nil {
+		return err
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -118,16 +105,16 @@ func (s *mfaService) VerifySMS(ctx context.Context, userID int64, phone, code st
 
 	otpRecord, lerr := s.smsOtpRepo.FindValid(ctx, userID, "sms", phone)
 	if lerr != nil || otpRecord == nil {
-		return apperror.OnMiss(lerr, apperror.NewUnauthorized("invalid or expired SMS code"))
+		return apperror.OnMiss(lerr, apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid or expired SMS code"))
 	}
 
 	if subtle.ConstantTimeCompare([]byte(otpRecord.OTPHash), []byte(crypto.HashAuthorizationCode(code))) != 1 {
 		_ = s.smsOtpRepo.RecordFailure(ctx, otpRecord.UserOTPID, smsStepUpMaxFailed)
-		return apperror.NewUnauthorized("invalid SMS code")
+		return apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid SMS code")
 	}
 	if err := s.smsOtpRepo.MarkUsed(ctx, otpRecord.UserOTPID); err != nil {
 		if errors.Is(err, notifier.ErrOTPAlreadyUsed) {
-			return apperror.NewUnauthorized("invalid or expired SMS code")
+			return apperror.NewUnauthorizedWithCode(apperror.CodeInvalidCode, "invalid or expired SMS code")
 		}
 		return apperror.NewInternal("failed to mark SMS OTP used", err)
 	}

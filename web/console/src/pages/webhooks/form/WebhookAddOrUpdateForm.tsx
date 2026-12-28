@@ -3,19 +3,19 @@ import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useForm, Controller } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { AlertCircle, ArrowLeft, Copy, KeyRound, ShieldAlert } from "lucide-react"
+import { Copy, KeyRound, ShieldAlert } from "lucide-react"
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Alert,
   AlertDescription,
   Skeleton,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormInputField,
@@ -64,7 +64,7 @@ export default function WebhookAddOrUpdateForm() {
   const backTo = navState?.from ?? (isEditing ? detailUrl : WEBHOOKS_LIST_URL)
   const backLabel = navState?.backLabel ?? (isEditing ? t("webhooks.navigation.backToDetails") : t("webhooks.navigation.backToList"))
 
-  const { data: webhookData, isLoading: isFetchingWebhook } = useWebhook(webhookId || "")
+  const { data: webhookData, isLoading: isFetchingWebhook, error: loadError } = useWebhook(webhookId || "")
   const createWebhookMutation = useCreateWebhook()
   const updateWebhookMutation = useUpdateWebhook()
 
@@ -240,12 +240,7 @@ export default function WebhookAddOrUpdateForm() {
             title={t("webhooks.form.editTitleShort")}
             description={t("webhooks.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("webhooks.form.notFoundTitle")} description={t("webhooks.form.notFoundDescription")}>
-            <Button variant="outline" onClick={() => navigate(backTo)}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("webhooks.form.notFoundTitle")} notFoundDescription={t("webhooks.form.notFoundDescription")} backLabel={backLabel} onBack={() => navigate(backTo)} />
         </div>
       </DetailsContainer>
     )
@@ -315,7 +310,7 @@ export default function WebhookAddOrUpdateForm() {
           }
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={webhookId || "create"}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={webhookId || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("webhooks.form.endpoint.title")}</CardTitle>
@@ -425,7 +420,7 @@ export default function WebhookAddOrUpdateForm() {
 
           {/* Actions */}
           <FormErrorSummary errors={errors} />
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="outline" onClick={handleCancel} disabled={isLoading}>
               {t("common.actions.cancel")}
             </Button>

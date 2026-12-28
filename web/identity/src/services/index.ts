@@ -22,7 +22,6 @@ export {
   register,
   registerInvite,
   logout,
-  fetchAccount,
   createRegisterProfile,
   validateAuthentication,
   forgotPassword,

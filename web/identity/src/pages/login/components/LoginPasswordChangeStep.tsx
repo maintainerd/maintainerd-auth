@@ -65,7 +65,7 @@ export function LoginPasswordChangeStep({ params, identifier, onChanged, onCance
   }
 
   return (
-    <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
+    <form noValidate className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
       <p className="text-sm text-muted-foreground">
         {t("login.passwordChange.explanation")}
       </p>

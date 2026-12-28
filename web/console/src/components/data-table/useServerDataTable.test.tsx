@@ -449,3 +449,49 @@ describe("sort field resolution", () => {
     })
   })
 })
+
+describe("useServerDataTable pages", () => {
+  function renderAt(url: string, result?: { rows: Row[]; total: number }) {
+    const { spy, useData } = makeUseData(result)
+    let latest!: UseServerDataTableResult<Row>
+    render(
+      <MemoryRouter initialEntries={[url]}>
+        <Harness options={{ defaultSort: DEFAULT_SORT, searchFields: SEARCH_FIELDS, filterGroups: FILTER_GROUPS, useData }} onResult={(r) => { latest = r }} />
+      </MemoryRouter>,
+    )
+    return { last: () => spy.mock.calls.at(-1)?.[0] as Record<string, unknown>, table: () => latest }
+  }
+  const row = { id: "1", name: "a" }
+
+  it("goes back to the first page on a new search, filter or order", () => {
+    for (const change of [
+      (t: UseServerDataTableResult<Row>) => t.setSearch("x"),
+      (t: UseServerDataTableResult<Row>) => t.setFilters({ status: ["active"] }),
+      (t: UseServerDataTableResult<Row>) => t.clearFilters(),
+      (t: UseServerDataTableResult<Row>) => t.table.setSorting([{ id: "name", desc: true }]),
+    ]) {
+      const { last, table } = renderAt("/?page=5", { rows: [row], total: 90 })
+      expect(last().page).toBe(5)
+      act(() => change(table()))
+      expect(last().page).toBe(1)
+    }
+  })
+
+  it("keeps the page when the search box only reports what it already shows", () => {
+    const { last, table } = renderAt("/?page=5&search=x", { rows: [row], total: 90 })
+    act(() => table().setSearch("x"))
+    expect(last().page).toBe(5)
+    act(() => table().setSearch(""))
+    expect(last().page).toBe(1)
+  })
+
+  it("shows the last page when the asked one is past the end", () => {
+    const { last } = renderAt("/?page=999", { rows: [], total: 25 })
+    expect(last().page).toBe(3)
+  })
+
+  it.each(["/?page=abc&limit=0", "/?page=-1&limit=100000", "/?page=1.5&limit=x"])("ignores a page or size that is not one: %s", (url) => {
+    const { last } = renderAt(url, { rows: [row], total: 1 })
+    expect(last()).toMatchObject({ page: 1, limit: 10 })
+  })
+})

@@ -11,9 +11,11 @@ Every case is recorded, and every run's report is committed.
 
 | Document | What it holds |
 |---|---|
+| [Test cases](test-cases.md) | Every scenario tested by hand, under the release in which it first passed. It only grows; each [release](../releases/README.md) reports a result for all of them |
 | [inventory.md](inventory.md) | Every console and identity route, form (fields, validation, server rule), action and public endpoint, derived from the code |
 | This file | The case taxonomy, the per-area checklists, the harness and the report format |
 | [reports/](reports/) | One folder per run: `summary.md`, `summary.json`, the Playwright HTML report |
+| [Hands-on test of 2026-12-27](reports/2026-12-27-hands-on/log.md) | The running record of the test by hand before v0.2.1: every bug, its fix and proof, and what is still to test |
 | [`web/e2e`](../../web/e2e/README.md) | The Playwright suite and the harness (`lib/qa`) |
 | [Backlog](../planning/backlog/README.md) | Where a case that finds a bug files its ticket |
 
@@ -107,7 +109,7 @@ QA_REPORT_DATE=2026-12-06 npm run qa:report -- tests/console/users
 |---|---|
 | `reports/<date>/summary.md` | Pass, ❌ known bug, 💥 unexpected failure, ⚠️ flaky and ❓ fixed-but-still-marked counts per area, the tickets with links, one row per case, and the first lines of every unexpected failure |
 | `reports/<date>/summary.json` | The same per case: `area`, `id`, `title`, `file`, `outcome`, `durationMs`, `tickets`, `error` |
-| `reports/<date>/html/` | Playwright's HTML report (`npx playwright show-report docs/qa/reports/<date>/html`) |
+| `reports/<date>/html/` | Playwright's HTML report (`npx playwright show-report docs/qa/reports/<date>/html`). Stays on your machine: git ignores it |
 
 The area is the folder under `tests/<app>/`; specs directly under `tests/<app>/` (written before this plan) count as `<app>/other`. A run that ends with 💥 or ⚠️ is not committed as a result: fix the spec or file the bug, then run again. Commit the report folder with the specs it covers.
 
@@ -324,7 +326,7 @@ Scope: create, edit, status changes and delete of a tenant; the Members tab (add
 | C-TEN-66 | A | Change a member's role | Save role waits for a change; toast "Role updated", the badge and the API agree | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
 | C-TEN-67 | G | PATCH role answers 500 (stubbed) | Error toast, no success, the role stays | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
 | C-TEN-68 | C | The role endpoint refuses a role outside owner/admin/member, and a second owner (crafted requests) | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
-| C-TEN-69 | A, B | Invite a member (the send is stubbed, the stack has no email provider) | Send invitation waits for a valid email; toast names the address; one POST | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-69 | A, B | Invite the first owner (the send is stubbed, the stack has no email provider) | Send invitation waits for a valid email; toast names the address; one POST | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
 | C-TEN-70 | D | Invite server rules | An email over 255 characters, a malformed email and an unknown role are refused (crafted requests) | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
 | C-TEN-71 | G, L | POST invites answers 500 (stubbed) | Error toast, the dialog keeps the address, no success | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
 | C-TEN-72 | A, B | Transfer ownership (root IT reassigning) | Transfer needs a new owner and a reason; roles swap, the API agrees | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
@@ -1168,7 +1170,7 @@ Scope: The Invite User form, resend, revoke, the listing and details, and the in
 | C-INV-20 | A | Search finds an invitation by address | A miss shows the empty state | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
 | C-INV-21 | J | Reload and Back | The status filter narrows the list and survives a reload | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
 | C-INV-22 | L | Translation keys | The empty list says "No invitations yet" | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
-| C-INV-23 | L | Translation keys | Every status is a translated label and only a pending invitation offers Resend and Revoke | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-23 | L | Translation keys | Every status is a translated label and only a pending invitation offers Revoke, an expired one Resend too | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
 | C-INV-24 | J | A row opens the details page | Back returns to the same filtered list | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
 | C-INV-25 | K | Keyboard only | Tab reaches search, then Invite User; Enter opens /invites/create | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
 | C-INV-30 | A | Happy path or action | A pending invitation shows its address, status, flow, dates and the Resend action | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
@@ -1992,7 +1994,7 @@ Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs a
 | I-LGN-87 | J | reload mid-step goes back to the sign-in form; Back to sign in does too | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
 | I-LGN-88 | K | keyboard-only | axe with the errors shown, no raw keys | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
 | I-LGN-90 | B | no number | Send Code is not offered and Enter sends nothing | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
-| I-LGN-91 | C | a number that is not a phone number is refused by the server | with a message | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-91 | C | a number that is not a phone number is refused on its field | and nothing is sent | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
 | I-LGN-92 | A | a number nobody owns gets the same answer as a real one (no enumeration) | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
 | I-LGN-93 | B | the code needs six digits before Verify & Sign In is offered; wrong codes are refused | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
 | I-LGN-94 | K | axe and raw keys on both states of the page | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |

@@ -13,6 +13,7 @@ import {
   DialogTitle,
   cn,
 } from "@maintainerd/maintainerd-ui"
+import { useMutateOnce } from "@maintainerd/auth-platform/hooks/useSubmitOnce"
 import { MFA_METHOD_META as METHOD_META } from "@maintainerd/auth-platform/lib/mfaMethods"
 import { useToast } from "@/hooks/useToast"
 import { useTenant } from "@/hooks/useTenant"
@@ -55,7 +56,14 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
       setMethods(allowed)
       setMethod(allowed[0] ?? "")
     },
-    onError: (e) => { showError(e); onOpenChange(false) },
+    // handleOpenChange, not the raw prop, so the gated request settles instead of
+    // leaving its form busy for good.
+    // An account without a second factor gets the way to set one up (UIX-335).
+    onError: (e) => {
+      if ((e as { code?: string }).code === "no_second_factor") return
+      showError(e)
+      handleOpenChange(false)
+    },
   })
 
   const smsMutation = useSendStepUpSms({
@@ -74,6 +82,8 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
     // readers and disappears while the user is still typing.
     onError: () => undefined,
   })
+  // A second Enter while a request is in flight is ignored (UIX-306).
+  const verify = useMutateOnce(verifyMutation.mutateAsync)
   const verifyError = verifyMutation.error
     ? (verifyMutation.error instanceof Error ? verifyMutation.error.message : t("components.stepUp.verifyFailed"))
     : null
@@ -86,6 +96,16 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
+
+  // Back from setting up a factor in the other tab: look again.
+  const waitingForFactor = open && challengeMutation.isError
+  useEffect(() => {
+    if (!waitingForFactor) return
+    const again = () => challengeMutation.mutate()
+    window.addEventListener("focus", again)
+    return () => window.removeEventListener("focus", again)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waitingForFactor])
 
   // Treat any close-without-verify as a cancellation so callers (and the global
   // step-up bridge) can settle their pending promise.
@@ -136,7 +156,17 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
             </Button>
           </div>
         ) : (
-          <div className="space-y-4">
+          <form
+            id="stepup-form"
+            className="space-y-4"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault()
+              // React passes the event on to a form the dialog was opened from.
+              e.stopPropagation()
+              if (canSubmit) void verify({ challengeToken, method, code })
+            }}
+          >
             {methods.length > 1 && (
               <div className="space-y-2">
                 <Label id="stepup-method-label">{t("components.stepUp.method")}</Label>
@@ -172,12 +202,12 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
             ) : (
               <>
                 {method === "sms" && (
-                  <Button variant="outline" size="sm" onClick={() => smsMutation.mutate()} disabled={smsMutation.isPending}>
+                  <Button type="button" variant="outline" size="sm" onClick={() => smsMutation.mutate()} disabled={smsMutation.isPending}>
                     {smsMutation.isPending ? t("components.stepUp.sending") : smsSent ? t("components.stepUp.resendCode") : t("components.stepUp.sendSms")}
                   </Button>
                 )}
                 {method === "email_otp" && (
-                  <Button variant="outline" size="sm" onClick={() => emailOtpMutation.mutate()} disabled={emailOtpMutation.isPending}>
+                  <Button type="button" variant="outline" size="sm" onClick={() => emailOtpMutation.mutate()} disabled={emailOtpMutation.isPending}>
                     {emailOtpMutation.isPending ? t("components.stepUp.sending") : emailOtpSent ? t("components.stepUp.resendCode") : t("components.stepUp.sendEmail")}
                   </Button>
                 )}
@@ -208,12 +238,12 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
                 {verifyError}
               </p>
             )}
-          </div>
+          </form>
         )}
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => handleOpenChange(false)}>{t("common.actions.cancel")}</Button>
-          <Button onClick={() => verifyMutation.mutate({ challengeToken, method, code })} disabled={!canSubmit}>
+          <Button type="submit" form="stepup-form" disabled={!canSubmit}>
             {verifyMutation.isPending
               ? (isWebAuthn ? t("components.stepUp.waitingForDevice") : t("components.stepUp.verifying"))
               : (isWebAuthn ? t("components.stepUp.usePasskey") : t("components.stepUp.verify"))}

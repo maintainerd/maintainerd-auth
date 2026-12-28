@@ -14,6 +14,7 @@ export const threatDetectionSettingsSchema = yup.object({
     .number()
     .typeError(lazyT('validation.number.required'))
     .required(lazyT('validation.number.required'))
+    .integer(lazyT('validation.number.wholeNumber'))
     .min(0, lazyT('validation.number.cannotBeNegative'))
     .max(100, lazyT('validation.number.cannotExceed', { max: 100 }))
     .test('not-above-block', function (value) {
@@ -25,18 +26,21 @@ export const threatDetectionSettingsSchema = yup.object({
     .number()
     .typeError(lazyT('validation.number.required'))
     .required(lazyT('validation.number.required'))
+    .integer(lazyT('validation.number.wholeNumber'))
     .min(0, lazyT('validation.number.cannotBeNegative'))
     .max(100, lazyT('validation.number.cannotExceed', { max: 100 })),
   velocity_failures_per_ip_per_hour: yup
     .number()
     .typeError(lazyT('validation.number.required'))
     .required(lazyT('validation.number.required'))
+    .integer(lazyT('validation.number.wholeNumber'))
     .min(1, lazyT('validation.number.atLeast', { min: 1 }))
     .max(10000, lazyT('validation.number.cannotExceed', { max: 10000 })),
   distinct_accounts_per_ip_per_hour: yup
     .number()
     .typeError(lazyT('validation.number.required'))
     .required(lazyT('validation.number.required'))
+    .integer(lazyT('validation.number.wholeNumber'))
     .min(1, lazyT('validation.number.atLeast', { min: 1 }))
     .max(10000, lazyT('validation.number.cannotExceed', { max: 10000 })),
 }).required()

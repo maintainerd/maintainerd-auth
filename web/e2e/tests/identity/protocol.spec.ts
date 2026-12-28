@@ -59,7 +59,7 @@ test.describe('sign-in', () => {
     await expect(page.getByRole('heading', { name: 'Complete your profile' })).toBeVisible()
     await page.getByRole('textbox', { name: 'First Name' }).fill('Forced')
     await page.getByRole('textbox', { name: 'Last Name' }).fill('Change')
-    await page.getByRole('combobox', { name: 'Gender' }).click()
+    await page.getByRole('combobox', { name: /^Gender/ }).click()
     await page.getByRole('option').first().click()
     await page.getByRole('button', { name: 'Create Profile' }).click()
 

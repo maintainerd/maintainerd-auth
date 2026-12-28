@@ -54,7 +54,7 @@
   },
   "connection": {
     "title": "Connection",
-    "brokerDescription": "{provider} broker connection fields stored on the provider record.",
+    "brokerDescription": "How this tenant connects to {provider}.",
     "samlDescription": "{provider} federates over signed assertions rather than an OIDC broker connection.",
     "builtInDescription": "Built-in Maintainerd authentication does not use an upstream provider connection.",
     "callbackTitle": "Redirect / Callback URL",

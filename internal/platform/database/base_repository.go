@@ -276,7 +276,7 @@ func ApplyILike(query *gorm.DB, column string, value *string) *gorm.DB {
 	if value == nil || *value == "" {
 		return query
 	}
-	return query.Where("LOWER("+column+") LIKE ?", "%"+strings.ToLower(*value)+"%")
+	return query.Where("LOWER("+column+") LIKE ?", "%"+EscapeLike(strings.ToLower(*value))+"%")
 }
 
 // MaxSearchLength bounds the free-text `search` term of a list endpoint, in

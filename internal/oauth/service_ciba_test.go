@@ -14,12 +14,22 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
+
+// cibaMailSource answers with a template that shows only the link.
+type cibaMailSource struct{}
+
+func (cibaMailSource) ActiveConfig(context.Context, int64) (*email.Config, error) { return nil, nil }
+func (cibaMailSource) SystemConfig(context.Context) (*email.Config, error)        { return nil, nil }
+func (cibaMailSource) ActiveTemplate(context.Context, int64, string) (*email.StoredTemplate, error) {
+	return &email.StoredTemplate{Subject: "s", BodyHTML: "{{.ApproveURL}}", BodyPlain: ptr.Ptr("{{.ApproveURL}}")}, nil
+}
 
 func newOAuthCIBASvc(
 	db *gorm.DB,
@@ -332,6 +342,27 @@ func TestOAuthCIBAService_Initiate(t *testing.T) {
 		assert.NotEmpty(t, result.AuthReqID)
 		require.NotNil(t, capturedBinding)
 		assert.Equal(t, "confirm transaction 12345", *capturedBinding)
+	})
+
+	// The email is the only way to answer, so it must lead to the request (OAU-050).
+	t.Run("the email links to the request, a failed one does not stop it", func(t *testing.T) {
+		orig := email.SendEmail
+		defer func() { email.SendEmail = orig }()
+		var sent email.SendEmailParams
+		email.SendEmail = func(_ context.Context, _ *email.Mailer, p email.SendEmailParams) error {
+			sent = p
+			return errors.New("smtp down")
+		}
+		db, mock := newMockDB(t)
+		expectCIBAClientLookup(mock)
+		svc := newOAuthCIBASvc(db, &mockOAuthCIBARepo{},
+			&mockUserRepo{findByEmailFn: func(string) (*User, error) { return &User{UserID: 1, Email: "a@b.com"}, nil }},
+			&mockAuthEventService{})
+		svc.(*oauthCIBAService).mailer = email.NewMailer(cibaMailSource{}, cibaMailSource{}, nil)
+
+		result, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com", Scope: "openid"}, OAuthClientCredentials{ClientID: "my-client"})
+		require.Nil(t, oerr)
+		assert.Contains(t, sent.BodyPlain, "/ciba?auth_req_id="+result.AuthReqID)
 	})
 
 	t.Run("empty email skips notification", func(t *testing.T) {
@@ -663,7 +694,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_grant", oerr.Code)
-		assert.Contains(t, oerr.Description, "unexpected CIBA")
+		assert.Contains(t, oerr.Description, "already been used")
 	})
 
 	t.Run("success", func(t *testing.T) {

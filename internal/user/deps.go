@@ -200,6 +200,7 @@ func (IdentityProvider) TableName() string { return "identity_providers" }
 
 type RoleRepository interface {
 	BaseRepositoryMethods[Role]
+	FindByID(ctx context.Context, id any, preloads ...string) (*Role, error)
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Role, error)
 	FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]Role, error)
 	FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*Role, error)

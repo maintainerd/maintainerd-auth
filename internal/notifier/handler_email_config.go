@@ -110,6 +110,7 @@ func toEmailConfigResponseDTO(ec *EmailConfigServiceDataResult) EmailConfigRespo
 		ReplyTo:       ec.ReplyTo,
 		Encryption:    ec.Encryption,
 		LogoURL:       ec.LogoURL,
+		PasswordSet:   ec.PasswordSet,
 		TestMode:      ec.TestMode,
 		Status:        ec.Status,
 		CreatedAt:     ec.CreatedAt,

@@ -1221,7 +1221,7 @@ func TestAccountService_SendPhoneVerification(t *testing.T) {
 		assert.False(t, created)
 	})
 
-	t.Run("provider init failure still succeeds and logs", func(t *testing.T) {
+	t.Run("a code that could not be sent is not reported as sent (AUN-033)", func(t *testing.T) {
 		orig := accountNewSMSProvider
 		t.Cleanup(func() { accountNewSMSProvider = orig })
 		accountNewSMSProvider = func(context.Context, *sms.Messenger, int64) (sms.Provider, error) {
@@ -1246,7 +1246,7 @@ func TestAccountService_SendPhoneVerification(t *testing.T) {
 		svc.db = db
 
 		err := svc.SendPhoneVerification(context.Background(), testUserID, testPhone)
-		require.NoError(t, err)
+		assert.Equal(t, apperror.KindUnavailable, apperror.Classify(err).Kind)
 		require.NotNil(t, stored)
 		assert.Equal(t, phoneVerifyChannel, stored.Channel)
 		assert.Equal(t, testPhone, stored.Recipient)

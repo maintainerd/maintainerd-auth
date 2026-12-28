@@ -142,7 +142,7 @@ test.describe('tenant status and delete', () => {
     const tenant = await operator.tenant('qa-del')
     await rowAction(page, tenant.name, 'Delete Tenant')
     const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'))
-    await expect(dialog).toContainText('permanently delete this tenant')
+    await expect(dialog).toContainText('Its data is erased after 30 days')
     expect(await confirmName(dialog)).toBe(tenant.name)
     const confirm = dialog.getByRole('button', { name: 'Delete', exact: true })
     await expect(confirm).toBeDisabled()

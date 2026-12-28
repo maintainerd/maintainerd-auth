@@ -53,7 +53,11 @@ func TestValidateWebhookURL(t *testing.T) {
 	})
 
 	t.Run("rejects unsafe ip host", func(t *testing.T) {
-		require.ErrorContains(t, validateWebhookURL(context.Background(), "https://127.0.0.1/hook", true, nil), "not allowed")
+		require.ErrorContains(t, validateWebhookURL(context.Background(), "https://127.0.0.1/hook", true, nil), "private or internal")
+	})
+
+	t.Run("rejects a username or password", func(t *testing.T) {
+		require.ErrorContains(t, validateWebhookURL(context.Background(), "https://u:p@example.com/hook", false, nil), "username or password")
 	})
 
 	t.Run("resolve error", func(t *testing.T) {

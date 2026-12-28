@@ -1,0 +1,5 @@
+name: CodeQL
+# docs/ holds records and the scripts that a hand test was driven with. Nothing in
+# it is built or shipped; a finding there would only hide one in the product.
+paths-ignore:
+  - docs/**

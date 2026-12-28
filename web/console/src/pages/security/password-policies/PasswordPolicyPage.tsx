@@ -90,7 +90,7 @@ export default function PasswordPolicyPage({ standalone = true }: { standalone?:
                   <KeyRound className="size-6" />
                 </div>
                 <div className="min-w-0 space-y-1">
-                  <h1 className="text-lg font-semibold tracking-tight">{t("security.passwordPolicy.title")}</h1>
+                  <h2 className="text-lg font-semibold tracking-tight">{t("security.passwordPolicy.title")}</h2>
                   <div className="flex flex-wrap items-center gap-2">
                     <BoolBadge value={data.require_uppercase} label={t("security.passwordPolicy.badges.uppercase")} />
                     <BoolBadge value={data.require_lowercase} label={t("security.passwordPolicy.badges.lowercase")} />

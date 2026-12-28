@@ -95,12 +95,34 @@ describe("ClientAddOrUpdateForm", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     useClientMock.mockReturnValue({ data: undefined, isLoading: false })
-    useClientConfigMock.mockReturnValue({ data: undefined })
+    useClientConfigMock.mockReturnValue({ data: {} })
     parseErrorMock.mockImplementation((error: unknown) => ({
       message: error instanceof Error ? error.message : String(error),
     }))
     vi.mocked(useLocation).mockReturnValue({ state: null } as ReturnType<typeof useLocation>)
     setCreateMode()
+  })
+
+  // The save replaces the whole config: a form without it would wipe it (UIX-372).
+  it.each([
+    [{ status: 503 }, "Couldn't load this page"],
+    [{ status: 403 }, "You don't have access"],
+  ])("does not open for editing when the settings did not load (%o)", (error, title) => {
+    setEditMode()
+    useClientMock.mockReturnValue({ data: makeClient(), isLoading: false })
+    useClientConfigMock.mockReturnValue({ data: undefined, isLoading: false, error })
+    renderWithProviders(<ClientAddOrUpdateForm />)
+    expect(screen.getByRole("heading", { name: title })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /update client/i })).not.toBeInTheDocument()
+  })
+
+  it("waits for the settings before it opens for editing", () => {
+    setEditMode()
+    useClientMock.mockReturnValue({ data: makeClient(), isLoading: false })
+    useClientConfigMock.mockReturnValue({ data: undefined, isLoading: true })
+    const { container } = renderWithProviders(<ClientAddOrUpdateForm />)
+    expect(container.querySelector(".animate-pulse")).toBeTruthy()
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
   })
 
   // ── Create mode ──────────────────────────────────────────────────────────
@@ -146,8 +168,6 @@ describe("ClientAddOrUpdateForm", () => {
           allowed_scopes: [],
           access_token_lifetime: 3600,
           refresh_token_lifetime: 604800,
-          refresh_token_rotation: false,
-          multi_resource_refresh_token: false,
         },
         backchannel_logout_uri: "",
         frontchannel_logout_uri: "",
@@ -465,8 +485,6 @@ describe("ClientAddOrUpdateForm", () => {
             allowed_scopes: ["openid", "profile"],
             access_token_lifetime: 3600,
             refresh_token_lifetime: 604800,
-            refresh_token_rotation: false,
-            multi_resource_refresh_token: false,
             required_acr: "2",
             session_idle_timeout: 900,
             jwks_uri: "https://app.example.com/jwks.json",

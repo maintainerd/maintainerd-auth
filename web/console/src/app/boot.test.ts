@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 import type { TenantEntity } from '@/services/api/tenants/types'
 import { ApiError } from '@/services/api/client'
-import { authStatusOf, resolveBootState, sessionQuery, tenantQuery } from './boot'
+import { authStatusOf, resolveBootState, sessionQuery, tenantQuery, unfinishedSetupQuery } from './boot'
 
 const tenantEntity = { name: 'acme' } as TenantEntity
-const tenant = { currentTenant: tenantEntity, identityUrl: 'https://acme.identity.example', setupRoute: null, unavailableCode: null }
+const tenant = { currentTenant: tenantEntity, identityUrl: 'https://acme.identity.example', setupRoute: null, unavailableCode: null, unknownHost: false }
 const resolve = (over: Partial<Parameters<typeof resolveBootState>[0]> = {}) =>
   resolveBootState({ pathname: '/dashboard', isPublic: false, tenant, auth: { status: 'authenticated' }, identityFallback: '', ...over })
 
@@ -28,6 +28,12 @@ describe('resolveBootState', () => {
     expect(resolve({ pathname: '/', tenant: fresh, auth: { status: 'unknown' } })).toEqual({ phase: 'setup-required', route: '/setup/tenant' })
   })
 
+  it('a wizard left before its last step resumes there instead of offering a sign-in (UIX-333)', () => {
+    const left = { auth: { status: 'anonymous' as const }, unfinishedSetup: '/setup/admin' }
+    expect(resolve({ ...left, pathname: '/', isPublic: true })).toEqual({ phase: 'setup-required', route: '/setup/admin' })
+    expect(resolve({ ...left, unfinishedSetup: null })).toEqual({ phase: 'anonymous' })
+  })
+
   it('the wizard renders on its own paths whatever the tenant', () => {
     const fresh = { ...tenant, currentTenant: null, setupRoute: '/setup/tenant', unavailableCode: 'tenant_unavailable' }
     expect(resolve({ pathname: '/setup/tenant', tenant: fresh, auth: { status: 'anonymous' } })).toEqual({ phase: 'anonymous' })
@@ -43,6 +49,12 @@ describe('resolveBootState', () => {
     const none = { ...tenant, currentTenant: null }
     expect(resolve({ tenant: none })).toEqual({ phase: 'service-unavailable' })
     expect(resolve({ pathname: '/login', isPublic: true, tenant: none, auth: { status: 'anonymous' } })).toEqual({ phase: 'service-unavailable' })
+  })
+
+  it('a host no tenant has is not an outage (MTN-025)', () => {
+    const unknown = { ...tenant, currentTenant: null, unknownHost: true }
+    expect(resolve({ tenant: unknown })).toEqual({ phase: 'unknown-address' })
+    expect(resolve({ tenant: { ...unknown, setupRoute: '/setup/tenant' } })).toEqual({ phase: 'setup-required', route: '/setup/tenant' })
   })
 
   it('an undetermined session is an outage on protected pages, never anonymous', () => {
@@ -101,6 +113,20 @@ describe('tenantQuery', () => {
 
     expect(result.unavailableCode).toBe('tenant_unavailable')
     expect(getSetupStatus).not.toHaveBeenCalled()
+  })
+})
+
+describe('unfinishedSetupQuery', () => {
+  it('names the admin step when only the tenant exists, and nothing once setup is complete', async () => {
+    const { getSetupStatus } = await import('@/services/api/setup')
+    const data = { is_tenant_setup: true, is_admin_setup: false, is_profile_setup: false, is_setup_complete: false }
+    vi.mocked(getSetupStatus).mockResolvedValue({ success: true, data } as never)
+    expect(await client().fetchQuery(unfinishedSetupQuery)).toBe('/setup/admin')
+    vi.mocked(getSetupStatus).mockResolvedValue({ success: true, data: { ...data, is_setup_complete: true } } as never)
+    expect(await client().fetchQuery(unfinishedSetupQuery)).toBeNull()
+    // An admin without the completion mark: the wizard would send the visitor straight back.
+    vi.mocked(getSetupStatus).mockResolvedValue({ success: true, data: { ...data, is_admin_setup: true } } as never)
+    expect(await client().fetchQuery(unfinishedSetupQuery)).toBeNull()
   })
 })
 

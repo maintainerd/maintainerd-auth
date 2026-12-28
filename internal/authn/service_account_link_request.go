@@ -19,6 +19,12 @@ const accountLinkTokenBytes = 32
 // accountLinkTTL is the short lifetime of a pending link request (15 minutes).
 const accountLinkTTL = 15 * time.Minute
 
+// ProviderNamer names a provider the way its sign-in button does, or answers ""
+// (idp.IdentityProviderService).
+type ProviderNamer interface {
+	ProviderDisplayName(ctx context.Context, tenantID, identityProviderID int64) (string, error)
+}
+
 // AccountIdentityLinker is the narrow capability the account-link flow needs to
 // inspect and create external identity links. It is satisfied by an app-layer
 // adapter over the user_identities repository, so the authn package does not
@@ -74,14 +80,15 @@ type AccountLinkRequestService interface {
 }
 
 type accountLinkRequestService struct {
-	repo     AccountLinkRequestRepository
-	userRepo UserRepository
-	linker   AccountIdentityLinker
+	repo      AccountLinkRequestRepository
+	userRepo  UserRepository
+	linker    AccountIdentityLinker
+	providers ProviderNamer
 }
 
 // NewAccountLinkRequestService creates a new AccountLinkRequestService.
-func NewAccountLinkRequestService(repo AccountLinkRequestRepository, userRepo UserRepository, linker AccountIdentityLinker) AccountLinkRequestService {
-	return &accountLinkRequestService{repo: repo, userRepo: userRepo, linker: linker}
+func NewAccountLinkRequestService(repo AccountLinkRequestRepository, userRepo UserRepository, linker AccountIdentityLinker, providers ProviderNamer) AccountLinkRequestService {
+	return &accountLinkRequestService{repo: repo, userRepo: userRepo, linker: linker, providers: providers}
 }
 
 // Initiate implements AccountLinkRequestService.
@@ -132,10 +139,12 @@ func (s *accountLinkRequestService) Initiate(ctx context.Context, in InitiateAcc
 
 // AccountLinkDescription is the upstream identity a pending link would attach.
 type AccountLinkDescription struct {
-	Provider    string
-	Email       string
-	DisplayName string
-	ExpiresAt   time.Time
+	Provider string
+	// ProviderName is the provider as its button on the sign-in page names it.
+	ProviderName string
+	Email        string
+	DisplayName  string
+	ExpiresAt    time.Time
 }
 
 // errLinkNotForThisBrowser is the one answer for a request that is missing,
@@ -160,7 +169,11 @@ func (s *accountLinkRequestService) Describe(ctx context.Context, token, browser
 	if req == nil || req.Status != "pending" || req.IsExpired() || !boundToBrowser(req, browserBinding) {
 		return nil, errLinkNotForThisBrowser
 	}
-	out := &AccountLinkDescription{Provider: req.ProviderName, ExpiresAt: req.ExpiresAt}
+	name, err := s.providers.ProviderDisplayName(ctx, req.TenantID, req.IdentityProviderID)
+	if err != nil {
+		return nil, apperror.NewInternal("failed to look up the provider", err)
+	}
+	out := &AccountLinkDescription{Provider: req.ProviderName, ProviderName: name, ExpiresAt: req.ExpiresAt}
 	if req.ProviderEmail != nil {
 		out.Email = *req.ProviderEmail
 	}

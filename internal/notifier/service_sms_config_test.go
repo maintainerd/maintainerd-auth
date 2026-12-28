@@ -74,9 +74,7 @@ func TestSMSConfigService_Update(t *testing.T) {
 				return e, nil
 			},
 		})
-		res, err := svc.Update(context.Background(), 1,
-			"twilio", "AC123", "token123", "+15551234567", "", nil, boolPtr(false),
-		)
+		res, err := svc.Update(context.Background(), 1, SMSConfigInput{Provider: "twilio", AccountSID: "AC123", AuthToken: "token123", FromNumber: "+15551234567", TestMode: boolPtr(false)})
 		require.NoError(t, err)
 		assert.Equal(t, "twilio", res.Provider)
 		assert.Equal(t, shared.StatusActive, res.Status)
@@ -93,9 +91,7 @@ func TestSMSConfigService_Update(t *testing.T) {
 			findByTenantIDFn: func(_ int64) (*SMSConfig, error) { return existing, nil },
 			createOrUpdateFn: func(e *SMSConfig) (*SMSConfig, error) { return e, nil },
 		})
-		_, err := svc.Update(context.Background(), 1,
-			"vonage", "AC456", "", "+15559876543", "MySender", nil, nil,
-		)
+		_, err := svc.Update(context.Background(), 1, SMSConfigInput{Provider: "vonage", AccountSID: "AC456", FromNumber: "+15559876543", SenderID: "MySender"})
 		require.NoError(t, err)
 		assert.Equal(t, "old-token", existing.AuthTokenEncrypted)
 	})
@@ -111,9 +107,7 @@ func TestSMSConfigService_Update(t *testing.T) {
 			findByTenantIDFn: func(_ int64) (*SMSConfig, error) { return existing, nil },
 			createOrUpdateFn: func(e *SMSConfig) (*SMSConfig, error) { return e, nil },
 		})
-		_, err := svc.Update(context.Background(), 1,
-			"twilio", "AC123", "new-token", "+15551234567", "", nil, boolPtr(true),
-		)
+		_, err := svc.Update(context.Background(), 1, SMSConfigInput{Provider: "twilio", AccountSID: "AC123", AuthToken: "new-token", FromNumber: "+15551234567", TestMode: boolPtr(true)})
 		require.NoError(t, err)
 		assert.NotEmpty(t, existing.AuthTokenEncrypted)
 		assert.NotEqual(t, "new-token", existing.AuthTokenEncrypted)
@@ -136,9 +130,7 @@ func TestSMSConfigService_Update(t *testing.T) {
 			findByTenantIDFn: func(_ int64) (*SMSConfig, error) { return existing, nil },
 			createOrUpdateFn: func(e *SMSConfig) (*SMSConfig, error) { saved = true; return e, nil },
 		})
-		_, err := svc.Update(context.Background(), 1,
-			"vonage", "key456", "", "+15559876543", "MySender", nil, nil, // blank token while switching providers
-		)
+		_, err := svc.Update(context.Background(), 1, SMSConfigInput{Provider: "vonage", AccountSID: "key456", FromNumber: "+15559876543", SenderID: "MySender"})
 		var vErr *apperror.ValidationError
 		require.ErrorAs(t, err, &vErr)
 		assert.Contains(t, err.Error(), "auth_token")
@@ -154,19 +146,19 @@ func TestSMSConfigService_Update(t *testing.T) {
 			findByTenantIDFn: func(_ int64) (*SMSConfig, error) { return existing, nil },
 			createOrUpdateFn: func(e *SMSConfig) (*SMSConfig, error) { return e, nil },
 		})
-		res, err := svc.Update(context.Background(), 1, "vonage", "key456", "vonage-secret", "", "", nil, nil)
+		res, err := svc.Update(context.Background(), 1, SMSConfigInput{Provider: "vonage", AccountSID: "key456", AuthToken: "vonage-secret"})
 		require.NoError(t, err)
 		assert.Equal(t, "vonage", res.Provider)
 		assert.NotEqual(t, "old", existing.AuthTokenEncrypted)
 	})
 
-	t.Run("a first config or an unchanged provider needs no new secret", func(t *testing.T) {
+	t.Run("an unchanged provider needs no new secret, a first config does", func(t *testing.T) {
 		existing := &SMSConfig{SMSConfigUUID: uuid.New(), TenantID: 1, Provider: "twilio", AuthTokenEncrypted: "keep", Status: shared.StatusActive}
 		svc := newSMSConfigSvc(&mockSMSConfigRepo{
 			findByTenantIDFn: func(_ int64) (*SMSConfig, error) { return existing, nil },
 			createOrUpdateFn: func(e *SMSConfig) (*SMSConfig, error) { return e, nil },
 		})
-		_, err := svc.Update(context.Background(), 1, "twilio", "AC1", "", "+15551234567", "", nil, nil)
+		_, err := svc.Update(context.Background(), 1, SMSConfigInput{Provider: "twilio", AccountSID: "AC1", FromNumber: "+15551234567"})
 		require.NoError(t, err)
 		assert.Equal(t, "keep", existing.AuthTokenEncrypted)
 
@@ -174,8 +166,23 @@ func TestSMSConfigService_Update(t *testing.T) {
 			findByTenantIDFn: func(_ int64) (*SMSConfig, error) { return nil, nil },
 			createOrUpdateFn: func(e *SMSConfig) (*SMSConfig, error) { return e, nil },
 		})
-		_, err = fresh.Update(context.Background(), 1, "vonage", "key", "", "", "", nil, nil)
+		_, err = fresh.Update(context.Background(), 1, SMSConfigInput{Provider: "vonage", AccountSID: "key"})
+		require.ErrorContains(t, err, "auth_token is required")
+	})
+
+	t.Run("SNS takes both keys, or neither and drops the stored one (PLT-065)", func(t *testing.T) {
+		existing := &SMSConfig{SMSConfigUUID: uuid.New(), TenantID: 1, Provider: "sns", AuthTokenEncrypted: "old", Status: shared.StatusActive}
+		svc := newSMSConfigSvc(&mockSMSConfigRepo{
+			findByTenantIDFn: func(_ int64) (*SMSConfig, error) { return existing, nil },
+			createOrUpdateFn: func(e *SMSConfig) (*SMSConfig, error) { return e, nil },
+		})
+		_, err := svc.Update(context.Background(), 1, SMSConfigInput{Provider: "sns", AuthToken: "secret", Region: "us-east-1"})
+		require.ErrorContains(t, err, "account_sid is required")
+
+		res, err := svc.Update(context.Background(), 1, SMSConfigInput{Provider: "sns", Region: "us-east-1"})
 		require.NoError(t, err)
+		assert.Equal(t, "us-east-1", res.Region)
+		assert.Empty(t, existing.AuthTokenEncrypted)
 	})
 
 	t.Run("switching to the log provider drops the old token", func(t *testing.T) {
@@ -184,7 +191,7 @@ func TestSMSConfigService_Update(t *testing.T) {
 			findByTenantIDFn: func(_ int64) (*SMSConfig, error) { return existing, nil },
 			createOrUpdateFn: func(e *SMSConfig) (*SMSConfig, error) { return e, nil },
 		})
-		_, err := svc.Update(context.Background(), 1, "log", "", "", "", "", nil, nil)
+		_, err := svc.Update(context.Background(), 1, SMSConfigInput{Provider: "log"})
 		require.NoError(t, err)
 		assert.Empty(t, existing.AuthTokenEncrypted)
 	})
@@ -197,9 +204,7 @@ func TestSMSConfigService_Update(t *testing.T) {
 			findByTenantIDFn: func(_ int64) (*SMSConfig, error) { return nil, nil },
 		})
 
-		_, err := svc.Update(context.Background(), 1,
-			"twilio", "AC123", "token123", "+15551234567", "", nil, boolPtr(false),
-		)
+		_, err := svc.Update(context.Background(), 1, SMSConfigInput{Provider: "twilio", AccountSID: "AC123", AuthToken: "token123", FromNumber: "+15551234567", TestMode: boolPtr(false)})
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "encrypt failed")
@@ -209,7 +214,7 @@ func TestSMSConfigService_Update(t *testing.T) {
 		svc := newSMSConfigSvc(&mockSMSConfigRepo{
 			findByTenantIDFn: func(_ int64) (*SMSConfig, error) { return nil, errors.New("db") },
 		})
-		_, err := svc.Update(context.Background(), 1, "", "", "", "", "", nil, nil)
+		_, err := svc.Update(context.Background(), 1, SMSConfigInput{Provider: "log"})
 		require.Error(t, err)
 	})
 
@@ -220,7 +225,7 @@ func TestSMSConfigService_Update(t *testing.T) {
 				return nil, errors.New("save err")
 			},
 		})
-		_, err := svc.Update(context.Background(), 1, "", "", "", "", "", nil, nil)
+		_, err := svc.Update(context.Background(), 1, SMSConfigInput{Provider: "log"})
 		require.Error(t, err)
 	})
 }

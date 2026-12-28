@@ -44,7 +44,7 @@ export function SelectableOptionRow({
         "flex items-start gap-3 p-3 outline-none transition-colors",
         disabled
           ? "cursor-not-allowed opacity-60"
-          : "cursor-pointer hover:bg-accent/50 focus-visible:bg-accent/50",
+          : "cursor-pointer hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
       )}
     >
       <span

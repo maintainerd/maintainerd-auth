@@ -11,7 +11,7 @@ import { useCan, useCanAccess } from "@/hooks/useAccess"
 import { eventRouteColumns } from "./components/EventRouteColumns"
 import { eventRoutesBackState } from "./eventRouteNavigation"
 
-const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
+const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: true }]
 const SEARCH_FIELDS = ["event_type_key"]
 
 function EventRouteListing() {

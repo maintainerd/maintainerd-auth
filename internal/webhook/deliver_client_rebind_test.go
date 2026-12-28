@@ -4,7 +4,6 @@ import (
 	"context"
 	"net"
 	"net/http"
-	"net/url"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -75,27 +74,10 @@ func TestPinnedSafeDialContext_DNSRebinding(t *testing.T) {
 	}
 }
 
-// TestSafeDeliveryClient_Redirects (TST-006 cases 4-5): every redirect hop is
-// re-validated: a hop to the metadata service or a private literal, an
-// https→http downgrade and an over-long chain are refused.
+// TestSafeDeliveryClient_Redirects: following one would turn the POST into a GET
+// without the event and count the page behind it as a delivery.
 func TestSafeDeliveryClient_Redirects(t *testing.T) {
-	hop := func(raw string, via int) error {
-		u, err := url.Parse(raw)
-		require.NoError(t, err)
-		req := (&http.Request{URL: u}).WithContext(context.Background())
-		return SafeDeliveryClient.CheckRedirect(req, make([]*http.Request, via))
-	}
-	for _, target := range []string{
-		"http://169.254.169.254/latest/meta-data",
-		"https://169.254.169.254/latest/meta-data",
-		"https://10.0.0.1/hook",
-		"https://[::ffff:127.0.0.1]/hook",
-		"http://93.184.216.34/hook", // downgrade to http
-	} {
-		assert.Error(t, hop(target, 1), target)
-	}
-	assert.NoError(t, hop("https://93.184.216.34/hook", 1), "control: a public https hop is followed")
-	assert.Error(t, hop("https://93.184.216.34/hook", 10), "a chain past the limit is refused")
+	assert.ErrorIs(t, SafeDeliveryClient.CheckRedirect(nil, nil), http.ErrUseLastResponse)
 }
 
 // TestPinnedSafeDialContext_NumericHostForms (TST-006 case 6): decimal, hex

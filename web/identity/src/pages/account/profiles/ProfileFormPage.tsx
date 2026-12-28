@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
+import { LoadFailed } from '@/components/LoadFailed'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { SettingsCard } from '@/components/card'
 import { Card, CardContent, Button } from '@maintainerd/maintainerd-ui'
@@ -60,7 +61,7 @@ export default function ProfileFormPage() {
   const qc = useQueryClient()
   const { showError, showSuccess, parseError } = useToast()
 
-  const { data: profiles = [], isLoading } = useProfiles({ enabled: isEdit })
+  const { data: profiles = [], isLoading, isError, refetch } = useProfiles({ enabled: isEdit })
   const editing = isEdit ? profiles.find((p: UserProfile) => p.profile_id === profileId) : undefined
 
   const form = useForm<ProfileFormValues>({
@@ -179,7 +180,7 @@ export default function ProfileFormPage() {
       {isEdit && !isLoading && !editing ? (
         <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            {t('account.profiles.form.notFound')}
+            {isError ? <LoadFailed onRetry={() => void refetch()} /> : t('account.profiles.form.notFound')}
           </CardContent>
         </Card>
       ) : (

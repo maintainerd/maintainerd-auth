@@ -7,7 +7,7 @@ import { useServicesList } from "@/hooks/useServices"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
+const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: true }]
 // Backend list filters the free-text search maps onto (ILIKE per field).
 const SEARCH_FIELDS = ["search"]
 const STATUS_OPTIONS = ["active", "maintenance", "deprecated", "inactive"] as const

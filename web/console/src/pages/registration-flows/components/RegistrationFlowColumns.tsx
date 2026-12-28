@@ -17,16 +17,20 @@ export const registrationFlowColumns: ColumnDef<RegistrationFlow>[] = [
     cell: ({ row }) => {
       const flow = row.original
       return (
-        <div className="flex flex-col gap-1 px-3 py-1 max-w-xs">
-          <div className="flex min-w-0 items-center gap-2">
-            <Workflow className="size-4 text-muted-foreground shrink-0" />
-            {/* The name is the public registration-link selector, so it reads as
-                code and is copyable straight from the listing. stopPropagation
-                because the row itself navigates. */}
-            <CopyableCode value={flow.name} label={i18n.t("registrationFlows.columns.flowName")} stopPropagation />
-            <SystemBadge isSystem={flow.is_system} />
+        <div className="flex items-center gap-3 px-3 py-1 max-w-xs">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+            <Workflow className="size-5" />
           </div>
-          <span className="text-sm text-muted-foreground truncate">{flow.description}</span>
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 items-center gap-2">
+              {/* The name is the public registration-link selector, so it reads as
+                  code and is copyable straight from the listing. stopPropagation
+                  because the row itself navigates. */}
+              <CopyableCode value={flow.name} label={i18n.t("registrationFlows.columns.flowName")} stopPropagation />
+              <SystemBadge isSystem={flow.is_system} />
+            </div>
+            <span className="text-sm text-muted-foreground truncate">{flow.description}</span>
+          </div>
         </div>
       )
     },

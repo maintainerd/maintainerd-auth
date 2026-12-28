@@ -2,11 +2,13 @@ import { Suspense, type CSSProperties } from "react"
 import { Outlet, useLocation } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { useCanAccess } from "@/hooks/useAccess"
+import { useFreshRights } from "@/hooks/useFreshRights"
 import { useRestoreFocusAfterDialog } from "@/hooks/useRestoreFocusAfterDialog"
 import { ForbiddenState } from "@/components/details/ForbiddenState"
 import { AppSidebar } from "@/components/sidebar/AppSideBar"
 import { AppTopNav } from "@/components/navigation/AppTopNav"
-import { SidebarProvider, SidebarInset, cn, RouteProgress } from "@maintainerd/maintainerd-ui"
+import { SidebarProvider, cn, RouteProgress } from "@maintainerd/maintainerd-ui"
+import { CONTENT_ID, SkipLink } from "@maintainerd/auth-platform/components/SkipLink"
 import { StepUpProvider } from "@/components/stepup/StepUpProvider"
 
 interface PrivateLayoutProps {
@@ -25,14 +27,20 @@ export function PrivateLayout({ fullWidth = false }: PrivateLayoutProps) {
   const canAccess = useCanAccess()
   // A dialog opened from state returns focus to its opener when it closes (UIX-236).
   useRestoreFocusAfterDialog()
+  useFreshRights()
   return (
     <StepUpProvider>
     <div className="min-h-svh bg-background">
-      <SidebarProvider style={{ "--sidebar-width": "17rem" } as CSSProperties}>
+      {/* On a tablet the menu starts closed: beside it a list has no room (UIX-345). */}
+      <SidebarProvider defaultOpen={window.innerWidth >= 1024} style={{ "--sidebar-width": "17rem" } as CSSProperties}>
+        <SkipLink>{t("common.a11y.skipToContent")}</SkipLink>
         <AppTopNav />
         <AppSidebar variant="sidebar" />
-        <SidebarInset className="min-w-0 bg-background pt-14">
+        {/* Not the package's SidebarInset: that is a <main> around ours (UIX-341). */}
+        <div data-slot="sidebar-inset" className="relative flex w-full min-w-0 flex-1 flex-col bg-background pt-14">
           <main
+            id={CONTENT_ID}
+            tabIndex={-1}
             className={cn(
               "flex-1 px-4 py-6 sm:px-6 sm:py-8",
               !fullWidth && "w-full max-w-6xl mx-auto",
@@ -46,7 +54,7 @@ export function PrivateLayout({ fullWidth = false }: PrivateLayoutProps) {
             {canAccess(pathname) ? <Outlet /> : <ForbiddenState />}
             </Suspense>
           </main>
-        </SidebarInset>
+        </div>
       </SidebarProvider>
     </div>
     </StepUpProvider>

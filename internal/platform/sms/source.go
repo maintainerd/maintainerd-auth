@@ -14,6 +14,8 @@ type Config struct {
 	AccountSID         string
 	AuthTokenEncrypted string
 	FromNumber         string
+	SenderID           string
+	Region             string
 	DailySendLimit     int
 }
 

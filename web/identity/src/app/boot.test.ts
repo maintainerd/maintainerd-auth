@@ -4,7 +4,7 @@ import { matchRoutes } from 'react-router-dom'
 import type { TenantEntity } from '@/services/api/tenants/types'
 import { routeHandleOf } from '@/utils/postAuthRoute'
 import { routes } from './routes'
-import { authStatusOf, bootKeys, endSession, resolveBootState, routeLimitRedirects, sessionQuery, tenantQuery } from './boot'
+import { authStatusOf, bootKeys, checkSession, endSession, resolveBootState, routeLimitRedirects, sessionQuery, tenantQuery } from './boot'
 import { setLimitRedirectHandler } from '@/services/api/client'
 
 const tenant = { currentTenant: { name: 'acme' } as TenantEntity, error: null }
@@ -36,6 +36,8 @@ describe('resolveBootState', () => {
 
   it('a failed tenant lookup is an outage except on pages an explicit client can carry', () => {
     const down = { currentTenant: null, error: 'down' }
+    // The server answered: no tenant has this host (MTN-025).
+    expect(resolve({ tenant: { ...down, error: Object.assign(new Error('tenant not found'), { status: 404 }) } })).toEqual({ phase: 'unknown-address' })
     expect(resolve({ tenant: down })).toEqual({ phase: 'service-unavailable' })
     for (const pathname of ['/login', '/magic-link', '/reset-password', '/register', '/oauth/authorize', '/service-unavailable']) {
       expect(resolve({ pathname, tenant: down, auth: { status: 'anonymous' } })).toEqual({ phase: 'ready' })
@@ -52,6 +54,38 @@ vi.mock('@/services', async (importOriginal) => ({
 }))
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+describe('checkSession', () => {
+  const run = async (known: unknown, answer: unknown, fails = false) => {
+    const { validateAuthentication } = await import('@/services')
+    const ask = vi.mocked(validateAuthentication).mockReset()
+    if (fails) ask.mockRejectedValue(new Error('down'))
+    else ask.mockResolvedValue(answer as never)
+    const queries = client()
+    queries.setQueryData(bootKeys.session, known)
+    queries.setQueryData(['account', 'profiles'], ['private'])
+    await Promise.all([checkSession(queries), checkSession(queries)])
+    return { calls: ask.mock.calls.length, session: queries.getQueryData(bootKeys.session), profiles: queries.getQueryData(['account', 'profiles']) }
+  }
+  const olga = { user_id: 'olga' }
+
+  it('a session that ended elsewhere leaves nothing of the person behind', async () => {
+    expect(await run(olga, null)).toEqual({ calls: 1, session: null, profiles: undefined })
+  })
+
+  it('nor does somebody else who signed in meanwhile see it', async () => {
+    expect(await run(olga, { user_id: 'ivy' })).toEqual({ calls: 1, session: { user_id: 'ivy' }, profiles: undefined })
+  })
+
+  it('a live session stays, also when the server gives no verdict', async () => {
+    expect(await run(olga, olga)).toEqual({ calls: 1, session: olga, profiles: ['private'] })
+    expect(await run(olga, null, true)).toEqual({ calls: 1, session: olga, profiles: ['private'] })
+  })
+
+  it('asks nothing when nobody is signed in', async () => {
+    expect((await run(null, null)).calls).toBe(0)
+  })
+})
 
 describe('boot queries', () => {
   it('the tenant query sends the host and the client_id, and publishes the client context', async () => {
@@ -110,10 +144,19 @@ describe('routeLimitRedirects', () => {
     const unregister = routeLimitRedirects(navigate)
     const handler = vi.mocked(setLimitRedirectHandler).mock.calls[0][0]!
 
-    handler('tenant_unavailable')
+    handler({ kind: 'tenant_unavailable' })
     expect(navigate).toHaveBeenLastCalledWith('/tenant-unavailable', { replace: true })
-    handler('maintenance')
-    expect(navigate).toHaveBeenLastCalledWith('/service-unavailable', { replace: true })
+    window.history.replaceState(null, '', '/login?client_id=app')
+    handler({ kind: 'maintenance', message: 'Back at 5', until: 5 })
+    expect(navigate).toHaveBeenLastCalledWith('/service-unavailable', {
+      replace: true,
+      state: { maintenance: { message: 'Back at 5', until: 5 }, from: '/login?client_id=app' },
+    })
+    // The status page never becomes its own way back.
+    navigate.mockClear()
+    window.history.replaceState(null, '', '/service-unavailable')
+    handler({ kind: 'maintenance' })
+    expect(navigate).not.toHaveBeenCalled()
 
     unregister()
     expect(setLimitRedirectHandler).toHaveBeenLastCalledWith(null)

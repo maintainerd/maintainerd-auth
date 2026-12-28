@@ -2,19 +2,19 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   brokerHintFromParams,
   consumeInviteCallback,
-  consumeOAuthReturnTo,
+  consumeReturnTo,
   hasPendingInviteCallback,
   isOAuthInteractionRoute,
   normalizeOAuthAuthorizeSearch,
   oauthLoginRoute,
   rememberInviteCallback,
   reauthenticateRoute,
-  rememberOAuthReturnTo,
+  rememberReturnTo,
   safeAccountLinkReturnTo,
   safeAccountReturnTo,
   safeAuthorizeContinuation,
   safeInviteCallback,
-  safeOAuthReturnTo,
+  safeReturnTo,
 } from './oauthRedirect'
 
 describe('oauthRedirect', () => {
@@ -39,11 +39,11 @@ describe('oauthRedirect', () => {
   })
 
   it('accepts only same-origin OAuth return paths', () => {
-    expect(safeOAuthReturnTo('/authorize?client_id=external')).toBe('/authorize?client_id=external')
-    expect(safeOAuthReturnTo('/oauth/consent/challenge-1')).toBe('/oauth/consent/challenge-1')
-    expect(safeOAuthReturnTo('/dashboard')).toBeNull()
-    expect(safeOAuthReturnTo('//evil.example/authorize')).toBeNull()
-    expect(safeOAuthReturnTo('https://evil.example/authorize')).toBeNull()
+    expect(safeReturnTo('/authorize?client_id=external')).toBe('/authorize?client_id=external')
+    expect(safeReturnTo('/oauth/consent/challenge-1')).toBe('/oauth/consent/challenge-1')
+    expect(safeReturnTo('/dashboard')).toBeNull()
+    expect(safeReturnTo('//evil.example/authorize')).toBeNull()
+    expect(safeReturnTo('https://evil.example/authorize')).toBeNull()
   })
 
   it('accepts only same-origin, hint-free authorize URLs as a broker continuation', () => {
@@ -54,7 +54,7 @@ describe('oauthRedirect', () => {
     // Rejected: a residual broker hint (would restart a broker leg → loop/spam).
     expect(safeAuthorizeContinuation('/oauth/authorize?client_id=console&idp_hint=google')).toBeNull()
     expect(safeAuthorizeContinuation('/oauth/authorize?client_id=console&connection=okta')).toBeNull()
-    // Rejected: non-authorize routes (unlike safeOAuthReturnTo, which allows them).
+    // Rejected: non-authorize routes (unlike safeReturnTo, which allows them).
     expect(safeAuthorizeContinuation('/oauth/consent/challenge-1')).toBeNull()
     expect(safeAuthorizeContinuation('/device?user_code=X')).toBeNull()
     // Rejected: off-origin / scheme-relative / absolute — no open redirect.
@@ -69,7 +69,7 @@ describe('oauthRedirect', () => {
     expect(safeAccountLinkReturnTo(link)).toBe(link)
     // Not an account-link path — and deliberately NOT covered by the OAuth guard either.
     expect(safeAccountLinkReturnTo('/authorize?client_id=external')).toBeNull()
-    expect(safeOAuthReturnTo(link)).toBeNull()
+    expect(safeReturnTo(link)).toBeNull()
     expect(safeAccountLinkReturnTo('//evil.example/account-link')).toBeNull()
     expect(safeAccountLinkReturnTo('https://evil.example/account-link')).toBeNull()
   })
@@ -100,9 +100,9 @@ describe('oauthRedirect', () => {
   })
 
   it('stores and consumes OAuth return targets once', () => {
-    expect(rememberOAuthReturnTo('/device?user_code=ABCD-EFGH')).toBe('/device?user_code=ABCD-EFGH')
-    expect(consumeOAuthReturnTo()).toBe('/device?user_code=ABCD-EFGH')
-    expect(consumeOAuthReturnTo()).toBeNull()
+    expect(rememberReturnTo('/device?user_code=ABCD-EFGH')).toBe('/device?user_code=ABCD-EFGH')
+    expect(consumeReturnTo()).toBe('/device?user_code=ABCD-EFGH')
+    expect(consumeReturnTo()).toBeNull()
   })
 
   it('builds a login URL that preserves OAuth query and stores return_to', () => {
@@ -113,7 +113,7 @@ describe('oauthRedirect', () => {
     expect(url.searchParams.get('client_id')).toBe('external')
     expect(url.searchParams.get('tenant_id')).toBeNull()
     expect(url.searchParams.get('return_to')).toBe('/authorize?client_id=external&scope=openid')
-    expect(consumeOAuthReturnTo()).toBe('/authorize?client_id=external&scope=openid')
+    expect(consumeReturnTo()).toBe('/authorize?client_id=external&scope=openid')
   })
 
   describe('invite callback guard', () => {

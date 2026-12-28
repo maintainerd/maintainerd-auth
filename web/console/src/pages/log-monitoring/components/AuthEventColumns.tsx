@@ -39,6 +39,26 @@ export const authEventColumns: ColumnDef<AuthEvent>[] = [
     },
   },
   {
+    id: "actor",
+    enableSorting: false,
+    header: () => i18n.t("logMonitoring.columns.user"),
+    cell: ({ row }) => {
+      const { actor, target } = row.original
+      const person = actor ?? target
+      if (!person) return <div className="px-3 py-1 text-sm text-muted-foreground">{EMPTY_VALUE}</div>
+      return (
+        <div className="flex max-w-56 flex-col gap-1 px-3 py-1">
+          <span className="truncate text-sm font-medium">{person.name}</span>
+          <span className="truncate text-xs text-muted-foreground">
+            {actor && target && target.user_id !== actor.user_id
+              ? i18n.t("logMonitoring.columns.onUser", { name: target.name })
+              : person.login}
+          </span>
+        </div>
+      )
+    },
+  },
+  {
     id: "severity",
     accessorKey: "severity",
     enableSorting: false,

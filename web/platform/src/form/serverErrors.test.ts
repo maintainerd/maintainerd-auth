@@ -43,6 +43,13 @@ describe("applyServerErrors (UIX-004, UIX-016, UIX-104, UIX-113)", () => {
     expect(setError).not.toHaveBeenCalled()
   })
 
+  it("does not match a hint inside the typed name (UIX-349)", () => {
+    const setError = vi.fn()
+    const message = "an API named display-name-svc already exists"
+    applyServerErrors<Form>({ message, isValidationError: false }, setError, {}, [["display", "displayName"], ["name", "name"]])
+    expect(setError).toHaveBeenCalledWith("name", { type: "server", message }, { shouldFocus: true })
+  })
+
   it("reports nothing placed when no field matches", () => {
     const setError = vi.fn()
     expect(applyServerErrors<Form>({ message: "Server exploded", isValidationError: false }, setError, { name: "name" })).toBe(false)
@@ -54,5 +61,13 @@ describe("applyServerErrors (UIX-004, UIX-016, UIX-104, UIX-113)", () => {
       ["display_name", "displayName"],
       ["displayName", "displayName"],
     ])
+  })
+
+  it("finds the field when its key was spelled out in the message", () => {
+    const setError = vi.fn()
+    expect(applyServerErrors<{ body_html: string }>(
+      { message: "Body HTML must contain a link", isValidationError: false }, setError, {}, [["body_html", "body_html"]],
+    )).toBe(true)
+    expect(setError.mock.calls[0][0]).toBe("body_html")
   })
 })

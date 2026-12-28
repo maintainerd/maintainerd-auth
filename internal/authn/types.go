@@ -38,6 +38,9 @@ type SendEmailVerificationResponseDTO struct {
 type VerifyEmailRequestDTO struct {
 	Email string `json:"email"`
 	OTP   string `json:"otp"`
+	// Phone is the number given at sign-up, when the same person verifies: it
+	// is kept only if it is repeated here (IDP-055).
+	Phone string `json:"phone,omitempty"`
 }
 
 // VerifyEmailResponseDTO represents the response after a successful verification.

@@ -64,8 +64,9 @@ export function SigningKeysPanel() {
               <ListingItemCard
                 key={key.kid}
                 icon={KeyRound}
+                className="flex-col sm:flex-row"
                 action={
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {/* The backend refuses to retire the signer: rotate first. */}
                     {!key.signing && (
                       <Button variant="outline" size="sm" onClick={() => setRetiring(key)}>

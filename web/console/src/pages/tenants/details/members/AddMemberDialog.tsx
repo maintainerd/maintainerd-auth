@@ -27,9 +27,11 @@ interface AddMemberDialogProps {
   tenantId?: string
   /** Only root IT may make someone the owner directly (TEN-003). */
   canAssignOwner?: boolean
+  /** Only the owner or root IT may make someone an admin (MTN-024). */
+  canMakeAdmin?: boolean
 }
 
-export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, canAssignOwner = false }: AddMemberDialogProps) {
+export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, canAssignOwner = false, canMakeAdmin = false }: AddMemberDialogProps) {
   const { currentTenant } = useTenant()
   const tenantId = propTenantId || currentTenant?.tenant_id || ''
   const { t } = useTranslation()
@@ -40,19 +42,10 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
   
   const addMemberMutation = useAddTenantMember(tenantId)
 
-  // Tenant members are only ever sourced from the SYSTEM tenant's shared user
-  // pool: the backend rejects any user whose home tenant is not the system
-  // tenant with a 403 (maintainerd-auth internal/tenant/service_member.go:
-  // 210-220). GET /users, meanwhile, is hard-scoped to the caller's own tenant
-  // — the handler ignores any tenant filter and always passes its own
-  // tenant.CreateByUserUUID accepts ONLY system-tenant users, and the ordinary
-  // user list is pinned to the caller's own tenant — so this dialog used to
-  // offer choices that were guaranteed to 403 outside the system tenant.
-  // /users/membership-candidates is the endpoint that returns the set the
-  // backend will actually accept; the tenant is resolved server-side.
-  const { data: candidatesData, isLoading: isLoadingUsers } = useMembershipCandidates(
+  const ownUsers = !currentTenant?.is_system
+  const { data: candidatesData, isLoading: isLoadingUsers, isError } = useMembershipCandidates(
     { search: userSearchQuery || undefined, page: 1, limit: 100 },
-    { enabled: open },
+    { enabled: open, ownUsers },
   )
 
   // Fetch existing members to filter them out
@@ -113,43 +106,35 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
       !memberUsernames.has(user.username?.toLowerCase())
   )
 
-  // No client-side search filter: the endpoint already applied `search`, and
-  // re-filtering here would drop rows the server matched on a field this
-  // projection does not carry.
-  const filteredUsers = availableUsers
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("tenants.members.add.title")}</DialogTitle>
           <DialogDescription>
-            {t("tenants.members.add.description")}
+            {t(ownUsers ? "tenants.members.add.descriptionOwn" : "tenants.members.add.description")}
           </DialogDescription>
         </DialogHeader>
 
 
         <div className="space-y-6 py-4">
-          {/* Role Selection — only shown when tenant has no owner yet */}
-          {!hasOwner && (
-            <div className="space-y-2">
-              <FormSelectField
-                id="role"
-                label={t("tenants.members.add.roleLabel")}
-                options={[
-                  { value: "member", label: t("tenants.members.roles.member") },
-                  { value: "admin", label: t("tenants.members.roles.admin") },
-                  ...(canAssignOwner ? [{ value: "owner", label: t("tenants.members.roles.owner") }] : []),
-                ]}
-                value={role}
-                onValueChange={(value) => setRole(value as 'owner' | 'admin' | 'member')}
-                required
-              />
-              <p className="text-xs text-muted-foreground">
-                {t("tenants.members.add.roleHint")}
-              </p>
-            </div>
-          )}
+          <div className="space-y-2">
+            <FormSelectField
+              id="role"
+              label={t("tenants.members.add.roleLabel")}
+              options={[
+                { value: "member", label: t("tenants.members.roles.member") },
+                ...(canMakeAdmin ? [{ value: "admin", label: t("tenants.members.roles.admin") }] : []),
+                ...(canAssignOwner && !hasOwner ? [{ value: "owner", label: t("tenants.members.roles.owner") }] : []),
+              ]}
+              value={role}
+              onValueChange={(value) => setRole(value as 'owner' | 'admin' | 'member')}
+              required
+            />
+            <p className="text-xs text-muted-foreground">
+              {t(role === "owner" ? "tenants.members.add.roleHintOwner" : "tenants.members.roleHint")}
+            </p>
+          </div>
 
           {/* User Selection */}
           <div className="space-y-3">
@@ -162,6 +147,7 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder={t("tenants.members.add.searchPlaceholder")}
+                aria-label={t("tenants.members.add.searchPlaceholder")}
                 value={userSearchQuery}
                 onChange={(e) => setUserSearchQuery(e.target.value)}
                 className="pl-8"
@@ -176,19 +162,13 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
 
               {!isLoadingUsers && availableUsers.length === 0 && (
                 <div className="text-center py-8 text-muted-foreground text-sm">
-                  {t("tenants.members.add.allAdded")}
+                  {t(isError ? "tenants.members.add.loadError" : userSearchQuery && users.length === 0 ? "tenants.members.add.noResults" : "tenants.members.add.allAdded")}
                 </div>
               )}
 
-              {!isLoadingUsers && availableUsers.length > 0 && filteredUsers.length === 0 && (
-                <div className="text-center py-8 text-muted-foreground text-sm">
-                  {t("tenants.members.add.noResults")}
-                </div>
-              )}
-
-              {!isLoadingUsers && filteredUsers.length > 0 && (
+              {!isLoadingUsers && availableUsers.length > 0 && (
                 <div className="divide-y">
-                  {filteredUsers.map((user) => (
+                  {availableUsers.map((user) => (
                     // The checkbox is the control; the row only widens its click target.
                     <div
                       key={user.user_id}
@@ -212,7 +192,7 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
                       >
                         <div className="flex items-center gap-2 mb-1">
                           <User className="h-4 w-4 text-muted-foreground" />
-                          <span className="font-medium">{user.fullname}</span>
+                          <span className="font-medium">{user.fullname || user.username}</span>
                         </div>
                         <div className="text-sm text-muted-foreground">{user.email}</div>
                         {user.username && user.username !== user.email && (

@@ -42,6 +42,8 @@
   },
   "form": {
     "editTitle": "Edit {name}",
+    "notFoundTitle": "Event route not found",
+    "notFoundDescription": "The event route you're trying to edit doesn't exist or may have been removed.",
     "routeFallback": "Route",
     "createTitle": "Create Event Route",
     "editDescription": "Turn publishing of this event type on or off",

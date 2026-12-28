@@ -8,6 +8,7 @@ import { InformationCard } from "@/components/card"
 import { EmptyState, StatusBadge } from "@/components/details"
 import { DataTablePagination, RowActions, usePaginationTable, type RowActionItem } from "@/components/data-table"
 import { useUserRoles, useRemoveUserRole } from "@/hooks/useUsers"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { UserRole } from "@/services/api/users/types"
 import { type PaginationState } from "@tanstack/react-table"
@@ -28,6 +29,7 @@ export function UserRoles({ userId }: UserRolesProps) {
   })
   const [assignDialogOpen, setAssignDialogOpen] = useState(false)
 
+  const mayUpdate = useCan("user:update")
   const { showSuccess, showError } = useToast()
   const removeRoleMutation = useRemoveUserRole()
 
@@ -60,7 +62,7 @@ export function UserRoles({ userId }: UserRolesProps) {
       icon: Eye,
       onSelect: () => navigate(`/roles/${role.role_id}`),
     },
-    {
+    ...(!mayUpdate ? [] : [{
       key: "remove",
       label: t("users.roles.remove"),
       icon: Trash2,
@@ -72,7 +74,7 @@ export function UserRoles({ userId }: UserRolesProps) {
         description: t("users.roles.removeDescription"),
         confirmText: t("common.actions.remove"),
       },
-    },
+    }]),
   ]
 
   // Get existing role IDs for the assign dialog
@@ -84,12 +86,12 @@ export function UserRoles({ userId }: UserRolesProps) {
         title={t("users.roles.title")}
         description={t("users.roles.description")}
         icon={Shield}
-        action={
+        action={mayUpdate && (
           <Button size="sm" className="gap-2" onClick={() => setAssignDialogOpen(true)}>
             <Plus className="h-4 w-4" />
             {t("users.roles.assign")}
           </Button>
-        }
+        )}
       >
       <div className="space-y-4">
         {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}

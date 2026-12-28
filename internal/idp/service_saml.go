@@ -156,7 +156,7 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, samlResponse
 			return nil, apperror.NewInternal("failed to store SAML broker assertion", err)
 		}
 		return &SAMLCallbackResult{
-			RedirectURI: samlBrokerCallbackURL(idp.Identifier) + "?code=" + url.QueryEscape(code) + "&state=" + url.QueryEscape(rs.BrokerState),
+			RedirectURI: brokerCallbackURL(idp.Identifier) + "?code=" + url.QueryEscape(code) + "&state=" + url.QueryEscape(rs.BrokerState),
 			Code:        code,
 		}, nil
 	}
@@ -337,8 +337,9 @@ type samlBrokerAssertion struct {
 	EmailVerifiedPresent bool `json:"ep,omitempty"`
 }
 
-// samlBrokerCallbackURL is the OAuth broker callback (oauth.buildBrokerCallbackURL).
-func samlBrokerCallbackURL(providerIdentifier string) string {
+// brokerCallbackURL is the OAuth broker callback (oauth.buildBrokerCallbackURL),
+// the one address an operator registers at the provider.
+func brokerCallbackURL(providerIdentifier string) string {
 	return strings.TrimRight(config.AppPublicHostname, "/") + "/api/v1/oauth/callback/" + url.PathEscape(providerIdentifier)
 }
 

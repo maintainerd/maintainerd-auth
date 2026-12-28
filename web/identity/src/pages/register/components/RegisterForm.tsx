@@ -6,7 +6,8 @@ import { AlertCircle, TriangleAlert } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
 import { FormSubmitButton, FormInputField, FormPasswordField, FormConsentCheckbox, applyServerErrors } from "@/components/form"
 import { FormEmailField, FormPasswordFieldWithPolicy, FormPhoneField } from "@/components/inputs"
-import { FieldGroup, Button, Skeleton } from "@maintainerd/maintainerd-ui"
+import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
+import { FieldGroup, Button } from "@maintainerd/maintainerd-ui"
 import { buildRegisterSchema, type RegisterFormData } from "@/lib/validations"
 import { useAuth } from "@/hooks/useAuth"
 import { useTenant } from "@/hooks/useTenant"
@@ -83,6 +84,9 @@ const RegisterForm = () => {
       sessionStorage.setItem('register_email', data.email)
       // Pre-fill the profile step from the name already collected here.
       if (data.fullname?.trim()) sessionStorage.setItem('register_fullname', data.fullname.trim())
+      // Repeated when the address is verified: the number is kept only then (IDP-055).
+      if (data.phone?.trim()) sessionStorage.setItem('register_phone', data.phone.trim())
+      else sessionStorage.removeItem('register_phone')
       showSuccess(t('register.form.accountCreated'))
 
       // The tenant requires a verified email: no session was issued, so verify
@@ -142,14 +146,7 @@ const RegisterForm = () => {
   }
 
   if (registrationContext.status === "loading") {
-    return (
-      <div className="flex flex-col gap-4" aria-busy="true">
-        <Skeleton className="h-8" />
-        <Skeleton className="h-10" />
-        <Skeleton className="h-10" />
-        <Skeleton className="h-10" />
-      </div>
-    )
+    return <AppLoadingScreen />
   }
 
   const confirmPasswordField = register("confirmPassword")
@@ -179,7 +176,7 @@ const RegisterForm = () => {
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)}>
+      <form noValidate onSubmit={handleSubmit(onSubmit)}>
         <FieldGroup>
           {registerError && (
             <div

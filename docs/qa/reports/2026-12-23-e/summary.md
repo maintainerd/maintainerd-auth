@@ -225,4 +225,3 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | I-LGN-123 | static pages › I-LGN-123 K: /no-access passes axe and has no raw keys | ✅ |  |
 | I-LGN-124 | static pages › I-LGN-124 K: an unknown address shows the 404 page to a signed-in user and the sign-in form to a guest | ✅ |  |
 
-The Playwright HTML report for this run is [`html/index.html`](html/index.html) (open it with `npx playwright show-report <dir>/html`).

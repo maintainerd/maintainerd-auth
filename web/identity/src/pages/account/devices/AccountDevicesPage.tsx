@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { MonitorSmartphone, Trash2, Globe, MapPin, Clock, Calendar, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import AccountLayout from '@/components/layout/AccountLayout'
+import { LoadFailed } from '@/components/LoadFailed'
 import { SettingsCard } from '@/components/card'
 import { Button, ListSkeleton } from '@maintainerd/maintainerd-ui'
 import { ListingItemCard, ListingItemMeta } from '@/components/details'
@@ -116,7 +117,7 @@ export default function AccountDevicesPage() {
   const { t } = useTranslation()
   const { showError, showSuccess } = useToast()
 
-  const { data: devices = [], isLoading } = useTrustedDevices()
+  const { data: devices = [], isLoading, isError, refetch } = useTrustedDevices()
 
   const revokeMutation = useRevokeTrustedDevice({
     onSuccess: () => showSuccess(t('account.devices.revoked')),
@@ -134,7 +135,8 @@ export default function AccountDevicesPage() {
         icon={MonitorSmartphone}
       >
         {isLoading && <ListSkeleton rows={3} label={t('account.devices.loading')} />}
-        {!isLoading && devices.length === 0 && (
+        {isError && <LoadFailed onRetry={() => void refetch()} />}
+        {!isLoading && !isError && devices.length === 0 && (
           <div className="flex flex-col items-center gap-3 py-8 text-center">
             <MonitorSmartphone className="size-8 text-muted-foreground/50" />
             <p className="text-sm text-muted-foreground">{t('account.devices.empty')}</p>

@@ -94,7 +94,7 @@ describe("sidebar navigation data", () => {
     expect(apisResources).toMatchObject({
       title: "APIs & Resources",
       route: "/apis-resources",
-      activeRoutes: ["/services", "/apis", "/policies"],
+      activeRoutes: ["/services", "/apis", "/policies", "/permissions"],
     })
     expect(apisResources && "items" in apisResources ? apisResources.items : undefined).toBeUndefined()
 

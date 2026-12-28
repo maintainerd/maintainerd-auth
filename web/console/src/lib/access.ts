@@ -32,6 +32,8 @@ function crud(base: string, resource: string, extra: AccessRule = {}): Rule[] {
 
 /** Delete and erasure have no route of their own (DELETE /users/{id}, erasure request). */
 export const USER_DELETE: readonly string[] = ["user:delete"]
+/** Clearing a user's second factors has its own permission. */
+export const USER_MFA_RESET = "user:mfa:reset"
 
 /**
  * Write actions on a role or client that have no route of their own (menus, header
@@ -128,7 +130,7 @@ const TENANT_ACTIONS: readonly string[] = ["tenant:update", "tenant:delete", "te
 
 /** Every permission the table checks (tests grant these to a full admin). */
 export const ACCESS_PERMISSIONS: readonly string[] = [
-  ...new Set([...RULES.flatMap(([, rule]) => rule.any ?? []), ...USER_DELETE, ...ROLE_CLIENT_ACTIONS, ...RESOURCE_ACTIONS, ...DELETE_ACTIONS, ...TENANT_ACTIONS]),
+  ...new Set([...RULES.flatMap(([, rule]) => rule.any ?? []), ...USER_DELETE, USER_MFA_RESET, ...ROLE_CLIENT_ACTIONS, ...RESOURCE_ACTIONS, ...DELETE_ACTIONS, ...TENANT_ACTIONS]),
 ]
 
 export function accessRuleFor(pathname: string): AccessRule | undefined {

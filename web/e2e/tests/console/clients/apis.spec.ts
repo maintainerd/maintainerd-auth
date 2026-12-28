@@ -144,12 +144,12 @@ test.describe('client APIs and permissions', () => {
     await page.getByRole('menuitem', { name: 'Remove API' }).click()
     const confirm = page.getByRole('dialog', { name: 'Remove API from Client' })
     await expect(confirm).toContainText('The API itself will not be deleted.')
-    await expect(confirm.getByRole('button', { name: 'Delete' })).toBeDisabled()
+    await expect(confirm.getByRole('button', { name: 'Remove' })).toBeDisabled()
     await typeConfirmName(confirm)
     await expectExactlyOneWrite(
       page,
       { method: 'DELETE', path: `/api/v1/clients/${client.id}/apis/${api.id}` },
-      () => rapidClick(confirm.getByRole('button', { name: 'Delete' })),
+      () => rapidClick(confirm.getByRole('button', { name: 'Remove' })),
       () => expect(toast(page, 'API removed from client successfully')).toBeVisible(),
     )
     expect(await getClientApis(operator, client.id)).toEqual([])
@@ -167,7 +167,7 @@ test.describe('client APIs and permissions', () => {
     await page.getByRole('menuitem', { name: 'Remove API' }).click()
     const removeDialog = page.getByRole('dialog', { name: 'Remove API from Client' })
     await typeConfirmName(removeDialog)
-    await removeDialog.getByRole('button', { name: 'Delete' }).click()
+    await removeDialog.getByRole('button', { name: 'Remove' }).click()
     await expect(toast(page, SERVER_ERROR_TEXT)).toBeVisible()
     await expect(toast(page, /removed from client successfully/)).toHaveCount(0)
     await expect(panel).toContainText(api.displayName)

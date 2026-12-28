@@ -78,11 +78,11 @@ func TestAtRest_KeyRotationKeepsOldRowsReadable(t *testing.T) {
 	config.ReplaceAppEncryptionKey(newKey)
 	config.ReplaceAppEncryptionPreviousKeys([][]byte{oldKey})
 
-	assert.NotContains(t, deliver(oldID), "could not be decrypted", "an old-key secret still opens after rotation")
+	assert.NotContains(t, deliver(oldID), "signing secret could not be read", "an old-key secret still opens after rotation")
 	raw := scalar(t, `SELECT secret_encrypted FROM webhook_endpoints WHERE webhook_endpoint_id = ?`, create())
 	assert.Contains(t, raw, keyID(newKey), "new writes use the new key id")
 	assert.NotContains(t, raw, keyID(oldKey))
 
 	config.ReplaceAppEncryptionPreviousKeys(nil)
-	assert.Contains(t, deliver(oldID), "could not be decrypted", "without the retired key the delivery is dead-lettered, not sent unsigned")
+	assert.Contains(t, deliver(oldID), "signing secret could not be read", "without the retired key the delivery is dead-lettered, not sent unsigned")
 }

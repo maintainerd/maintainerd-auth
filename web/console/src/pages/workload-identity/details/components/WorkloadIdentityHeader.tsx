@@ -1,11 +1,12 @@
 import { formatRelative } from "@/lib/format"
-import { useNavigate } from "react-router-dom"
-import { Edit, Network, CalendarDays, Building2, Fingerprint } from "lucide-react"
+import { Link, useNavigate } from "react-router-dom"
+import { AppWindow, Edit, Network, CalendarDays, Building2, Fingerprint } from "lucide-react"
 import { Button } from "@maintainerd/maintainerd-ui"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { WorkloadIdentityActions } from "../../components/WorkloadIdentityActions"
 import type { WorkloadIdentityFederation } from "@/services/api/workload-identity/types"
 import { useCan } from "@/hooks/useAccess"
+import { useClient } from "@/hooks/useClients"
 import { useTranslation } from "react-i18next"
 
 interface WorkloadIdentityHeaderProps {
@@ -30,7 +31,21 @@ export function WorkloadIdentityHeader({
   const { t } = useTranslation()
   const mayUpdate = useCan("workload-identity-federation:update")
 
+  // Asking without the permission would only raise an error message.
+  const mayReadClient = useCan("client:read")
+  const { data: client } = useClient(mayReadClient ? federation.client_id : "")
+  const clientLabel = client?.display_name || client?.name
+
   const attributes: DetailAttribute[] = [
+    {
+      icon: AppWindow,
+      label: t("workloadIdentity.header.client"),
+      value: client ? (
+        <Link to={`/clients/${client.client_id}`} className="underline underline-offset-4">
+          {clientLabel}
+        </Link>
+      ) : federation.client_id,
+    },
     { icon: Building2, label: t("workloadIdentity.trust.issuer"), value: issuerHost(federation.issuer_url) },
     { icon: Fingerprint, label: t("workloadIdentity.trust.subjectClaim"), value: federation.subject_claim || "sub" },
     {

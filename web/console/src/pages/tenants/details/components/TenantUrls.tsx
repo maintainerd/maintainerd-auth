@@ -5,9 +5,9 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
   Label,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { CopyableCode } from "@/components/inputs"
 import { useTranslation } from "react-i18next"
 
@@ -35,9 +35,9 @@ export function TenantUrls({ consoleUrl, identityUrl }: TenantUrlsProps) {
         {consoleUrl && (
           <div className="space-y-1">
             <Label>{t("tenants.urls.consoleUrl")}</Label>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <CopyableCode value={consoleUrl} label={t("tenants.urls.consoleUrl")} variant="block" className="flex-1" />
-              <Button asChild variant="outline" size="sm">
+              <Button asChild variant="outline" size="sm" className="self-start sm:self-auto">
                 <a href={consoleUrl} target="_blank" rel="noopener noreferrer">
                   {t("tenants.urls.openConsole")}
                   <ExternalLink className="ml-2 size-3.5" />

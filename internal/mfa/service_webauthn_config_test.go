@@ -28,3 +28,36 @@ func TestNewWebAuthnService_ConfiguresSharedLocalRP(t *testing.T) {
 	// instance carries only the public hostname.
 	assert.Equal(t, []string{"https://public-api.auth.maintainerd.local"}, configured.RPOrigins)
 }
+
+// PLT-071: browsers refuse passkeys under an IP address or a bare host name. The
+// server starts there all the same and says so when somebody tries one.
+func TestNewWebAuthnService_StartsWithoutPasskeysWithoutADomain(t *testing.T) {
+	original := config.AppPublicHostname
+	t.Cleanup(func() { config.AppPublicHostname = original })
+	t.Setenv("WEBAUTHN_RP_ID", "")
+
+	for address, offered := range map[string]bool{
+		"http://192.168.1.20:8081": false,
+		"http://auth-server":       false,
+		"http://[fd00::20]:8081":   false,
+		"http://localhost:8081":    true,
+		"https://auth.example.com": true,
+	} {
+		t.Run(address, func(t *testing.T) {
+			config.AppPublicHostname = address
+			db, _ := newMockGormDB(t)
+
+			got, err := NewWebAuthnService(db, &mockUserAccounts{}, &mockMFAWebAuthnCredentialRepo{}, &mockWebAuthnSessionStore{}, &mockAuthEventService{}, &mockWebAuthnChallengeRepo{}, nil)
+
+			require.NoError(t, err)
+			svc := got.(*webAuthnService)
+			assert.Equal(t, offered, svc.wa != nil)
+			_, err = svc.waForOrigin(address)
+			if offered {
+				assert.NoError(t, err)
+			} else {
+				assert.ErrorIs(t, err, errPasskeysNeedDomain)
+			}
+		})
+	}
+}

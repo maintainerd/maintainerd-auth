@@ -44,17 +44,17 @@ test.describe('create user', () => {
     expect(saved.phone).toBe(phone.e164)
   })
 
-  test('C-USR-18 a metadata key typed with capitals keeps every letter', async ({ page, operator }) => {
+  test('C-USR-18 a metadata key is saved as typed, capitals included', async ({ page, operator }) => {
     const form = new UserForm(page)
     await form.openCreate()
     const username = uniqueName('qa-meta')
     await form.fill({ username, email: `${username}@e2e.test`, password: STRONG_PASSWORD })
     await form.addMetadata('Department', 'qa')
-    await expect(page.getByRole('textbox', { name: 'Metadata key' })).toHaveValue('department')
+    await expect(page.getByRole('textbox', { name: 'Metadata key' })).toHaveValue('Department')
     await form.create.click()
     await expect(toast(page, 'User created successfully')).toBeVisible()
     const [saved] = await operator.findUsers(username)
-    expect(saved.metadata).toEqual({ department: 'qa' })
+    expect(saved.metadata).toEqual({ Department: 'qa' })
   })
 
   test('C-USR-02 required fields empty: inline errors, summary, no request', async ({ page }) => {

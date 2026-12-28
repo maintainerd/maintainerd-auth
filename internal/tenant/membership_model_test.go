@@ -2,6 +2,7 @@ package tenant
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,6 +13,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
@@ -65,12 +68,12 @@ func TestTenantMemberService_TenantLocalMembership(t *testing.T) {
 		svc, inv := build(membersOf(roles))
 		_, err := svc.InviteMember(context.Background(), 1, "a@acme.test", shared.TenantRoleMember, owner)
 		require.NoError(t, err)
-		_, err = svc.InviteMember(context.Background(), 1, "b@acme.test", shared.TenantRoleAdmin, admin)
+		_, err = svc.InviteMember(context.Background(), 1, "b@acme.test", shared.TenantRoleMember, admin)
 		require.NoError(t, err)
 		_, err = svc.InviteMember(context.Background(), 1, "c@acme.test", shared.TenantRoleMember, member)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "only the tenant owner or an admin")
-		assert.Equal(t, []string{"a@acme.test:member", "b@acme.test:admin"}, inv.sent)
+		assert.Equal(t, []string{"a@acme.test:member", "b@acme.test:member"}, inv.sent)
 	})
 
 	t.Run("only root IT invites an owner, and only into an ownerless tenant", func(t *testing.T) {
@@ -214,5 +217,123 @@ func TestTenantHandler_InviteMember(t *testing.T) {
 		w := invite(ms, map[string]any{"email": "a@acme.test", "role": "admin"})
 		assert.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 		assert.Contains(t, w.Body.String(), id.String())
+	})
+}
+
+// MTN-024: "admin" comes with the tenant's super-admin role, so it is given
+// like ownership: by the owner or from outside by root IT, and it is taken back
+// with the role.
+func TestTenantMemberService_AdminHoldsSuperAdmin(t *testing.T) {
+	const owner, admin, member = int64(4), int64(5), int64(6)
+	roles := map[int64]string{owner: shared.TenantRoleOwner, admin: shared.TenantRoleAdmin, member: shared.TenantRoleMember}
+	insideRoot := middleware.WithCrossTenantPolicy(
+		tenancy.With(context.Background(), &tenancy.Scope{TenantID: 1, ActorTenant: 1}), middleware.FixedCrossTenantPolicy{RootID: 1}, true)
+	require.True(t, middleware.RootITOn(insideRoot, 1), "every caller inside the root tenant counts as root IT there")
+
+	type outcome struct {
+		granted, revoked []int64
+		recordingAccessInvalidator
+	}
+	build := func(t *testing.T, targetRole string) (TenantMemberService, *outcome) {
+		out := &outcome{}
+		repo := membersOf(roles)
+		repo.findByTenantMemberUUIDFn = func(uuid.UUID) (*TenantMember, error) {
+			return &TenantMember{TenantID: 1, UserID: 8, Role: targetRole}, nil
+		}
+		svc := newTenantMemberServiceForTest(nil, repo, &mockUserRepo{findByUUIDFn: func(id uuid.UUID) (*MemberUser, error) {
+			return &MemberUser{UserID: 8, UserUUID: id, TenantID: 1, Status: shared.StatusActive}, nil
+		}}, &mockTenantRepo{}).(*tenantMemberService)
+		svc.uow = newDirectUnitOfWork(&mockTenantRepo{}, repo)
+		svc.ownerRoles = &testUserProvisioner{
+			grantFn: func(_ context.Context, userID, _ int64, role string) error {
+				assert.Equal(t, shared.RoleSuperAdmin, role)
+				out.granted = append(out.granted, userID)
+				return nil
+			},
+			revokeFn: func(_ context.Context, userID, _ int64, role string) error {
+				assert.Equal(t, shared.RoleSuperAdmin, role)
+				out.revoked = append(out.revoked, userID)
+				return nil
+			},
+		}
+		svc.accessInvalidator = &out.recordingAccessInvalidator
+		return svc, out
+	}
+
+	t.Run("adding an admin grants it, adding a member does not", func(t *testing.T) {
+		svc, out := build(t, "")
+		_, err := svc.CreateByUserUUID(context.Background(), 1, uuid.New(), shared.TenantRoleMember, owner)
+		require.NoError(t, err)
+		assert.Empty(t, out.granted)
+		_, err = svc.CreateByUserUUID(context.Background(), 1, uuid.New(), shared.TenantRoleAdmin, owner)
+		require.NoError(t, err)
+		assert.Equal(t, []int64{8}, out.granted)
+		assert.Equal(t, []int64{8}, out.users)
+	})
+
+	t.Run("an accepted admin invitation grants it", func(t *testing.T) {
+		svc, out := build(t, "")
+		require.NoError(t, svc.JoinByInvite(context.Background(), 1, 8, shared.TenantRoleAdmin))
+		assert.Equal(t, []int64{8}, out.granted)
+	})
+
+	t.Run("a role change grants and revokes it", func(t *testing.T) {
+		svc, out := build(t, shared.TenantRoleMember)
+		_, err := svc.UpdateRole(context.Background(), 1, uuid.New(), shared.TenantRoleAdmin, "", owner)
+		require.NoError(t, err)
+		assert.Equal(t, []int64{8}, out.granted)
+		assert.Equal(t, []int64{8}, out.users)
+
+		svc, out = build(t, shared.TenantRoleAdmin)
+		_, err = svc.UpdateRole(context.Background(), 1, uuid.New(), shared.TenantRoleMember, "", owner)
+		require.NoError(t, err)
+		assert.Equal(t, []int64{8}, out.revoked)
+		assert.Equal(t, []int64{8}, out.users)
+	})
+
+	t.Run("removing an admin takes it, so a reactivated account does not administer", func(t *testing.T) {
+		svc, out := build(t, shared.TenantRoleAdmin)
+		require.NoError(t, svc.DeleteByUUID(context.Background(), 1, uuid.New(), owner))
+		assert.Equal(t, []int64{8}, out.revoked)
+	})
+
+	t.Run("neither an admin nor a limited operator of the root tenant makes admins", func(t *testing.T) {
+		for name, c := range map[string]struct {
+			ctx   context.Context
+			actor int64
+		}{
+			"an admin":                          {context.Background(), admin},
+			"a member inside the root tenant":   {insideRoot, member},
+			"a stranger inside the root tenant": {insideRoot, 99},
+		} {
+			svc, out := build(t, shared.TenantRoleMember)
+			_, err := svc.CreateByUserUUID(c.ctx, 1, uuid.New(), shared.TenantRoleAdmin, c.actor)
+			require.ErrorContains(t, err, "only the tenant owner", name)
+			_, err = svc.InviteMember(c.ctx, 1, "x@acme.test", shared.TenantRoleAdmin, c.actor)
+			require.ErrorContains(t, err, "only the tenant owner", name)
+			_, err = svc.UpdateRole(c.ctx, 1, uuid.New(), shared.TenantRoleAdmin, "", c.actor)
+			require.ErrorContains(t, err, "only the tenant owner", name)
+			assert.Empty(t, out.granted, name)
+		}
+	})
+
+	t.Run("root IT makes one in another tenant", func(t *testing.T) {
+		svc, out := build(t, "")
+		_, err := svc.CreateByUserUUID(rootITOn(1), 1, uuid.New(), shared.TenantRoleAdmin, 99)
+		require.NoError(t, err)
+		assert.Equal(t, []int64{8}, out.granted)
+	})
+
+	t.Run("a failed grant or revocation fails the change", func(t *testing.T) {
+		svc, _ := build(t, shared.TenantRoleMember)
+		down := func(context.Context, int64, int64, string) error { return errors.New("db down") }
+		svc.(*tenantMemberService).ownerRoles = &testUserProvisioner{grantFn: down, revokeFn: down}
+		_, err := svc.UpdateRole(context.Background(), 1, uuid.New(), shared.TenantRoleAdmin, "", owner)
+		require.Error(t, err)
+		svc, _ = build(t, shared.TenantRoleAdmin)
+		svc.(*tenantMemberService).ownerRoles = &testUserProvisioner{grantFn: down, revokeFn: down}
+		_, err = svc.UpdateRole(context.Background(), 1, uuid.New(), shared.TenantRoleMember, "", owner)
+		require.Error(t, err)
+		require.Error(t, svc.DeleteByUUID(context.Background(), 1, uuid.New(), owner))
 	})
 }

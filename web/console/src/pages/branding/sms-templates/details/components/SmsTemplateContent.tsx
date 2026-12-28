@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next"
-import { Card, CardContent, CardHeader, CardTitle } from "@maintainerd/maintainerd-ui"
+import { Card, CardContent, CardHeader } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { TemplateParametersCard } from "@/pages/branding/components/TemplateParametersCard"
 import type { SmsTemplate } from "@/services/api/sms-templates/types"
 

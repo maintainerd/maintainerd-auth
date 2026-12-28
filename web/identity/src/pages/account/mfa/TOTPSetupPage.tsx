@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import QRCode from "qrcode"
 import { useTranslation } from "react-i18next"
-import { Smartphone, ShieldCheck, RefreshCw, Copy, Check, Trash2, Download, EyeOff } from "lucide-react"
+import { Smartphone, ShieldCheck, Trash2 } from "lucide-react"
 import {
   Button,
   Label,
@@ -11,20 +11,16 @@ import {
   CardHeader,
   CardTitle,
   CardDescription,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
 } from "@maintainerd/maintainerd-ui"
+import { LoadFailed } from "@/components/LoadFailed"
 import { FormCodeField } from "@/components/inputs"
 import { ListingItemIcon } from "@/components/details/ListingItemCard"
 import { useToast } from "@/hooks/useToast"
 import { useMutateOnce } from "@maintainerd/auth-platform/hooks/useSubmitOnce"
 import {
-  useMfaStatus, useBeginTotpEnrollment, useFinishTotpEnrollment, useDisableTotp, useRegenerateBackupCodes,
+  useMfaStatus, useBeginTotpEnrollment, useFinishTotpEnrollment, useDisableTotp,
 } from "@/hooks/useMfa"
+import { BackupCodesCard, BackupCodesDialog } from "./BackupCodes"
 import { MFASetupShell, ConfirmRemoveDialog, MfaSetupSkeleton, MFA_HUB_ROUTE } from "./MfaShell"
 
 /**
@@ -69,7 +65,7 @@ export default function TOTPSetupPage() {
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
 
-  const { data, isLoading } = useMfaStatus({ retry: false })
+  const { data, isLoading, isError, refetch } = useMfaStatus({ retry: false })
   const enabled = data?.is_totp_enabled ?? false
   const backupCount = data?.backup_codes_count ?? 0
 
@@ -82,13 +78,6 @@ export default function TOTPSetupPage() {
   const [digits, setDigits] = useState(6)
   const [code, setCode] = useState("")
   const [backupCodes, setBackupCodes] = useState<string[]>([])
-  // Codes start hidden. They are shown on a page the user may have open in a
-  // shared or screen-shared window, and unlike a password they cannot be
-  // re-displayed later — so revealing is a deliberate act, matching the console.
-  const [codesRevealed, setCodesRevealed] = useState(false)
-  const [showCodes, setShowCodes] = useState(false)
-  const [returnToHub, setReturnToHub] = useState(false)
-  const [copied, setCopied] = useState(false)
   const [showDisable, setShowDisable] = useState(false)
 
   // Each step replaces the last one, so the control that had focus is gone and
@@ -113,16 +102,19 @@ export default function TOTPSetupPage() {
     onError: (e) => showError(e),
   })
 
+  const finish = () => {
+    // Back can return before this page has gone: it must not find the codes again.
+    setBackupCodes([])
+    showSuccess(t("mfa.totp.enabled"))
+    navigate(MFA_HUB_ROUTE)
+  }
+
   const verifyMutation = useFinishTotpEnrollment({
     onSuccess: (res) => {
       if (res.codes?.length) {
         setBackupCodes(res.codes)
-        setCodesRevealed(false)
-        setReturnToHub(true)
-        setShowCodes(true)
       } else {
-        showSuccess(t("mfa.totp.enabled"))
-        navigate(MFA_HUB_ROUTE)
+        finish()
       }
     },
     // A wrong code shows on the code field, not as a toast (UIX-111).
@@ -136,99 +128,23 @@ export default function TOTPSetupPage() {
     onError: (e) => showError(e),
   })
 
-  const regenerateMutation = useRegenerateBackupCodes({
-    onSuccess: (res) => {
-      setBackupCodes(res.codes)
-      // Regenerated codes are just as sensitive as the first set.
-      setCodesRevealed(false)
-      setReturnToHub(false)
-      setShowCodes(true)
-    },
-    onError: (e) => showError(e),
-  })
-
   // A second click while a request is in flight is ignored (UIX-306).
   const enroll = useMutateOnce(enrollMutation.mutateAsync)
   const verify = useMutateOnce(verifyMutation.mutateAsync)
   const disable = useMutateOnce(disableMutation.mutateAsync)
-  const regenerate = useMutateOnce(regenerateMutation.mutateAsync)
-
-  const copyCodes = async () => {
-    try {
-      await navigator.clipboard.writeText(backupCodes.join("\n"))
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      showError(new Error(t("mfa.totp.copyFailed")))
-    }
-  }
-
-  const downloadCodes = () => {
-    const blob = new Blob([backupCodes.join("\n")], { type: "text/plain" })
-    const href = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = href
-    a.download = "backup-codes.txt"
-    a.click()
-    // Release the blob: without this the codes stay reachable through a live
-    // object URL for the lifetime of the document.
-    URL.revokeObjectURL(href)
-  }
-
-  const closeCodes = (open: boolean) => {
-    setShowCodes(open)
-    if (!open && returnToHub) {
-      showSuccess(t("mfa.totp.enabled"))
-      navigate(MFA_HUB_ROUTE)
-    }
-  }
-
-  const backupCodesDialog = (
-    <Dialog open={showCodes} onOpenChange={closeCodes}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t("mfa.totp.codesTitle")}</DialogTitle>
-          <DialogDescription>
-            {t("mfa.totp.codesDescription")}
-          </DialogDescription>
-        </DialogHeader>
-        {!codesRevealed ? (
-          <div className="flex flex-col items-center gap-4 py-6">
-            <EyeOff className="size-12 text-muted-foreground" />
-            <p className="text-center text-sm text-muted-foreground">
-              {t("mfa.totp.codesHidden")}
-            </p>
-            <Button onClick={() => setCodesRevealed(true)}>{t("mfa.totp.revealCodes")}</Button>
-          </div>
-        ) : (
-          <div className="grid max-h-48 grid-cols-2 gap-2 overflow-y-auto rounded-lg bg-muted p-4 font-mono text-sm">
-            {backupCodes.map((c, i) => <span key={i}>{c}</span>)}
-          </div>
-        )}
-        {codesRevealed && (
-          <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-between">
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={copyCodes}>
-                {copied ? <Check className="mr-2 size-4" /> : <Copy className="mr-2 size-4" />}
-                {copied ? t("mfa.totp.copied") : t("mfa.totp.copyAll")}
-              </Button>
-              <Button variant="outline" size="sm" onClick={downloadCodes}>
-                <Download className="mr-2 size-4" />{t("mfa.totp.download")}
-              </Button>
-            </div>
-            <Button size="sm" onClick={() => closeCodes(false)}>{t("common.actions.done")}</Button>
-          </DialogFooter>
-        )}
-      </DialogContent>
-    </Dialog>
-  )
 
   if (isLoading) {
     return <MFASetupShell><MfaSetupSkeleton /></MFASetupShell>
   }
+  // Unread, every factor would look switched off.
+  if (isError) {
+    return <MFASetupShell><LoadFailed onRetry={() => void refetch()} /></MFASetupShell>
+  }
 
   // ── Manage (already enabled) ──────────────────────────────────────────────
-  if (enabled) {
+  // Not while new codes are on screen: the status is read again right after
+  // enrolment, and swapping the view would close the only sight of them.
+  if (enabled && backupCodes.length === 0) {
     return (
       <MFASetupShell>
         <div className="space-y-6">
@@ -256,26 +172,7 @@ export default function TOTPSetupPage() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <ListingItemIcon className="size-10">
-                    <RefreshCw className="size-5 text-muted-foreground" />
-                  </ListingItemIcon>
-                  <div>
-                    <CardTitle className="text-base">{t("mfa.totp.backupCodesTitle")}</CardTitle>
-                    <CardDescription>
-                      {backupCount > 0 ? t("mfa.totp.backupCodesRemaining", { count: backupCount }) : t("mfa.totp.noBackupCodes")}
-                    </CardDescription>
-                  </div>
-                </div>
-                <Button variant="outline" size="sm" onClick={() => void regenerate()} disabled={regenerateMutation.isPending}>
-                  {regenerateMutation.isPending ? t("mfa.totp.generating") : t("mfa.totp.regenerate")}
-                </Button>
-              </div>
-            </CardHeader>
-          </Card>
+          <BackupCodesCard count={backupCount} />
         </div>
 
         <ConfirmRemoveDialog
@@ -286,7 +183,6 @@ export default function TOTPSetupPage() {
           description={t("mfa.totp.removeDescription")}
           isLoading={disableMutation.isPending}
         />
-        {backupCodesDialog}
       </MFASetupShell>
     )
   }
@@ -313,7 +209,7 @@ export default function TOTPSetupPage() {
               <li>{t("mfa.totp.stepScan")}</li>
               <li>{t("mfa.totp.stepEnter", { digits })}</li>
             </ol>
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button variant="outline" onClick={() => navigate(MFA_HUB_ROUTE)}>{t("common.actions.cancel")}</Button>
               <Button onClick={() => void enroll()} disabled={enrollMutation.isPending}>
                 {enrollMutation.isPending ? t("mfa.totp.preparing") : t("mfa.totp.beginSetup")}
@@ -339,7 +235,7 @@ export default function TOTPSetupPage() {
               <Label>{t("mfa.totp.manualKey")}</Label>
               <div className="select-all break-all rounded-md bg-muted px-3 py-2 font-mono text-sm">{secret}</div>
             </div>
-            <div className="flex justify-between gap-2">
+            <div className="flex flex-wrap justify-between gap-2">
               <Button variant="ghost" onClick={() => setStep("idle")}>{t("common.actions.back")}</Button>
               <Button onClick={() => setStep("verify")}>{t("mfa.totp.scanned")}</Button>
             </div>
@@ -353,7 +249,13 @@ export default function TOTPSetupPage() {
             <CardTitle {...stepHeadingProps}>{t("mfa.totp.verifyTitle")}</CardTitle>
           <CardDescription>{t("mfa.totp.verifyDescription", { digits })}</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent>
+            {/* A form, so that Enter sends it. */}
+            <form
+              noValidate
+              className="space-y-4"
+              onSubmit={(e) => { e.preventDefault(); if (code.length === digits) void verify(code) }}
+            >
             <FormCodeField
               id="totp-code"
               label={t("mfa.totp.codeLabel")}
@@ -364,17 +266,18 @@ export default function TOTPSetupPage() {
               error={verifyMutation.error?.message}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, digits))}
             />
-            <div className="flex justify-between gap-2">
-              <Button variant="ghost" onClick={() => { setStep("scan"); setCode("") }}>{t("common.actions.back")}</Button>
-              <Button disabled={code.length !== digits || verifyMutation.isPending} onClick={() => void verify(code)}>
+            <div className="flex flex-wrap justify-between gap-2">
+              <Button type="button" variant="ghost" onClick={() => { setStep("scan"); setCode("") }}>{t("common.actions.back")}</Button>
+              <Button disabled={code.length !== digits || verifyMutation.isPending} type="submit">
                 {verifyMutation.isPending ? t("mfa.totp.verifying") : t("mfa.totp.verifyAndEnable")}
               </Button>
             </div>
+            </form>
           </CardContent>
         </Card>
       )}
 
-      {backupCodesDialog}
+      <BackupCodesDialog codes={backupCodes} onClose={finish} />
     </MFASetupShell>
   )
 }

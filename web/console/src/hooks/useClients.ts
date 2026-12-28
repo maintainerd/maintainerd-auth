@@ -96,6 +96,7 @@ export function useClientsList(params: Record<string, unknown>) {
  */
 export function useClient(clientId: string) {
   return useQuery({
+    meta: { silent: true }, // the page says why the record did not load (UIX-371)
     queryKey: clientKeys.detail(clientId),
     queryFn: () => fetchClientById(clientId),
     enabled: !!clientId,
@@ -232,6 +233,7 @@ export function useRotateClientSecret() {
  */
 export function useClientConfig(clientId: string) {
   return useQuery({
+    meta: { silent: true }, // every page that reads it says why it did not load (UIX-372)
     queryKey: clientKeys.config(clientId),
     queryFn: () => fetchClientConfig(clientId),
     enabled: !!clientId,

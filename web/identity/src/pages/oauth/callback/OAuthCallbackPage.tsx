@@ -22,7 +22,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useTenant } from '@/hooks/useTenant'
 import { useExchangeAuthorizationCode } from '@/hooks/useOAuth'
 import { finishAuthStep } from '@/utils/oauthContinuation'
-import { clearPendingOAuthFlow, consumePendingOAuthFlow, type PendingOAuthFlow } from '@/utils/oauthFlow'
+import { clearPendingSignIn, consumePendingSignIn, type PendingSignIn } from '@/utils/oauthFlow'
 import { reauthenticateRoute, safeAccountReturnTo, safeAuthorizeContinuation } from '@/utils/oauthRedirect'
 import AuthPageHeading from '@/components/auth/AuthPageHeading'
 import { useLoginPageCopy } from '@/hooks/useLoginPageCopy'
@@ -31,7 +31,7 @@ import { errorCopy as copyFor } from '@/services/api/errors'
 
 /** Where "Back to sign in" resumes: the flow's own continuation, only when it
  *  passes the same guards the success path uses (TST-022 case 4). */
-function retryRoute(flow: PendingOAuthFlow | null): string | null {
+function retryRoute(flow: PendingSignIn | null): string | null {
   if (!flow) return null
   const returnTo = safeAuthorizeContinuation(flow.continueTo) ?? safeAccountReturnTo(flow.returnTo)
   return returnTo ? reauthenticateRoute(returnTo) : null
@@ -69,20 +69,20 @@ export default function OAuthCallbackPage() {
       if (providerError) {
         // Spends the flow either way; its continuation survives only when the
         // provider echoed our own state back.
-        setBackTo(retryRoute(consumePendingOAuthFlow(state ?? '')))
+        setBackTo(retryRoute(consumePendingSignIn(state ?? '')))
         setError(copyFor(providerError) ?? i18n.t('oauth.callback.providerDeclined'))
         return
       }
 
       if (!code || !state) {
-        clearPendingOAuthFlow()
+        clearPendingSignIn()
         setError(i18n.t('oauth.callback.incomplete'))
         return
       }
 
       // Consuming on a state match is the app's only CSRF defence on this leg:
       // a code injected by a third party has no matching stashed state.
-      const flow = consumePendingOAuthFlow(state)
+      const flow = consumePendingSignIn(state)
       if (!flow) {
         setError(i18n.t('oauth.callback.expired'))
         return
@@ -147,5 +147,5 @@ export default function OAuthCallbackPage() {
   }
 
   // The same splash every other transition uses — only the message changes.
-  return <AppLoadingScreen branding={currentTenant?.branding} message={loadingCopy.title} />
+  return <AppLoadingScreen message={loadingCopy.title} />
 }

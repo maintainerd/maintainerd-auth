@@ -2,7 +2,15 @@
 
 Run this checklist immediately before publishing the GitHub release. Publishing it creates the `vX.Y.Z` tag, and the tag starts `.github/workflows/release.yml`, which scans, signs and pushes the image to Docker Hub and puts `docs/releases/vX.Y.Z.md` on the release as its notes. It covers checklist items **K3** (clean-DB migration proof), **K4** (end-to-end smoke), and **K7** (security & scale sign-off). Automated gates (K1 build/test/lint, K2 frontend build, K5 image build, K6 secret scan) run in CI; this document is the human gate.
 
-## First: rehearse the release
+## First: write the documents
+
+A release needs its notes, a test report and a security report, and SECURITY.md has to link to them. [Releases](../releases/README.md) says what goes into each and how to write them. The release job refuses to publish without them; check it before:
+
+```bash
+node scripts/release/docs.mjs --check vX.Y.Z
+```
+
+## Then: rehearse the release
 
 Run the **Release** workflow by hand on `main` (`gh workflow run release.yml --ref main`). It builds, scans and signs as a release does, and publishes neither a version tag nor `latest` nor the GitHub release. Create the tag only after it is green: a release that stops halfway leaves a tag without an image.
 
@@ -20,7 +28,7 @@ curl -fsS http://localhost:8080/readyz && echo "MIGRATIONS + READY OK"
 
 Pass criteria: `/readyz` returns 200 from a fresh, empty database — proving every migration (including the partitioned `auth_events`) applies from zero with no manual surgery.
 
-## K3b — The previous release runs on this release's schema (from the release after v0.2.0)
+## K3b — The previous release runs on this release's schema
 
 Migrations are expand/contract from v0.2.0 ([database-migrations.md](../contributing/database-migrations.md#from-the-v020-tag-expandcontract)): the previous release must keep serving after `auth migrate` has applied this release's migrations, which is what a rolling update and a rollback do (PLT-037).
 
@@ -33,7 +41,7 @@ docker run --rm --env-file prod.env -e MIGRATE_ON_BOOT=false xreyc/maintainerd-a
 curl -fsS http://localhost:8080/readyz && echo "N-1 ON SCHEMA N OK"
 ```
 
-Pass criteria: the previous release logs the unknown migrations, reaches `/readyz` 200, and signs a user in. There is no previous release with frozen, checksummed migrations until the first release after v0.2.0, so this step and its CI job start then.
+Pass criteria: the previous release logs the unknown migrations, reaches `/readyz` 200, and signs a user in.
 
 ## K4 — End-to-end smoke (through nginx, not raw ports)
 

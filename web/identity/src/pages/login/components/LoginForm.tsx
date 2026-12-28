@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { formatWait } from '@/lib/format'
 import { Trans, useTranslation } from "react-i18next"
 import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { AlertCircle, CheckCircle2, KeyRound, Mail } from "lucide-react"
-import { Skeleton, Button } from "@maintainerd/maintainerd-ui"
+import { Button } from "@maintainerd/maintainerd-ui"
 import { FormInputField, FormPasswordField, FormSubmitButton } from "@/components/form"
 import { buildLoginSchema, type LoginFormData } from "@/lib/validations"
 import { useToast } from "@/hooks/useToast"
@@ -19,17 +20,19 @@ import {
   getRequestId,
   safeAccountLinkReturnTo,
   safeAccountReturnTo,
-  safeOAuthReturnTo,
+  safeReturnTo,
 } from '@/utils/oauthRedirect'
 import { finishAuthStep } from '@/utils/oauthContinuation'
 import type { OAuthConnection } from '@/services/api/oauth/types'
 import { buildFirstPartyBrokerAuthorizeUrl } from '@/utils/oauthFlow'
+import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import AuthDivider from '@/components/auth/AuthDivider'
 import AuthPageHeading from '@/components/auth/AuthPageHeading'
 import ProviderIcon from '@/components/icon/ProviderIcon'
 import { useLoginPageCopy } from '@/hooks/useLoginPageCopy'
 import { useCooldown } from '@/hooks/useCooldown'
 import { errorCopy } from '@/services/api/errors'
+import { flowSearch } from '@/utils/flowContext'
 import { focusPageHeading } from '@/utils/focusPageHeading'
 import i18n from '@/i18n'
 
@@ -39,7 +42,7 @@ type OAuthAuthorizeTarget = {
 }
 
 function oauthAuthorizeTargetFromLoginParams(searchParams: URLSearchParams): OAuthAuthorizeTarget | null {
-  const returnTo = safeOAuthReturnTo(searchParams.get('return_to'))
+  const returnTo = safeReturnTo(searchParams.get('return_to'))
   if (!returnTo) {
     return null
   }
@@ -252,12 +255,16 @@ const LoginForm = () => {
       const firstDetail = details && typeof details === 'object'
         ? Object.values(details).find((v): v is string => typeof v === 'string' && v !== '')
         : undefined
-      const errorMessage = firstDetail || failure.message || t('login.form.invalidCredentials')
+      const errorMessage = firstDetail
+        || (failure.code === 'invalid_credentials' ? errorCopy(failure.code) : undefined)
+        || failure.message
+        || t('login.form.failed')
 
       if (failure.code === 'email_not_verified') {
         // Only an address can be verified; a username says nothing about it.
         if (data.email.includes('@')) sessionStorage.setItem('register_email', data.email.trim())
-        navigate('/email-verification', { replace: true })
+        else sessionStorage.removeItem('register_email')
+        navigate({ pathname: '/email-verification', search: flowSearch(searchParams) }, { replace: true, state: { sendCode: true } })
         return
       }
 
@@ -415,6 +422,10 @@ const LoginForm = () => {
     )
   }
 
+  // The form appears once, complete: which fields and providers it has depends
+  // on the app (UIX-332).
+  if (isLoadingConnections) return <AppLoadingScreen message={t('login.form.loadingMethods')} />
+
   return (
     <div className="space-y-6">
       <AuthPageHeading title={pageCopy.title} subtitle={pageCopy.subtitle} />
@@ -454,13 +465,6 @@ const LoginForm = () => {
           </div>
         )}
 
-        {isLoadingConnections && (
-          <div role="status">
-            <Skeleton className="h-10 w-full" />
-            <span className="sr-only">{t('login.form.loadingMethods')}</span>
-          </div>
-        )}
-
         {providerConnections.length > 0 && !connectionsError && (
           <>
             {providerConnections.map((connection) => (
@@ -484,7 +488,7 @@ const LoginForm = () => {
         )}
 
         {passwordEnabled && !connectionsError && (
-          <form
+          <form noValidate
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault()
@@ -515,8 +519,8 @@ const LoginForm = () => {
               </div>
             )}
             {secondsLeft > 0 && (
-              <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
-                {t('login.form.retryIn', { seconds: secondsLeft })}
+              <p role="timer" className="text-sm text-muted-foreground">
+                {t('login.form.retryIn', { wait: formatWait(secondsLeft) })}
               </p>
             )}
 
@@ -529,7 +533,7 @@ const LoginForm = () => {
               label={t('login.form.identifierLabel')}
               placeholder={t('login.form.identifierPlaceholder')}
               autoComplete="username"
-              disabled={isSubmitting || isLoadingConnections}
+              disabled={isSubmitting}
               error={errors.email?.message}
               required
               {...register("email")}
@@ -540,7 +544,7 @@ const LoginForm = () => {
               label={t('login.form.passwordLabel')}
               placeholder={t('login.form.passwordPlaceholder')}
               autoComplete="current-password"
-              disabled={isSubmitting || isLoadingConnections}
+              disabled={isSubmitting}
               error={errors.password?.message}
               required
               labelAction={
@@ -558,7 +562,9 @@ const LoginForm = () => {
               isSubmitting={isSubmitting}
               submitText={t('common.actions.signIn')}
               submittingText={t('login.form.signingIn')}
-              disabled={secondsLeft > 0}
+              // A locked account is one account: another one may sign in here, and an
+              // administrator may lift the lock early. The server answers either way.
+              disabled={secondsLeft > 0 && loginLimit !== 'locked'}
               className="w-full"
             />
 
@@ -567,7 +573,7 @@ const LoginForm = () => {
                 type="button"
                 variant="outline"
                 className="w-full"
-                disabled={isSubmitting || isLoadingConnections}
+                disabled={isSubmitting}
                 loading={isSendingMagicLink}
                 loadingText={t('login.form.sendingMagicLink')}
                 onClick={handleMagicLink}
@@ -579,7 +585,7 @@ const LoginForm = () => {
           </form>
         )}
 
-        {!passwordEnabled && !isLoadingConnections && providerConnections.length === 0 && !connectionsError && (
+        {!passwordEnabled && providerConnections.length === 0 && !connectionsError && (
           <div className="rounded-md border p-3 text-center text-sm text-muted-foreground">
             {unavailableCopy.subtitle}
           </div>

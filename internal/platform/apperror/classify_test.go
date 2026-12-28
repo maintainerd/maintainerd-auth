@@ -92,3 +92,23 @@ func TestOAuthError_RedirectURI_UnparseableFallsBack(t *testing.T) {
 	bad := "http://[::1"
 	assert.Equal(t, bad, e.RedirectURI(bad, "s", "https://op.example"), "an unparseable URI is returned unchanged, never half-built")
 }
+
+type sqlState string
+
+func (s sqlState) Error() string    { return "ERROR (SQLSTATE " + string(s) + ")" }
+func (s sqlState) SQLState() string { return string(s) }
+
+// PLT-066: a value the database cannot store is the caller's mistake.
+func TestClassify_RefusedValues(t *testing.T) {
+	for state, want := range map[string]string{"22021": "character", "22P05": "character", "22001": "too long", "22003": "out of range"} {
+		c := Classify(NewInternal("save failed", sqlState(state)))
+		assert.Equal(t, KindValidation, c.Kind, state)
+		assert.Contains(t, c.Message, want)
+	}
+	assert.Equal(t, KindInternal, Classify(NewInternal("save failed", sqlState("40001"))).Kind)
+
+	tooLarge := errors.New("failed to encode args[3]: unable to encode 99999999999 into binary format for int4 (OID 23): 99999999999 is greater than maximum value for int4")
+	c := Classify(NewInternal("save failed", tooLarge))
+	assert.Equal(t, KindValidation, c.Kind)
+	assert.Equal(t, "A number is out of range", c.Message)
+}

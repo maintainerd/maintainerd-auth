@@ -35,7 +35,7 @@ func TestConfigHandlers_PassTheCallersTenant(t *testing.T) {
 			return &SMSConfigServiceDataResult{}, nil
 		},
 		getStatusFn: func(tid int64) (*ConfigStatusResult, error) { spy(tid); return &ConfigStatusResult{}, nil },
-		updateFn: func(tid int64, _, _, _, _, _ string, _ *int, _ *bool) (*SMSConfigServiceDataResult, error) {
+		updateFn: func(tid int64, _ SMSConfigInput) (*SMSConfigServiceDataResult, error) {
 			spy(tid)
 			return &SMSConfigServiceDataResult{SMSConfigUUID: uuid.New()}, nil
 		},
@@ -53,7 +53,7 @@ func TestConfigHandlers_PassTheCallersTenant(t *testing.T) {
 		"sms Get":    func(w http.ResponseWriter) { sms.Get(w, get()) },
 		"sms Status": func(w http.ResponseWriter) { sms.Status(w, get()) },
 		"sms Update": func(w http.ResponseWriter) {
-			sms.Update(w, asCaller(jsonReq(t, http.MethodPut, "/x", map[string]any{"provider": "twilio"})))
+			sms.Update(w, asCaller(jsonReq(t, http.MethodPut, "/x", map[string]any{"provider": "twilio", "account_sid": "AC1", "from_number": "+15551234567"})))
 		},
 	}
 	for name, run := range calls {

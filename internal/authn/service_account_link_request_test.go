@@ -78,6 +78,12 @@ type mockIdentityLinker struct {
 	linkFn func(int64, int64, int64, string, string, []byte) error
 }
 
+type mockProviderNamer struct{ err error }
+
+func (m mockProviderNamer) ProviderDisplayName(context.Context, int64, int64) (string, error) {
+	return "Acme staff", m.err
+}
+
 func (m *mockIdentityLinker) FindLinkedUserID(_ context.Context, tenantID int64, provider, sub string) (int64, bool, error) {
 	if m.findFn != nil {
 		return m.findFn(tenantID, provider, sub)
@@ -120,7 +126,7 @@ func TestAccountLinkService_Initiate(t *testing.T) {
 		created = e
 		return e, nil
 	}}
-	svc := NewAccountLinkRequestService(repo, &mockUserRepo{}, &mockIdentityLinker{})
+	svc := NewAccountLinkRequestService(repo, &mockUserRepo{}, &mockIdentityLinker{}, mockProviderNamer{})
 	res, err := svc.Initiate(context.Background(), InitiateAccountLinkInput{
 		TenantID: 1, ExistingUserID: 7, ProviderName: "google", ProviderSubject: "google|abc", ProviderEmail: "a@b.com",
 	})
@@ -147,7 +153,7 @@ func TestAccountLinkService_Confirm(t *testing.T) {
 			findFn: func(int64, string, string) (int64, bool, error) { return 0, false, nil },
 			linkFn: func(int64, int64, int64, string, string, []byte) error { linked = true; return nil },
 		}
-		svc := NewAccountLinkRequestService(repo, existingUserRepo(), linker)
+		svc := NewAccountLinkRequestService(repo, existingUserRepo(), linker, mockProviderNamer{})
 		res, err := svc.Confirm(context.Background(), "tok", "bind", 7, 1)
 		assert.NoError(t, err)
 		assert.Equal(t, int64(7), res.ExistingUserID)
@@ -168,13 +174,13 @@ func TestAccountLinkService_Confirm(t *testing.T) {
 				return nil
 			},
 		}
-		_, err := NewAccountLinkRequestService(repo, existingUserRepo(), linker).Confirm(context.Background(), "tok", "bind", 7, 1)
+		_, err := NewAccountLinkRequestService(repo, existingUserRepo(), linker, mockProviderNamer{}).Confirm(context.Background(), "tok", "bind", 7, 1)
 		assert.ErrorContains(t, err, "no longer pending")
 	})
 
 	t.Run("not found", func(t *testing.T) {
 		repo := &mockAccountLinkRepo{findByTokenFn: func(string) (*AccountLinkRequest, error) { return nil, nil }}
-		svc := NewAccountLinkRequestService(repo, existingUserRepo(), &mockIdentityLinker{})
+		svc := NewAccountLinkRequestService(repo, existingUserRepo(), &mockIdentityLinker{}, mockProviderNamer{})
 		_, err := svc.Confirm(context.Background(), "tok", "bind", 7, 1)
 		assert.Error(t, err)
 	})
@@ -183,7 +189,7 @@ func TestAccountLinkService_Confirm(t *testing.T) {
 		req := pendingLinkRequest()
 		req.Status = "confirmed"
 		repo := &mockAccountLinkRepo{findByTokenFn: func(string) (*AccountLinkRequest, error) { return req, nil }}
-		svc := NewAccountLinkRequestService(repo, existingUserRepo(), &mockIdentityLinker{})
+		svc := NewAccountLinkRequestService(repo, existingUserRepo(), &mockIdentityLinker{}, mockProviderNamer{})
 		_, err := svc.Confirm(context.Background(), "tok", "bind", 7, 1)
 		assert.Error(t, err)
 	})
@@ -196,7 +202,7 @@ func TestAccountLinkService_Confirm(t *testing.T) {
 			findByTokenFn: func(string) (*AccountLinkRequest, error) { return req, nil },
 			markExpiredFn: func(int64, time.Time) error { markedExpired = true; return nil },
 		}
-		svc := NewAccountLinkRequestService(repo, existingUserRepo(), &mockIdentityLinker{})
+		svc := NewAccountLinkRequestService(repo, existingUserRepo(), &mockIdentityLinker{}, mockProviderNamer{})
 		_, err := svc.Confirm(context.Background(), "tok", "bind", 7, 1)
 		assert.Error(t, err)
 		assert.True(t, markedExpired)
@@ -204,7 +210,7 @@ func TestAccountLinkService_Confirm(t *testing.T) {
 
 	t.Run("wrong authenticated user is forbidden", func(t *testing.T) {
 		repo := &mockAccountLinkRepo{findByTokenFn: func(string) (*AccountLinkRequest, error) { return pendingLinkRequest(), nil }}
-		svc := NewAccountLinkRequestService(repo, existingUserRepo(), &mockIdentityLinker{})
+		svc := NewAccountLinkRequestService(repo, existingUserRepo(), &mockIdentityLinker{}, mockProviderNamer{})
 		_, err := svc.Confirm(context.Background(), "tok", "bind", 999, 1) // authUserID != existing_user_id
 		assert.Error(t, err)
 	})
@@ -212,7 +218,7 @@ func TestAccountLinkService_Confirm(t *testing.T) {
 	t.Run("existing user deleted is rejected", func(t *testing.T) {
 		repo := &mockAccountLinkRepo{findByTokenFn: func(string) (*AccountLinkRequest, error) { return pendingLinkRequest(), nil }}
 		deletedUserRepo := &mockUserRepo{findByIDFn: func(any, ...string) (*User, error) { return nil, nil }}
-		svc := NewAccountLinkRequestService(repo, deletedUserRepo, &mockIdentityLinker{})
+		svc := NewAccountLinkRequestService(repo, deletedUserRepo, &mockIdentityLinker{}, mockProviderNamer{})
 		_, err := svc.Confirm(context.Background(), "tok", "bind", 7, 1)
 		assert.Error(t, err)
 	})
@@ -220,7 +226,7 @@ func TestAccountLinkService_Confirm(t *testing.T) {
 	t.Run("provider already linked to a different user is rejected", func(t *testing.T) {
 		repo := &mockAccountLinkRepo{findByTokenFn: func(string) (*AccountLinkRequest, error) { return pendingLinkRequest(), nil }}
 		linker := &mockIdentityLinker{findFn: func(int64, string, string) (int64, bool, error) { return 999, true, nil }}
-		svc := NewAccountLinkRequestService(repo, existingUserRepo(), linker)
+		svc := NewAccountLinkRequestService(repo, existingUserRepo(), linker, mockProviderNamer{})
 		_, err := svc.Confirm(context.Background(), "tok", "bind", 7, 1)
 		assert.Error(t, err)
 	})
@@ -236,7 +242,7 @@ func TestAccountLinkService_Confirm(t *testing.T) {
 			findFn: func(int64, string, string) (int64, bool, error) { return 7, true, nil },
 			linkFn: func(int64, int64, int64, string, string, []byte) error { linkCalled = true; return nil },
 		}
-		svc := NewAccountLinkRequestService(repo, existingUserRepo(), linker)
+		svc := NewAccountLinkRequestService(repo, existingUserRepo(), linker, mockProviderNamer{})
 		_, err := svc.Confirm(context.Background(), "tok", "bind", 7, 1)
 		assert.NoError(t, err)
 		assert.False(t, linkCalled, "must not re-create an existing identity link")
@@ -259,7 +265,7 @@ func TestAccountLinkService_BrowserBinding(t *testing.T) {
 		var reverted, linked bool
 		svc := NewAccountLinkRequestService(repo(&reverted), existingUserRepo(), &mockIdentityLinker{
 			linkFn: func(int64, int64, int64, string, string, []byte) error { linked = true; return nil },
-		})
+		}, mockProviderNamer{})
 		for _, binding := range []string{"", "someone-else"} {
 			_, err := svc.Confirm(context.Background(), "tok", binding, 7, 1)
 			var forbidden *apperror.ForbiddenError
@@ -273,7 +279,7 @@ func TestAccountLinkService_BrowserBinding(t *testing.T) {
 		req.BrowserBindingHash = nil
 		svc := NewAccountLinkRequestService(&mockAccountLinkRepo{
 			findByTokenFn: func(string) (*AccountLinkRequest, error) { return req, nil },
-		}, existingUserRepo(), &mockIdentityLinker{})
+		}, existingUserRepo(), &mockIdentityLinker{}, mockProviderNamer{})
 		_, err := svc.Confirm(context.Background(), "tok", "bind", 7, 1)
 		var forbidden *apperror.ForbiddenError
 		require.ErrorAs(t, err, &forbidden)
@@ -283,7 +289,7 @@ func TestAccountLinkService_BrowserBinding(t *testing.T) {
 		var reverted bool
 		svc := NewAccountLinkRequestService(repo(&reverted), existingUserRepo(), &mockIdentityLinker{
 			linkFn: func(int64, int64, int64, string, string, []byte) error { return assert.AnError },
-		})
+		}, mockProviderNamer{})
 		_, err := svc.Confirm(context.Background(), "tok", "bind", 7, 1)
 		require.Error(t, err)
 		assert.True(t, reverted)
@@ -297,16 +303,21 @@ func TestAccountLinkService_BrowserBinding(t *testing.T) {
 		req.ProviderClaims = []byte(`{"preferred_username":"ann.b"}`)
 		r := repo(&reverted)
 		r.findByTokenFn = func(string) (*AccountLinkRequest, error) { return req, nil }
-		svc := NewAccountLinkRequestService(r, existingUserRepo(), &mockIdentityLinker{})
+		svc := NewAccountLinkRequestService(r, existingUserRepo(), &mockIdentityLinker{}, mockProviderNamer{})
 
 		d, err := svc.Describe(context.Background(), "tok", "bind")
 		require.NoError(t, err)
 		assert.Equal(t, "google", d.Provider)
+		assert.Equal(t, "Acme staff", d.ProviderName)
 		assert.Equal(t, "a@b.com", d.Email)
 		assert.Equal(t, "ann.b", d.DisplayName)
 
 		_, err = svc.Describe(context.Background(), "tok", "other")
 		var forbidden *apperror.ForbiddenError
 		require.ErrorAs(t, err, &forbidden)
+
+		svc = NewAccountLinkRequestService(r, existingUserRepo(), &mockIdentityLinker{}, mockProviderNamer{err: assert.AnError})
+		_, err = svc.Describe(context.Background(), "tok", "bind")
+		require.Error(t, err)
 	})
 }

@@ -1,3 +1,8 @@
+// The server words its errors as Go errors, "account is not active"; on a page
+// they stand alone, so they start like a sentence. A field name (display_name)
+// keeps its spelling.
+const asSentence = (message: string) => message.replace(/^[a-z]+(?=[ ,'])/, (word) => word[0].toUpperCase() + word.slice(1))
+
 /**
  * The one error the HTTP clients and the envelope helpers throw (ARC-017).
  * Each field is optional because each app's client fills the ones its backend
@@ -23,7 +28,7 @@ export class ApiError extends Error {
   }
 
   constructor({ message, status, code, requestId, retryAfter, uiLocales }: { message: string; status: number; code?: string; requestId?: string; retryAfter?: number; uiLocales?: string }) {
-    super(message)
+    super(asSentence(message))
     this.name = 'ApiError'
     this.status = status
     this.code = code

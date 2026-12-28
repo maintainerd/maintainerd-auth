@@ -1,0 +1,6 @@
+import * as q from './qa.mjs'
+import {readFileSync} from 'node:fs'
+const who=process.env.WHO||'admin',B=process.env.BASE||q.CON;const R=JSON.parse(readFileSync(process.env.LIST||'qa/routes.json','utf8'));const p=await q.user(who);let n=0
+if(process.env.IN){const [m,w]=process.env.IN.split(' ');await q.signin(p,m,w,B);await p.waitForTimeout(1500);console.log('in',p.url())}
+for(const r of R){await p.goto(B+'/'+r);await p.waitForTimeout(1000);n++;const d=await p.evaluate(()=>{const c={};document.querySelectorAll('[id]').forEach(e=>{(c[e.id]??=[]).push(e.tagName.toLowerCase()+(e.getAttribute('role')?'['+e.getAttribute('role')+']':''))});const dup=Object.entries(c).filter(([,v])=>v.length>1).map(([k,v])=>k+' ×'+v.length+' '+[...new Set(v)]);const bad=[...document.querySelectorAll('label[for]')].filter(l=>!document.getElementById(l.htmlFor)).map(l=>'label for '+l.htmlFor);const aria=[...document.querySelectorAll('[aria-describedby],[aria-labelledby],[aria-controls]')].flatMap(e=>['aria-describedby','aria-labelledby'].flatMap(a=>(e.getAttribute(a)||'').split(' ').filter(i=>i&&!document.getElementById(i)).map(i=>a+' '+i+' missing')));return [...dup,...new Set(bad),...new Set(aria)]});if(d.length)console.log('/'+r.replace(/[0-9a-f-]{36}/,'ID'),d.slice(0,8).join(' | '))}
+console.log(n,'pages');await q.end()

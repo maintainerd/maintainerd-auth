@@ -4,17 +4,16 @@ import { useForm, useWatch, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from "yup"
 import { useTranslation } from "react-i18next"
-import { ArrowLeft, AlertCircle } from "lucide-react"
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Skeleton,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormInputField,
@@ -69,7 +68,7 @@ export default function SmsTemplateForm() {
 
   const statusOptions: SelectOption[] = STATUS_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))
 
-  const { data: templateData, isLoading: isFetchingTemplate } = useSmsTemplate(templateId || '')
+  const { data: templateData, isLoading: isFetchingTemplate, error: loadError } = useSmsTemplate(templateId || '')
   const updateMutation = useUpdateSmsTemplate()
 
   const {
@@ -164,12 +163,7 @@ export default function SmsTemplateForm() {
       <DetailsContainer>
         <div className="flex flex-col gap-6">
           <FormPageHeader backUrl={backTo} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} title={t("branding.smsTemplates.form.title")} description={t("branding.smsTemplates.form.loadingDescription")} />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("branding.templateForm.notFoundTitle")} description={t("branding.smsTemplates.form.notFoundDescription")}>
-            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("branding.templateForm.notFoundTitle")} notFoundDescription={t("branding.smsTemplates.form.notFoundDescription")} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} />
         </div>
       </DetailsContainer>
     )
@@ -186,7 +180,7 @@ export default function SmsTemplateForm() {
           description={t("branding.smsTemplates.form.description")}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={templateId}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={templateId}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("branding.templateForm.infoTitle")}</CardTitle>
@@ -250,7 +244,7 @@ export default function SmsTemplateForm() {
           />
 
           <FormErrorSummary errors={errors} />
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
               {t("common.actions.cancel")}
             </Button>

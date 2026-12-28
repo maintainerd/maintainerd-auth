@@ -3,17 +3,16 @@ import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { useForm, Controller, type Resolver } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { ArrowLeft, AlertCircle } from "lucide-react"
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Skeleton,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormTextareaField,
@@ -52,7 +51,7 @@ export default function RoleAddOrUpdateForm() {
   const backTo = navState?.from ?? `/roles`
   const backLabel = navState?.backLabel ?? (backTo === `/roles` ? t("roles.form.backLabel") : t("common.actions.back"))
 
-  const { data: roleData, isLoading: isFetchingRole } = useRole(roleId || "")
+  const { data: roleData, isLoading: isFetchingRole, error: loadError } = useRole(roleId || "")
   const createRoleMutation = useCreateRole()
   const updateRoleMutation = useUpdateRole()
 
@@ -142,12 +141,7 @@ export default function RoleAddOrUpdateForm() {
             title={t("roles.form.editRole")}
             description={t("roles.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("roles.form.notFoundTitle")} description={t("roles.form.notFoundDescription")}>
-            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("roles.form.notFoundTitle")} notFoundDescription={t("roles.form.notFoundDescription")} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} />
         </div>
       </DetailsContainer>
     )
@@ -171,7 +165,7 @@ export default function RoleAddOrUpdateForm() {
           warningMessage={t("roles.form.systemWarning")}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={roleId || "create"}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={roleId || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("roles.form.basicInfo")}</CardTitle>
@@ -221,7 +215,7 @@ export default function RoleAddOrUpdateForm() {
           </Card>
 
           <FormErrorSummary errors={errors} />
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <Button
               type="button"
               variant="outline"

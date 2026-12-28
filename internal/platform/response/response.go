@@ -73,7 +73,7 @@ func SuccessWithCookies(w http.ResponseWriter, r *http.Request, data interface{}
 // anyway (AUN-008). Anything that is not a pointer to a struct is returned as is.
 func WithoutBearerTokens(data interface{}) interface{} {
 	v := reflect.ValueOf(data)
-	if v.Kind() != reflect.Ptr || v.IsNil() || v.Elem().Kind() != reflect.Struct {
+	if v.Kind() != reflect.Pointer || v.IsNil() || v.Elem().Kind() != reflect.Struct {
 		return data
 	}
 	cp := reflect.New(v.Elem().Type())

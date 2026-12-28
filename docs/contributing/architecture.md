@@ -801,7 +801,7 @@ existing exceptions are frozen in `tests/arch` (see Dependency Injection above).
 
 | Category | Technology |
 |---|---|
-| Language | Go 1.26 |
+| Language | Go 1.27 |
 | Database | PostgreSQL |
 | Cache | Redis |
 | Message broker | RabbitMQ (integration event plane) |

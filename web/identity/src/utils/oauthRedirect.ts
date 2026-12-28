@@ -1,4 +1,4 @@
-const OAUTH_RETURN_KEY = 'maintainerd_auth_oauth_return_to'
+const RETURN_KEY = 'maintainerd_auth_return_to'
 const INVITE_CALLBACK_KEY = 'maintainerd_auth_invite_callback'
 const AUTHORIZE_ROUTES = ['/authorize', '/oauth/authorize']
 export const BROKER_HINT_PARAMS = ['idp_hint', 'provider_hint', 'identity_provider', 'connection']
@@ -71,7 +71,7 @@ export function normalizeOAuthAuthorizeSearch(search: string): string {
   return params.toString()
 }
 
-export function safeOAuthReturnTo(value: string | null | undefined): string | null {
+export function safeReturnTo(value: string | null | undefined): string | null {
   if (!value || !value.startsWith('/') || value.startsWith('//')) return null
   try {
     const url = new URL(value, window.location.origin)
@@ -84,9 +84,9 @@ export function safeOAuthReturnTo(value: string | null | undefined): string | nu
 }
 
 /**
- * Guard for the downstream-app broker `continueTo` (see PendingOAuthFlow): the
+ * Guard for the downstream-app broker `continueTo` (see PendingSignIn): the
  * SAME-ORIGIN `/oauth/authorize` URL to resume after the identity session is
- * established. Deliberately NARROWER than safeOAuthReturnTo — it accepts only
+ * established. Deliberately NARROWER than safeReturnTo — it accepts only
  * the authorize route and REJECTS any residual broker hint, so navigating to it
  * cannot (a) redirect off-origin, (b) land on a non-authorize interaction route,
  * or (c) restart a broker leg (which would loop / spam broker sessions). Returns
@@ -112,10 +112,10 @@ const ACCOUNT_LINK_PATH = '/account-link'
  * Shape guard for the account-link continuation. The broker's email-collision
  * page sends an unauthenticated user to /login with `return_to` pointing back
  * at /account-link — its confirmation token and broker_session live ONLY in
- * that query string, so dropping the return_to (as safeOAuthReturnTo does:
+ * that query string, so dropping the return_to (as safeReturnTo does:
  * /account-link is not an OAuth interaction route) strands the link flow on
  * the account profile and the accounts are never linked. Same-origin and
- * path-anchored, mirroring safeOAuthReturnTo.
+ * path-anchored, mirroring safeReturnTo.
  */
 export function safeAccountLinkReturnTo(value: string | null | undefined): string | null {
   if (!value || !value.startsWith('/') || value.startsWith('//')) return null
@@ -158,15 +158,15 @@ export function reauthenticateRoute(returnTo: string): string {
   return `/login?${new URLSearchParams({ return_to: returnTo })}`
 }
 
-export function rememberOAuthReturnTo(value: string | null | undefined): string | null {
-  const safe = safeOAuthReturnTo(value)
-  if (safe) sessionStorage.setItem(OAUTH_RETURN_KEY, safe)
+export function rememberReturnTo(value: string | null | undefined): string | null {
+  const safe = safeReturnTo(value)
+  if (safe) sessionStorage.setItem(RETURN_KEY, safe)
   return safe
 }
 
-export function consumeOAuthReturnTo(): string | null {
-  const safe = safeOAuthReturnTo(sessionStorage.getItem(OAUTH_RETURN_KEY))
-  sessionStorage.removeItem(OAUTH_RETURN_KEY)
+export function consumeReturnTo(): string | null {
+  const safe = safeReturnTo(sessionStorage.getItem(RETURN_KEY))
+  sessionStorage.removeItem(RETURN_KEY)
   return safe
 }
 
@@ -176,12 +176,12 @@ export function consumeOAuthReturnTo(): string | null {
  * OAuth authorize flow (via /login-success, which consumes it) instead of being
  * coerced to the account profile. Does NOT remove the stored value.
  */
-export function hasPendingOAuthReturnTo(): boolean {
-  return safeOAuthReturnTo(sessionStorage.getItem(OAUTH_RETURN_KEY)) !== null
+export function hasPendingReturnTo(): boolean {
+  return safeReturnTo(sessionStorage.getItem(RETURN_KEY)) !== null
 }
 
-export function clearOAuthReturnTo(): void {
-  sessionStorage.removeItem(OAUTH_RETURN_KEY)
+export function clearReturnTo(): void {
+  sessionStorage.removeItem(RETURN_KEY)
 }
 
 export function oauthLoginRoute(pathname: string, search: string): string {
@@ -191,7 +191,7 @@ export function oauthLoginRoute(pathname: string, search: string): string {
   // The tenant is resolved from the subdomain (utils/tenant), so it is never
   // injected into the login URL. Any OAuth `client_id` already present in the
   // authorize search is preserved as-is.
-  rememberOAuthReturnTo(current)
+  rememberReturnTo(current)
   const query = params.toString()
   return query ? `/login?${query}` : '/login'
 }
@@ -246,7 +246,7 @@ export function consumeInviteCallback(): string | null {
 
 /**
  * Non-consuming peek: is there a valid, pending invite callback stored? Like
- * hasPendingOAuthReturnTo, this lets the guard route a finished user to
+ * hasPendingReturnTo, this lets the guard route a finished user to
  * /login-success (which consumes it and continues to the callback) rather than
  * the dashboard. Does NOT remove the stored value.
  */

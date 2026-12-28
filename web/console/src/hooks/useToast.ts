@@ -9,15 +9,11 @@ import { errorKind, isSilentError } from "@/services/api/errors"
 import i18n from "@/i18n"
 import { flattenDetails } from "@/lib/errorDetails"
 import type { ParsedError } from "@maintainerd/auth-platform/form/serverErrors"
+import { fieldLabel, spellField, spellLeadingField } from "@maintainerd/auth-platform/form/fieldWords"
 
 export interface UseToastOptions {
   defaultErrorTitle?: string
   defaultErrorDescription?: string
-}
-
-const capitalise = (key: string) => {
-  const label = key.replace(/[_.]+/g, ' ').trim()
-  return `${label.charAt(0).toUpperCase()}${label.slice(1)}`
 }
 
 // Array positions are numbered from 1 and shown only when the list has several
@@ -31,16 +27,21 @@ function describePath(details: object, path: string[]): string {
     if (/^\d+$/.test(key)) {
       if (siblings > 1 && parts.length) parts[parts.length - 1] += ` ${Number(key) + 1}`
     } else {
-      parts.push(capitalise(key))
+      parts.push(fieldLabel(key))
     }
   }
   return parts.join(' › ')
 }
 
-/** "redirect_uris: must not be blank" → "Redirect uris must not be blank"; nested details are flattened (UIX-244). */
+/** "redirect_uris: must not be blank" → "Redirect URIs must not be blank"; nested details are flattened (UIX-244).
+ *  A message that is a whole sentence already names its field, so it stands alone. */
 export function describeFieldErrors(details: object): string {
   return flattenDetails(details)
-    .map(({ path, message }) => i18n.t("errors.fieldError", { field: describePath(details, path), message }))
+    .map(({ path, message: raw }) => {
+      const message = spellField(raw, path[path.length - 1])
+      if (path.length === 1 && /^[A-Z]/.test(message)) return message
+      return i18n.t("errors.fieldError", { field: describePath(details, path), message })
+    })
     .join('; ')
 }
 
@@ -81,7 +82,7 @@ export function useToast(options: UseToastOptions = {}) {
             errorMessage = withDetail(apiErrorMessage, describeFieldErrors(details))
           }
         } else {
-          errorMessage = apiErrorMessage
+          errorMessage = spellLeadingField(apiErrorMessage)
         }
       }
     } else if (typeof error === 'string') {
@@ -137,12 +138,14 @@ export function useToast(options: UseToastOptions = {}) {
             message = withDetail(apiErrorMessage, details)
           } else if (typeof details === 'object') {
             // Object with field-specific errors - this is a validation error
-            fieldErrors = details as Record<string, string>
+            fieldErrors = Object.fromEntries(
+              Object.entries(details as Record<string, string>).map(([key, value]) => [key, typeof value === 'string' ? spellField(value, key) : value]),
+            )
             message = apiErrorMessage
             isValidationError = true
           }
         } else {
-          message = apiErrorMessage
+          message = spellLeadingField(apiErrorMessage)
         }
       }
     } else if (typeof error === 'string') {

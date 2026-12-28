@@ -98,7 +98,7 @@ export function IpRuleDialog({ open, onOpenChange, onSubmit, rule, isLoading }: 
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleFormSubmitWithStopPropagation} className="space-y-4">
+        <form noValidate onSubmit={handleFormSubmitWithStopPropagation} className="space-y-4">
           <FormInputField
             label={t('security.ipRestrictions.dialog.ipAddress')}
             placeholder={t('security.ipRestrictions.dialog.ipAddressPlaceholder')}

@@ -11,6 +11,7 @@ import { useAuth } from "@/hooks/useAuth"
 import { useFinishSignIn } from "@/hooks/useFinishSignIn"
 import { LoginMFAStep } from "@/pages/login/components/LoginMFAStep"
 import { useSendSMSLoginCode, useVerifySMSLogin } from "@/hooks/useLogin"
+import { isPhoneNumber } from "@/lib/validations"
 
 export default function SMSLoginPage() {
   const { t } = useTranslation()
@@ -29,6 +30,7 @@ export default function SMSLoginPage() {
   const [sending, setSending] = useState(false)
   const [verifying, setVerifying] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [phoneError, setPhoneError] = useState<string>()
   const [mfaChallenge, setMfaChallenge] = useState<{ token: string; methods: string[]; totpDigits: number } | null>(null)
 
   // Set when the user was routed here from login/magic-link because the tenant
@@ -45,6 +47,10 @@ export default function SMSLoginPage() {
 
   const handleSendCode = async () => {
     if (!phone) return
+    if (!isPhoneNumber(phone)) {
+      setPhoneError(t("validation.register.phoneFormat"))
+      return
+    }
     setSending(true)
     setError(null)
     try {
@@ -95,8 +101,8 @@ export default function SMSLoginPage() {
       <LoginLayout branding={currentTenant?.branding}>
         <div className="space-y-6 w-full max-w-sm">
           <div className="space-y-2 text-center">
-            <h1 className="text-2xl font-bold">{t("login.sms.mfaTitle")}</h1>
-            <p className="text-muted-foreground">{t("login.sms.mfaSubtitle")}</p>
+            <h1 className="text-2xl font-semibold tracking-tight">{t("login.sms.mfaTitle")}</h1>
+            <p className="text-sm text-muted-foreground">{t("login.sms.mfaSubtitle")}</p>
           </div>
           <LoginMFAStep
             challengeToken={mfaChallenge.token}
@@ -128,8 +134,8 @@ export default function SMSLoginPage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-muted">
             <MessageSquare className="size-6" />
           </div>
-          <h1 className="text-2xl font-bold">{t("loginPages.sms-login-phone.title")}</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl font-semibold tracking-tight">{t("loginPages.sms-login-phone.title")}</h1>
+          <p className="text-sm text-muted-foreground">
             {otpSent
               ? t("login.sms.codeSentTo", { phone })
               : t("loginPages.sms-login-phone.subtitle")}
@@ -150,7 +156,8 @@ export default function SMSLoginPage() {
           <FormPhoneField
             label={t("login.sms.phoneLabel")}
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            error={phoneError}
+            onChange={(e) => { setPhone(e.target.value); setPhoneError(undefined) }}
             placeholder="+1234567890"
             disabled={otpSent}
           />
@@ -178,9 +185,14 @@ export default function SMSLoginPage() {
           )}
 
           {otpSent && (
-            <Button type="button" variant="link" className="w-full text-sm" onClick={handleSendCode} disabled={sending}>
-              {t("login.sms.resendCode")}
-            </Button>
+            <div className="flex flex-wrap justify-center gap-x-4">
+              <Button type="button" variant="link" className="text-sm" onClick={handleSendCode} disabled={sending}>
+                {t("login.sms.resendCode")}
+              </Button>
+              <Button type="button" variant="link" className="text-sm" onClick={() => { setOtpSent(false); setCode(""); setError(null) }}>
+                {t("login.sms.differentNumber")}
+              </Button>
+            </div>
           )}
         </form>
       </div>

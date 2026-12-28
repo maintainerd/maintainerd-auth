@@ -107,3 +107,12 @@ func TestEmailTemplateUpdateRequestDto_ContentChecks(t *testing.T) {
 		require.Error(t, d.Validate())
 	})
 }
+
+func TestEmailTemplateSubjectIsPlain(t *testing.T) {
+	d := EmailTemplateUpdateRequestDTO{Subject: "Your code", BodyHTML: "<p>{{.OTP}}</p>"}
+	assert.NoError(t, d.Validate())
+	d.Subject = "Code {{.OTP}}"
+	assert.ErrorContains(t, d.Validate(), "sent as written")
+	d.Subject = "Hi\r\nBcc: x@example.com"
+	assert.ErrorContains(t, d.Validate(), "one line")
+}

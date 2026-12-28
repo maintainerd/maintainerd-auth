@@ -3,6 +3,7 @@ package tenant
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -22,6 +23,7 @@ type TenantMemberRepository interface {
 type TenantMemberRepositoryListFilter struct {
 	TenantID  int64
 	Role      *string
+	Search    *string // part of a username, email or profile name
 	Page      int
 	Limit     int
 	SortBy    string
@@ -66,6 +68,14 @@ func (r *tenantMemberRepository) FindByTenant(ctx context.Context, filter Tenant
 	query := r.Conn(ctx).Model(&TenantMember{}).Scopes(database.TenantScope(filter.TenantID))
 	if filter.Role != nil {
 		query = query.Where("role = ?", *filter.Role)
+	}
+	if filter.Search != nil && *filter.Search != "" {
+		like := "%" + database.EscapeLike(strings.ToLower(*filter.Search)) + "%"
+		query = query.Where(`user_id IN (
+			SELECT u.user_id FROM users u WHERE u.tenant_id = ? AND (lower(u.username) LIKE ? OR lower(u.email) LIKE ?
+				OR EXISTS (SELECT 1 FROM profiles p WHERE p.user_id = u.user_id AND p.deleted_at IS NULL
+					AND lower(concat_ws(' ', p.first_name, p.last_name, p.display_name)) LIKE ?)))`,
+			filter.TenantID, like, like, like)
 	}
 
 	query = query.Order(database.SanitizeOrder(filter.SortBy, filter.SortOrder, "created_at DESC"))

@@ -55,6 +55,15 @@ func (s *identityProviderService) BuiltInProviderID(ctx context.Context, tenantI
 	return p.IdentityProviderID, nil
 }
 
+// ProviderDisplayName implements IdentityProviderService.
+func (s *identityProviderService) ProviderDisplayName(ctx context.Context, tenantID, id int64) (string, error) {
+	p, err := s.idpRepo.FindByID(ctx, id)
+	if err != nil || p == nil || p.TenantID != tenantID {
+		return "", err
+	}
+	return p.DisplayName, nil
+}
+
 // ProviderIsSystem implements IdentityProviderService.
 func (s *identityProviderService) ProviderIsSystem(ctx context.Context, tenantID, id int64) (bool, bool, error) {
 	p, err := s.idpRepo.FindByID(ctx, id)

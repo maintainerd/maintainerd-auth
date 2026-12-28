@@ -16,6 +16,7 @@ func validSMSConfigUpdate() SMSConfigUpdateRequestDTO {
 		AuthToken:  "token123",
 		FromNumber: "+15551234567",
 		SenderID:   "MySender",
+		Region:     "ap-southeast-1",
 	}
 }
 
@@ -29,6 +30,28 @@ func TestSMSConfigUpdateRequestDTO_Validate(t *testing.T) {
 			d := validSMSConfigUpdate()
 			d.Provider = p
 			assert.NoError(t, d.Validate(), "provider: %s", p)
+		}
+	})
+
+	// PLT-065: a configuration that can never send is refused, on the field.
+	t.Run("what each provider needs", func(t *testing.T) {
+		for name, tc := range map[string]struct {
+			change func(*SMSConfigUpdateRequestDTO)
+			want   string
+		}{
+			"twilio without account": {func(d *SMSConfigUpdateRequestDTO) { d.AccountSID = "" }, "Account SID is required"},
+			"twilio without number":  {func(d *SMSConfigUpdateRequestDTO) { d.FromNumber = "" }, "From number is required"},
+			"vonage without key":     {func(d *SMSConfigUpdateRequestDTO) { d.Provider, d.AccountSID = "vonage", "" }, "API key is required"},
+			"vonage without sender":  {func(d *SMSConfigUpdateRequestDTO) { d.Provider, d.FromNumber, d.SenderID = "vonage", "", "" }, "From number or sender ID"},
+			"sns without region":     {func(d *SMSConfigUpdateRequestDTO) { d.Provider, d.Region = "sns", "" }, "Region is required"},
+			"sns with a wrong one":   {func(d *SMSConfigUpdateRequestDTO) { d.Provider, d.Region = "sns", "Singapore" }, "must be an AWS region"},
+			"sender id with spaces":  {func(d *SMSConfigUpdateRequestDTO) { d.Provider, d.SenderID = "sns", "My App" }, "1 to 11 letters"},
+			"sender id too long":     {func(d *SMSConfigUpdateRequestDTO) { d.Provider, d.SenderID = "sns", "AcmeCorporation" }, "1 to 11 letters"},
+			"sender id only digits":  {func(d *SMSConfigUpdateRequestDTO) { d.Provider, d.SenderID = "vonage", "12345" }, "1 to 11 letters"},
+		} {
+			d := validSMSConfigUpdate()
+			tc.change(&d)
+			assert.ErrorContains(t, d.Validate(), tc.want, name)
 		}
 	})
 
@@ -103,7 +126,7 @@ func TestSMSConfigUpdateRequestDTO_FromNumberAndLimit(t *testing.T) {
 		}
 	})
 	t.Run("phone numbers the form accepts pass", func(t *testing.T) {
-		for _, ok := range []string{"", "+15551234567", "15551234567", "555-123-4567"} {
+		for _, ok := range []string{"+15551234567", "15551234567", "555-123-4567"} {
 			d := validSMSConfigUpdate()
 			d.FromNumber = ok
 			assert.NoError(t, d.Validate(), ok)

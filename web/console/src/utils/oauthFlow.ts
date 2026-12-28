@@ -15,7 +15,7 @@ export function safeReturnTo(value: string | null | undefined): string | null {
   return value
 }
 
-interface PendingOAuthFlow {
+interface PendingSignIn {
   state: string
   codeVerifier: string
   clientId: string
@@ -24,7 +24,7 @@ interface PendingOAuthFlow {
   redirectUri: string
 }
 
-const PENDING_KEY = 'maintainerd.auth.console.oauth.pending'
+const PENDING_KEY = 'maintainerd.auth.console.signin.pending'
 
 /** A stashed flow older than this is refused: the server forgets the authorize
  *  request after 10 minutes, so a later callback can only be a stale or replayed
@@ -54,18 +54,18 @@ export function consoleRedirectUri(): string {
   return `${window.location.origin}${OAUTH_CALLBACK_ROUTE}`
 }
 
-export function savePendingOAuthFlow(flow: PendingOAuthFlow) {
+export function savePendingSignIn(flow: PendingSignIn) {
   window.sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...flow, createdAt: Date.now() }))
 }
 
-export function consumePendingOAuthFlow(state: string): PendingOAuthFlow | null {
+export function consumePendingSignIn(state: string): PendingSignIn | null {
   try {
     const raw = window.sessionStorage.getItem(PENDING_KEY)
     if (!raw) return null
     // Either way the stored flow is spent: a mismatched callback must not leave
     // a verifier behind for a later replay (TST-022).
     window.sessionStorage.removeItem(PENDING_KEY)
-    const { createdAt, ...flow } = JSON.parse(raw) as PendingOAuthFlow & { createdAt?: unknown }
+    const { createdAt, ...flow } = JSON.parse(raw) as PendingSignIn & { createdAt?: unknown }
     if (flow.state !== state) return null
     if (typeof createdAt !== 'number' || Date.now() - createdAt > PENDING_FLOW_MAX_AGE_MS) return null
     return flow
@@ -77,11 +77,11 @@ export function consumePendingOAuthFlow(state: string): PendingOAuthFlow | null 
 
 /** Drops the stored flow only when it belongs to `state`, and returns it so an
  *  error page can still offer its return path (TST-022 case 4). */
-export function discardPendingOAuthFlow(state: string): PendingOAuthFlow | null {
+export function discardPendingSignIn(state: string): PendingSignIn | null {
   try {
     const raw = window.sessionStorage.getItem(PENDING_KEY)
     if (!raw) return null
-    const flow = JSON.parse(raw) as PendingOAuthFlow
+    const flow = JSON.parse(raw) as PendingSignIn
     if (flow.state !== state) return null
     window.sessionStorage.removeItem(PENDING_KEY)
     return flow
@@ -106,7 +106,7 @@ export async function buildConsoleAuthorizeUrl(params: {
   const redirectUri = consoleRedirectUri()
   const codeChallenge = await pkceChallenge(codeVerifier)
 
-  savePendingOAuthFlow({
+  savePendingSignIn({
     state,
     codeVerifier,
     clientId: params.clientId,

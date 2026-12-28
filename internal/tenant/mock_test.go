@@ -204,6 +204,10 @@ func (m *mockTenantService) TenantSlug(context.Context, int64) (string, bool, er
 	return "", false, nil
 }
 
+func (m *mockTenantService) TenantDisplayName(context.Context, int64) (string, error) {
+	return "", nil
+}
+
 func (m *mockTenantService) TenantIDByUUID(context.Context, uuid.UUID) (int64, error) {
 	return 0, nil
 }

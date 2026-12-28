@@ -19,6 +19,10 @@
 | 🔁 Duplicate | [IDP-008](IDP-008-tenant-membership-maps-users-by-unverified-email.md) | 🟠 High | Security | Adding a system-tenant user to a tenant binds the membership (and owner super-admin role) to *any* existing account in that tenant with the same email string — verified or not (→ TEN-009) | Confirmed |
 | 🔁 Duplicate | [IDP-009](IDP-009-membership-candidates-exposes-system-tenant-directory.md) | 🟠 High | Security | `GET /users/membership-candidates` exposes the whole system-tenant user directory (UUID, username, email, full name) to every tenant's admins (→ TEN-002) | Confirmed |
 | ✅ Done | [IDP-046](IDP-046-request-export-discards-the-exported-data-and-promises-an-email-that-i.md) | 🟠 High | Bug | "Request export" discards the exported data and promises an email that is never sent | Confirmed |
+| ✅ Done | [IDP-054](IDP-054-owner-deletes-own-account.md) | 🟠 High | Bug | The owner of a tenant can delete the own account and leave nobody in charge | Confirmed |
+| ✅ Done | [IDP-056](IDP-056-link-page-lost-after-sign-in.md) | 🟠 High | Bug | Signing in to confirm an account link ends on the account page, and nothing is linked | Confirmed |
+| ✅ Done | [IDP-057](IDP-057-connecting-an-account-never-works.md) | 🟠 High | Bug | "Add account" never works: the return address is registered nowhere | Confirmed |
+| ✅ Done | [IDP-058](IDP-058-scheduled-erasure-is-invisible.md) | 🟠 High | Bug | An erasure an administrator scheduled was invisible and could not be taken back | Confirmed |
 | ✅ Done | [IDP-010](IDP-010-saml-email-domain-allowlist-is-dead-code.md) | 🟡 Medium | Bug | SAML "email-domain allow-list" never takes effect — every SAML-asserted email is stored and asserted as verified, for any domain | Confirmed |
 | ✅ Done | [IDP-011](IDP-011-federation-endpoints-skip-tenant-gates.md) | 🟡 Medium | Security | Token-minting federation endpoints are mounted outside every pre-auth tenant gate (suspended tenant, maintenance window, IP allow-list) and the credential rate limit | Confirmed |
 | ✅ Done | [IDP-012](IDP-012-federated-logins-claim-mfa-and-skip-mfa-policy.md) | 🟡 Medium | Security | Direct federation credentials are stamped `amr=["mfa"]` for single-factor upstream logins, and no federated path applies the tenant's MFA policy | Confirmed |
@@ -43,6 +47,8 @@
 | ✅ Done | [IDP-048](IDP-048-post-account-consent-answers-500-when-the-same-consent-type-and-versio.md) | 🟡 Medium | Bug | POST /account/consent answers 500 when the same consent type and version is recorded twice | Confirmed |
 | ✅ Done | [IDP-049](IDP-049-admin-profile-device-and-consent-changes-skip-the-privilege-rule.md) | 🟡 Medium | Security | Admin changes to a user's profiles, trusted devices and consents skip the privilege rule, and gRPC SetDefaultUserProfile changes nothing | Confirmed |
 | ✅ Done | [IDP-051](IDP-051-your-own-email-is-refused-as-a-username.md) | 🟡 Medium | Bug | Your own email address is refused as a username | Confirmed |
+| ✅ Done | [IDP-052](IDP-052-ip-rule-blocks-its-author.md) | 🟡 Medium | Bug | One IP rule locks its author and the whole tenant out | Confirmed |
+| ✅ Done | [IDP-055](IDP-055-sign-up-phone-number-is-lost.md) | 🟡 Medium | Bug | The phone number that a sign-up requires is thrown away when the email is verified | Confirmed |
 | ✅ Done | [IDP-027](IDP-027-saml-single-use-guards-are-not-atomic.md) | ⚪ Low | Bug | SAML single-use guards (RelayState nonce, IdP LogoutRequest ID, exchange code) are check-then-set, so concurrent replays both succeed | Confirmed |
 | ✅ Done | [IDP-028](IDP-028-saml-logout-hint-not-bound-to-client-or-tenant.md) | ⚪ Low | Security | SAML SP-initiated logout accepts an `id_token_hint` issued to any client (and any tenant) and then revokes *all* of the subject's sessions | Confirmed |
 | ✅ Done | [IDP-029](IDP-029-mode-b-uses-upstream-id-credentials-for-apis.md) | ⚪ Low | Design change | Mode B token federation authorizes API calls with upstream **ID tokens**, requires `aud` = the upstream client id (making "allowed audiences" redundant), skips `azp`, and does JIT + a DB write on every request | Confirmed |
@@ -60,4 +66,5 @@
 | ✅ Done | [IDP-045](IDP-045-self-service-settings-and-consent-accept-whitespace-only-values-timezo.md) | ⚪ Low | Bug | Self-service settings and consent accept whitespace-only values (timezone, language, locale, policy_version) | Confirmed |
 | ✅ Done | [IDP-047](IDP-047-post-account-consent-measures-policy-version-in-bytes-26-accented-lett.md) | ⚪ Low | Bug | POST /account/consent measures policy_version in bytes: 26 accented letters are refused | Confirmed |
 | ✅ Done | [IDP-050](IDP-050-sending-one-invitation-twice-at-once-sends-two.md) | ⚪ Low | Bug | Sending one invitation several times at once sends several | Confirmed |
+| ✅ Done | [IDP-053](IDP-053-expired-invitation-listed-as-pending.md) | ⚪ Low | Bug | An expired invitation is listed as pending | Confirmed |
 <!-- index:end -->

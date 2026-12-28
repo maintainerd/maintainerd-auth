@@ -370,7 +370,9 @@ type LoginResponseDTO struct {
 }
 
 type SessionDataResult struct {
-	SessionID         string     `json:"session_id"`
+	SessionID string `json:"session_id"`
+	// IsCurrent marks the session this request arrived on.
+	IsCurrent         bool       `json:"is_current"`
 	IPAddress         *string    `json:"ip_address,omitempty"`
 	UserAgent         *string    `json:"user_agent,omitempty"`
 	LastUsedAt        *time.Time `json:"last_used_at,omitempty"`

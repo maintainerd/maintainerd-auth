@@ -67,6 +67,12 @@ type DataErasureService interface {
 	// out per GDPR Art.17(3). If a pending/in-progress request already exists for
 	// the user it is returned unchanged (idempotent).
 	RequestErasure(ctx context.Context, in RequestErasureInput) (*DataErasureRequestResult, error)
+	// ActiveErasure is the open request of a user the admin may see, or nil.
+	ActiveErasure(ctx context.Context, tenantID int64, userUUID uuid.UUID) (*DataErasureRequestResult, error)
+	// CancelErasureByAdmin takes back a request that has not started. A
+	// self-service deletion is cancelled through the account instead, which also
+	// re-enables it.
+	CancelErasureByAdmin(ctx context.Context, in AdminErasureInput) error
 	// ProcessPendingErasureRequests anonymizes users whose scheduled_at has
 	// passed and that are not under legal hold. Invoked by the background worker.
 	ProcessPendingErasureRequests(ctx context.Context) error
@@ -141,6 +147,48 @@ func (s *dataErasureService) RequestErasureByAdmin(ctx context.Context, in Admin
 		return nil, err
 	}
 	return s.RequestErasure(ctx, request)
+}
+
+// ActiveErasure implements DataErasureService.
+func (s *dataErasureService) ActiveErasure(ctx context.Context, tenantID int64, userUUID uuid.UUID) (*DataErasureRequestResult, error) {
+	target, err := s.users.FindByUUIDIncludingDeleted(ctx, userUUID)
+	if err != nil || target == nil || target.TenantID != tenantID {
+		return nil, apperror.OnMiss(err, apperror.NewNotFoundWithReason("User not found"))
+	}
+	request, err := s.repo.FindActiveByUserID(ctx, target.UserID)
+	if err != nil || request == nil {
+		return nil, err
+	}
+	return toErasureResult(request), nil
+}
+
+// CancelErasureByAdmin implements DataErasureService.
+func (s *dataErasureService) CancelErasureByAdmin(ctx context.Context, in AdminErasureInput) error {
+	request, err := adminErasureRequest(ctx, s.users, in)
+	if err != nil {
+		return err
+	}
+	target, err := s.users.FindByUUIDIncludingDeleted(ctx, in.UserUUID)
+	if err != nil {
+		return err
+	}
+	if target.DeletionScheduledFor != nil {
+		return apperror.NewConflict("the user asked for this deletion: cancel the account deletion instead")
+	}
+	return s.audit.InTx(ctx, func(ctx context.Context) error {
+		cancelled, err := s.repo.CancelPendingByUserID(ctx, in.TenantID, request.UserID)
+		if err != nil {
+			return err
+		}
+		if cancelled == 0 {
+			return apperror.NewNotFoundWithReason("There is no scheduled erasure that can still be cancelled")
+		}
+		s.audit.Record(ctx, auditlog.Event{
+			TenantID: in.TenantID, Action: "erasure.request_cancel", ResourceType: "data_erasure_request",
+			Change: auditlog.Change{After: map[string]string{"target_user_id": in.UserUUID.String()}},
+		})
+		return nil
+	})
 }
 
 // adminErasureRequest finds the subject and checks the acting admin may erase

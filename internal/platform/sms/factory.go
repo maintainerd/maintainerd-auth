@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 
@@ -46,12 +47,7 @@ func NewProviderFromConfig(ctx context.Context, m *Messenger, tenantID int64) (P
 		token = decrypted
 	}
 
-	p, err := NewProvider(ctx, ProviderConfig{
-		Provider:    cfg.Provider,
-		TwilioSID:   cfg.AccountSID,
-		TwilioToken: token,
-		TwilioFrom:  cfg.FromNumber,
-	})
+	p, err := NewProvider(ctx, providerConfig(cfg, token))
 	if err != nil {
 		return nil, err
 	}
@@ -62,6 +58,25 @@ func NewProviderFromConfig(ctx context.Context, m *Messenger, tenantID int64) (P
 		scope:    fmt.Sprintf("tenant:%d", cfg.TenantID),
 		limit:    cfg.DailySendLimit,
 	}, nil
+}
+
+// providerConfig puts the stored fields where the chosen provider looks for
+// them. Only Twilio's used to be filled in, so Vonage sent without its key and
+// SNS from whatever region and account the server had (PLT-065).
+func providerConfig(cfg *Config, token string) ProviderConfig {
+	pc := ProviderConfig{Provider: cfg.Provider}
+	switch cfg.Provider {
+	case "twilio":
+		pc.TwilioSID, pc.TwilioToken, pc.TwilioFrom = cfg.AccountSID, token, cfg.FromNumber
+	case "sns":
+		pc.SNSRegion, pc.SNSAccessKey, pc.SNSSecretKey, pc.SNSSenderID = cfg.Region, cfg.AccountSID, token, cfg.SenderID
+	case "vonage":
+		pc.VonageAPIKey, pc.VonageAPISecret, pc.VonageFrom = cfg.AccountSID, token, cfg.SenderID
+		if pc.VonageFrom == "" {
+			pc.VonageFrom = strings.TrimPrefix(cfg.FromNumber, "+")
+		}
+	}
+	return pc
 }
 
 // budgetedProvider books each send against the daily budget of the sms_config
@@ -107,7 +122,8 @@ func NewProvider(ctx context.Context, cfg ProviderConfig) (Provider, error) {
 type logProvider struct{}
 
 func (logProvider) Send(ctx context.Context, to, body string) error {
-	// The body carries the OTP: echoed only with MAINTAINERD_DEV_LOG_OTP=true.
-	slog.InfoContext(ctx, "SMS (log provider)", "to", logging.Sanitize(to), "body", logging.Sanitize(security.RedactedOTP(body)), "length", len(body))
+	// The text carries the OTP: echoed only with MAINTAINERD_DEV_LOG_OTP=true.
+	// Not under "body", which the log handler always redacts.
+	slog.InfoContext(ctx, "SMS (log provider)", "to", logging.Sanitize(to), "sms_text", logging.Sanitize(security.RedactedOTP(body)), "length", len(body))
 	return nil
 }

@@ -19,6 +19,8 @@ The serious problems are concentrated in two places. First, the MFA challenge to
 | ✅ Done | [AUN-023](AUN-023-signup-and-invite-send-the-email-as-the-username.md) | 🟠 High | Bug | Hosted sign-up and invitation acceptance send the email as the username, which the server and the database refuse: nobody can register in the browser | Confirmed |
 | ✅ Done | [AUN-024](AUN-024-registration-context-endpoint-panics.md) | 🟠 High | Bug | `GET /registration_context` panics with a nil dereference and answers 500 to every request | Confirmed |
 | ✅ Done | [AUN-026](AUN-026-admin-unlock-does-not-unlock-sign-in.md) | 🟠 High | Bug | `POST /users/{id}/unlock` answers success but the account stays locked | Confirmed |
+| ✅ Done | [AUN-034](AUN-034-forbidden-factor-dead-end.md) | 🟠 High | Bug | A second factor the tenant forbids locks its owner out of every important action | Confirmed |
+| ✅ Done | [AUN-039](AUN-039-one-client-for-every-step-of-a-sign-in.md) | 🟠 High | Bug | The second factor was refused for people who had come from an app before | Confirmed |
 | ✅ Done | [AUN-006](AUN-006-magic-link-send-enumerates-accounts.md) | 🟡 Medium | Design change | Magic-link send returns 404 "no account found with that email address", turning the public endpoint into an account-enumeration oracle | Confirmed |
 | ✅ Done | [AUN-007](AUN-007-registration-issues-session-to-unverified-account.md) | 🟡 Medium | Spec compliance | Registration mints a full access/ID/refresh token set and a session for an account the tenant policy left pending and unverified | Confirmed |
 | ✅ Done | [AUN-008](AUN-008-credentials-echoed-in-body-in-cookie-mode.md) | 🟡 Medium | Security | In cookie-delivery mode the login/MFA/register responses still return the access and refresh tokens in the JSON body, defeating the httpOnly design | Confirmed |
@@ -34,9 +36,16 @@ The serious problems are concentrated in two places. First, the MFA challenge to
 | ✅ Done | [AUN-025](AUN-025-lockout-answer-carries-no-account-locked-code.md) | 🟡 Medium | Bug | A locked-out sign-in is shown as a generic throttle; the lockout code and the reset and backup-code links never appear | Confirmed |
 | ✅ Done | [AUN-027](AUN-027-signup-reveals-which-emails-are-registered.md) | 🟡 Medium | Design change | Sign-up answers 409 for an email that has an account and 201 for one that has not | Confirmed |
 | ✅ Done | [AUN-028](AUN-028-reset-link-is-mailed-to-inactive-suspended-and-pending-accounts.md) | 🟡 Medium | Bug | Forgot-password mails a reset link to inactive, suspended and pending accounts | Confirmed |
+| ✅ Done | [AUN-031](AUN-031-wrong-code-is-sent-twice.md) | 🟡 Medium | Bug | A wrong current password or code is sent twice by the login app | Confirmed |
+| ✅ Done | [AUN-032](AUN-032-current-session-not-marked.md) | 🟡 Medium | Usability | The session list does not say which one is this browser | Confirmed |
+| ✅ Done | [AUN-033](AUN-033-code-sent-that-was-not-sent.md) | 🟡 Medium | Bug | "Code sent" is shown when the message could not be sent | Confirmed |
+| ✅ Done | [AUN-035](AUN-035-admin-resets-the-owners-second-factor.md) | 🟡 Medium | Security | An administrator can remove the tenant owner's second factor | Confirmed |
+| ✅ Done | [AUN-036](AUN-036-lockout-notice-never-sent.md) | 🟡 Medium | Bug | "Notify User On Lockout" never sends anything, and the wait is always the full one | Confirmed |
+| ✅ Done | [AUN-038](AUN-038-no-backup-codes-without-authenticator-app.md) | 🟡 Medium | Bug | Somebody with a passkey or text messages cannot get backup codes | Confirmed |
 | ✅ Done | [AUN-013](AUN-013-lockout-counter-keyed-on-identifier-as-typed.md) | ⚪ Low | Security | The account-lockout counter is keyed on the identifier exactly as typed, so username and email are two separate budgets for one account | Confirmed |
 | ✅ Done | [AUN-014](AUN-014-trusted-device-row-not-keyed-by-tenant.md) | ⚪ Low | Bug | A trusted-device row is keyed by (user, device) without the tenant, so trusting a browser in one tenant silently drops the trust granted in another | Confirmed |
 | ✅ Done | [AUN-020](AUN-020-refresh-ignores-disabled-client.md) | ⚪ Low | Bug | First-party refresh keeps working after the client is disabled | Confirmed |
 | ✅ Done | [AUN-029](AUN-029-starting-a-passkey-assertion-for-an-account-with-no-passkey-answers-50.md) | ⚪ Low | Bug | Starting a passkey assertion for an account with no passkey answers 500 | Confirmed |
 | ✅ Done | [AUN-030](AUN-030-the-identity-link-callback-answers-401-for-an-unknown-or-used-state-an.md) | ⚪ Low | Bug | The identity-link callback answers 401 for an unknown or used state, and the client retries it | Confirmed |
+| ✅ Done | [AUN-037](AUN-037-backup-codes-hard-to-copy.md) | ⚪ Low | Improvement | Backup codes are hard to read and to type | Confirmed |
 <!-- index:end -->

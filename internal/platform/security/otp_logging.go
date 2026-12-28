@@ -4,6 +4,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 )
 
@@ -34,4 +35,15 @@ func RedactedOTP(code string) string {
 		return code
 	}
 	return otpRedacted
+}
+
+// OTPUndelivered is the answer to a signed-in user whose one-time code could not
+// be sent. Saying "sent" left them waiting for a message that never comes. It is
+// nil when dev OTP echo is enabled, where the log is the delivery. Endpoints
+// that must not tell whether an account exists do not use it.
+func OTPUndelivered() error {
+	if devOTPEchoEnabled(devLogOTP, config.AppEnv) {
+		return nil
+	}
+	return apperror.NewServiceUnavailable("the code could not be sent, try again later or contact your administrator")
 }

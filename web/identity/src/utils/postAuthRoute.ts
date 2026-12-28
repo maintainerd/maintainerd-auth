@@ -14,7 +14,7 @@
 
 import type { AccountEntity } from '@/services/api/auth/types'
 import type { TenantEntity } from '@/services/api/tenants/types'
-import { getRequestId, oauthLoginRoute, safeAccountReturnTo, withRequestId } from '@/utils/oauthRedirect'
+import { getRequestId, oauthLoginRoute, rememberReturnTo, safeAccountLinkReturnTo, safeAccountReturnTo, withRequestId } from '@/utils/oauthRedirect'
 
 export const VERIFY_EMAIL_ROUTE = '/email-verification'
 export const REGISTER_PROFILE_ROUTE = '/register/profile'
@@ -176,10 +176,14 @@ export function resolveGuardRedirect(ctx: GuardContext): string | null {
   // profile page before the continuation ran. Detour homes also carry the handle.
   // An account page that asked for a fresh sign-in (UIX-115) is where the user
   // goes once signed in, so the guard agrees with finishAuthStep instead of
-  // racing it to the account home.
-  const reauthReturn = safeAccountReturnTo(new URLSearchParams(search).get('return_to'))
+  // racing it to the account home. The page that links an account at a provider
+  // comes before anything pending, as there: losing that race left the two
+  // accounts apart (IDP-056).
+  const returnTo = new URLSearchParams(search).get('return_to')
+  const linkReturn = safeAccountLinkReturnTo(returnTo)
+  const reauthReturn = safeAccountReturnTo(returnTo)
   const authenticatedHome = home === LOGIN_SUCCESS_ROUTE
-    ? (pendingContinuation ? withRequestId(LOGIN_SUCCESS_ROUTE, requestId) : reauthReturn ?? ACCOUNT_ROUTE)
+    ? linkReturn ?? (pendingContinuation ? withRequestId(LOGIN_SUCCESS_ROUTE, requestId) : reauthReturn ?? ACCOUNT_ROUTE)
     : withRequestId(home, requestId)
 
   if (access === 'home') {
@@ -233,8 +237,13 @@ export function resolveGuardRedirect(ctx: GuardContext): string | null {
   }
 
   // Authenticated but mid-registration (verify email / create profile) — the
-  // detour takes precedence over whatever route was requested.
-  if (home !== LOGIN_SUCCESS_ROUTE) return home
+  // detour takes precedence over whatever route was requested. An app's request
+  // is remembered, or finishing the detour ends on the account page instead of
+  // in the app (OAU-049).
+  if (home !== LOGIN_SUCCESS_ROUTE) {
+    if (access === 'authorize' || access === 'oauth') rememberReturnTo(`${pathname}${search}`)
+    return home
+  }
 
   if (pathname === '/account') {
     return ACCOUNT_ROUTE

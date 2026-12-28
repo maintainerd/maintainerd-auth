@@ -391,7 +391,7 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 			return nil, apperror.NewOAuthInvalidGrant("device code already redeemed")
 		}
 	default:
-		return nil, apperror.NewOAuthInvalidGrant("unexpected device code status")
+		return nil, apperror.NewOAuthInvalidGrant("device code has already been used")
 	}
 
 	if record.UserID == nil {

@@ -232,7 +232,7 @@ func (s *serviceService) Create(ctx context.Context, name string, displayName st
 			return err
 		}
 		if existingService != nil {
-			return apperror.NewConflict(name + " service already exists for this tenant")
+			return apperror.NewConflict("a service named " + name + " already exists")
 		}
 
 		// Create service
@@ -312,7 +312,7 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 				return err
 			}
 			if existingService != nil && existingService.ServiceUUID != serviceUUID {
-				return apperror.NewConflict(name + " service already exists")
+				return apperror.NewConflict("a service named " + name + " already exists")
 			}
 		}
 

@@ -37,6 +37,19 @@ function status(overrides: Record<string, unknown> = {}) {
 describe("MFAPage — tenant policy filtering", () => {
   beforeEach(() => vi.clearAllMocks())
 
+  // They are the way back in for a lost phone or passkey too, not only for a lost
+  // authenticator (AUN-038).
+  it.each([
+    ["no factor", {}, false],
+    ["a passkey", { is_webauthn_enabled: true, webauthn_keys: [{ credential_id: "c", name: "Key" }] }, true],
+    ["text messages", { is_sms_available: true }, true],
+  ])("offers backup codes with %s", async (_name, overrides, offered) => {
+    status(overrides)
+    renderWithProviders(<MFAPage />)
+    await screen.findByText("Authenticator app")
+    expect(screen.queryAllByText("Backup codes")).toHaveLength(offered ? 1 : 0)
+  })
+
   it("hides methods the tenant does not allow", async () => {
     status({ allowed_methods: ["totp"] })
     renderWithProviders(<MFAPage />)

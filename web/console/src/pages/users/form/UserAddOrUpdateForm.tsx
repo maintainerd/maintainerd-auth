@@ -4,17 +4,17 @@ import { useTranslation } from "react-i18next"
 import { useForm, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from "yup"
-import { ArrowLeft, Plus, AlertCircle } from "lucide-react"
+import { Plus } from "lucide-react"
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Skeleton,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormInputField,
@@ -60,6 +60,8 @@ export default function UserAddOrUpdateForm() {
   const {
     customFields,
     metadataError,
+    metadataSaveError,
+    isMetadataChanged,
     addCustomField,
     removeCustomField,
     updateCustomField,
@@ -68,7 +70,7 @@ export default function UserAddOrUpdateForm() {
   } = useMetadataFields()
 
   // Fetch existing user if editing
-  const { data: userData, isLoading: isFetchingUser } = useUser(userId || '')
+  const { data: userData, isLoading: isFetchingUser, error: loadError } = useUser(userId || '')
   const createUserMutation = useCreateUser()
 
   // The tenant's password config, resolved by the boot sequence.
@@ -123,15 +125,14 @@ export default function UserAddOrUpdateForm() {
   const isLoading = createUserMutation.isPending || updateUserMutation.isPending || isSubmitting
 
   // Warn before discarding unsaved edits (browser close/refresh + guarded exits).
-  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty)
+  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty || isMetadataChanged)
 
   const onSubmit = async (data: yup.InferType<typeof schema>) => {
-    if (metadataError) {
-      showError(metadataError)
+    const metadataProblem = metadataSaveError()
+    if (metadataProblem) {
+      showError(metadataProblem)
       return
     }
-
-    const metadataPayload = buildPayload()
 
     try {
       if (isCreating) {
@@ -141,7 +142,7 @@ export default function UserAddOrUpdateForm() {
           phone: data.phone || undefined,
           password: data.password!,
           status: data.status as UserStatus,
-          metadata: metadataPayload,
+          metadata: isMetadataChanged ? buildPayload() : undefined,
         })
         showSuccess(t("users.form.created"))
         // A created record leaves nothing behind: Back must not show the form still
@@ -159,7 +160,8 @@ export default function UserAddOrUpdateForm() {
             // Only when changed here: the loaded value may be out of date, and
             // sending it back would undo another admin's suspension (IAM-046).
             status: dirtyFields.status ? (data.status as UserStatus) : undefined,
-            metadata: metadataPayload,
+            // Like the status: only what was changed here.
+            metadata: isMetadataChanged ? buildPayload() : undefined,
           },
         })
         showSuccess(t("users.form.updated"))
@@ -225,12 +227,7 @@ export default function UserAddOrUpdateForm() {
             title={t("users.form.editUser")}
             description={t("users.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("users.form.notFoundTitle")} description={t("users.form.notFoundDescription")}>
-            <Button variant="outline" onClick={() => navigate(backTo)}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("users.form.notFoundTitle")} notFoundDescription={t("users.form.notFoundDescription")} backLabel={backLabel} onBack={() => navigate(backTo)} />
         </div>
       </DetailsContainer>
     )
@@ -251,7 +248,7 @@ export default function UserAddOrUpdateForm() {
           }
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={userId || 'create'}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={userId || 'create'}>
           {/* Account */}
           <Card>
             <CardHeader>
@@ -374,7 +371,7 @@ export default function UserAddOrUpdateForm() {
 
           {/* Form Actions */}
           <FormErrorSummary errors={errors} />
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <Button
               type="button"
               variant="outline"

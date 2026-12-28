@@ -2,17 +2,16 @@ import { useEffect } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useForm, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { ArrowLeft, AlertCircle } from "lucide-react"
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Skeleton,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormInputField,
@@ -71,11 +70,9 @@ const serverErrorFieldHints = (): Array<
     i18n.t("tenants.form.errors.nameReserved"),
   ],
   // internal/tenant/service_tenant.go conflict on create and on rename:
-  // apperror.NewConflict(name + " tenant already exists"). It contains neither
-  // "name" nor any other keyword below, so it previously fell through to a
-  // generic toast with no field highlighted.
+  // "a tenant named <name> already exists", as applyServerErrors reads it.
   [
-    "tenant already exists",
+    "a tenant name already exists",
     "name",
     i18n.t("tenants.form.errors.nameTaken"),
   ],
@@ -105,7 +102,7 @@ export default function TenantAddOrUpdateForm() {
   const backLabel =
     navState?.backLabel ?? (backTo === `/tenants` ? t("tenants.details.back") : t("common.actions.back"))
 
-  const { data: tenantData, isLoading: isFetchingTenant } = useTenantById(id)
+  const { data: tenantData, isLoading: isFetchingTenant, error: loadError } = useTenantById(id)
   const createTenantMutation = useCreateTenant()
   const updateTenantMutation = useUpdateTenant()
 
@@ -224,12 +221,7 @@ export default function TenantAddOrUpdateForm() {
             title={t("tenants.form.editTenant")}
             description={t("tenants.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("tenants.details.notFoundTitle")} description={t("tenants.details.notFoundDescription")}>
-            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("tenants.details.notFoundTitle")} notFoundDescription={t("tenants.details.notFoundDescription")} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} />
         </div>
       </DetailsContainer>
     )
@@ -255,7 +247,7 @@ export default function TenantAddOrUpdateForm() {
             : t("tenants.form.systemWarning")}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={id || "create"}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={id || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("tenants.form.basicInfo.title")}</CardTitle>
@@ -329,7 +321,7 @@ export default function TenantAddOrUpdateForm() {
           </Card>
 
           <FormErrorSummary errors={errors} />
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <Button
               type="button"
               variant="outline"

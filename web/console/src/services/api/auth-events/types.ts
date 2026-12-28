@@ -1,5 +1,16 @@
+/** A user named by an event. */
+export interface AuthEventPerson {
+  user_id: string
+  name: string
+  login: string
+}
+
 export interface AuthEvent {
   auth_event_id: string
+  /** Who did it; absent when nobody was identified. */
+  actor?: AuthEventPerson | null
+  /** The user it was done to, when that is somebody else. */
+  target?: AuthEventPerson | null
   ip_address: string
   user_agent?: string | null
   category: string

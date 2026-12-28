@@ -80,3 +80,18 @@ func TestOAuthDeviceTokenRequestDTO_Validate(t *testing.T) {
 		})
 	}
 }
+
+func TestOAuthDeviceVerifyRequestDTO_AcceptsACodeAsTyped(t *testing.T) {
+	for typed, want := range map[string]string{
+		"vfsv 6z57":        "VFSV-6Z57",
+		"VFSV6Z57":         "VFSV-6Z57",
+		" vfsv\u20136z57 ": "VFSV-6Z57", // a phone keyboard's long dash
+		"VFSV-6Z57":        "VFSV-6Z57",
+	} {
+		dto := &OAuthDeviceVerifyRequestDTO{UserCode: typed}
+		require.NoError(t, dto.Validate(), typed)
+		assert.Equal(t, want, dto.UserCode, typed)
+	}
+	dto := &OAuthDeviceVerifyRequestDTO{UserCode: "aéééb"}
+	require.Error(t, dto.Validate(), "eight bytes are not eight characters")
+}

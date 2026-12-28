@@ -419,7 +419,7 @@ func (s *federationService) attachResolvedIdentity(ctx context.Context, userID i
 			return nil, apperror.NewValidation("this external identity is already linked to a different account")
 		}
 		// Already linked to this user — idempotent success.
-		return identityToDTO(existing), nil
+		return identityToDTO(existing, idp), nil
 	}
 
 	metaJSON, _ := json.Marshal(meta)
@@ -471,7 +471,7 @@ func (s *federationService) attachResolvedIdentity(ctx context.Context, userID i
 			email.SendSecurityNotice(ctx, s.mailer, idp.TenantID, user.Email, email.NoticeIdentityLinked)
 		}
 	}
-	return identityToDTO(created), nil
+	return identityToDTO(created, idp), nil
 }
 
 // linkOAuth2OnlyIdentity completes a settings-initiated link for a pure-OAuth2
@@ -514,7 +514,13 @@ func (s *federationService) GetUserIdentities(ctx context.Context, userID int64)
 	}
 	result := make([]IdentityDTO, len(identities))
 	for i := range identities {
-		result[i] = *identityToDTO(&identities[i])
+		var idp *IdentityProvider
+		if s.idpRepo != nil {
+			if idp, err = s.idpRepo.FindByID(ctx, identities[i].IdentityProviderID); err != nil {
+				return nil, apperror.NewInternal("identity provider lookup failed", err)
+			}
+		}
+		result[i] = *identityToDTO(&identities[i], idp)
 	}
 	return result, nil
 }
@@ -673,13 +679,18 @@ func extractMetadata(claims map[string]interface{}, mapping map[string]string) I
 	}
 }
 
-func identityToDTO(ui *UserIdentity) *IdentityDTO {
+// identityToDTO describes an identity of provider idp, which is nil when it
+// cannot be read.
+func identityToDTO(ui *UserIdentity, idp *IdentityProvider) *IdentityDTO {
 	d := &IdentityDTO{
 		IdentityUUID: ui.UserIdentityUUID.String(),
 		Provider:     ui.Provider,
 		Sub:          ui.Sub,
 		IsDefault:    ui.Provider == shared.ProviderMaintainerd,
 		CreatedAt:    ui.CreatedAt.Format(time.RFC3339),
+	}
+	if idp != nil {
+		d.ProviderName, d.IsDefault = idp.DisplayName, idp.IsSystem
 	}
 
 	var meta IdentityMetadata

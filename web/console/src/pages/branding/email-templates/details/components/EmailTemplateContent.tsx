@@ -4,8 +4,8 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { TemplateParametersCard } from "@/pages/branding/components/TemplateParametersCard"
 import type { EmailTemplate } from "@/services/api/email-templates/types"
 

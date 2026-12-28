@@ -229,6 +229,12 @@ test.describe('profiles', () => {
     // while the other fields' errors still show.
     await form.avatarUrl.fill('ftp://hold.test/')
     await form.firstName.fill('Bound')
+    // A refused submit moves the focus to the avatar URL a moment later; typing
+    // before that would land there.
+    const submit = async () => {
+      await form.create.click()
+      await expect(form.avatarUrl).toBeFocused()
+    }
     for (const [field, label] of [
       [form.firstName, 'First name'],
       [form.middleName, 'Middle name'],
@@ -240,10 +246,10 @@ test.describe('profiles', () => {
       await expectNoWrite(page, CREATE_PROFILE, () => form.create.click(), () => expect(form.error('Avatar URL')).toBeVisible())
       await expect(form.error(label), `${label} 99`).toHaveCount(0)
       await field.fill('a'.repeat(100))
-      await form.create.click()
+      await submit()
       await expect(form.error(label), `${label} 100`).toHaveCount(0)
       await field.fill('a'.repeat(101))
-      await form.create.click()
+      await submit()
       await expect(form.error(label), `${label} 101`).toHaveText(`${label} must be at most 100 characters.`)
       await field.fill(keep)
     }

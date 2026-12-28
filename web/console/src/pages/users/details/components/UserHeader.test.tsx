@@ -168,7 +168,8 @@ describe("UserHeader", () => {
     setup({}, { permissions: ["user:read", "user:update"] })
     expect(screen.getByRole("button", { name: /^edit$/i })).toBeInTheDocument()
     await u.click(getActionsButton())
-    expect(await screen.findByRole("menuitem", { name: "Reset MFA" })).toBeInTheDocument()
+    expect(await screen.findByRole("menuitem", { name: "Force Password Change" })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "Reset MFA" })).not.toBeInTheDocument() // has its own permission
     expect(screen.queryByRole("menuitem", { name: "Delete User" })).not.toBeInTheDocument()
     expect(screen.queryByRole("menuitem", { name: /erase/i })).not.toBeInTheDocument()
   })

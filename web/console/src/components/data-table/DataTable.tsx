@@ -25,6 +25,12 @@ interface DataTableProps<TData> {
   onRowClick?: (row: TData) => void
 }
 
+/** Text cut short by its column shows in full on hover (UIX-341). */
+function nameCutText(event: React.MouseEvent) {
+  const el = event.target as HTMLElement
+  if (!el.title && el.childElementCount === 0 && el.scrollWidth > el.clientWidth + 1 && !el.classList.contains("sr-only")) el.title = el.textContent ?? ""
+}
+
 export function DataTable<TData>({
   table,
   columnCount,
@@ -36,7 +42,11 @@ export function DataTable<TData>({
 }: DataTableProps<TData>) {
   const { t } = useTranslation()
   return (
-    <Table className="border-b border-border text-sm [&_tr]:border-border">
+    <Table
+      // Mobile: the table parts are plain blocks, or the browser wraps the cards in
+      // a table of its own that is as narrow, or as wide, as their text (UIX-342).
+      className="block border-b border-border text-sm md:table [&_tr]:border-border max-md:[&_tbody]:block max-md:[&_td]:block max-md:[&_tr]:block"
+      onMouseOver={nameCutText}>
       <colgroup>
         {table.getAllLeafColumns().map((col) => (
           <col key={col.id} style={col.id === "actions" ? { width: 56 } : undefined} />
@@ -54,7 +64,9 @@ export function DataTable<TData>({
                   <TableHead key={header.id} className={cn("h-9 text-xs", isActionsHeader && "w-14 text-right")}>
                     {header.isPlaceholder
                       ? null
-                      : flexRender(
+                      : isActionsHeader
+                        ? <span className="sr-only">{t("components.dataTable.actions")}</span>
+                        : flexRender(
                           header.column.columnDef.header,
                           header.getContext()
                         )}
@@ -79,7 +91,7 @@ export function DataTable<TData>({
             <TableRow>
               <TableCell
                 colSpan={columnCount}
-                className="h-24 text-center"
+                className="min-h-24 text-center md:h-24"
               >
                 <p className="text-destructive">{t("components.dataTable.loadFailed")}</p>
               </TableCell>
@@ -151,7 +163,7 @@ export function DataTable<TData>({
             <TableRow className="hover:bg-transparent">
               <TableCell
                 colSpan={columnCount}
-                className="h-24 text-center"
+                className="min-h-24 text-center md:h-24"
               >
                 {emptyState ?? emptyMessage ?? t("components.dataTable.noResults")}
               </TableCell>

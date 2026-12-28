@@ -37,7 +37,7 @@ describe('LoginMFAStep', () => {
     await user.click(screen.getByRole('button', { name: 'Send code to my phone' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts')
-    expect(screen.getByRole('status')).toHaveTextContent('20 seconds')
+    expect(screen.getByRole('timer')).toHaveTextContent('20 seconds')
     expect(screen.getByRole('button', { name: 'Send code to my phone' })).toBeDisabled()
     expect(screen.getByLabelText(/code/i)).toBeInTheDocument()
   })

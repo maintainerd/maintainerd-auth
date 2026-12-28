@@ -1,8 +1,10 @@
 {
   "errorBoundary": {
-    "newVersionTitle": "A new version is available",
+    "offlineTitle": "You are offline",
+    "offlineDescription": "This page will open as soon as your internet connection is back.",
+    "newVersionTitle": "This page needs a reload",
     "errorTitle": "Something went wrong",
-    "newVersionDescription": "The console was updated while this tab was open. Reload to continue.",
+    "newVersionDescription": "The console was updated while this tab was open, or the connection was interrupted. Reload to continue.",
     "errorDescription": "An unexpected error occurred. Try again, or reload the page if it keeps happening.",
     "reloadPage": "Reload page"
   },
@@ -18,7 +20,11 @@
     "description": "Your role does not allow this page. Ask an administrator if you need it.",
     "backToDashboard": "Back to dashboard"
   },
+  "sidebar": {
+    "navigation": "Main"
+  },
   "dataTable": {
+    "actions": "Actions",
     "loadFailed": "Failed to load data. Please try again.",
     "noResults": "No results.",
     "noResultsShort": "No results",
@@ -230,7 +236,7 @@
       "jitDescription": "Create a local user automatically on first successful broker sign-in.",
       "emailDomains": "Email Domains",
       "emailDomainsDescription": "Domains routed to this provider during home-realm discovery.",
-      "summary": "Connection details are stored as dedicated provider fields. Provider-specific options below are saved into config JSON.",
+      "summary": "The values that the provider shows for the app you registered there.",
       "appClientId": "App Client ID",
       "applicationClientId": "Application Client ID",
       "appClientSecret": "App Client Secret"
@@ -415,6 +421,8 @@
       "fetchUserConsents": "Failed to fetch user consents",
       "fetchUserDevices": "Failed to fetch user devices",
       "createErasureRequest": "Failed to create erasure request",
+      "fetchErasure": "Failed to load the scheduled erasure",
+      "cancelErasure": "Failed to cancel the erasure",
       "cancelAccountDeletion": "Failed to cancel account deletion",
       "revokeDevice": "Failed to revoke device",
       "withdrawConsent": "Failed to withdraw consent",
@@ -578,8 +586,9 @@
     },
     "metadata": {
       "keyTooLong": "\"{key}\" — key must not exceed {max} characters",
-      "charsetUnderscore": "\"{key}\" — only lowercase letters, numbers, hyphens, and underscores allowed",
-      "charset": "\"{key}\" — only lowercase letters, numbers, and hyphens allowed",
+      "charset": "\"{key}\" — only letters, numbers, dots, hyphens, and underscores allowed",
+      "valueMissing": "\"{key}\" has no value. Enter one or remove the field.",
+      "keyMissing": "The value \"{value}\" has no key. Enter one or remove the field.",
       "reservedKeys": "{label}: {keys}",
       "reservedLabel": "Reserved keys",
       "duplicateKeys": "Duplicate keys: {keys}"

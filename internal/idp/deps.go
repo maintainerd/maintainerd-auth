@@ -307,6 +307,12 @@ type RolePermissionNameReader interface {
 	PermissionNamesByRoleID(ctx context.Context, roleID int64) ([]string, error)
 }
 
+// RoleGranter answers whether the acting user may hand out a role
+// (user.UserService).
+type RoleGranter interface {
+	MayGrantRole(ctx context.Context, userID, tenantID, roleID int64) (bool, error)
+}
+
 // ActorReader resolves the acting user for the provider and registration-flow
 // tenant-isolation checks; user.ActorService serves it (ADR-0005).
 type ActorReader interface {

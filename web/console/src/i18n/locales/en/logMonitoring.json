@@ -1,10 +1,10 @@
 {
   "page": {
     "title": "Sign-in Logs",
-    "description": "Monitor authentication, authorization, and security events across your tenant. Filter by category, severity, result, or search by event type and IP."
+    "description": "Monitor authentication, authorization, and security events across your tenant. Filter by category, severity, result, or search by event type, person or IP."
   },
   "list": {
-    "searchPlaceholder": "Search events by type or IP…",
+    "searchPlaceholder": "Search events by type, email or IP…",
     "filters": {
       "category": "Category",
       "severity": "Severity",
@@ -17,6 +17,8 @@
   },
   "columns": {
     "event": "Event",
+    "user": "User",
+    "onUser": "on {name}",
     "severity": "Severity",
     "result": "Result",
     "ipAddress": "IP Address",
@@ -36,6 +38,8 @@
       "description": "Full information about this authentication event."
     },
     "eventId": "Event ID",
+    "actor": "Done by",
+    "target": "Done to",
     "errorReason": "Error reason",
     "userAgent": "User agent",
     "traceId": "Trace ID",

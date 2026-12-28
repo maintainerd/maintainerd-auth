@@ -5,13 +5,8 @@
 
 import type { Status } from '@/types/status'
 
-/**
- * User metadata type - define the structure of metadata here
- */
-export type UserMetadata = {
-  // Add specific fields as needed, or use string | number | boolean for values
-  [key: string]: string | number | boolean | null;
-};
+/** What an administrator or an application stored with the user: any JSON object. */
+export type UserMetadata = Record<string, unknown>
 
 /**
  * User status type - defines valid statuses for users
@@ -81,6 +76,13 @@ export type User = {
   deletion_scheduled_for?: string | null
   created_by?: string | null
   updated_by?: string | null
+}
+
+/** A scheduled erasure of a user's data. */
+export interface ErasureRequest {
+  uuid: string
+  status: string
+  scheduled_at: string
 }
 
 /**

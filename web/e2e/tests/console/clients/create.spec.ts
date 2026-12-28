@@ -126,9 +126,9 @@ test.describe('create client', () => {
   test('C-CLI-06 invalid formats: a domain that is not a host, a short display name; no request', async ({ page }) => {
     const form = new ClientForm(page)
     await form.openCreate()
-    await form.fillBasics({ name: uniqueName('qa-fmt'), displayName: 'short', domain: 'not a host!' })
+    await form.fillBasics({ name: uniqueName('qa-fmt'), displayName: 's', domain: 'not a host!' })
     await expectNoWrite(page, CREATE, () => form.create.click(), () => expect(form.summary).toBeVisible())
-    await expect(form.error('Display Name')).toHaveText('Display name must be at least 8 characters')
+    await expect(form.error('Display Name')).toHaveText('Display name must be at least 2 characters')
     await expect(form.error('Domain')).toHaveText('Domain must be a hostname or an https URL')
     await expect(form.summary).toContainText('2 fields need attention')
   })
@@ -217,8 +217,8 @@ test.describe('create client', () => {
       ['a'.repeat(51), 'Client name must not exceed 50 characters'],
     ])
     await check('displayName', 'Display Name', [
-      ['a'.repeat(7), 'Display name must be at least 8 characters'],
-      ['a'.repeat(8), null],
+      ['a', 'Display name must be at least 2 characters'],
+      ['ab', null],
       ['d'.repeat(200), null],
       ['d'.repeat(201), 'Display name must not exceed 200 characters'],
       ['Ünïcødé 客户端 app', null],
@@ -252,11 +252,11 @@ test.describe('create client', () => {
     await expect(form.error('Name')).toHaveText('Client name can only contain lowercase letters, numbers, hyphens, and underscores')
   })
 
-  test('C-CLI-13 boundaries saved by the server: 3 and 50 character names, 8 and 200 character display names, 253 character domain', async ({ page, operator }) => {
+  test('C-CLI-13 boundaries saved by the server: 3 and 50 character names, 2 and 200 character display names, 253 character domain', async ({ page, operator }) => {
     const form = new ClientForm(page)
     const tag = randomBytes(3).toString('hex').slice(0, 6)
     const cases = [
-      { name: `a${tag}`.slice(0, 3), displayName: 'e'.repeat(8), domain: '' },
+      { name: `a${tag}`.slice(0, 3), displayName: 'ee', domain: '' },
       { name: `qa-max-${tag}`.padEnd(50, 'z'), displayName: 'd'.repeat(200), domain: `${'a'.repeat(249)}.com` },
     ]
     for (const c of cases) {
@@ -278,7 +278,7 @@ test.describe('create client', () => {
     const bad: Record<string, unknown>[] = [
       { ...ok, name: 'ab' },
       { ...ok, name: 'a'.repeat(51) },
-      { ...ok, display_name: 'a'.repeat(7) },
+      { ...ok, display_name: 'a' },
       { ...ok, display_name: 'a'.repeat(201) },
       { ...ok, client_type: 'desktop' },
       { ...ok, client_type: '' },

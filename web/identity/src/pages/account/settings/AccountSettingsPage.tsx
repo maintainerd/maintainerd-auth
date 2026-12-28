@@ -1,6 +1,7 @@
 import { Controller, useForm } from 'react-hook-form'
 import { Globe } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { LoadFailed } from '@/components/LoadFailed'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { SettingsCard } from '@/components/card'
 import { Button } from '@maintainerd/maintainerd-ui'
@@ -26,12 +27,21 @@ function toForm(settings: UserSettings): PreferencesForm {
 
 export default function AccountSettingsPage() {
   const { t } = useTranslation()
-  const { data: settings, isLoading } = useUserSettings()
+  const { data: settings, isLoading, isError, refetch } = useUserSettings()
 
   if (isLoading) {
     return (
       <AccountLayout title={t('account.settings.title')}>
         <p className="text-sm text-muted-foreground">{t('account.settings.loading')}</p>
+      </AccountLayout>
+    )
+  }
+
+  // Empty fields would invite saving over preferences that were not read.
+  if (isError) {
+    return (
+      <AccountLayout title={t('account.settings.title')}>
+        <LoadFailed onRetry={() => void refetch()} />
       </AccountLayout>
     )
   }
@@ -68,7 +78,7 @@ function PreferencesFormInner({ initial }: { initial: UserSettings }) {
 
   return (
     <AccountLayout title={t('account.settings.title')}>
-      <form onSubmit={handleSubmit(save)} className="grid gap-6">
+      <form noValidate onSubmit={handleSubmit(save)} className="grid gap-6">
         <SettingsCard
           title={t('account.settings.localization.title')}
           description={t('account.settings.localization.description')}

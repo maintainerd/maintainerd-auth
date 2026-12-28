@@ -37,6 +37,9 @@ func validateClientConfig(value any) error {
 	if raw == nil {
 		return nil
 	}
+	if err := validateClientLifetimes(raw); err != nil {
+		return err
+	}
 	return validateAdvancedClientConfig(raw)
 }
 

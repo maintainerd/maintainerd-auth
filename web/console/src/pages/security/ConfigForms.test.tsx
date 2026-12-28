@@ -47,7 +47,7 @@ const LOCKOUT = {
   progression_reset_hours: 24, notify_user_on_lockout: true,
 }
 const MFA = {
-  mode: "optional", allowed_methods: ["totp", "webauthn", "recovery_code"], preferred_method: "webauthn", totp_issuer: "Lula",
+  mode: "optional", allowed_methods: ["totp", "webauthn", "recovery_code"], preferred_method: "webauthn", totp_issuer: "Maintainerd-Auth",
   totp_digits: 6, totp_period_seconds: 30, trusted_device_period_days: 14, grace_period_days: 30, recovery_codes_count: 10,
   admin_grace_period_days: 0, allow_sms: false, allow_email_otp: false, require_mfa_for_sensitive_actions: true, step_up_ttl_minutes: 5,
 }

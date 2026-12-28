@@ -26,7 +26,7 @@ export function hex(n = 4): string {
 
 /** A custom service, as an admin creates one. */
 export async function seedService(operator: Operator, label = 'qa-svc') {
-  const name = `${label}-${hex(6)}`
+  const name = `${label}-${hex(10)}`
   const displayName = `QA ${name}`
   const s = await operator.api<{ service_id: string }>('POST', '/api/v1/services', { name, display_name: displayName, description: '', version: 'v1', status: 'active' })
   return { id: s.service_id, name, displayName }
@@ -35,7 +35,7 @@ export async function seedService(operator: Operator, label = 'qa-svc') {
 /** A custom API in its own custom service. */
 export async function seedApi(operator: Operator, opts: { label?: string; displayName?: string; status?: 'active' | 'inactive'; service?: { id: string; name: string; displayName: string }; identifier?: string } = {}): Promise<SeededApi> {
   const service = opts.service ?? (await seedService(operator))
-  const name = `${opts.label ?? 'qa-api'}-${hex(6)}`
+  const name = `${opts.label ?? 'qa-api'}-${hex(10)}`
   const displayName = opts.displayName ?? `QA ${name}`
   const a = await operator.api<{ api_id: string; identifier: string }>('POST', '/api/v1/apis', {
     name,
@@ -77,7 +77,7 @@ export interface PermissionRow {
 export async function seedPermission(operator: Operator, apiId: string, label = 'qa'): Promise<PermissionRow> {
   // `<label>x:read` stays out of the reserved first-segment namespaces.
   return operator.api<PermissionRow>('POST', '/api/v1/permissions', {
-    name: `${label}${hex(6)}:read`,
+    name: `${label}${hex(10)}:read`,
     description: 'QA seeded permission',
     status: 'active',
     api_id: apiId,
@@ -145,7 +145,7 @@ export class ApiForm {
 
   /** A create form filled with valid values for `service`. */
   async fillValid(service: { displayName: string }, v: { name?: string; displayName?: string; identifier?: string; description?: string } = {}) {
-    const name = v.name ?? `qa-api-${hex(6)}`
+    const name = v.name ?? `qa-api-${hex(10)}`
     await this.fill({ name, displayName: v.displayName ?? `QA ${name}`, identifier: v.identifier, description: v.description })
     await this.chooseService(service.displayName)
     return name
@@ -238,10 +238,10 @@ export async function openDetails(page: Page, api: { id: string; displayName: st
 /** An API (with its permission) in another tenant, created through the root admin routes. */
 export async function seedOtherTenantApi(operator: Operator, tenant: { id: string }, opts: { name?: string } = {}) {
   const base = `/api/v1/admin/tenants/${tenant.id}`
-  const svcName = `qa-osvc-${hex(6)}`
+  const svcName = `qa-osvc-${hex(10)}`
   const svc = await operator.api<{ service_id: string }>('POST', `${base}/services`, { name: svcName, display_name: `QA ${svcName}`, description: '', version: 'v1', status: 'active' })
-  const name = opts.name ?? `qa-oapi-${hex(6)}`
+  const name = opts.name ?? `qa-oapi-${hex(10)}`
   const api = await operator.api<{ api_id: string; identifier: string }>('POST', `${base}/apis`, { name, display_name: `QA ${name}`, description: '', status: 'active', service_id: svc.service_id })
-  const permission = await operator.api<{ permission_id: string; name: string }>('POST', `${base}/permissions`, { name: `qa${hex(6)}:read`, description: 'other tenant', status: 'active', api_id: api.api_id })
+  const permission = await operator.api<{ permission_id: string; name: string }>('POST', `${base}/permissions`, { name: `qa${hex(10)}:read`, description: 'other tenant', status: 'active', api_id: api.api_id })
   return { apiId: api.api_id, name, displayName: `QA ${name}`, identifier: api.identifier, serviceId: svc.service_id, permissionId: permission.permission_id, permissionName: permission.name }
 }

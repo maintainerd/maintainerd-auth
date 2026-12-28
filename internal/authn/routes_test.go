@@ -38,6 +38,7 @@ func TestAuthnRoutes_RegisterEndpoints(t *testing.T) {
 			LoginPublicRoute(r, NewLoginHandler(&mockLoginService{}))
 		}, "/login/mfa/webauthn/begin"},
 		{"magic link public", func(r chi.Router) { MagicLinkPublicRoute(r, NewMagicLinkHandler(&mockMagicLinkService{})) }, "/magic-link/send"},
+		{"magic link verify public", func(r chi.Router) { MagicLinkVerifyPublicRoute(r, NewMagicLinkHandler(&mockMagicLinkService{})) }, "/magic-link/verify"},
 		{"register public", func(r chi.Router) {
 			RegisterPublicRoute(r, NewRegisterHandler(&mockRegisterService{}))
 		}, "/register"},

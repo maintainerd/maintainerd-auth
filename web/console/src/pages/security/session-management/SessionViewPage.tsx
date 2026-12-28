@@ -54,7 +54,7 @@ export default function SessionViewPage({ standalone = true }: { standalone?: bo
                   <Clock className="size-6" />
                 </div>
                 <div className="min-w-0 space-y-1">
-                  <h1 className="text-lg font-semibold tracking-tight">{t("security.sessions.heading")}</h1>
+                  <h2 className="text-lg font-semibold tracking-tight">{t("security.sessions.heading")}</h2>
                 </div>
               </div>
               {canConfigure && (

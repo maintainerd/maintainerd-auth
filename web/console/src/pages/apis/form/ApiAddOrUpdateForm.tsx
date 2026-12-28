@@ -3,17 +3,16 @@ import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { useForm, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { ArrowLeft, AlertCircle } from "lucide-react"
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   Skeleton,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormInputField,
@@ -64,7 +63,7 @@ export default function ApiAddOrUpdateForm() {
   const backLabel = navState?.backLabel ?? (backTo === `/apis` ? t("apis.details.backToApis") : t("common.actions.back"))
 
   // Fetch existing API if editing
-  const { data: apiData, isLoading: isFetchingApi } = useApi(apiId || '')
+  const { data: apiData, isLoading: isFetchingApi, error: loadError } = useApi(apiId || '')
   // Auth0-style "Add permissions in the access token" switch (edit only; a new
   // API starts with it on).
   const [includePermissions, setIncludePermissions] = useState(true)
@@ -243,12 +242,7 @@ export default function ApiAddOrUpdateForm() {
             title={t("apis.form.editTitle")}
             description={pageDescription}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("apis.details.notFoundTitle")} description={t("apis.form.notFoundDescription")}>
-            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("apis.details.notFoundTitle")} notFoundDescription={t("apis.form.notFoundDescription")} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} />
         </div>
       </DetailsContainer>
     )
@@ -269,7 +263,7 @@ export default function ApiAddOrUpdateForm() {
         />
 
         {/* Form */}
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={apiId || 'create'}>
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={apiId || 'create'}>
           {/* Basic Information */}
           <Card>
             <CardHeader>

@@ -369,4 +369,3 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-SVC-96 | cross-tenant isolation › C-SVC-96 the API answers 404 for another tenant's service, for reads and writes alike | ✅ |  |
 | C-SVC-97 | cross-tenant isolation › C-SVC-97 another tenant's policy cannot be assigned to this tenant's service, and is not offered in the dialog | ✅ |  |
 
-The Playwright HTML report for this run is [`html/index.html`](html/index.html) (open it with `npx playwright show-report <dir>/html`).

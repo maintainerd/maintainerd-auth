@@ -279,8 +279,6 @@
       "enrollmentGrace": "Enrollment Grace",
       "recoveryCodes": "Recovery Codes",
       "stepUpTtl": "Step-Up TTL",
-      "allowSms": "Allow SMS",
-      "allowEmailOtp": "Allow Email OTP",
       "sensitiveActions": "Sensitive Actions"
     },
     "sections": {
@@ -333,10 +331,6 @@
         "recoveryCodes": "Recovery Codes",
         "recoveryCodesDescription": "0 or 8–16",
         "adminGrace": "Admin Grace (days)",
-        "allowSms": "Allow SMS",
-        "allowSmsDescription": "Permit SMS-based MFA enrollment",
-        "allowEmailOtp": "Allow Email OTP",
-        "allowEmailOtpDescription": "Permit email OTP-based MFA enrollment",
         "stepUp": "Step-Up for Sensitive Actions",
         "stepUpDescription": "Require fresh MFA for email changes and admin operations",
         "stepUpTtl": "Step-Up TTL (minutes)",

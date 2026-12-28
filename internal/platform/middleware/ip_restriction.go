@@ -115,7 +115,7 @@ func enforceIPRules(w http.ResponseWriter, r *http.Request, rules []IPRestrictio
 	if len(rules) == 0 {
 		return true
 	}
-	if !ipAllowed(extractClientIP(r), rules) {
+	if !IPAllowed(extractClientIP(r), rules) {
 		telemetry.RecordSecurityDenial(r.Context(), telemetry.DenialIPBlocked)
 		resp.Error(w, http.StatusForbidden, "Access denied by IP restriction policy")
 		return false
@@ -123,7 +123,9 @@ func enforceIPRules(w http.ResponseWriter, r *http.Request, rules []IPRestrictio
 	return true
 }
 
-func ipAllowed(clientIP string, rules []IPRestriction) bool {
+// IPAllowed reports whether the rules let clientIP in: no deny rule matches it,
+// and an allow rule does when there is any.
+func IPAllowed(clientIP string, rules []IPRestriction) bool {
 	ip := net.ParseIP(clientIP)
 	if ip == nil {
 		return true

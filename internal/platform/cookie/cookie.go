@@ -135,6 +135,18 @@ func AccessTokenFromRequest(r *http.Request) string {
 	return ""
 }
 
+// DropAccessToken removes the access-token cookie from a request, so that no
+// later reader finds it.
+func DropAccessToken(r *http.Request) {
+	kept := r.Cookies()
+	r.Header.Del("Cookie")
+	for _, c := range kept {
+		if c.Name != accessTokenCookieName() {
+			r.AddCookie(c)
+		}
+	}
+}
+
 // RefreshTokenFromRequest returns the __Secure-refresh_token cookie only, for
 // the same reason as AccessTokenFromRequest.
 func RefreshTokenFromRequest(r *http.Request) string {
@@ -194,7 +206,7 @@ func SetAuthCookies(w http.ResponseWriter, authResponse interface{}) {
 		}
 	} else {
 		v := reflect.ValueOf(authResponse)
-		if v.Kind() == reflect.Ptr {
+		if v.Kind() == reflect.Pointer {
 			v = v.Elem()
 		}
 		if v.Kind() == reflect.Struct {

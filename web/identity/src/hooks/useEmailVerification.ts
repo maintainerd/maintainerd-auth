@@ -7,7 +7,7 @@ import { useMutation } from '@tanstack/react-query'
 import { sendEmailVerification, verifyEmail } from '@/services/api/auth'
 
 export function useVerifyEmail() {
-  return useMutation({ mutationFn: ({ email, otp }: { email: string; otp: string }) => verifyEmail(email, otp) })
+  return useMutation({ mutationFn: ({ email, otp, phone }: { email: string; otp: string; phone?: string }) => verifyEmail(email, otp, phone) })
 }
 
 export function useResendEmailVerification() {

@@ -14,6 +14,7 @@ const SetupTenantForm = ({ tokenRequired = false }: { tokenRequired?: boolean })
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors }
   } = useForm<SetupTenantFormData>({
     resolver: yupResolver(setupTenantSchema),
@@ -28,7 +29,8 @@ const SetupTenantForm = ({ tokenRequired = false }: { tokenRequired?: boolean })
 
   const onSubmit = async (data: SetupTenantFormData) => {
     if (tokenRequired) setSetupToken(data.setup_token)
-    await createTenantWithDefaults(data.name, data.display_name, "")
+    const result = await createTenantWithDefaults(data.name, data.display_name, "")
+    if (result.tokenRefused) setError("setup_token", { type: "server", message: t("setup.setupToken.refused") }, { shouldFocus: true })
   }
 
   return (
@@ -40,7 +42,7 @@ const SetupTenantForm = ({ tokenRequired = false }: { tokenRequired?: boolean })
         </p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)}>
+      <form noValidate onSubmit={handleSubmit(onSubmit)}>
         <FieldGroup>
           {tokenRequired && (
             <FormPasswordField

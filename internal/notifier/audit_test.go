@@ -116,7 +116,7 @@ func TestSMSConfigService_Update_RecordsAudit(t *testing.T) {
 		}}
 		svc := must(NewSMSConfigService(repo, nil, rec))
 
-		_, err := svc.Update(context.Background(), 3, "twilio", "AC123", "tok-secret-value", "+15551111111", "", nil, nil)
+		_, err := svc.Update(context.Background(), 3, SMSConfigInput{Provider: "twilio", AccountSID: "AC123", AuthToken: "tok-secret-value", FromNumber: "+15551111111"})
 		require.NoError(t, err)
 
 		require.Len(t, logs.entries, 1)
@@ -136,7 +136,7 @@ func TestSMSConfigService_Update_RecordsAudit(t *testing.T) {
 		repo := &mockSMSConfigRepo{createOrUpdateFn: func(*SMSConfig) (*SMSConfig, error) { return nil, errors.New("db down") }}
 		svc := must(NewSMSConfigService(repo, nil, rec))
 
-		_, err := svc.Update(context.Background(), 3, "twilio", "AC1", "", "+1555", "", nil, nil)
+		_, err := svc.Update(context.Background(), 3, SMSConfigInput{Provider: "twilio", AccountSID: "AC1", AuthToken: "tok", FromNumber: "+1555"})
 		require.Error(t, err)
 		assert.Empty(t, logs.entries)
 	})

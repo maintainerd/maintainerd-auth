@@ -1,10 +1,12 @@
-import { useState, useEffect, useCallback, useMemo } from "react"
+import { useState, useCallback, useMemo } from "react"
 import i18n from "@/i18n"
 
 export interface MetadataField {
   id: string
   key: string
   value: string
+  /** What the server holds for this row; unset for a row added here. */
+  stored?: { key: string; text: string; raw: unknown }
 }
 
 // Monotonic id source — Date.now() alone can collide when two fields are
@@ -17,128 +19,124 @@ export interface UseMetadataFieldsOptions {
   reservedKeys?: ReadonlySet<string>
   /** Error prefix shown before the offending reserved keys. */
   reservedKeysMessage?: string
-  /** Also allow underscores in keys (provider-style snake_case, e.g. `cognito_region`). */
-  allowUnderscore?: boolean
-  /** Maximum key length (default 25). */
-  maxKeyLength?: number
 }
 
-const NO_ERROR = ""
+const MAX_KEY_LENGTH = 50
+const KEY_PATTERN = /^[A-Za-z0-9_.-]+$/
+// Names every JavaScript object already has: libraries on the way to the server
+// drop them, so they would vanish behind a "saved".
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"])
 
-export function useMetadataFields({
-  reservedKeys,
-  reservedKeysMessage,
-  allowUnderscore = false,
-  maxKeyLength = 25,
-}: UseMetadataFieldsOptions = {}) {
+/** A key or value in a message, not longer than a line. */
+const short = (text: string) => (text.length > 40 ? `${text.slice(0, 40)}…` : text)
+
+/** A stored value as it is shown and edited. */
+const textOf = (raw: unknown) => (typeof raw === "string" ? raw : JSON.stringify(raw))
+
+/**
+ * The value to save. An untouched one goes back exactly as it came, and an
+ * edited one keeps its kind: 5 changed to 6 stays a number, an address stays an
+ * object. Through text alone every save turned them into strings (UIX-369).
+ */
+function valueOf(field: MetadataField): unknown {
+  const { stored, value } = field
+  if (stored && stored.text === value) return stored.raw
+  const text = value.trim()
+  if (stored && typeof stored.raw !== "string") {
+    try {
+      const parsed: unknown = JSON.parse(text)
+      if (typeof parsed === typeof stored.raw) return parsed
+    } catch {
+      // No longer that kind of value: it is text now.
+    }
+  }
+  return text
+}
+
+/** What is wrong with the keys, first problem first. */
+function keyProblem(fields: MetadataField[], reservedKeys?: ReadonlySet<string>, reservedKeysMessage?: string): string {
+  const keys = fields.map((field) => field.key.trim()).filter(Boolean)
+  for (const field of fields) {
+    const key = field.key.trim()
+    // A key set through the API follows the API's rules, not this form's.
+    if (!key || field.stored?.key === field.key) continue
+    if (key.length > MAX_KEY_LENGTH) return i18n.t("components.hooks.metadata.keyTooLong", { key: short(key), max: MAX_KEY_LENGTH })
+    if (!KEY_PATTERN.test(key)) return i18n.t("components.hooks.metadata.charset", { key: short(key) })
+  }
+  const list = (found: string[]) => [...new Set(found)].join(", ")
+  const reserved = keys.filter((key) => UNSAFE_KEYS.has(key) || reservedKeys?.has(key.toLowerCase()))
+  if (reserved.length > 0) {
+    return i18n.t("components.hooks.metadata.reservedKeys", {
+      label: reservedKeysMessage ?? i18n.t("components.hooks.metadata.reservedLabel"),
+      keys: list(reserved),
+    })
+  }
+  const duplicates = keys.filter((key, index) => keys.indexOf(key) !== index)
+  return duplicates.length > 0 ? i18n.t("components.hooks.metadata.duplicateKeys", { keys: list(duplicates) }) : ""
+}
+
+/** A row with only one half filled in. It would be dropped behind a "saved". */
+function unfinishedRow(fields: MetadataField[]): string {
+  for (const field of fields) {
+    const key = field.key.trim()
+    const hasValue = field.value.trim() !== "" || field.stored?.text === field.value
+    if (key && !hasValue) return i18n.t("components.hooks.metadata.valueMissing", { key })
+    if (!key && field.value.trim()) return i18n.t("components.hooks.metadata.keyMissing", { value: short(field.value.trim()) })
+  }
+  return ""
+}
+
+export function useMetadataFields({ reservedKeys, reservedKeysMessage }: UseMetadataFieldsOptions = {}) {
   const [customFields, setCustomFields] = useState<MetadataField[]>([])
-  const [metadataError, setMetadataError] = useState<string>("")
+  const [isMetadataChanged, setChanged] = useState(false)
 
-  const keyPattern = useMemo(
-    () => (allowUnderscore ? /^[a-z0-9_-]+$/ : /^[a-z0-9-]+$/),
-    [allowUnderscore],
+  const metadataError = useMemo(
+    () => keyProblem(customFields, reservedKeys, reservedKeysMessage),
+    [customFields, reservedKeys, reservedKeysMessage],
   )
-  useEffect(() => {
-    const errors: string[] = []
-    const keys: string[] = []
 
-    for (const field of customFields) {
-      const key = field.key.trim()
-      if (key === "") continue
-
-      if (key.length > maxKeyLength) {
-        errors.push(i18n.t("components.hooks.metadata.keyTooLong", { key, max: maxKeyLength }))
-      } else if (!keyPattern.test(key)) {
-        errors.push(
-          allowUnderscore
-            ? i18n.t("components.hooks.metadata.charsetUnderscore", { key })
-            : i18n.t("components.hooks.metadata.charset", { key }),
-        )
-      }
-      keys.push(key)
-    }
-
-    const usedReservedKeys = reservedKeys ? keys.filter((key) => reservedKeys.has(key)) : []
-    if (usedReservedKeys.length > 0) {
-      const uniqueReserved = [...new Set(usedReservedKeys)]
-      errors.push(
-        i18n.t("components.hooks.metadata.reservedKeys", {
-          label: reservedKeysMessage ?? i18n.t("components.hooks.metadata.reservedLabel"),
-          keys: uniqueReserved.join(", "),
-        }),
-      )
-    }
-
-    const duplicateKeys = keys.filter((key, index) => keys.indexOf(key) !== index)
-    if (duplicateKeys.length > 0) {
-      const uniqueDuplicates = [...new Set(duplicateKeys)]
-      errors.push(i18n.t("components.hooks.metadata.duplicateKeys", { keys: uniqueDuplicates.join(", ") }))
-    }
-
-    setMetadataError(errors.length > 0 ? errors[0] : "")
-  }, [customFields, keyPattern, allowUnderscore, maxKeyLength, reservedKeys, reservedKeysMessage])
+  const change = useCallback((next: (fields: MetadataField[]) => MetadataField[]) => {
+    setChanged(true)
+    setCustomFields(next)
+  }, [])
 
   const addCustomField = useCallback(() => {
-    setCustomFields((prev) => [
-      ...prev,
-      { id: nextFieldId(), key: "", value: "" },
-    ])
-  }, [])
+    change((prev) => [...prev, { id: nextFieldId(), key: "", value: "" }])
+  }, [change])
 
   const removeCustomField = useCallback((id: string) => {
-    setCustomFields((prev) => prev.filter((field) => field.id !== id))
+    change((prev) => prev.filter((field) => field.id !== id))
+  }, [change])
+
+  const updateCustomField = useCallback((id: string, key: string, value: string) => {
+    change((prev) => prev.map((field) => (field.id === id ? { ...field, key, value } : field)))
+  }, [change])
+
+  /** Checked on save, not while a new row is being typed. */
+  const metadataSaveError = useCallback(() => metadataError || unfinishedRow(customFields), [metadataError, customFields])
+
+  /** Every row, `{}` when there is none: that is how the last one is removed. */
+  const buildPayload = useCallback(
+    (): Record<string, unknown> =>
+      Object.fromEntries(customFields.filter((field) => field.key.trim()).map((field) => [field.stored?.key === field.key ? field.key : field.key.trim(), valueOf(field)])),
+    [customFields],
+  )
+
+  const resetFields = useCallback((metadata?: Record<string, unknown> | null) => {
+    setCustomFields(
+      Object.entries(metadata ?? {}).map(([key, raw], index) => {
+        const text = textOf(raw)
+        return { id: `metadata-${index}`, key, value: text, stored: { key, text, raw } }
+      }),
+    )
+    setChanged(false)
   }, [])
-
-  const sanitizeKey = useCallback(
-    (raw: string) => {
-      // Lower-case only. A character outside the allowed set stays visible and is
-      // reported by the charset validation, instead of vanishing silently (UIX-213).
-      return raw.toLowerCase().slice(0, maxKeyLength)
-    },
-    [maxKeyLength],
-  )
-
-  const updateCustomField = useCallback(
-    (id: string, key: string, value: string) => {
-      setCustomFields((prev) =>
-        prev.map((field) => (field.id === id ? { ...field, key: sanitizeKey(key), value } : field)),
-      )
-    },
-    [sanitizeKey],
-  )
-
-  const buildPayload = useCallback((): Record<string, string> | undefined => {
-    const metadata: Record<string, string> = {}
-    customFields.forEach((field) => {
-      if (field.key.trim() && field.value.trim()) {
-        metadata[field.key.trim()] = field.value.trim()
-      }
-    })
-    return Object.keys(metadata).length > 0 ? metadata : undefined
-  }, [customFields])
-
-  const resetFields = useCallback(
-    (metadata?: Record<string, unknown> | null) => {
-      if (metadata) {
-        const fields = Object.entries(metadata).map(([key, value], index) => ({
-          id: `metadata-${index}`,
-          key,
-          // Objects would render as "[object Object]" through String(); keep
-          // their JSON shape so a round-trip edit doesn't corrupt them.
-          value: typeof value === "object" && value !== null ? JSON.stringify(value) : String(value),
-        }))
-        setCustomFields(fields)
-      } else {
-        setCustomFields([])
-      }
-      setMetadataError(NO_ERROR)
-    },
-    [],
-  )
 
   return {
     customFields,
     metadataError,
+    metadataSaveError,
+    isMetadataChanged,
     addCustomField,
     removeCustomField,
     updateCustomField,

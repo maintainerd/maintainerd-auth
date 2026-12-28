@@ -4,7 +4,7 @@
     "connectionsLoadFailed": "Failed to load sign-in methods.",
     "loginSuccess": "Login successful!",
     "passwordChangeRequired": "You must change your password before signing in. Use \"Forgot password?\" to set a new one.",
-    "invalidCredentials": "Invalid email or password",
+    "failed": "Sign in failed. Please try again.",
     "magicLinkEmailRequired": "Enter an email address to receive a sign-in link.",
     "magicLinkSendFailed": "Failed to send sign-in link. Please try again.",
     "providerUnavailable": "Sign-in with this provider is unavailable right now. Please use your email and password.",
@@ -13,11 +13,11 @@
     "brokerError": "Sign-in with the identity provider could not be completed.",
     "accountLinkNotice": "Sign in with your email and password to confirm linking your {provider} account.",
     "accountLinkNoticeExternal": "Sign in with your email and password to confirm linking your external account.",
-    "loadingMethods": "Loading sign-in methods…",
+    "loadingMethods": "Loading sign-in methods",
     "redirecting": "Redirecting…",
     "orContinueWithEmail": "or continue with email",
     "lockedHelp": "<reset>Reset your password</reset> or <recovery>use a backup code</recovery>.",
-    "retryIn": "You can try again in {seconds, plural, one {# second} other {# seconds}}.",
+    "retryIn": "You can try again in {wait}.",
     "identifierLabel": "Email or username",
     "identifierPlaceholder": "you@company.com",
     "passwordLabel": "Password",
@@ -41,7 +41,7 @@
   },
   "mfa": {
     "verifyFailed": "Verification failed. Please try again.",
-    "retryIn": "You can try again in {seconds, plural, one {# second} other {# seconds}}.",
+    "retryIn": "You can try again in {wait}.",
     "noMethods": "MFA is required but no supported factor is available. Contact your administrator.",
     "methodLabel": "Verification method",
     "passkeyPrompt": "Use your passkey to continue.",
@@ -76,10 +76,11 @@
     "phoneLabel": "Phone number",
     "codeLabel": "Verification code",
     "sending": "Sending…",
-    "sendCode": "Send Code",
+    "sendCode": "Send code",
     "verifying": "Verifying…",
-    "verifyAndSignIn": "Verify & Sign In",
-    "resendCode": "Resend code"
+    "verifyAndSignIn": "Verify & sign in",
+    "resendCode": "Resend code",
+    "differentNumber": "Use a different number"
   },
   "recovery": {
     "emailInvalid": "Enter the email address on your account.",
@@ -95,14 +96,14 @@
     "codeLabel": "Backup code",
     "codePlaceholder": "Enter your backup code",
     "verifying": "Verifying…",
-    "submit": "Recover Account"
+    "submit": "Recover account"
   },
   "success": {
     "signingIn": "Signing in"
   },
   "logout": {
     "refusedTitle": "Sign-out could not be completed",
-    "refusedSubtitle": "The application's sign-out request was not accepted, so you are still signed in here. {detail}",
+    "refusedSubtitle": "The application's sign-out request was not valid, so nothing was changed: if you were signed in here, you still are.",
     "failedSubtitle": "Something went wrong on our side, so you may still be signed in here. Continue to check, then try again.",
     "signInAgain": "Sign in again"
   },

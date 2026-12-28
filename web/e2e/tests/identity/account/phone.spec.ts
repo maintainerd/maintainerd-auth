@@ -32,7 +32,7 @@ test('I-ACC-24 verify a phone: send, wrong code, resend throttle, confirm, taken
 
   // C: a value that is not a phone number is refused and shown on the field.
   await phone.fill('12')
-  await expectExactlyOneWrite(page, SEND, () => send.click(), () => expect(fieldError(page, 'Phone number')).toBeVisible())
+  await expectNoWrite(page, SEND, () => send.click(), () => expect(fieldError(page, 'Phone number')).toBeVisible())
   await expect(page.getByRole('textbox', { name: 'Verification code' })).toHaveCount(0)
   await expectNoRawTranslationKeys(page, 'phone error')
   await expectAccessible(page, 'verify phone with an error')

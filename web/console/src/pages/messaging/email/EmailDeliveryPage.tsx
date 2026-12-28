@@ -1,8 +1,8 @@
 import { useNavigate } from "react-router-dom"
 import { useCan } from "@/hooks/useAccess"
 import { useTranslation } from "react-i18next"
-import { Mail, Server, UserRound, CalendarDays, Settings, FlaskConical } from "lucide-react"
-import { Button, Card, CardContent, Badge } from "@maintainerd/maintainerd-ui"
+import { Mail, Server, UserRound, CalendarDays, Settings } from "lucide-react"
+import { Button, Card, CardContent } from "@maintainerd/maintainerd-ui"
 import { SettingsViewSkeleton } from "@/components/details/SettingsViewSkeleton"
 import { DetailsContainer } from "@/components/container"
 import { DetailHeaderCard, StatusBadge, EmptyState, type DetailAttribute } from "@/components/details"
@@ -75,6 +75,7 @@ export default function EmailDeliveryPage({ standalone = true }: { standalone?: 
 
       {!isLoading && data && isConfigured && (
         <DetailHeaderCard
+          headingLevel={2}
           leading={
             <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <Mail className="size-6" />
@@ -84,12 +85,6 @@ export default function EmailDeliveryPage({ standalone = true }: { standalone?: 
           badge={
             <div className="flex items-center gap-2">
               <StatusBadge status={data.status || "active"} />
-              {data.test_mode && (
-                <Badge variant="secondary" className="gap-1 border-warning/30 bg-warning-subtle font-normal text-warning-text">
-                  <FlaskConical className="size-3" />
-                  {t("messaging.emailDelivery.testMode")}
-                </Badge>
-              )}
             </div>
           }
           subtitle={data.from_address}

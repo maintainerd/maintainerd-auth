@@ -1,4 +1,5 @@
 import { useLayoutEffect, type ReactNode } from "react"
+import { rememberPageBackground } from "@maintainerd/auth-platform/lib/splash"
 import { useTenant } from "@/hooks/useTenant"
 import { applyConsoleTheme, clearConsoleTheme } from "@/lib/branding/consoleTheme"
 
@@ -14,6 +15,7 @@ export function ConsoleBrandingProvider({ children }: Props) {
   // the tenant resolves. Matches the identity app's applyBranding.
   useLayoutEffect(() => {
     applyConsoleTheme(branding)
+    if (branding) rememberPageBackground()
 
     return () => {
       clearConsoleTheme()

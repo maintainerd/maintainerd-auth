@@ -409,6 +409,50 @@ export function tokenLabel(token: ThemeToken): string {
 
 export const isHex = (value: string) => /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)
 
+const CSS_COLOR = /^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\([^;{}<>()]+\)|[a-z]+)$/i
+
+/** Whether a colour setting can be shown; empty means "use the fallback". A browser drops any other value without a word. */
+export const isCssColor = (value: string | undefined) => !value?.trim() || CSS_COLOR.test(value.trim())
+
+/** The colour settings that hold something else. */
+export const invalidColorTokens = (tokens: Record<string, string>) =>
+  THEME_TOKENS.filter((token) => token.kind === "color" && !isCssColor(tokens[tokenId(token)]))
+
+/** A hex colour, 15 % darker: what a hover state needs next to it. */
+function darker(hex: string): string {
+  const value = hexToColorInputValue(hex)
+  return "#" + [1, 3, 5].map((at) => Math.round(Number.parseInt(value.slice(at, at + 2), 16) * 0.85).toString(16).padStart(2, "0")).join("")
+}
+
+const PRIMARY = "colors.primary"
+
+/**
+ * Setting the primary colour also sets every setting that repeated it when the
+ * form was opened (the primary button, switches, the active menu icon), and
+ * their hover colours. Each is stored on its own, so without this a new primary
+ * colour left the sign-in button in the old one. So do settings that still hold
+ * the default primary. One that was given its own colour stays.
+ */
+export function withPrimaryColor(
+  tokens: Record<string, string>,
+  opened: Record<string, string>,
+  value: string,
+): Record<string, string> {
+  const next: Record<string, string> = { ...tokens, [PRIMARY]: value }
+  const same = (a?: string, b?: string) => a?.toLowerCase() === b?.toLowerCase()
+  for (const token of THEME_TOKENS) {
+    const id = tokenId(token)
+    if (id === PRIMARY || token.kind !== "color") continue
+    const untouched = same(opened[id], DEFAULT_TOKENS[id]) && same(DEFAULT_TOKENS[id], DEFAULT_TOKENS[PRIMARY])
+    if (!same(opened[id], opened[PRIMARY]) && !untouched) continue
+    if (!same(tokens[id], tokens[PRIMARY]) && !same(tokens[id], opened[id])) continue
+    next[id] = value
+    const hover = id.replace(/\.background$/, ".hoverColor")
+    if (hover !== id && isHex(value) && opened[hover]) next[hover] = darker(value)
+  }
+  return next
+}
+
 export function hexToColorInputValue(value: string | undefined): string {
   if (!value || !isHex(value)) return "#000000"
   const normalized = value.toLowerCase()

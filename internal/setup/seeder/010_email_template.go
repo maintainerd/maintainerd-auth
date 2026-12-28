@@ -83,12 +83,13 @@ func defaultEmailTemplates(tenantID int64) []model.EmailTemplate {
 		newEmailTemplate(
 			tenantID,
 			"user:invite",
-			"You're Invited to Join Our Organization!",
+			"You have an invitation",
 			emailtemplate.InviteEmailHTML,
-			`You're invited to join our organization. Accept the invite: {{.InviteURL}}`,
+			`You have been invited to join {{.Organization}}. Accept the invitation to create your account: {{.InviteURL}}`,
 			`| Parameter | Description |
 |-----------|-------------|
 | `+"`{{.InviteURL}}`"+` | The invitation acceptance link the recipient clicks to join |
+| `+"`{{.Organization}}`"+` | The display name of the tenant they are invited to |
 | `+"`{{.LogoURL}}`"+` | Your organization's logo URL from the email delivery config |`,
 		),
 		newEmailTemplate(
@@ -134,6 +135,7 @@ func defaultEmailTemplates(tenantID int64) []model.EmailTemplate {
 |-----------|-------------|
 | `+"`{{.ClientName}}`"+` | Display name of the application requesting access |
 | `+"`{{.BindingMessage}}`"+` | Optional message from the requesting application (may be empty) |
+| `+"`{{.ApproveURL}}`"+` | Page where the person approves or denies the request |
 | `+"`{{.LogoURL}}`"+` | Your organization's logo URL from the email delivery config |`,
 		),
 		newEmailTemplate(

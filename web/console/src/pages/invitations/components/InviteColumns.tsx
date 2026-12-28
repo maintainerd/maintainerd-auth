@@ -13,8 +13,10 @@ export const inviteColumns: ColumnDef<Invite>[] = [
     accessorKey: "invited_email",
     header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("invitations.columns.email")} />,
     cell: ({ row }) => (
-      <div className="flex items-center gap-2 px-3 py-1 max-w-sm">
-        <Mail className="size-4 text-muted-foreground shrink-0" />
+      <div className="flex items-center gap-3 px-3 py-1 max-w-sm">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+          <Mail className="size-5" />
+        </div>
         <span className="truncate font-medium">{row.original.invited_email}</span>
       </div>
     ),

@@ -12,7 +12,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -767,7 +766,7 @@ func (s *registerService) RegisterInvitePublic(
 		// opens belongs to the hosted login: a token minted for the app cannot
 		// read the account, so the invitee would be bounced to the sign-in page
 		// with an account and no session (C-INV-60).
-		sessionClient = s.hostedSessionClient(txCtx, Client)
+		sessionClient = hostedSessionClient(txCtx, s.clientRepo, Client)
 
 		if username == "" {
 			// The invited email is the account's email; the form asks for no
@@ -844,12 +843,21 @@ func (s *registerService) RegisterInvitePublic(
 			return txErr
 		}
 
-		// Auto-enroll email OTP MFA — the invite link already proves email ownership.
-		// Best-effort: if it fails (e.g. table not ready), registration still succeeds.
-		_ = tx.Exec(
-			`INSERT INTO user_mfa_emails (mfa_email_uuid, user_id, email, is_verified, verified_at, created_at, updated_at) VALUES (gen_random_uuid(), ?, ?, true, ?, ?, ?) ON CONFLICT (user_id) DO NOTHING`,
-			createdUser.UserID, invite.InvitedEmail, now, now, now,
-		).Error
+		// The invitation link already proved the mailbox, so a tenant that allows
+		// email codes gets the factor enrolled here. One that does not must not: the
+		// account would hold a factor it may never use (AUN-034).
+		mfaPolicy, txErr := secpolicy.LoadMFAPolicy(txCtx, s.securitySettingRepo, tenantId)
+		if txErr != nil {
+			return txErr
+		}
+		if mfaPolicy.MethodAllowed(secpolicy.MFAMethodEmailOTP) {
+			if txErr = tx.Exec(
+				`INSERT INTO user_mfa_emails (mfa_email_uuid, user_id, email, is_verified, verified_at, created_at, updated_at) VALUES (gen_random_uuid(), ?, ?, true, ?, ?, ?) ON CONFLICT (user_id) DO NOTHING`,
+				createdUser.UserID, invite.InvitedEmail, now, now, now,
+			).Error; txErr != nil {
+				return txErr
+			}
+		}
 
 		// Record password history
 		// Use the transaction-scoped repo: the base repo writes on a separate
@@ -935,57 +943,6 @@ func (s *registerService) RegisterInvitePublic(
 	span.SetStatus(codes.Ok, "")
 	// Return token response
 	return s.generateTokenResponse(ctx, userIdentitySub, createdUser, sessionClient)
-}
-
-func (s *registerService) generateTokenResponse(ctx context.Context, sub string, user *User, client *Client) (*RegisterResponseDTO, error) {
-	policy := resolveEffectiveSessionPolicy(ctx, s.securitySettingRepo, client)
-	tokenPolicy := resolveEffectiveTokenPolicy(ctx, s.securitySettingRepo, client)
-
-	// Registration signs the user in, so it must create a session exactly like
-	// login and SMS login do. It previously passed an empty session id and
-	// created no user_sessions row at all, which quietly exempted every
-	// registered user from the entire session layer: they never appeared in
-	// /account/sessions, SessionValidationMiddleware skipped them (so no idle
-	// timeout and no absolute lifetime), the concurrent-session limit did not
-	// apply, and logout had no session to revoke. Their refresh token was also
-	// unbound, so it survived every revocation control.
-	var sessionID string
-	if s.sessionService != nil {
-		if err := enforceConcurrentLimitWithPolicy(ctx, s.sessionService, user.UserUUID, user.UserID, policy); err != nil {
-			return nil, err
-		}
-		attrs := SessionAttributes{
-			AMR:                []string{jwt.AMRPassword},
-			ACR:                jwt.ACRLevel1,
-			IdentityProviderID: connectedSystemIdentityProviderID(client),
-		}
-		if client != nil && client.ClientID > 0 {
-			cid := client.ClientID
-			attrs.ClientID = &cid
-		}
-		sess, err := createSessionWithPolicy(ctx, s.sessionService, user.UserID, clientTenantID(client), middleware.ClientIPFromContext(ctx), middleware.UserAgentFromContext(ctx), policy, attrs)
-		if err != nil {
-			return nil, err
-		}
-		sessionID = sess.UserSessionUUID.String()
-	}
-
-	authCtx := tokenAuthContextWithPolicy([]string{jwt.AMRPassword}, jwt.ACRLevel1, sessionID, policy, tokenPolicy)
-	authCtx.Roles = s.userRepo
-	accessToken, idToken, refreshToken, err := generateTokenSetWithAuthContext(ctx, s.minter, sub, user, client, authCtx)
-	if err != nil {
-		return nil, err
-	}
-	resp := buildRegisterTokenResponse(accessToken, idToken, refreshToken, time.Now().Unix())
-	applyRegisterCookiePolicy(resp, policy)
-	if policy.AccessTokenTTLSeconds > 0 {
-		resp.ExpiresIn = int64(policy.AccessTokenTTLSeconds)
-	}
-	// Mirror login: the client needs the session id it was just given.
-	if sessionID != "" {
-		resp.SessionID = &sessionID
-	}
-	return resp, nil
 }
 
 func registrationInitialStatus(policy *secpolicy.RegistrationPolicy, email *string) string {

@@ -9,12 +9,12 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   TabsContent,
   TabsList,
   TabsTrigger,
   ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { DetailLayout } from "@/components/details"
 import { useBranding } from "@/hooks/useBranding"

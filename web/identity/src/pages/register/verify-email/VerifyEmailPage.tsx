@@ -1,5 +1,5 @@
-import { useState } from "react"
-import { useNavigate, useSearchParams } from "react-router-dom"
+import { useEffect, useRef, useState } from "react"
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { useForm } from "react-hook-form"
 import * as yup from 'yup'
 import { yupResolver } from "@hookform/resolvers/yup"
@@ -8,7 +8,7 @@ import { Trans, useTranslation } from "react-i18next"
 import { lazyT } from "@/i18n"
 import { FieldGroup, Button } from "@maintainerd/maintainerd-ui"
 import { FormSubmitButton } from "@/components/form"
-import { FormCodeField } from "@/components/inputs"
+import { FormCodeField, FormEmailField } from "@/components/inputs"
 import { useResendEmailVerification, useVerifyEmail } from "@/hooks/useEmailVerification"
 import LoginLayout from "@/components/layout/LoginLayout"
 import { useTenant } from "@/hooks/useTenant"
@@ -25,7 +25,7 @@ const schema = yup.object({
     .matches(/^\d{6}$/, lazyT('register.verifyEmail.codeFormat')),
 })
 
-type FormData = yup.InferType<typeof schema>
+type CodeForm = yup.InferType<typeof schema>
 
 export default function VerifyEmailPage() {
   const navigate = useNavigate()
@@ -41,7 +41,9 @@ export default function VerifyEmailPage() {
   const [resending, setResending] = useState(false)
   const [verified, setVerified] = useState(false)
 
-  const email = sessionStorage.getItem('register_email') || ''
+  const [email, setEmail] = useState(() => sessionStorage.getItem('register_email') || '')
+  // Refused at the login page: unlike a sign-up, nothing has been sent yet.
+  const sendCode = (useLocation().state as { sendCode?: boolean } | null)?.sendCode === true
 
   // Note: the already-verified / wrong-step redirect is handled centrally by
   // RouteGuard before this page renders.
@@ -50,7 +52,7 @@ export default function VerifyEmailPage() {
     register,
     handleSubmit,
     formState: { errors, isSubmitting }
-  } = useForm<FormData>({
+  } = useForm<CodeForm>({
     resolver: yupResolver(schema),
     defaultValues: { code: "" },
   })
@@ -58,10 +60,11 @@ export default function VerifyEmailPage() {
   // Six digits only, like the SMS and MFA code fields (UIX-249).
   const codeField = register('code')
 
-  const onSubmit = async (data: FormData) => {
+  const onSubmit = async (data: CodeForm) => {
     setError(null)
     try {
-      await verifyEmail.mutateAsync({ email, otp: data.code })
+      await verifyEmail.mutateAsync({ email, otp: data.code, phone: sessionStorage.getItem('register_phone') ?? undefined })
+      sessionStorage.removeItem('register_phone')
 
       // Active sign-up session: apply the shared continuation rule — continue the
       // pending OAuth authorize (request_id) once fully registered, else route to
@@ -88,17 +91,41 @@ export default function VerifyEmailPage() {
     }
   }
 
-  const handleResend = async () => {
+  const handleResend = async (address = email) => {
     setResending(true)
     setError(null)
     try {
-      await resendEmailVerification.mutateAsync(email)
+      await resendEmailVerification.mutateAsync(address)
       showSuccess(t('register.verifyEmail.resent'))
+      return true
     } catch (err: unknown) {
       // Inline only: a flow error is not also a toast (UIX-111).
       setError(err instanceof Error ? err.message : t('register.verifyEmail.resendFailed'))
+      return false
     } finally {
       setResending(false)
+    }
+  }
+
+  const sentRef = useRef(false)
+  useEffect(() => {
+    if (!sendCode || !email || sentRef.current) return
+    sentRef.current = true
+    void handleResend()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Signed in with a username: only its owner can say which address it has.
+  const submitEmail = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const address = String(new FormData(event.currentTarget).get('email') ?? '').trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+      setError(t('register.verifyEmail.emailInvalid'))
+      return
+    }
+    if (await handleResend(address)) {
+      sessionStorage.setItem('register_email', address)
+      setEmail(address)
     }
   }
 
@@ -132,11 +159,13 @@ export default function VerifyEmailPage() {
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">{t('loginPages.verify-email-form.title')}</h1>
           <p className="text-sm text-muted-foreground">
-            <Trans
-              i18nKey="register.verifyEmail.codeSentTo"
-              values={{ email: email || t('register.verifyEmail.yourEmail') }}
-              components={{ strong: <strong /> }}
-            />
+            {email ? (
+              <Trans
+                i18nKey="register.verifyEmail.codeSentTo"
+                values={{ email }}
+                components={{ strong: <strong /> }}
+              />
+            ) : t('register.verifyEmail.askEmail')}
           </p>
         </div>
 
@@ -147,7 +176,20 @@ export default function VerifyEmailPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit(onSubmit)}>
+        {!email ? (
+          <form onSubmit={(e) => void submitEmail(e)} noValidate>
+            <FieldGroup>
+              <FormEmailField label={t('register.verifyEmail.emailLabel')} name="email" required disabled={resending} />
+              <FormSubmitButton
+                isSubmitting={resending}
+                submitText={t('register.verifyEmail.sendCode')}
+                submittingText={t('register.verifyEmail.sendingCode')}
+                className="w-full"
+              />
+            </FieldGroup>
+          </form>
+        ) : (
+        <form noValidate onSubmit={handleSubmit(onSubmit)}>
           <FieldGroup>
             <FormCodeField
               label={t('register.verifyEmail.codeLabel')}
@@ -171,11 +213,14 @@ export default function VerifyEmailPage() {
             />
           </FieldGroup>
         </form>
+        )}
 
         <div className="flex flex-col items-center gap-1">
-          <Button variant="link" size="sm" onClick={handleResend} loading={resending} className="text-muted-foreground">
-            {t('register.verifyEmail.resend')}
-          </Button>
+          {email && (
+            <Button variant="link" size="sm" onClick={() => void handleResend()} loading={resending} className="text-muted-foreground">
+              {t('register.verifyEmail.resend')}
+            </Button>
+          )}
           <Button
             type="button"
             variant="link"

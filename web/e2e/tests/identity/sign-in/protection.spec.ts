@@ -20,19 +20,19 @@ test.describe('lockout', () => {
     for (let attempt = 1; attempt <= 5; attempt++) {
       await form.fill(username, WRONG)
       await form.submit.click()
-      await expect(form.alert).toHaveText(/invalid credentials/)
+      await expect(form.alert).toHaveText(/email, username or password is incorrect/)
     }
     await form.fill(username, WRONG)
     await form.submit.click()
     await expect(form.alert).toContainText(/too many attempts/i)
-    await expect(page.getByRole('status')).toContainText(/try again in [\d,]+ seconds?/)
+    await expect(page.getByRole('timer')).toContainText(/try again in \d+ (seconds?|minutes)/)
   }
 
   test('I-LGN-30 A: five wrong passwords lock the account; the right one is refused while locked', async ({ page, readyUser, operator, seed }) => {
     const user = await readyUser()
     const form = new LoginForm(page)
     await lockOut(page, form, user.username)
-    await expect(form.submit).toBeDisabled()
+    await expect(form.submit, 'another account may sign in here').toBeEnabled()
     await expect(page).toHaveURL(/\/login/)
     await expectNoRawTranslationKeys(page, '/login locked')
     await expectAccessible(page, '/login locked')
@@ -103,7 +103,7 @@ test.describe('rate limit', () => {
   test('I-LGN-40 G: past the credential limit the form shows a throttle message, not a raw error', async ({ page, seed }) => {
     const form = new LoginForm(page)
     await form.open()
-    // The page's own boot calls count too, so go on until the server answers 429 (it must within the 10-a-minute budget).
+    // Go on until the server answers 429: the lockout after five, or the address's budget of failed attempts.
     const statuses: number[] = []
     while (!statuses.includes(429) && statuses.length < 12) {
       const res = await pageFetch(page, 'POST', `/api/v1/login?client_id=${seed.identityClientId}`, { username: 'nobody-here', password: WRONG })
@@ -115,8 +115,7 @@ test.describe('rate limit', () => {
     await form.submit.click()
     await expect(form.alert).toBeVisible()
     await expect(form.alert).not.toContainText(/^\s*\{/)
-    await expect(page.getByRole('status')).toContainText(/try again in [\d,]+ seconds?/)
-    await expect(form.submit).toBeDisabled()
+    await expect(page.getByRole('timer')).toContainText(/try again in \d+ (seconds?|minutes)/)
     await expect(page).toHaveURL(/\/login/)
     await expectNoRawTranslationKeys(page, '/login throttled')
     await expectAccessible(page, '/login throttled')

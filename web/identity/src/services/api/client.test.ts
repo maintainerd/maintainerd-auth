@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
-import { ApiError, axiosInstance, get, setLimitRedirectHandler } from './client'
+import { ApiError, axiosInstance, deleteRequest, get, post, put, setLimitRedirectHandler } from './client'
 import { registerStepUpHandler } from './stepUp'
 import { API_ENDPOINTS } from './config'
 
@@ -46,7 +46,7 @@ describe('API error model', () => {
   it('app envelope: the sentence and the typed code', async () => {
     const err = await failure(401, { success: false, error: 'email is not verified', code: 'email_not_verified' })
     expect(err.code).toBe('email_not_verified')
-    expect(err.message).toBe('email is not verified')
+    expect(err.message).toBe('Email is not verified')
   })
 
   it('empty body: a status sentence', async () => {
@@ -88,7 +88,18 @@ describe('API error model', () => {
     await failure(403, { success: false, error: 'This organization is not available.', code: 'tenant_unavailable' })
     const handler = vi.fn()
     setLimitRedirectHandler(handler)
-    expect(handler).toHaveBeenCalledWith('tenant_unavailable')
+    expect(handler).toHaveBeenCalledWith({ kind: 'tenant_unavailable' })
+  })
+
+  it('maintenance hands over the message of the tenant and the end of the window', async () => {
+    const handler = vi.fn()
+    setLimitRedirectHandler(handler)
+    const before = Date.now()
+    await failure(503, { success: false, error: 'Back at 5', code: 'maintenance_mode' }, { 'retry-after': '60' })
+    expect(handler).toHaveBeenLastCalledWith({ kind: 'maintenance', message: 'Back at 5', until: expect.any(Number) })
+    expect(handler.mock.lastCall![0].until).toBeGreaterThanOrEqual(before + 60_000)
+    await failure(503, { success: false, error: 'Back soon', code: 'maintenance_mode' })
+    expect(handler).toHaveBeenLastCalledWith({ kind: 'maintenance', message: 'Back soon', until: undefined })
   })
 
   // UIX-118: an expired session refreshes once and the request is retried.
@@ -106,6 +117,21 @@ describe('API error model', () => {
     try {
       await expect(get('/account')).resolves.toEqual({ success: true, data: { ok: true } })
       expect(seen).toEqual(['/account', '/refresh-token', '/account'])
+    } finally {
+      axiosInstance.defaults.adapter = original
+    }
+  })
+
+  it('401 about what was sent, not the session, is not sent again (AUN-031)', async () => {
+    const seen: string[] = []
+    const original = axiosInstance.defaults.adapter
+    axiosInstance.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      seen.push(config.url ?? '')
+      throw new AxiosError('wrong', 'ERR_BAD_RESPONSE', config, null, { status: 401, statusText: '', data: { success: false, error: 'invalid current password', code: 'invalid_password' }, headers: {}, config })
+    }
+    try {
+      await expect(get('/account/password')).rejects.toMatchObject({ code: 'invalid_password' })
+      expect(seen).toEqual(['/account/password'])
     } finally {
       axiosInstance.defaults.adapter = original
     }
@@ -172,12 +198,23 @@ describe('API error model', () => {
     setLimitRedirectHandler(handler)
     const err = await failure(503, { success: false, error: 'Back at noon.', code: 'maintenance_mode' })
     expect(err).toMatchObject({ status: 503, code: 'maintenance_mode', message: 'Back at noon.' })
-    expect(handler).toHaveBeenCalledWith('maintenance')
+    expect(handler).toHaveBeenCalledWith(expect.objectContaining({ kind: 'maintenance' }))
 
     handler.mockClear()
     const plain = await failure(503, { success: false, error: 'Upstream down.' })
     expect(plain.message).toBe('Upstream down.')
     expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('a write always has a JSON body, and an answer without one reads as done', async () => {
+    const bodies: unknown[] = []
+    const adapter: AxiosAdapter = async (config) => {
+      bodies.push(config.data)
+      return { status: 204, statusText: '', data: '', headers: {}, config }
+    }
+    for (const send of [post, put]) expect(await send('/account', undefined, { adapter })).toMatchObject({ success: true })
+    expect(await deleteRequest('/account', { adapter })).toMatchObject({ success: true })
+    expect(bodies).toEqual(['{}', '{}', undefined])
   })
 
   it('a cancelled step-up surfaces the original 403 without a retry', async () => {
@@ -197,8 +234,8 @@ describe('API error model', () => {
   })
 
   it.each([
-    ['a timeout', new AxiosError('timeout of 1ms exceeded', 'ECONNABORTED', undefined, {}), { status: 408, code: 'TIMEOUT', message: 'Request timeout' }],
-    ['no response', new AxiosError('Network Error', 'ERR_NETWORK', undefined, {}), { status: 0, code: 'NETWORK_ERROR', message: 'Network Error' }],
+    ['a timeout', new AxiosError('timeout of 1ms exceeded', 'ECONNABORTED', undefined, {}), { status: 408, code: 'TIMEOUT', message: 'The server took too long to answer. Please try again.' }],
+    ['no response', new AxiosError('Network Error', 'ERR_NETWORK', undefined, {}), { status: 0, code: 'NETWORK_ERROR', message: 'We could not reach the server. Check your internet connection and try again.' }],
     ['a request that never left', new AxiosError(''), { status: 0, code: 'UNKNOWN_ERROR', message: 'Unknown error occurred' }],
   ])('%s becomes a typed ApiError', async (_name, thrown, expected) => {
     const err = await get<never>('/account', { adapter: async () => { throw thrown } }).catch((e: unknown) => e as ApiError)

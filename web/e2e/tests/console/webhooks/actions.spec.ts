@@ -297,7 +297,7 @@ test.describe('webhook events and deliveries', () => {
     await openDetails(page, hook, 'deliveries')
     const first = page.locator('[data-md-listing-item]').first()
     await expect(first).toContainText('role.created')
-    await expect(first).toContainText(/dead.?letter/i)
+    await expect(first).toContainText('Failed')
     await expect(first).toContainText('upstream said no')
     await expect(page.locator('[data-md-listing-item]').nth(1)).toContainText('Replay')
     const sent = page.waitForRequest((r) => r.url().endsWith('/api/v1/webhook-replay'))

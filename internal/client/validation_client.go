@@ -33,7 +33,7 @@ func (r ClientCreateRequestDTO) Validate() error {
 		validation.Field(&r.DisplayName,
 			validation.Required.Error("Display Name is required"),
 			shared.NotBlank("Display Name is required"),
-			validation.RuneLength(8, 200).Error("Display Name must be between 8 and 200 characters"),
+			validation.RuneLength(2, 200).Error("Display Name must be between 2 and 200 characters"),
 		),
 		validation.Field(&r.ClientType,
 			// Required, or an empty string passes In() and only fails at the DB
@@ -99,7 +99,7 @@ func (r ClientUpdateRequestDTO) Validate() error {
 		validation.Field(&r.DisplayName,
 			validation.Required.Error("Display Name is required"),
 			shared.NotBlank("Display Name is required"),
-			validation.RuneLength(8, 200).Error("Display Name must be between 8 and 200 characters"),
+			validation.RuneLength(2, 200).Error("Display Name must be between 2 and 200 characters"),
 		),
 		validation.Field(&r.ClientType,
 			validation.Required.Error("Client Type is required"),

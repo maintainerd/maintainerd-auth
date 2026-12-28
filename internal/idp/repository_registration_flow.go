@@ -73,7 +73,7 @@ func (r *registrationFlowRepository) FindPaginated(ctx context.Context, filter R
 	// integrator pastes back from a broken registration URL, so it is the
 	// primary support lookup.
 	if filter.Search != nil && strings.TrimSpace(*filter.Search) != "" {
-		term := "%" + strings.ToLower(strings.TrimSpace(*filter.Search)) + "%"
+		term := "%" + database.EscapeLike(strings.ToLower(strings.TrimSpace(*filter.Search))) + "%"
 		query = query.Where("LOWER(name) LIKE ? OR LOWER(description) LIKE ?", term, term)
 	} else if filter.Name != nil && *filter.Name != "" {
 		query = database.ApplyILike(query, "name", filter.Name)

@@ -2,6 +2,9 @@ package mfa
 
 import (
 	"context"
+	"crypto/rand"
+	"math/big"
+	"strings"
 
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -34,9 +37,46 @@ func (s *mfaService) GetBackupCodesCount(ctx context.Context, userID int64) (int
 	return count, nil
 }
 
+// backupCodeAlphabet has no character that is taken for another one on paper:
+// no 0 and o, 1, i and l, and one case only. Ten of them carry 49 bits, behind
+// bcrypt and the sign-in limits.
+const (
+	backupCodeAlphabet = "23456789abcdefghjkmnpqrstuvwxyz"
+	backupCodeHalf     = 5
+)
+
+// newBackupCode makes a code like "k7m2p-9xqhd" (AUN-037).
+func newBackupCode() (string, error) {
+	out := make([]byte, 0, 2*backupCodeHalf+1)
+	for i := range 2 * backupCodeHalf {
+		if i == backupCodeHalf {
+			out = append(out, '-')
+		}
+		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(backupCodeAlphabet))))
+		if err != nil {
+			return "", err
+		}
+		out = append(out, backupCodeAlphabet[n.Int64()])
+	}
+	return string(out), nil
+}
+
+// typedBackupCode is the code as it was issued, whatever case, spaces or dashes
+// it was typed with. A code of the older kind, which mixes case and length, is
+// returned as typed.
+func typedBackupCode(typed string) string {
+	typed = strings.TrimSpace(typed)
+	plain := strings.ToLower(strings.NewReplacer(" ", "", "-", "").Replace(typed))
+	if len(plain) != 2*backupCodeHalf || strings.Trim(plain, backupCodeAlphabet) != "" {
+		return typed
+	}
+	return plain[:backupCodeHalf] + "-" + plain[backupCodeHalf:]
+}
+
 // RedeemBackupCode implements MFAService. bcrypt is salted, so a stored hash
 // cannot be looked up by value: every unused bcrypt row is compared.
 func (s *mfaService) RedeemBackupCode(ctx context.Context, userID int64, code string) (bool, error) {
+	code = typedBackupCode(code)
 	codes, err := s.mfaBackupCodeRepo.FindUnusedByUserID(ctx, userID)
 	if err != nil {
 		return false, apperror.NewInternal("failed to verify backup code", err)
@@ -96,7 +136,7 @@ func (s *mfaService) generateAndStoreBackupCodes(ctx context.Context, userID int
 	plainCodes := make([]string, count)
 	models := make([]*UserMFABackupCode, count)
 	for i := range count {
-		code, err := generateBackupCodeString(mfaBackupCodeLength)
+		code, err := generateBackupCodeString()
 		if err != nil {
 			return nil, apperror.NewInternal("backup code generation failed", err)
 		}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { ShieldCheck } from "lucide-react"
+import { ExternalLink, ShieldCheck } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import {
   Button,
@@ -15,6 +15,7 @@ import {
 import { FormCodeField } from "@/components/inputs"
 import { MFA_METHOD_META as METHOD_META } from "@maintainerd/auth-platform/lib/mfaMethods"
 import { useToast } from "@/hooks/useToast"
+import { errorCode } from "@/services/api/errors"
 import { useMutateOnce } from "@maintainerd/auth-platform/hooks/useSubmitOnce"
 import { useMfaStatus } from "@/hooks/useMfa"
 import { useStepUpChallenge, useSendStepUpSms, useSendStepUpEmailOtp, useVerifyStepUp } from "@/hooks/useStepUp"
@@ -57,7 +58,12 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
     // onCancel, so the step-up bridge's pending promise never settles. One
     // failed challenge then wedged EVERY later step-up action — revoke
     // sessions, delete account — until a full page reload.
-    onError: (e) => { showError(e); handleOpenChange(false) },
+    // An account without a second factor gets the way to set one up (UIX-335).
+    onError: (e) => {
+      if (errorCode(e) === "no_second_factor") return
+      showError(e)
+      handleOpenChange(false)
+    },
   })
 
   // Sending and verifying fail inline, next to the code, like the console's
@@ -89,6 +95,16 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
+
+  // Back from setting up a factor in the other tab: look again.
+  const waitingForFactor = open && challengeMutation.isError
+  useEffect(() => {
+    if (!waitingForFactor) return
+    const again = () => challengeMutation.mutate()
+    window.addEventListener("focus", again)
+    return () => window.removeEventListener("focus", again)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waitingForFactor])
 
   // Treat any close-without-verify as a cancellation so callers (and the global
   // step-up bridge) can settle their pending promise.
@@ -129,9 +145,13 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
         {challengeMutation.isPending ? (
           <p className="py-8 text-center text-sm text-muted-foreground">{t("components.stepUp.preparing")}</p>
         ) : methods.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            {t("components.stepUp.noFactor")}
-          </p>
+          <div className="flex flex-col items-center gap-3 py-6 text-center">
+            <p className="text-sm text-muted-foreground">{t("components.stepUp.noFactor")}</p>
+            <Button variant="outline" size="sm" onClick={() => window.open("/account/mfa", "_blank", "noopener,noreferrer")}>
+              {t("components.stepUp.setUpFactor")}
+              <ExternalLink className="ml-2 size-3.5" />
+            </Button>
+          </div>
         ) : (
           <form
             id="stepup-form"
@@ -154,7 +174,7 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
                         data-state={selected ? "open" : undefined}
                         role="radio"
                         aria-checked={selected}
-                        onClick={() => { setMethod(m); setCode(""); setSmsSent(false); setEmailOtpSent(false) }}
+                        onClick={() => { setMethod(m); setCode(""); setSmsSent(false); setEmailOtpSent(false); verifyMutation.reset(); smsMutation.reset(); emailOtpMutation.reset() }}
                         className={cn(
                           "flex items-center gap-3 rounded-lg border p-3 text-left text-sm transition-colors",
                           selected ? "border-primary bg-accent" : "hover:bg-accent/50",

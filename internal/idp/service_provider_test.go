@@ -1432,7 +1432,7 @@ func TestDuplicateProviderConflict(t *testing.T) {
 		err := duplicateProviderConflict(duplicate(uqProviderTenantName), "okta")
 		var conflict *apperror.ConflictError
 		require.ErrorAs(t, err, &conflict)
-		assert.Equal(t, "okta idp already exists", conflict.Reason)
+		assert.Equal(t, "an identity provider named okta already exists", conflict.Reason)
 	})
 
 	t.Run("another constraint and other errors pass through", func(t *testing.T) {

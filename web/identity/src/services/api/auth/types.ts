@@ -32,6 +32,7 @@ export interface ProfileEntity {
  */
 export interface AccountEntity {
   user_id: string
+  username?: string
   email: string
   phone: string
   email_verified: boolean

@@ -1,0 +1,5 @@
+import * as q from './qa.mjs'
+const a=await q.user('admin');const W=ms=>a.waitForTimeout(ms);const U=()=>a.url().replace(q.CON,'')
+const pager=()=>a.getByText(/\d+-\d+ of/).last().innerText()
+await a.step('secret panel, then Done',async()=>{await a.goto(q.CON+'/clients/create');await W(1300);await a.getByLabel(/^Name/).first().fill('sec-'+Date.now()%1e6);await a.getByLabel(/Display Name/i).first().fill('Secret app');await a.getByRole('combobox',{name:/Type/i}).first().click().catch(()=>{});await a.getByRole('option',{name:/Traditional/}).click().catch(()=>console.log('no type option'));const r=a.getByLabel(/Redirect/i).first();if(await r.count())await r.fill('https://sec.pinelog.test/cb');await a.getByRole('button',{name:/Create Client/i}).last().click();await q.su(a);await W(1800);await q.M(a,'panel',420);const cb=a.getByRole('checkbox');if(await cb.count())await cb.first().check().catch(()=>{});await a.getByRole('button',{name:/stored/i}).last().click();await W(1300);console.log('  at',U(),'questions',await a.getByRole('alertdialog').or(a.getByRole('dialog')).count())})
+await q.end()

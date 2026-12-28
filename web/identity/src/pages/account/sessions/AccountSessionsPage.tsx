@@ -5,6 +5,7 @@ import { Globe, Monitor, Smartphone, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
 import AccountLayout from '@/components/layout/AccountLayout'
+import { LoadFailed } from '@/components/LoadFailed'
 import { SettingsCard } from '@/components/card'
 import { ListingItemCard, ListingItemMeta } from '@/components/details'
 import {
@@ -61,8 +62,9 @@ function SessionRow({
   return (
     <ListingItemCard
       icon={Icon}
-      className="items-center p-3"
+      className="flex-col gap-2 p-3 sm:flex-row sm:items-center"
       contentClassName="items-center"
+      actionClassName="max-sm:pl-12"
       action={(
         <div className="flex shrink-0 items-center gap-2">
           {confirming ? (
@@ -104,11 +106,13 @@ function SessionRow({
       )}
     >
       <div className="min-w-0">
-        {/* No "Current" badge: /account/sessions does not return an
-            is_current flag, and the previous truthiness check on a
-            non-existent field marked nothing while implying it did. */}
         <div className="flex flex-wrap items-center gap-2">
           <p className="truncate text-sm font-medium">{label}</p>
+          {session.is_current && (
+            <span className="inline-flex items-center rounded-full bg-info-subtle px-2 py-0.5 text-xs font-medium text-info-text">
+              {t('account.devices.thisDevice')}
+            </span>
+          )}
         </div>
         <ListingItemMeta>
           <span className="break-all">{session.ip_address ?? t('account.sessions.unknownIp')}</span>
@@ -128,7 +132,9 @@ export default function AccountSessionsPage() {
   const { showError, showSuccess } = useToast()
   const [confirmingAll, setConfirmingAll] = useState(false)
 
-  const { data: sessions = [], isLoading } = useSessions()
+  const { data, isLoading, isError, refetch } = useSessions()
+  // This browser first, then as the server orders them.
+  const sessions = [...(data ?? [])].sort((a, b) => Number(b.is_current ?? false) - Number(a.is_current ?? false))
 
   const revokeMutation = useRevokeSession({
     onSuccess: () => showSuccess(t('account.sessions.revoked')),
@@ -204,7 +210,8 @@ export default function AccountSessionsPage() {
       >
         <div className="space-y-4">
           {isLoading && <ListSkeleton rows={3} label={t('account.sessions.loading')} />}
-          {!isLoading && sessions.length === 0 && (
+          {isError && <LoadFailed onRetry={() => void refetch()} />}
+          {!isLoading && !isError && sessions.length === 0 && (
             <div className="flex flex-col items-center gap-3 py-8 text-center">
               <Monitor className="size-8 text-muted-foreground/50" />
               <p className="text-sm text-muted-foreground">{t('account.sessions.empty')}</p>

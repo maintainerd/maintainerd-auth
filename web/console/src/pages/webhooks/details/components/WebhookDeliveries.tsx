@@ -4,6 +4,7 @@ import { CheckCircle2, Clock3, RefreshCw, RotateCcw, TriangleAlert } from "lucid
 import { Badge, Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
 import { EmptyState } from "@/components/details"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { formatDateTime } from "@/lib/format"
 import type { DeliveryHistoryItem } from "@/services/api/webhooks"
@@ -21,6 +22,12 @@ function deliveryStatusVariant(
   return "secondary"
 }
 
+function deliveryStatusLabel(d: DeliveryHistoryItem) {
+  if (d.final_status === "success") return "webhooks.deliveries.delivered"
+  if (d.final_status === "dead_letter") return "webhooks.deliveries.deadLettered"
+  return d.attempt_count > 0 ? "webhooks.deliveries.retrying" : "webhooks.deliveries.waiting"
+}
+
 const formatDeliveredAt = (value: string) => formatDateTime(value, "dateTimeSeconds")
 
 function DeliveryStatusIcon({ status }: { status: DeliveryHistoryItem["final_status"] }) {
@@ -31,6 +38,7 @@ function DeliveryStatusIcon({ status }: { status: DeliveryHistoryItem["final_sta
 
 export function WebhookDeliveries({ webhookId }: Props) {
   const { t } = useTranslation()
+  const mayUpdate = useCan("webhook-endpoint:update")
   const { showSuccess, showError } = useToast()
   const [replayingId, setReplayingId] = useState<string | null>(null)
 
@@ -96,9 +104,9 @@ export function WebhookDeliveries({ webhookId }: Props) {
                       <span className="text-sm font-medium">{d.event_type}</span>
                       <Badge
                         variant={deliveryStatusVariant(d.final_status)}
-                        className="font-normal capitalize"
+                        className="font-normal"
                       >
-                        {d.final_status === "dead_letter" ? t("webhooks.deliveries.deadLettered") : d.final_status}
+                        {t(deliveryStatusLabel(d))}
                       </Badge>
                       {d.is_replay && (
                         <Badge variant="outline" className="font-normal">
@@ -111,14 +119,14 @@ export function WebhookDeliveries({ webhookId }: Props) {
                       <span>{t("webhooks.deliveries.attempt", { attempt: d.attempt_count })}</span>
                       <span>{formatDeliveredAt(d.created_at)}</span>
                     </div>
-                    {d.response_summary && (
+                    {d.response_summary && d.response_summary !== `HTTP ${d.response_status}` && (
                       <p className="break-words text-sm text-muted-foreground">
                         {d.response_summary}
                       </p>
                     )}
                   </div>
                 </div>
-                <Button
+                {mayUpdate && <Button
                   variant="outline"
                   size="sm"
                   className="h-9 w-fit gap-2"
@@ -127,7 +135,7 @@ export function WebhookDeliveries({ webhookId }: Props) {
                 >
                   <RotateCcw className="h-3 w-3" />
                   {t("webhooks.deliveries.replay")}
-                </Button>
+                </Button>}
               </div>
             ))}
           </div>

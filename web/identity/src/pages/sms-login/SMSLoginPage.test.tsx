@@ -68,6 +68,21 @@ describe('SMSLoginPage (UIX-102)', () => {
     expect(refreshAccountMock).not.toHaveBeenCalled()
   })
 
+  it('explains a number that is none, and lets the person correct one', async () => {
+    const user = userEvent.setup()
+    postMock.mockResolvedValue({ success: true, data: {} })
+    renderWithProviders(<SMSLoginPage />, { route: '/sms-login', path: '/sms-login' })
+    const phone = screen.getByLabelText(/phone number/i)
+    await user.type(phone, '0917{Enter}')
+    expect(await screen.findByText(/Enter a phone number with country code/)).toBeInTheDocument()
+    expect(postMock).not.toHaveBeenCalled()
+    await user.clear(phone)
+    await user.type(phone, '+15550001111{Enter}')
+    await user.click(await screen.findByRole('button', { name: 'Use a different number' }))
+    expect(screen.getByLabelText(/phone number/i)).toBeEnabled()
+    expect(screen.queryByLabelText(/verification code/i)).not.toBeInTheDocument()
+  })
+
   it('shows a refused code inline', async () => {
     const user = userEvent.setup()
     postMock.mockImplementation(async (url: string) => {

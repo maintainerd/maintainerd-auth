@@ -41,6 +41,7 @@ export function PermissionListing() {
   return (
     <>
       <ResourceListing
+        tableInCard
         columns={permissionColumns}
         defaultSort={DEFAULT_SORT}
         searchFields={SEARCH_FIELDS}

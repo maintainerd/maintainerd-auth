@@ -267,4 +267,3 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-TEN-141 | cross-tenant isolation › C-TEN-141 a tenant's users are not in the root tenant's user list or search | ✅ |  |
 | C-TEN-142 | cross-tenant isolation › C-TEN-142 tenant names are global: a second tenant cannot take another tenant's name, in any case | ✅ |  |
 
-The Playwright HTML report for this run is [`html/index.html`](html/index.html) (open it with `npx playwright show-report <dir>/html`).

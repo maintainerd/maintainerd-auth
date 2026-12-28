@@ -3,7 +3,7 @@ import { Navigate, useLocation, useMatches } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useTenant } from '@/hooks/useTenant'
 import { resolveGuardRedirect, routeHandleOf } from '@/utils/postAuthRoute'
-import { getRequestId, hasPendingOAuthReturnTo, hasPendingInviteCallback } from '@/utils/oauthRedirect'
+import { getRequestId, hasPendingReturnTo, hasPendingInviteCallback } from '@/utils/oauthRedirect'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { useOAuthConnections } from '@/hooks/useOAuthConnections'
 
@@ -25,7 +25,7 @@ export function RouteGuard({ children }: { children: ReactNode }) {
   const connections = useOAuthConnections(registrationEntry)
 
   if (registrationEntry && connections.isPending && connections.fetchStatus !== 'idle') {
-    return <AppLoadingScreen branding={currentTenant?.branding} />
+    return <AppLoadingScreen />
   }
 
   // status === 'error' means we could NOT determine auth (a transient 429/5xx on
@@ -46,7 +46,7 @@ export function RouteGuard({ children }: { children: ReactNode }) {
   // handle is only consumed by LoginSuccessPage.
   const pendingContinuation =
     getRequestId(location.search) !== undefined ||
-    hasPendingOAuthReturnTo() ||
+    hasPendingReturnTo() ||
     hasPendingInviteCallback()
 
   const target = resolveGuardRedirect({

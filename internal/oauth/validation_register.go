@@ -29,12 +29,10 @@ func (r *OAuthClientRegistrationRequestDTO) Validate() error {
 
 	return validation.ValidateStruct(r,
 		validation.Field(&r.ClientName,
-			validation.Required.Error("client_name is required"),
-			validation.RuneLength(1, 255).Error("client_name must not exceed 255 characters"),
+			validation.RuneLength(0, 255).Error("client_name must not exceed 255 characters"),
 		),
 		validation.Field(&r.RedirectURIs,
-			validation.Required.Error("redirect_uris is required"),
-			validation.RuneLength(1, 10).Error("between 1 and 10 redirect_uris are allowed"),
+			validation.RuneLength(0, 10).Error("at most 10 redirect_uris are allowed"),
 		),
 		validation.Field(&r.TokenEndpointAuthMethod,
 			validation.In("client_secret_basic", "client_secret_post", TokenAuthMethodNone, "").
@@ -46,10 +44,6 @@ func (r *OAuthClientRegistrationRequestDTO) Validate() error {
 		validation.Field(&r.LogoURI, validation.By(clientDisplayURI("logo_uri"))),
 		validation.Field(&r.PolicyURI, validation.By(clientDisplayURI("policy_uri"))),
 		validation.Field(&r.TOSURI, validation.By(clientDisplayURI("tos_uri"))),
-		validation.Field(&r.IdentityProviderID,
-			validation.Required.Error("identity_provider_id is required"),
-			validation.Min(int64(1)).Error("identity_provider_id must be a positive integer"),
-		),
 	)
 }
 

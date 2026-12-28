@@ -232,8 +232,8 @@
     "subtitle": "Review applications you have authorized."
   },
   "oauth-end-session": {
-    "title": "Signing out",
-    "subtitle": "Completing the logout request."
+    "title": "You're signed out",
+    "subtitle": "You can close this page or sign in again."
   },
   "account-locked": {
     "title": "Account Temporarily Locked",

@@ -72,7 +72,7 @@ export const data = {
           titleKey: "components.nav.items.apisResources" as const,
           route: "/apis-resources",
           icon: li(Server),
-          activeRoutes: ["/services", "/apis", "/policies"],
+          activeRoutes: ["/services", "/apis", "/policies", "/permissions"],
         },
       ],
     },

@@ -120,7 +120,7 @@ export class WebhookForm {
 /** The one-time secret page shown after a create or a rotation. */
 export function secretPanel(page: Page) {
   return {
-    heading: page.getByRole('heading', { name: /signing secret/i }),
+    heading: page.getByRole('heading', { name: /signing secret/i, level: 1 }),
     copy: page.getByRole('button', { name: 'Copy' }),
     done: page.getByRole('button', { name: /I've saved it/ }),
     /** The shown secret: the monospace block under the heading. */

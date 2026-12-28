@@ -211,6 +211,25 @@ func tenantRateLimitRequest(method, path, remoteAddr string) *http.Request {
 	})
 }
 
+// TEN-033: a tenant can set a limit so tight that nobody signs in any more. It
+// does not hold for whoever may change it.
+func TestTenantRequestRateLimitMiddleware_WhoeverMayChangeItPasses(t *testing.T) {
+	handler := tenantRateLimitedHandler(t, newTestRedisClient(t), map[string]any{
+		"enabled": true, "requests_per_window": 1, "window_duration_seconds": 3600, "per_ip": true,
+	})
+	for permission, want := range map[string]int{"tenant-setting:update": http.StatusOK, "account:read:self": http.StatusTooManyRequests} {
+		var last int
+		for range 3 {
+			req := tenantRateLimitRequest(http.MethodGet, "/api/v1/account", "192.0.2.10:1234")
+			req = WithAuthContext(req, &authctx.AuthContext{Tenant: &authctx.AuthTenant{TenantID: 42}, User: userWithPermissions(permission)})
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			last = w.Code
+		}
+		assert.Equal(t, want, last, permission)
+	}
+}
+
 func TestTenantRequestRateLimitMiddleware_DisabledConfigPasses(t *testing.T) {
 	rdb := newTestRedisClient(t)
 	handler := tenantRateLimitedHandler(t, rdb, map[string]any{

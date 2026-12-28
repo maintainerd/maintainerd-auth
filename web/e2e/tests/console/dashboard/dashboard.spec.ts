@@ -81,7 +81,7 @@ test.describe('dashboard', () => {
       ['Security Policies', /\/security(\?|$)/],
       ['Services & APIs', /\/services(\?|$)/],
       ['Identity Providers', /\/providers\/identity(\?|$)/],
-      ['Create OAuth Client', /\/clients(\?|$)/],
+      ['Create OAuth Client', /\/clients\/create$/],
       ['Multi-Factor Auth', /\/security\?tab=mfa(&|$)/],
       ['Password Policy', /\/security\?tab=password(&|$)/],
       ['Sessions', /\/security\?tab=sessions(&|$)/],

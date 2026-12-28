@@ -1,7 +1,7 @@
 import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom"
-import { AppWindow, Radio, History } from "lucide-react"
+import { AppWindow, Radio, History, TriangleAlert } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { TabsContent, TabsList, TabsTrigger } from "@maintainerd/maintainerd-ui"
+import { Alert, AlertDescription, AlertTitle, TabsContent, TabsList, TabsTrigger } from "@maintainerd/maintainerd-ui"
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { DetailLayout } from "@/components/details"
 import { useWebhook } from "@/hooks/useWebhooks"
@@ -54,6 +54,14 @@ export default function WebhookDetailsPage() {
       {webhook && (
         <>
           <WebhookHeader webhook={webhook} webhookId={webhookId!} afterDeleteTo={backTo} />
+
+          {webhook.status === "quarantined" && (
+            <Alert variant="warning">
+              <TriangleAlert />
+              <AlertTitle>{t("webhooks.details.quarantine.title")}</AlertTitle>
+              <AlertDescription>{t("webhooks.details.quarantine.description")}</AlertDescription>
+            </Alert>
+          )}
 
           <DetailTabs value={activeTab} onValueChange={handleTabChange}>
             <TabsList>

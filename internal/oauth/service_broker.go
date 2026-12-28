@@ -255,6 +255,29 @@ func buildBrokerCallbackURL(idpIdentifier string) string {
 	return strings.TrimRight(config.AppPublicHostname, "/") + "/api/v1/oauth/callback/" + url.PathEscape(idpIdentifier)
 }
 
+// LinkReturnURL implements OAuthAuthorizeService. A signed-in person who
+// connects a provider comes back here like one who signs in: the account page
+// holds the session, and the link is bound to it (idp.CompleteIdentityLink
+// checks user, expiry and single use), so the code is only passed on.
+func (s *oauthAuthorizeService) LinkReturnURL(ctx context.Context, idpIdentifier, state, code, errCode string) string {
+	if state == "" {
+		return ""
+	}
+	session, err := NewOAuthBrokerSessionRepository(s.db).FindByIdpState(ctx, state)
+	if err != nil || session == nil || session.Purpose != BrokerPurposeLink || session.IdentityProviderIdentifier != idpIdentifier {
+		return ""
+	}
+	var t Tenant
+	if err := s.db.Select("name", "is_system").Where("tenant_id = ?", session.TenantID).First(&t).Error; err != nil {
+		return ""
+	}
+	q := url.Values{"state": {state}, "code": {code}}
+	if errCode != "" || code == "" {
+		q = url.Values{"error": {normalizeBrokerErrorCode(errCode)}}
+	}
+	return shared.FrontendURL(shared.FrontendSurfaceIdentity, t.Name, t.IsSystem, "/account/identities") + "?" + q.Encode()
+}
+
 // ResolveBrokerErrorRedirect returns a URL back into the identity login UI for a
 // failed brokered login (an `error` from the upstream IdP, a missing code, or a
 // failed exchange), so the browser is never left on the API callback endpoint.

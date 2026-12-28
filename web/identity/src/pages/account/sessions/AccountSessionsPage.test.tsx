@@ -132,4 +132,17 @@ describe('AccountSessionsPage revoke-all', () => {
     await user.dblClick(within(dialog).getByRole('button', { name: 'Sign out everywhere' }))
     expect(revokeAllSessionsMock).toHaveBeenCalledTimes(1)
   })
+
+  it('marks this browser and lists it first (AUN-032)', async () => {
+    const session = { ip_address: '203.0.113.4', user_agent: 'Mozilla/5.0 (Macintosh) Chrome/120', created_at: '2024-05-01T10:00:00Z' }
+    fetchSessionsMock.mockResolvedValue([
+      { ...session, session_id: 'phone', user_agent: 'Mozilla/5.0 (Windows NT 10.0) Firefox/130' },
+      { ...session, session_id: 'here', is_current: true },
+    ])
+    renderPage()
+
+    const badge = await screen.findByText('This device')
+    expect(screen.getAllByText('This device')).toHaveLength(1)
+    expect(badge.compareDocumentPosition(screen.getByText(/Firefox/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
 })

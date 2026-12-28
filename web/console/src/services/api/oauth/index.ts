@@ -2,7 +2,7 @@ import i18n from '@/i18n'
 import { ApiError, protocolClient } from '../client'
 import { API_CONFIG, TOKEN_DELIVERY_HEADER } from '../config'
 import { storeOAuthSession } from './session'
-import { buildConsoleAuthorizeUrl, consumePendingOAuthFlow, discardPendingOAuthFlow } from '@/utils/oauthFlow'
+import { buildConsoleAuthorizeUrl, consumePendingSignIn, discardPendingSignIn } from '@/utils/oauthFlow'
 
 interface OAuthTokenResponse {
   access_token: string
@@ -93,7 +93,7 @@ export async function tryConsoleSilentOAuthLogin(options: ConsoleOAuthStartOptio
       const message = event.data
       if (!message || message.type !== 'maintainerd:oauth:silent' || !message.state) return
       if (message.error || !message.redirect_uri) {
-        discardPendingOAuthFlow(message.state)
+        discardPendingSignIn(message.state)
         finish(false)
         return
       }
@@ -101,11 +101,11 @@ export async function tryConsoleSilentOAuthLogin(options: ConsoleOAuthStartOptio
       const code = redirect.searchParams.get('code')
       const state = redirect.searchParams.get('state')
       if (!code || !state || state !== message.state) {
-        discardPendingOAuthFlow(message.state)
+        discardPendingSignIn(message.state)
         finish(false)
         return
       }
-      const flow = consumePendingOAuthFlow(state)
+      const flow = consumePendingSignIn(state)
       if (!flow) {
         finish(false)
         return

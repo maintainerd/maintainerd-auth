@@ -28,6 +28,7 @@ export interface TenantMember {
 
 export interface TenantMembersListParams {
   role?: string
+  search?: string
   page?: number
   limit?: number
   sort_by?: string
@@ -53,6 +54,7 @@ export interface TenantMembersListResponse {
 export async function fetchTenantMembers(tenantId: string, params: TenantMembersListParams = {}): Promise<TenantMembersListResponse> {
   const qp: Record<string, string> = {
     role: params.role ?? '',
+    search: params.search ?? '',
     page: params.page !== undefined ? String(params.page) : '1',
     limit: params.limit !== undefined ? String(params.limit) : '10',
     sort_by: params.sort_by ?? 'created_at',
@@ -83,7 +85,7 @@ export async function transferTenantOwnership(tenantId: string, new_owner_member
 }
 
 /** Invites an email address to join the tenant (MTN-006). */
-export async function inviteTenantMember(tenantId: string, email: string, role: 'admin' | 'member') {
+export async function inviteTenantMember(tenantId: string, email: string, role: 'owner' | 'admin' | 'member') {
   return post(`${API_ENDPOINTS.TENANT}s/${tenantId}/members/invites`, { email, role })
 }
 

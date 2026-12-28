@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 func TestReplayHandler_ReplayDelivery(t *testing.T) {
@@ -60,7 +62,7 @@ func TestReplayHandler_ReplayDelivery(t *testing.T) {
 	})
 
 	t.Run("an event the tenant does not have is 404", func(t *testing.T) {
-		ep := WebhookEndpoint{WebhookEndpointUUID: uuid.New()}
+		ep := WebhookEndpoint{WebhookEndpointUUID: uuid.New(), Status: shared.StatusActive}
 		repo := &mockWebhookEndpointRepo{
 			findByUUIDAndTenantFn: func(_ uuid.UUID, _ int64) (*WebhookEndpoint, error) { return &ep, nil },
 		}

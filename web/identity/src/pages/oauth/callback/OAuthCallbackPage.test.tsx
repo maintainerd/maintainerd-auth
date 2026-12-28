@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
-import { PENDING_FLOW_MAX_AGE_MS, savePendingOAuthFlow, type PendingOAuthFlow } from '@/utils/oauthFlow'
+import { PENDING_FLOW_MAX_AGE_MS, savePendingSignIn, type PendingSignIn } from '@/utils/oauthFlow'
 import OAuthCallbackPage from './OAuthCallbackPage'
 
 const { exchange, navigateMock, finish } = vi.hoisted(() => ({ exchange: vi.fn(), navigateMock: vi.fn(), finish: vi.fn() }))
@@ -21,9 +21,9 @@ vi.mock('@/hooks/useTenant', () => ({ useTenant: () => ({ currentTenant: null })
 vi.mock('@/services/api/oauth', () => ({ exchangeAuthorizationCode: exchange }))
 vi.mock('@/utils/oauthContinuation', () => ({ finishAuthStep: finish }))
 
-const PENDING_KEY = 'maintainerd.auth.identity.oauth.pending'
-const pending = (state: string, extra: Partial<PendingOAuthFlow> = {}) =>
-  savePendingOAuthFlow({ state, codeVerifier: 'verifier', clientId: 'surface', redirectUri: 'https://id.test/callback', idpHint: 'idp', ...extra })
+const PENDING_KEY = 'maintainerd.auth.identity.signin.pending'
+const pending = (state: string, extra: Partial<PendingSignIn> = {}) =>
+  savePendingSignIn({ state, codeVerifier: 'verifier', clientId: 'surface', redirectUri: 'https://id.test/callback', idpHint: 'idp', ...extra })
 const open = (query: string) => renderWithProviders(<OAuthCallbackPage />, { route: `/callback?${query}`, path: '/callback' })
 
 describe('OAuthCallbackPage', () => {
@@ -65,7 +65,7 @@ describe('OAuthCallbackPage', () => {
 
   // UIX-115: a provider sign-in started for re-authentication keeps its return path.
   it('hands the re-auth return path through the provider round trip', async () => {
-    savePendingOAuthFlow({ state: 's1', codeVerifier: 'verifier', clientId: 'surface', redirectUri: 'https://id.test/callback', idpHint: 'idp', returnTo: '/account/delete' })
+    savePendingSignIn({ state: 's1', codeVerifier: 'verifier', clientId: 'surface', redirectUri: 'https://id.test/callback', idpHint: 'idp', returnTo: '/account/delete' })
     open('code=c1&state=s1')
     await vi.waitFor(() => expect(finish).toHaveBeenCalledWith(expect.objectContaining({ returnTo: '/account/delete' })))
   })

@@ -25,7 +25,7 @@ One repository holds everything the image contains:
 
 | Tool | Version | For |
 |---|---|---|
-| [Go](https://go.dev/dl/) | 1.26+ | The server |
+| [Go](https://go.dev/dl/) | 1.27+ | The server |
 | [Docker](https://docs.docker.com/get-docker/) | 24+, with Compose v2 | PostgreSQL and Redis, integration tests |
 | [Node.js](https://nodejs.org/) | 22 | The web apps |
 | [OpenSSL](https://www.openssl.org/) | any | Generating keys |

@@ -262,6 +262,7 @@ func TestMFAService_IsMFARequired(t *testing.T) {
 }
 
 func TestMFAService_UserHasMFA(t *testing.T) {
+	backupCode := []UserMFABackupCode{{CodeHash: bcryptHash(t, "code")}}
 	tests := []struct {
 		name     string
 		user     *shared.UserAccount
@@ -270,6 +271,9 @@ func TestMFAService_UserHasMFA(t *testing.T) {
 		phoneErr error
 		email    *UserMFAEmail
 		emailErr error
+		codes    []UserMFABackupCode
+		codesErr error
+		policy   string
 		want     bool
 		wantErr  bool
 	}{
@@ -285,6 +289,15 @@ func TestMFAService_UserHasMFA(t *testing.T) {
 		{name: "unverified sms phone is not MFA", user: &shared.UserAccount{}, phone: &UserMFAPhone{}, want: false},
 		{name: "unverified email OTP is not MFA", user: &shared.UserAccount{}, email: &UserMFAEmail{}, want: false},
 		{name: "no factors", user: &shared.UserAccount{}, want: false},
+		// AUN-034: a factor the tenant forbids cannot be stepped up with, so it must
+		// not stand between the account and one it may use.
+		{name: "email code the tenant forbids", user: &shared.UserAccount{}, email: &UserMFAEmail{IsVerified: true}, policy: `{"allow_email_otp":false,"allowed_methods":["totp","webauthn"]}`, want: false},
+		{name: "sms the tenant forbids", user: &shared.UserAccount{}, phone: &UserMFAPhone{IsVerified: true}, policy: `{"allow_sms":false,"allowed_methods":["totp"]}`, want: false},
+		{name: "authenticator the tenant forbids", user: &shared.UserAccount{IsTOTPEnabled: true}, policy: `{"allowed_methods":["webauthn"]}`, want: false},
+		{name: "one forbidden and one allowed", user: &shared.UserAccount{IsTOTPEnabled: true}, email: &UserMFAEmail{IsVerified: true}, policy: `{"allow_email_otp":false,"allowed_methods":["totp"]}`, want: true},
+		{name: "forbidden factor with a backup code left", user: &shared.UserAccount{IsTOTPEnabled: true}, codes: backupCode, policy: `{"allowed_methods":["webauthn","recovery_code"]}`, want: true},
+		{name: "backup codes alone are not a factor", user: &shared.UserAccount{}, codes: backupCode, want: false},
+		{name: "backup code lookup error fails closed", user: &shared.UserAccount{IsTOTPEnabled: true}, codesErr: errors.New("db down"), wantErr: true},
 		// INVERTED. These three used to return (false, nil) — indistinguishable
 		// from a genuinely unprotected account, so a database blip read as "this
 		// user has no MFA" and opened the enrollment gate. A security decision on
@@ -298,9 +311,13 @@ func TestMFAService_UserHasMFA(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := &mfaService{
-				users:        &mockUserAccounts{findByID: tt.user, findByIDErr: tt.userErr},
-				mfaPhoneRepo: &mockMFAPhoneRepo{findByUserID: tt.phone, findByUserIDErr: tt.phoneErr},
-				emailOTPRepo: &mockMFAEmailRepo{findByUserID: tt.email, findByUserIDErr: tt.emailErr},
+				users:             &mockUserAccounts{findByID: tt.user, findByIDErr: tt.userErr},
+				mfaPhoneRepo:      &mockMFAPhoneRepo{findByUserID: tt.phone, findByUserIDErr: tt.phoneErr},
+				emailOTPRepo:      &mockMFAEmailRepo{findByUserID: tt.email, findByUserIDErr: tt.emailErr},
+				mfaBackupCodeRepo: &mockMFABackupCodeRepo{findUnused: tt.codes, findUnusedErr: tt.codesErr},
+			}
+			if tt.policy != "" {
+				svc.secSettingRepo = &mockSecuritySettingRepo{findByTenantID: &secpolicy.SecuritySetting{MFAConfig: datatypes.JSON(tt.policy)}}
 			}
 
 			got, err := svc.UserHasMFA(t.Context(), 42)
@@ -312,6 +329,23 @@ func TestMFAService_UserHasMFA(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+// Sign-in asks for a second step only when a factor is listed, so a factor that
+// could not be read must refuse the sign-in rather than look absent (AUN-034).
+func TestMFAService_EnrolledMFAMethodsFailsClosed(t *testing.T) {
+	down := errors.New("db down")
+	for name, svc := range map[string]*mfaService{
+		"phone":        {mfaPhoneRepo: &mockMFAPhoneRepo{findByUserIDErr: down}, emailOTPRepo: &mockMFAEmailRepo{}, mfaBackupCodeRepo: &mockMFABackupCodeRepo{}},
+		"email":        {mfaPhoneRepo: &mockMFAPhoneRepo{}, emailOTPRepo: &mockMFAEmailRepo{findByUserIDErr: down}, mfaBackupCodeRepo: &mockMFABackupCodeRepo{}},
+		"backup codes": {mfaPhoneRepo: &mockMFAPhoneRepo{}, emailOTPRepo: &mockMFAEmailRepo{}, mfaBackupCodeRepo: &mockMFABackupCodeRepo{findUnusedErr: down}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc.users = &mockUserAccounts{findByID: &shared.UserAccount{}}
+			_, err := svc.EnrolledMFAMethods(t.Context(), 42)
+			require.Error(t, err)
 		})
 	}
 }
@@ -634,13 +668,13 @@ func TestMFAService_DisableAndRegenerateBackupCodes(t *testing.T) {
 	t.Run("regenerate success and generator error", func(t *testing.T) {
 		original := generateBackupCodeString
 		t.Cleanup(func() { generateBackupCodeString = original })
-		generateBackupCodeString = func(int) (string, error) { return "backup-code", nil }
+		generateBackupCodeString = func() (string, error) { return "backup-code", nil }
 		svc := &mfaService{mfaBackupCodeRepo: &mockMFABackupCodeRepo{}}
 		got, err := svc.RegenerateBackupCodes(t.Context(), mfaTestUserID)
 		require.NoError(t, err)
 		assert.Len(t, got, mfaBackupCodeCount)
 
-		generateBackupCodeString = func(int) (string, error) { return "", errors.New("rng down") }
+		generateBackupCodeString = func() (string, error) { return "", errors.New("rng down") }
 		_, err = svc.RegenerateBackupCodes(t.Context(), mfaTestUserID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "backup code generation failed")
@@ -710,6 +744,16 @@ func TestMFAService_StepUp(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, []string{"webauthn", "totp"}, got.AllowedMethods)
+	})
+
+	t.Run("issue challenge names an account without a second factor", func(t *testing.T) {
+		svc := &mfaService{users: &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}}, secSettingRepo: &mockSecuritySettingRepo{}}
+
+		_, err := svc.IssueStepUpChallenge(t.Context(), mfaTestUserUUID.String(), nil)
+
+		classified := apperror.Classify(err)
+		assert.Equal(t, apperror.KindForbidden, classified.Kind)
+		assert.Equal(t, "no_second_factor", classified.Code)
 	})
 
 	t.Run("issue challenge rejects when policy disables every requested method", func(t *testing.T) {
@@ -834,7 +878,7 @@ func TestMFAService_StepUp(t *testing.T) {
 		}
 		_, err := svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "backup_code", Code: "bad"}, mfaTestUserID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "backup code lookup failed")
+		assert.Contains(t, err.Error(), "failed to verify backup code")
 
 		svc.mfaBackupCodeRepo = &mockMFABackupCodeRepo{findUnused: []UserMFABackupCode{{BackupCodeID: 1, CodeHash: "bad-hash"}}}
 		_, err = svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "backup_code", Code: "bad"}, mfaTestUserID)
@@ -846,7 +890,7 @@ func TestMFAService_StepUp(t *testing.T) {
 		svc.mfaBackupCodeRepo = &mockMFABackupCodeRepo{findUnused: []UserMFABackupCode{{BackupCodeID: 1, CodeHash: string(hash)}}, markUsedErr: errors.New("db down")}
 		_, err = svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "backup_code", Code: "backup-code"}, mfaTestUserID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "failed to mark backup code used")
+		assert.Contains(t, err.Error(), "failed to mark backup code as used")
 	})
 
 	t.Run("verify backup code rate limited", func(t *testing.T) {

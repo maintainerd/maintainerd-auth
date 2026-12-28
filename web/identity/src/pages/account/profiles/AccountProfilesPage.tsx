@@ -4,6 +4,7 @@ import { User, Plus, Star, Trash2, Pencil, MoreHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
 import AccountLayout from '@/components/layout/AccountLayout'
+import { LoadFailed } from '@/components/LoadFailed'
 import { SettingsCard } from '@/components/card'
 import {
   Button,
@@ -25,6 +26,7 @@ import { useToast } from '@/hooks/useToast'
 import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
 import { useDeleteProfile, useProfiles, useSetDefaultProfile } from '@/hooks/useAccount'
 import type { UserProfile } from '@/services/api/account'
+import { genderOptions, languageOptions, optionLabel } from '@/lib/constants/dropdownOptions'
 import { EMPTY_VALUE, formatDateTime } from '@/lib/format'
 
 function profileName(p: UserProfile): string {
@@ -100,7 +102,7 @@ export default function AccountProfilesPage() {
   const { showError, showSuccess } = useToast()
   const [pendingDelete, setPendingDelete] = useState<UserProfile | null>(null)
 
-  const { data: profiles = [], isLoading } = useProfiles()
+  const { data: profiles = [], isLoading, isError, refetch } = useProfiles()
 
   const setDefaultMutation = useSetDefaultProfile({
     onSuccess: () => showSuccess(t('account.profiles.setDefaultSuccess')),
@@ -174,10 +176,10 @@ export default function AccountProfilesPage() {
               <ViewField label={t('account.profiles.fields.middleName')} value={defaultProfile.middle_name} />
               <ViewField label={t('account.profiles.fields.lastName')} value={defaultProfile.last_name} />
               <ViewField label={t('account.profiles.fields.email')} value={defaultProfile.email} />
-              <ViewField label={t('account.profiles.fields.gender')} value={defaultProfile.gender} />
+              <ViewField label={t('account.profiles.fields.gender')} value={optionLabel(genderOptions, defaultProfile.gender)} />
               <ViewField label={t('account.profiles.fields.birthdate')} value={fmtDate(defaultProfile.birthdate, { timeZone: 'UTC' })} />
               <ViewField label={t('account.profiles.fields.timezone')} value={defaultProfile.timezone} />
-              <ViewField label={t('account.profiles.fields.language')} value={defaultProfile.language} />
+              <ViewField label={t('account.profiles.fields.language')} value={optionLabel(languageOptions, defaultProfile.language)} />
               <ViewField label={t('account.profiles.fields.added')} value={fmtDate(defaultProfile.created_at)} />
             </div>
           </SettingsCard>
@@ -201,7 +203,8 @@ export default function AccountProfilesPage() {
           contentClassName="space-y-4"
         >
           {isLoading && <ListSkeleton rows={2} label={t('account.profiles.list.loading')} />}
-          {!isLoading && profiles.length === 0 && (
+          {isError && <LoadFailed onRetry={() => void refetch()} />}
+          {!isLoading && !isError && profiles.length === 0 && (
             <div className="flex flex-col items-center gap-3 py-8 text-center">
               <User className="size-8 text-muted-foreground/50" />
               <p className="text-sm text-muted-foreground">{t('account.profiles.list.empty')}</p>

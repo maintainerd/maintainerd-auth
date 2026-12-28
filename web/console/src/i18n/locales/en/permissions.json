@@ -1,4 +1,8 @@
 {
+  "page": {
+    "title": "Permissions",
+    "description": "Every permission of every API. Roles and clients are given these to decide what they may do."
+  },
   "columns": {
     "name": "Name",
     "description": "Description",

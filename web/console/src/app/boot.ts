@@ -24,6 +24,7 @@ export type BootState =
   | { phase: 'tenant-unavailable'; code: string }
   | { phase: 'service-unavailable' }
   | { phase: 'misconfigured' }
+  | { phase: 'unknown-address' }
   | { phase: 'anonymous' }
   | { phase: 'ready' }
 
@@ -54,6 +55,8 @@ export interface TenantBoot {
   /** Tenant's console OAuth client, used to start the login flow. */
   consoleClient: TenantBootstrapClient | null
   error: string | null
+  /** The server answered: no tenant has this host. */
+  unknownHost: boolean
   /** First-run wizard step to open, set when boot finds setup unfinished. */
   setupRoute: string | null
   /** `tenant_unavailable` or `maintenance_mode`, from any response (UIX-005). */
@@ -67,6 +70,7 @@ const NO_TENANT: TenantBoot = {
   consoleUrl: null,
   consoleClient: null,
   error: null,
+  unknownHost: false,
   setupRoute: null,
   unavailableCode: null,
 }
@@ -74,15 +78,18 @@ const NO_TENANT: TenantBoot = {
 export const bootKeys = {
   tenant: ['boot', 'tenant'] as const,
   session: ['boot', 'session'] as const,
+  unfinishedSetup: ['boot', 'unfinished-setup'] as const,
 }
 
-// Asked only when the host resolved to no tenant: a fresh install has none, and
-// its first-run wizard is where the visitor belongs. Null when setup is complete
+// A fresh install has no tenant, and its first-run wizard is where the visitor
+// belongs. Null when setup is complete
 // (the tenant lookup simply failed) or the status cannot be read (an outage).
 async function detectSetupRoute(): Promise<string | null> {
   try {
     const status = (await getSetupStatus()).data
-    if (!status || status.is_setup_complete) return null
+    // With an admin the wizard has nothing left to ask and sends its visitor back
+    // here: answering its address again would go round in a circle.
+    if (!status || status.is_setup_complete || (status.is_tenant_setup && status.is_admin_setup)) return null
     return status.is_tenant_setup ? '/setup/admin' : '/setup/tenant'
   } catch {
     return null
@@ -121,7 +128,7 @@ async function resolveTenant(): Promise<TenantBoot> {
       return { ...NO_TENANT, unavailableCode: (error as { code: string }).code }
     }
     const message = error instanceof Error && error.message ? error.message : i18n.t('components.services.failed.bootstrapTenant')
-    return { ...NO_TENANT, error: message, setupRoute: await detectSetupRoute() }
+    return { ...NO_TENANT, error: message, unknownHost: (error as { status?: number }).status === 404, setupRoute: await detectSetupRoute() }
   }
 }
 
@@ -136,6 +143,14 @@ export const sessionQuery = queryOptions({
   queryFn: async (): Promise<AccountEntity | null> => (await validateAuthentication()) ?? null,
   ...BOOT_QUERY,
 })
+
+/**
+ * The first-run step still to do on an instance that already has its tenant.
+ * Asked for a visitor with no session on the system tenant's console: whoever
+ * left the wizard before its last step would find a sign-in page and no account
+ * to sign in with (UIX-333).
+ */
+export const unfinishedSetupQuery = queryOptions({ queryKey: bootKeys.unfinishedSetup, queryFn: detectSetupRoute, ...BOOT_QUERY })
 
 /** The four-state session verdict from the session query's state. */
 export function authStatusOf(query: { status: 'pending' | 'error' | 'success'; data?: AccountEntity | null }): AuthStatus {
@@ -162,13 +177,15 @@ interface BootInput {
   pathname: string
   /** Whether the matched route renders for a visitor with no session. */
   isPublic: boolean
-  tenant: Pick<TenantBoot, 'currentTenant' | 'identityUrl' | 'setupRoute' | 'unavailableCode'> | undefined
+  tenant: Pick<TenantBoot, 'currentTenant' | 'identityUrl' | 'setupRoute' | 'unavailableCode' | 'unknownHost'> | undefined
   auth: { status: AuthStatus }
+  /** unfinishedSetupQuery's answer; undefined while it is asked. */
+  unfinishedSetup?: string | null
   /** The deployment's identity origin, used when the tenant bootstrap names none. */
   identityFallback: string
 }
 
-export function resolveBootState({ pathname, isPublic, tenant, auth, identityFallback }: BootInput): BootState {
+export function resolveBootState({ pathname, isPublic, tenant, auth, unfinishedSetup = null, identityFallback }: BootInput): BootState {
   const signedIn = auth.status === 'authenticated'
   if (isSetupPath(pathname)) {
     if (auth.status === 'unknown') return { phase: 'loading' }
@@ -179,7 +196,8 @@ export function resolveBootState({ pathname, isPublic, tenant, auth, identityFal
   if (tenant.unavailableCode) return { phase: 'tenant-unavailable', code: tenant.unavailableCode }
   if (tenant.setupRoute) return { phase: 'setup-required', route: tenant.setupRoute }
   if (auth.status === 'unknown') return { phase: 'loading' }
-  if (!tenant.currentTenant) return { phase: 'service-unavailable' }
+  if (!tenant.currentTenant) return { phase: tenant.unknownHost ? 'unknown-address' : 'service-unavailable' }
+  if (unfinishedSetup) return { phase: 'setup-required', route: unfinishedSetup }
   if (!tenant.identityUrl && !identityFallback) return { phase: 'misconfigured' }
   // An unknown session is not an anonymous one: signing the user out over a
   // blip is worse than saying the service is unreachable. Public pages still

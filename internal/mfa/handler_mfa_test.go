@@ -324,7 +324,7 @@ func (m *mockWebAuthnService) DownloadCredential(ctx context.Context, credential
 }
 
 func TestMFAHandler_AuthRequired(t *testing.T) {
-	h := NewMFAHandler(&mockMFAService{}, &mockWebAuthnService{})
+	h := NewMFAHandler(&mockMFAService{}, &mockWebAuthnService{}, manageAnyone{})
 
 	tests := []struct {
 		name   string
@@ -514,7 +514,7 @@ func TestMFAHandler_ServiceBackedEndpoints(t *testing.T) {
 			if tt.webAuthnSvc == nil {
 				tt.webAuthnSvc = &mockWebAuthnService{}
 			}
-			h := NewMFAHandler(tt.mfaSvc, tt.webAuthnSvc)
+			h := NewMFAHandler(tt.mfaSvc, tt.webAuthnSvc, manageAnyone{})
 			rec := httptest.NewRecorder()
 
 			tt.handler(h, rec, tt.request)
@@ -582,7 +582,7 @@ func TestMFAHandler_JSONBodyEndpoints(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := NewMFAHandler(tt.mfaSvc, &mockWebAuthnService{})
+			h := NewMFAHandler(tt.mfaSvc, &mockWebAuthnService{}, manageAnyone{})
 			rec := httptest.NewRecorder()
 
 			tt.handler(h, rec, tt.request)
@@ -603,7 +603,7 @@ func TestMFAHandler_WebAuthnFinishBadBodies(t *testing.T) {
 			t.Fatal("service should not be called for malformed assertion response")
 			return nil, nil
 		},
-	})
+	}, manageAnyone{})
 
 	tests := []struct {
 		name       string
@@ -663,7 +663,7 @@ func TestMFAHandler_WebAuthnPolicyGate(t *testing.T) {
 			return nil, nil
 		},
 	}
-	h := NewMFAHandler(mfaSvc, webAuthnSvc)
+	h := NewMFAHandler(mfaSvc, webAuthnSvc, manageAnyone{})
 
 	tests := []struct {
 		name    string
@@ -758,7 +758,7 @@ func TestMFAHandler_WebAuthnFinishParserBackedBranches(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := NewMFAHandler(&mockMFAService{}, tt.webAuthnSvc)
+			h := NewMFAHandler(&mockMFAService{}, tt.webAuthnSvc, manageAnyone{})
 			rec := httptest.NewRecorder()
 
 			tt.handler(h, rec, tt.request)
@@ -901,7 +901,7 @@ func TestMFAHandler_ServiceErrors(t *testing.T) {
 			if tt.webAuthnSvc == nil {
 				tt.webAuthnSvc = &mockWebAuthnService{}
 			}
-			h := NewMFAHandler(tt.mfaSvc, tt.webAuthnSvc)
+			h := NewMFAHandler(tt.mfaSvc, tt.webAuthnSvc, manageAnyone{})
 			rec := httptest.NewRecorder()
 
 			tt.handler(h, rec, tt.request)
@@ -954,7 +954,7 @@ func TestMFAHandler_RequirePolicyStepUp(t *testing.T) {
 	t.Run("policy off passes through", func(t *testing.T) {
 		h := NewMFAHandler(&mockMFAService{
 			sensitiveActionStepUpRequiredFn: func(context.Context, int64) (bool, error) { return false, nil },
-		}, &mockWebAuthnService{})
+		}, &mockWebAuthnService{}, manageAnyone{})
 
 		called := false
 		rec := httptest.NewRecorder()
@@ -974,7 +974,7 @@ func TestMFAHandler_RequirePolicyStepUp(t *testing.T) {
 			sensitiveActionStepUpRequiredFn: func(context.Context, int64) (bool, error) {
 				return false, errors.New("db down")
 			},
-		}, &mockWebAuthnService{})
+		}, &mockWebAuthnService{}, manageAnyone{})
 
 		called := false
 		rec := httptest.NewRecorder()
@@ -987,7 +987,7 @@ func TestMFAHandler_RequirePolicyStepUp(t *testing.T) {
 	t.Run("policy on demands a fresh step-up", func(t *testing.T) {
 		h := NewMFAHandler(&mockMFAService{
 			sensitiveActionStepUpRequiredFn: func(context.Context, int64) (bool, error) { return true, nil },
-		}, &mockWebAuthnService{})
+		}, &mockWebAuthnService{}, manageAnyone{})
 
 		called := false
 		rec := httptest.NewRecorder()
@@ -1091,7 +1091,7 @@ func TestMFAHandler_RequireStepUpForNewFactor(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := NewMFAHandler(&mockMFAService{userHasMFAFn: tt.hasMFAFn}, &mockWebAuthnService{})
+			h := NewMFAHandler(&mockMFAService{userHasMFAFn: tt.hasMFAFn}, &mockWebAuthnService{}, manageAnyone{})
 
 			nextCalled := false
 			next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -1199,7 +1199,7 @@ func TestMFAHandler_RequireFreshStepUp(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := NewMFAHandler(&mockMFAService{getMFAStatusFn: tt.statusFn}, &mockWebAuthnService{})
+			h := NewMFAHandler(&mockMFAService{getMFAStatusFn: tt.statusFn}, &mockWebAuthnService{}, manageAnyone{})
 
 			nextCalled := false
 			next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -1228,7 +1228,7 @@ func TestMFAHandler_VerifyStepUp_CookieDelivery(t *testing.T) {
 		req := authenticatedMFARequest(t, http.MethodPost, "/mfa/step-up/verify", body)
 		mutate(req)
 		rec := httptest.NewRecorder()
-		NewMFAHandler(svc, &mockWebAuthnService{}).VerifyStepUp(rec, req)
+		NewMFAHandler(svc, &mockWebAuthnService{}, manageAnyone{}).VerifyStepUp(rec, req)
 		require.Equal(t, http.StatusOK, rec.Code)
 		return rec
 	}
@@ -1268,4 +1268,35 @@ func TestMFAHandler_VerifyStepUp_CookieDelivery(t *testing.T) {
 		assert.Contains(t, rec.Body.String(), `"access_token":"elevated"`)
 		assert.Empty(t, rec.Result().Cookies())
 	})
+}
+
+// manageAnyone lets every administrator manage every account.
+type manageAnyone struct{ err error }
+
+func (g manageAnyone) AssertCanManage(context.Context, uuid.UUID, int64, uuid.UUID) error {
+	return g.err
+}
+
+// AUN-035: a reset strips an account's protection, so the rule that keeps
+// administrators off the owner's account holds here too.
+func TestMFAHandler_AdminResetFollowsTheAccountRule(t *testing.T) {
+	refused := apperror.NewForbidden("only the tenant owner can manage the tenant owner's account")
+	h := NewMFAHandler(&mockMFAService{}, &mockWebAuthnService{}, manageAnyone{err: refused})
+	for name, call := range map[string]http.HandlerFunc{"all": h.AdminResetMFA, "one method": h.AdminResetMFAMethod} {
+		t.Run(name, func(t *testing.T) {
+			for target, want := range map[string]int{mfaTestUserUUID.String(): http.StatusForbidden, "not-a-uuid": http.StatusBadRequest} {
+				rctx := chi.NewRouteContext()
+				rctx.URLParams.Add("user_uuid", target)
+				rctx.URLParams.Add("method", "totp")
+				r := httptest.NewRequest(http.MethodPost, "/", nil)
+				r = middleware.WithAuthContext(r, &authctx.AuthContext{
+					User:   &authctx.AuthUser{UserID: 7, UserUUID: uuid.New()},
+					Tenant: &authctx.AuthTenant{TenantID: mfaTestTenantID, TenantUUID: mfaTestTenantUUID},
+				})
+				w := httptest.NewRecorder()
+				call(w, r.WithContext(context.WithValue(r.Context(), chi.RouteCtxKey, rctx)))
+				assert.Equal(t, want, w.Code, target)
+			}
+		})
+	}
 }

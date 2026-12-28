@@ -70,7 +70,7 @@ export function FormPageHeader({
       <div className="flex items-center justify-between">
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-3">
-            <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+            <h1 className="[overflow-wrap:anywhere] text-xl font-semibold tracking-tight">{title}</h1>
             
             {/* System Badge */}
             {showSystemBadge && (

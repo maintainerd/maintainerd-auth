@@ -34,7 +34,7 @@ async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>, code = 'A
   await user.type(screen.getByLabelText('Email address'), 'ada@example.com')
   await user.type(screen.getByLabelText(/^Password/), 'S3cret-pass!')
   await user.type(screen.getByLabelText('Backup code'), code)
-  await user.click(screen.getByRole('button', { name: 'Recover Account' }))
+  await user.click(screen.getByRole('button', { name: 'Recover account' }))
 }
 
 function renderPage(route = RECOVERY_ROUTE) {
@@ -97,7 +97,7 @@ describe('BackupCodeRecoveryPage', () => {
 
     await user.type(screen.getByLabelText(/^Password/), 'S3cret-pass!')
     await user.type(screen.getByLabelText('Backup code'), 'ABCD-1234')
-    await user.click(screen.getByRole('button', { name: 'Recover Account' }))
+    await user.click(screen.getByRole('button', { name: 'Recover account' }))
 
     expect(await screen.findByText('Enter the email address on your account.')).toBeInTheDocument()
     expect(postMock).not.toHaveBeenCalled()
@@ -109,7 +109,7 @@ describe('BackupCodeRecoveryPage', () => {
 
     await user.type(screen.getByLabelText(/^Password/), 'S3cret-pass!')
     await user.type(screen.getByLabelText('Backup code'), 'ABCD-1234')
-    await user.click(screen.getByRole('button', { name: 'Recover Account' }))
+    await user.click(screen.getByRole('button', { name: 'Recover account' }))
     expect(await screen.findByText('Enter the email address on your account.')).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Email address'), 'a')
@@ -123,7 +123,7 @@ describe('BackupCodeRecoveryPage', () => {
     renderPage('/recovery')
 
     expect(screen.getByText('This recovery link is incomplete')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Recover Account' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Recover account' })).not.toBeInTheDocument()
   })
 
   // The code is spent; if the browser still has no session, say so honestly.

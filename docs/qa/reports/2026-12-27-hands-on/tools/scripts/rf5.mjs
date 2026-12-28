@@ -1,0 +1,8 @@
+import * as q from './qa.mjs'
+const ID='https://identity.auth.maintainerd.local',L=ID+'/register?client_id=kPy0IddJXVEF&registration_flow='
+const p=await q.user('nina',{fresh:true});const W=ms=>p.waitForTimeout(ms);const errs=async()=>console.log('   errs:',(await p.locator('[role=alert],.text-destructive').allInnerTexts()).filter(x=>x.trim()!=='*').join(' | ').slice(0,400))
+const B=()=>p.getByRole('button',{name:/Create account|Verify|Continue/}).last();let t
+await p.step('odd link settles',async()=>{await p.goto(L+encodeURIComponent('<img src=x>'));await W(5000);console.log((await q.T(p,300)).slice(45))})
+await p.step('register',async()=>{await p.goto(L+'beta-testers');await W(1500);await p.getByLabel(/Full name/i).fill('Nina  Ōkawa-Šmíd');await p.getByLabel(/Email/i).first().fill('nina@acme.test');await p.getByLabel(/^Password/).first().fill('Early-Bird-55!');await p.getByLabel(/^Confirm/).first().fill('Early-Bird-55!');await p.getByLabel(/Phone/i).first().fill('+639175550142');await p.getByRole('checkbox').first().click();await p.s('reg4');t=Date.now();await B().dblclick();await W(4000);await errs();console.log(p.url().slice(8,170),(await q.T(p,500)).slice(45));await p.s('reg5')})
+let code;await p.step('verify',async()=>{const m=await q.otpFrom('nina@acme.test',t);console.log('mail',m.subject,m.code,m.links);code=m.code;const i=p.getByRole('textbox').first();for(const c of ['','000000','12ab']){await i.fill(c);if(await B().isEnabled())await B().click();await W(900);console.log(' code',c);await errs()}await i.fill(code);await W(300);if(await B().count()&&await B().isEnabled())await B().click().catch(()=>{});await W(4000);console.log(p.url().slice(8,170),(await q.T(p,700)).slice(45));await p.s('reg6')})
+await p.keep();await q.end()

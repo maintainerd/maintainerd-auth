@@ -6,11 +6,11 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
   Alert,
   AlertDescription,
   Skeleton,
 } from "@maintainerd/maintainerd-ui"
+import { CardTitle } from "@/components/card/CardTitle"
 import {
   Users,
   Shield,
@@ -36,7 +36,7 @@ import { DetailsContainer } from "@/components/container"
 import { RecentActivityCard } from "./components/RecentActivityCard"
 import { useDashboardSummary } from "@/hooks/useDashboard"
 import { useAuthEventCount } from "@/hooks/useAuthEvents"
-import { useCan } from "@/hooks/useAccess"
+import { useCan, useCanAccess } from "@/hooks/useAccess"
 import { formatNumber } from "@/lib/format"
 
 const fmt = (n: number) => formatNumber(n)
@@ -79,7 +79,7 @@ function NavRow({
       className="flex items-center justify-between rounded-lg border bg-card p-3 text-left transition-colors hover:border-border hover:bg-accent"
     >
       <div className="flex items-center gap-3">
-        <div className="flex size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
           <Icon className="size-5" />
         </div>
         <div className="space-y-0.5">
@@ -150,6 +150,12 @@ const DashboardPage = () => {
   // empty type keeps the query off for an admin who cannot read auth events.
   const canReadAuthEvents = useCan("auth_event:read")
   const { data: lockouts } = useAuthEventCount(canReadAuthEvents ? "authn_login_lock" : "")
+
+  // Links to pages the role cannot open are left out, like in the sidebar (UIX-337).
+  const canOpen = useCanAccess()
+  const quickActions = QUICK_ACTIONS.filter((action) => canOpen(action.to))
+  const canCreateClient = canOpen("/clients/create")
+  const canOpenSecurity = canOpen("/security")
 
   const to = (path: string) => navigate(`${path}`)
   const tenantIdentityUrl = useTenant().identityUrl
@@ -233,6 +239,7 @@ const DashboardPage = () => {
       )}
 
       {/* Quick Actions */}
+      {quickActions.length > 0 && (
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -245,7 +252,7 @@ const DashboardPage = () => {
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-2">
-            {QUICK_ACTIONS.map((action) => (
+            {quickActions.map((action) => (
               <NavRow
                 key={action.key}
                 icon={action.icon}
@@ -257,6 +264,7 @@ const DashboardPage = () => {
           </div>
         </CardContent>
       </Card>
+      )}
 
       {/* Integration Guide */}
       <Card>
@@ -288,15 +296,18 @@ const DashboardPage = () => {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Button onClick={() => to("/clients")}>
-              {t("dashboard.applicationAccess.createClient")}
-            </Button>
-          </div>
+          {canCreateClient && (
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Button onClick={() => to("/clients/create")}>
+                {t("dashboard.applicationAccess.createClient")}
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
       {/* Security */}
+      {canOpenSecurity && (
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -321,6 +332,7 @@ const DashboardPage = () => {
           </div>
         </CardContent>
       </Card>
+      )}
 
       {/* Recent activity — latest tenant auth-events; supporting context, kept below the setup actions */}
       {canReadAuthEvents && <RecentActivityCard onViewAll={() => to("/monitoring?tab=logs")} />}

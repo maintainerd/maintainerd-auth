@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Status** | Implemented (email SMTP-only). SMS **Partial** — see [SMS provider gaps](#sms-provider-gaps); `test_mode` and `sender_id` are stored but not enforced. |
+| **Status** | Implemented (email SMTP-only). SMS by Twilio, Vonage or Amazon SNS — see [SMS providers](#sms-providers). |
 | **Code** | `internal/platform/email`, `internal/platform/sms`, `internal/notifier` (config CRUD) |
 | **Endpoints** | `GET/PUT /api/v1/email-config`, `GET /api/v1/email-config/status`, `GET/PUT /api/v1/sms-config`, `GET /api/v1/sms-config/status` (control plane :8080) |
 | **Storage** | Tables `email_config`, `sms_config`, `email_templates`, `sms_templates`, `user_otps` (migrations 004, 005, 058, 059) |
@@ -92,23 +92,21 @@ Routes are mounted on the management/control plane at `/api/v1` behind `RequireM
 
 **`email_config`** (migration `004_create_email_config_table.go`) — one row per tenant. Columns: `provider` (`CHECK IN ('smtp')`), `host`, `port`, `username`, `password_encrypted`, `from_address` (NOT NULL), `from_name`, `reply_to`, `encryption` (`CHECK IN ('tls','ssl','none')`), `logo_url`, `test_mode`, `status` (`active|inactive`), `metadata` JSONB, audit cols. FK `tenant_id → tenants ON DELETE CASCADE`.
 
-**`sms_config`** (migration `005_create_sms_config_table.go`). Columns: `provider` (`CHECK IN ('twilio','sns','vonage','messagebird','log')`), `account_sid`, `auth_token_encrypted`, `from_number`, `sender_id`, `test_mode`, `daily_send_limit` (default 1000), `status`, `metadata`, audit cols. FK `tenant_id → tenants ON DELETE CASCADE`.
+**`sms_config`** (migration `005_create_sms_config_table.go`). Columns: `provider` (`CHECK IN ('twilio','sns','vonage','messagebird','log')`), `account_sid`, `auth_token_encrypted`, `from_number`, `sender_id`, `region` (migration `084`), `test_mode`, `daily_send_limit` (default 1000), `status`, `metadata`, audit cols. FK `tenant_id → tenants ON DELETE CASCADE`.
 
 **`email_templates`** (058) / **`sms_templates`** (059) — per-tenant, unique `(tenant_id, name) WHERE deleted_at IS NULL`, `is_default`/`is_system` flags, status `active|inactive`.
 
 **`user_otps`** (`model_user_otp.go`) — hashed OTP records (`otp_hash`, `channel`, `recipient`, `expires_at`, `used`, `failed_attempts`) backing the OTP-based flows.
 
-### SMS provider gaps
-
-The SMS layer is **Partial** — the config surface is broader than the runtime:
+### SMS providers
 
 1. **`messagebird` is not implemented.** The API refuses it (`validation_sms_config.go`); only the DB `CHECK` (`005`) still lists it. The `log` provider writes messages to the log and is accepted in development only.
-2. **Only Twilio-shaped fields flow from the DB.** `NewProviderFromDB` populates `Provider`, `TwilioSID`, `TwilioToken`, `TwilioFrom` only. `SNSRegion`, `VonageAPIKey`, `VonageAPISecret`, `VonageFrom` on `ProviderConfig` are settable only through the direct `NewProvider` path, never from an `sms_config` row. Consequences:
-   - **Vonage via DB config** builds with empty API key/secret/from → provider auth fails.
-   - **SNS via DB config** gets an empty region, so `awsconfig.LoadDefaultConfig` falls back to ambient AWS config (`AWS_REGION`/instance role); `from_number`/`sender_id` are unused (SNS sends to the recipient `PhoneNumber`).
-   - **Twilio via DB config** is the fully wired path.
-3. **`sender_id`** is stored and returned but is not read by any provider `Send`.
-4. **`test_mode`** (both `email_config` and `sms_config`) is stored and exposed via the API but is **not** consulted anywhere in the send paths — there is no "log-only when test_mode" branch in the adapters.
+2. **What each provider reads** (`providerConfig`, `factory.go`); a save without it is refused (PLT-065):
+   - **Twilio**: `account_sid`, `auth_token`, `from_number`.
+   - **Vonage**: `account_sid` (API key), `auth_token` (API secret), and `sender_id`, or `from_number` without one. Vonage answers 200 for a refused message too, so the status in the body is read.
+   - **SNS**: `region`, `sender_id` (optional), and `account_sid` with `auth_token` as the access key. Without a key the server's own AWS credentials are used.
+3. **`sender_id`** is 1 to 11 letters and digits with at least one letter, the GSM limit.
+4. **`test_mode`** (both `email_config` and `sms_config`) is a column of the first release that nothing reads. The console no longer offers it; use the provider's own test credentials.
 5. **`daily_send_limit`** is enforced for **every** SMS (sign-in, MFA, phone verification): `NewProviderFromDB` wraps the provider in a per-tenant daily budget (`budgetedProvider`, `factory.go`), and `SMS_GLOBAL_DAILY_LIMIT` caps the whole deployment. `0` means no tenant limit.
 
 ## Configuration
@@ -119,9 +117,9 @@ There are **no SMTP or SMS provider env vars** — all delivery config lives in 
 |-----|---------|---------|
 | `APP_ENCRYPTION_KEY` | `crypto.EncryptAtRest` / `DecryptAtRest` | Encrypts/decrypts `password_encrypted` and `auth_token_encrypted`. |
 | `APP_ENCRYPTION_KEYS_PREVIOUS` | `crypto.DecryptAtRest` | Retired decrypt-only keys for key rotation (the `k2:`/`k1:` `<key-id>` envelope selects the right one). |
-| `AWS_REGION` / standard AWS credential chain | SMS `sns` provider | Region + credentials for `sns.Publish` (since region isn't sourced from the DB row). |
+| `AWS_REGION` / standard AWS credential chain | SMS `sns` provider | Credentials for `sns.Publish` when the configuration holds no access key. |
 
-Per-tenant settings (via `PUT /email-config` / `PUT /sms-config`): email — `provider` (`smtp`), `host`, `port`, `username`, `password`, `from_address`, `from_name`, `reply_to`, `encryption`, `logo_url`, `test_mode`; SMS — `provider`, `account_sid`, `auth_token`, `from_number`, `sender_id`, `daily_send_limit`, `test_mode`. Templates (subject/body/message) are managed as their own per-tenant resources and cached in Redis.
+Per-tenant settings (via `PUT /email-config` / `PUT /sms-config`): email — `provider` (`smtp`), `host`, `port`, `username`, `password`, `from_address`, `from_name`, `reply_to`, `encryption`, `logo_url`, `test_mode`; SMS — `provider`, `account_sid`, `auth_token`, `from_number`, `sender_id`, `region`, `daily_send_limit`. Templates (subject/body/message) are managed as their own per-tenant resources and cached in Redis.
 
 ## Security considerations
 

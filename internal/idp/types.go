@@ -37,8 +37,11 @@ type LinkIdentityRequestDTO struct {
 
 // IdentityDTO is the public view of a UserIdentity record.
 type IdentityDTO struct {
-	IdentityUUID string  `json:"identity_id"`
-	Provider     string  `json:"provider"`
+	IdentityUUID string `json:"identity_id"`
+	Provider     string `json:"provider"`
+	// ProviderName is the display name of the configured provider: two can be of
+	// one type, and an external Maintainerd is not the built-in one (UIX-358).
+	ProviderName string  `json:"provider_name,omitempty"`
 	Sub          string  `json:"sub"`
 	IsDefault    bool    `json:"is_default"`
 	CreatedAt    string  `json:"created_at"`

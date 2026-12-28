@@ -123,7 +123,7 @@ vet:
 	go vet -tags integration,e2e ./tests/...
 
 staticcheck:
-	go install honnef.co/go/tools/cmd/staticcheck@v0.7.0
+	go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
 	staticcheck ./...
 
 lint: vet staticcheck

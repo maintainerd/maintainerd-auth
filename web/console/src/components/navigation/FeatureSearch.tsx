@@ -28,15 +28,21 @@ interface ScoredFeature {
   category: string
 }
 
-function scoreFeature(feat: (typeof featureIndex.categories)[number]["features"][number], query: string): number {
-  const q = query.toLowerCase()
-  const label = feat.label.toLowerCase()
-  let score = 0
-  if (label === q) score += 200
-  else if (label.startsWith(q)) score += 100
-  else if (label.includes(q)) score += 50
-  for (const kw of feat.keywords) {
-    if (kw.includes(q)) score += 20
+type Feature = (typeof featureIndex.categories)[number]["features"][number] & { access?: string }
+
+/** Words without case or plural, so that "password policy" finds "Password Policies". */
+const words = (text: string) =>
+  text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((word) => word.replace(/ies$/, "y").replace(/(?<=..)s$/, ""))
+
+/** 0 unless every word of the query starts a word of the label or of a keyword. */
+function scoreFeature(feat: Feature, query: string): number {
+  const label = words(feat.label)
+  const keywords = feat.keywords.flatMap(words)
+  let score = label.join(" ").startsWith(words(query).join(" ")) ? 100 : 0
+  for (const word of words(query)) {
+    if (label.some((w) => w.startsWith(word))) score += 50
+    else if (keywords.some((w) => w.startsWith(word))) score += 20
+    else return 0
   }
   return score
 }
@@ -75,20 +81,20 @@ export function FeatureSearch({ className }: { className?: string }) {
 
   const results = useMemo(() => {
     const q = query.trim()
-    if (!q) return { scored: [] as ScoredFeature[], grouped: new Map<string, ScoredFeature[]>() }
+    if (words(q).length === 0) return { scored: [] as ScoredFeature[], grouped: new Map<string, ScoredFeature[]>() }
 
     const scored: ScoredFeature[] = []
     for (const cat of featureIndex.categories) {
       for (const feat of cat.features) {
         // Never offer a page the caller cannot open (UIX-009).
-        if (!canAccess(feat.path)) continue
+        if (!canAccess((feat as Feature).access ?? feat.path.split("?")[0])) continue
         const score = scoreFeature(feat, q)
         if (score > 0) {
           scored.push({ ...feat, score, category: cat.name })
         }
       }
     }
-    scored.sort((a, b) => b.score - a.score)
+    scored.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label))
 
     const grouped = new Map<string, ScoredFeature[]>()
     for (const item of scored) {
@@ -115,7 +121,7 @@ export function FeatureSearch({ className }: { className?: string }) {
             role="combobox"
             aria-expanded={open}
             aria-label={t("components.featureSearch.label")}
-            className="h-10 w-full gap-2 border border-[var(--md-top-search-border)] bg-[var(--md-top-search-bg)] px-3 text-sm text-[var(--md-top-search-text)] hover:bg-[var(--md-top-search-hover)] hover:text-[var(--md-top-search-text)] data-[state=open]:bg-[var(--md-top-search-hover)] data-[state=open]:text-[var(--md-top-search-text)]"
+            className="h-10 w-full justify-center gap-2 border border-[var(--md-top-search-border)] bg-[var(--md-top-search-bg)] px-0 text-sm text-[var(--md-top-search-text)] md:justify-start md:px-3 hover:bg-[var(--md-top-search-hover)] hover:text-[var(--md-top-search-text)] data-[state=open]:bg-[var(--md-top-search-hover)] data-[state=open]:text-[var(--md-top-search-text)]"
           >
             <Search className="size-4 shrink-0 opacity-60" />
             <span className="hidden min-w-0 flex-1 truncate text-left font-medium md:inline">
@@ -127,7 +133,7 @@ export function FeatureSearch({ className }: { className?: string }) {
           </Button>
         </PopoverTrigger>
 
-        <PopoverContent className="w-96 p-0" align="start">
+        <PopoverContent className="w-96 max-w-[calc(100vw-2rem)] p-0" align="start">
           <Command shouldFilter={false}>
             <CommandInput
               value={query}
@@ -137,7 +143,7 @@ export function FeatureSearch({ className }: { className?: string }) {
               autoFocus
             />
             <CommandList>
-              {!query ? (
+              {!query.trim() ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">
                   {t("components.featureSearch.hint")}
                 </p>

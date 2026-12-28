@@ -1,7 +1,9 @@
 /* eslint-disable react-refresh/only-export-components -- a route table: it exports route objects, and HMR reloads it as a whole. */
 import { lazy, Suspense } from 'react'
-import { Outlet, type RouteObject } from 'react-router-dom'
+import { Navigate, Outlet, type RouteObject } from 'react-router-dom'
+import { PageTitle } from '@/components/layout/PageTitle'
 import { AppBootstrap } from '@/components/auth/AppBootstrap'
+import { useLeaveBlocker } from '@maintainerd/auth-platform/hooks/useLeaveBlocker'
 import { RouteErrorBoundary } from '@/components/ErrorBoundary'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { PrivateLayout } from '@/components/layout/PrivateLayout'
@@ -81,12 +83,16 @@ const guest: RouteHandle = { access: 'guest' }
 
 /** Boot gate around every route; a lazy page's chunk shows the boot splash. */
 function RootLayout() {
+  useLeaveBlocker()
   return (
-    <AppBootstrap>
-      <Suspense fallback={<AppLoadingScreen />}>
-        <Outlet />
-      </Suspense>
-    </AppBootstrap>
+    <>
+      <PageTitle />
+      <AppBootstrap>
+        <Suspense fallback={<AppLoadingScreen />}>
+          <Outlet />
+        </Suspense>
+      </AppBootstrap>
+    </>
   )
 }
 
@@ -167,10 +173,12 @@ export const routes: RouteObject[] = [
             { path: 'clients/create', element: <ClientAddOrUpdateForm /> },
             { path: 'clients/:clientId', element: <ClientDetailsPage /> },
             { path: 'clients/:clientId/edit', element: <ClientAddOrUpdateForm /> },
+            { path: 'webhooks', element: <Navigate to="../events" replace /> },
             { path: 'webhooks/create', element: <WebhookAddOrUpdateForm /> },
             { path: 'webhooks/:webhookId', element: <WebhookDetailsPage /> },
             { path: 'webhooks/:webhookId/edit', element: <WebhookAddOrUpdateForm /> },
             { path: 'events', element: <EventsAndWebhooksPage /> },
+            { path: 'event-routes', element: <Navigate to="../events?tab=routes" replace /> },
             { path: 'event-routes/create', element: <EventRouteForm /> },
             { path: 'event-routes/:routeId/edit', element: <EventRouteForm /> },
             { path: 'audit-log/:uuid', element: <AuditLogDetailsPage /> },

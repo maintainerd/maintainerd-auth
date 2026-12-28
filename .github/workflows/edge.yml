@@ -5,11 +5,18 @@ name: Edge image
 # can run current main. `latest` stays release-only (release.yml). Same image
 # name, Docker Hub secrets and build-scan-promote setup as the release: nothing
 # that was not scanned is published.
+#
+# CI calls this workflow as its last job, so it always builds the commit CI has
+# just tested, and never code from a pull request or a fork.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
+  workflow_call:
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: true
+      DOCKERHUB_TOKEN:
+        required: true
+      DOCKERHUB_ORG:
+        required: false
 
 permissions:
   contents: read
@@ -27,51 +34,43 @@ env:
 
 jobs:
   edge:
-    # Only a successful CI run of a push to main in this repository: never a
-    # pull request, never a fork.
-    if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The commit CI tested, not whatever main points at now.
-          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
 
       - name: Short SHA
         id: sha
         env:
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_SHA: ${{ github.sha }}
         run: echo "short=${HEAD_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to Docker Hub
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build and push candidate (multi-arch)
         id: build
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ env.IMAGE_NAME }}:candidate-${{ github.event.workflow_run.head_sha }}
+          tags: ${{ env.IMAGE_NAME }}:candidate-${{ github.sha }}
           labels: |
-            org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha }}
+            org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           build-args: |
             VERSION=edge-${{ steps.sha.outputs.short }}
@@ -81,7 +80,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Scan linux/amd64 with Trivy (fails on HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@2736533278103862a861f4a35ebac3e97854d956 # master
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master, 2026-12-01
         env:
           TRIVY_PLATFORM: linux/amd64
         with:
@@ -92,7 +91,7 @@ jobs:
           exit-code: '1'
 
       - name: Scan linux/arm64 with Trivy (fails on HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@2736533278103862a861f4a35ebac3e97854d956 # master
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master, 2026-12-01
         env:
           TRIVY_PLATFORM: linux/arm64
         with:

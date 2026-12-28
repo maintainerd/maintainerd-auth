@@ -263,7 +263,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// Auth events are persisted durably and are NOT fanned out to webhooks (they
 	// are not integration events). Integration events are delivered via the
 	// outbox → relay → {webhook, broker} plane wired above.
-	authEventSvc := authevent.NewAuthEventService(r.authEventRepo, tenantSettingSvc)
+	authEventSvc := authevent.NamePeople(authevent.NewAuthEventService(r.authEventRepo, tenantSettingSvc), user.NewPeopleReader(db))
 
 	// oauth reads a session's auth facts and ends sessions on logout through
 	// authn, which owns user_sessions (ADR-0005).
@@ -435,7 +435,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	sessionSvc := authn.NewSessionService(clk, r.userSessionRepo, refreshRevoker)
 	// authn and mfa read and write accounts through the user domain (ADR-0005).
 	signInAccounts := user.NewSignInAccountService(r.userRepo, r.userIdentityRepo)
-	webAuthnSvc, err := mfa.NewWebAuthnService(db, signInAccounts, r.mfaWebAuthnCredRepo, appCache, authEventSvc, r.webauthnChallengeRepo, mailer)
+	webAuthnSvc, err := mfa.NewWebAuthnService(db, signInAccounts, r.mfaWebAuthnCredRepo, appCache, authEventSvc, r.webauthnChallengeRepo, mailer) //nolint:contextcheck // starts once, before any request
 	if err != nil {
 		return nil, err
 	}
@@ -526,7 +526,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		RoleRepo:                 idpRoleRepo,
 		ClientRepo:               idpClientRepo,
 		Actors:                   actors,
-		UserRoleRepo:             idpUserRoleRepo,
+		Roles:                    userSvc,
 		InviteCounter:            r.inviteRepo,
 		RolePermissionReader:     roleSvc,
 		Audit:                    auditRecorder,
@@ -550,18 +550,19 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
+	securityNotice := func(ctx context.Context, tenantID int64, to, change string) {
+		email.SendSecurityNotice(ctx, mailer, tenantID, to, change)
+	}
 	tenantMemberSvc, err := tenant.NewTenantMemberService(tenant.TenantMemberServiceDeps{
-		MemberRepo:  r.tenantMemberRepo,
-		Users:       newTenantUserReader(r.userRepo),
-		TenantRepo:  r.tenantRepo,
-		UOW:         tenantUOW,
-		Events:      eventSvc,
-		Provisioner: userSvc,
-		OwnerRoles:  tenantOwnerRoles{db: db},
-		Inviter:     tenantMemberInviter{inviteService},
-		Notify: func(ctx context.Context, tenantID int64, to, change string) {
-			email.SendSecurityNotice(ctx, mailer, tenantID, to, change)
-		},
+		MemberRepo:        r.tenantMemberRepo,
+		Users:             newTenantUserReader(user.WithNames(r.userRepo, r.profileRepo)),
+		TenantRepo:        r.tenantRepo,
+		UOW:               tenantUOW,
+		Events:            eventSvc,
+		Provisioner:       userSvc,
+		OwnerRoles:        tenantOwnerRoles{db: db},
+		Inviter:           tenantMemberInviter{inviteService},
+		Notify:            securityNotice,
 		AccessInvalidator: authzInvalidator,
 		Audit:             auditRecorder,
 	})
@@ -585,6 +586,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		MFAAuthenticator: mfaSvc,
 		JTIDenylist:      appCache,
 		LockoutRepo:      r.userLockoutRepo,
+		Notify:           securityNotice,
 		TokenRevoker:     tokenRevocationSvc,
 		Minter:           tokenMinter,
 	})
@@ -823,7 +825,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		wifService:             wifService,
 		// The erasure service emails the subject of an admin-requested erasure (IDP-019).
 		dataErasureService: dataErasureSvc,
-		accountLinkService: authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, signInAccounts, newAccountLinkIdentityLinker(r.userIdentityRepo, signInAccounts, mailer)),
+		accountLinkService: authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, signInAccounts, newAccountLinkIdentityLinker(r.userIdentityRepo, signInAccounts, mailer), idpService),
 	}
 	// Inject the account-link service so the federation provisioning path can
 	// create a confirmation request on email collision instead of silently merging.

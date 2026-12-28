@@ -9,7 +9,7 @@ import {
   register as authRegister,
   registerInvite as authRegisterInvite,
   logout as authLogout,
-  fetchAccount,
+  validateAuthentication,
   forgotPassword as authForgotPassword,
   resetPassword as authResetPassword,
   type ResetPasswordRequest,
@@ -18,8 +18,8 @@ import {
 import type { AccountEntity, ProfileEntity } from '@/services/api/auth/types'
 import { ApiError } from '@/services/api/client'
 import { useTenant } from '@/hooks/useTenant'
-import { clearOAuthReturnTo, clearInviteCallback } from '@/utils/oauthRedirect'
-import { clearPendingOAuthFlow } from '@/utils/oauthFlow'
+import { clearReturnTo, clearInviteCallback } from '@/utils/oauthRedirect'
+import { clearPendingSignIn } from '@/utils/oauthFlow'
 import { forgetRememberedClientId } from '@/utils/clientContext'
 
 // RegisterInput is the signup payload the form collects. fullname and phone are
@@ -70,13 +70,14 @@ function profileOf(account: AccountEntity | null): ProfileEntity | null {
 // behind, a stale return-to would throw the next login into an abandoned
 // /authorize flow instead of the account.
 function clearAuthContinuationState() {
-  clearOAuthReturnTo()
+  clearReturnTo()
   clearInviteCallback()
-  clearPendingOAuthFlow()
+  clearPendingSignIn()
   forgetRememberedClientId()
   try {
     window.sessionStorage.removeItem('register_email')
     window.sessionStorage.removeItem('register_fullname')
+    window.sessionStorage.removeItem('register_phone')
     window.sessionStorage.removeItem('phone_verification_required')
   } catch {
     // sessionStorage may be unavailable (privacy mode); nothing to clear then.
@@ -103,9 +104,11 @@ export function useAuth() {
   // A password or MFA step that issued a session: load it and record it. No
   // account means no session yet (MFA pending, or a forced password change);
   // marking that "signed in" let the guard redirect away before the next step
-  // could render (UIX-101).
+  // could render (UIX-101). An account that could not be read, because of a rate
+  // limit or an outage, is an error for the form to show: taken for "no session"
+  // it brought the empty form back without a word (UIX-354).
   const signIn = useCallback(async () => {
-    const fresh = await fetchAccount()
+    const fresh = await validateAuthentication()
     if (fresh) queryClient.setQueryData(sessionQuery.queryKey, fresh)
     return fresh
   }, [queryClient])
@@ -241,12 +244,14 @@ export function useAuth() {
   // refreshAccount re-syncs the session with the live cookie and returns the
   // fresh account (or null). Use after register / verify email / create
   // profile so routing reflects the current email_verified + profiles state.
+  // When the server gives no verdict the known account stays: a passing outage
+  // is not a sign-out.
   const refreshAccount = useCallback(async () => {
-    let fresh: AccountEntity | null = null
+    let fresh: AccountEntity | null
     try {
-      fresh = await fetchAccount()
+      fresh = await validateAuthentication()
     } catch {
-      fresh = null
+      return queryClient.getQueryData<AccountEntity | null>(sessionQuery.queryKey) ?? null
     }
     queryClient.setQueryData(sessionQuery.queryKey, fresh)
     return fresh

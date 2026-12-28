@@ -36,7 +36,7 @@ export function DataTableEmpty({
   const Icon = icon ?? (variant === "no-results" ? SearchX : Inbox)
 
   return (
-    <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+    <div className="flex flex-col items-center justify-center gap-3 whitespace-normal px-6 py-12 text-center">
       <div className="flex size-12 items-center justify-center rounded-full bg-muted">
         <Icon className="size-6 text-muted-foreground" />
       </div>

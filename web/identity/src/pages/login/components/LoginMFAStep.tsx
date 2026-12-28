@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react"
+import { formatWait } from '@/lib/format'
 import { useTranslation } from "react-i18next"
 import { AlertCircle } from "lucide-react"
 import { Button, Label, cn } from "@maintainerd/maintainerd-ui"
@@ -111,8 +112,8 @@ export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientI
         </div>
       )}
       {secondsLeft > 0 && (
-        <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
-          {t("login.mfa.retryIn", { seconds: secondsLeft })}
+        <p role="timer" className="text-sm text-muted-foreground">
+          {t("login.mfa.retryIn", { wait: formatWait(secondsLeft) })}
         </p>
       )}
       {methods.length > 1 && (
@@ -130,7 +131,7 @@ export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientI
                   data-state={selected ? "open" : undefined}
                   role="radio"
                   aria-checked={selected}
-                  onClick={() => { setMethod(m); setCode(""); setSmsSent(false); setEmailOtpSent(false) }}
+                  onClick={() => { setMethod(m); setCode(""); setSmsSent(false); setEmailOtpSent(false); setError(null) }}
                   className={cn(
                     "flex items-center gap-3 rounded-lg border p-3 text-left text-sm transition-colors",
                     selected ? "border-primary bg-accent" : "hover:bg-accent/50",

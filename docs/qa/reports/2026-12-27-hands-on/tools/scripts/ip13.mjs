@@ -1,0 +1,7 @@
+import * as q from './qa.mjs'
+import {readFileSync} from 'node:fs'
+const G='https://globex.console.auth.maintainerd.local',GI='https://globex.identity.auth.maintainerd.local';const sec=readFileSync('qa/olga.secret','utf8')
+const S=(v,l,n=430)=>q.show(v,l,n)
+const w=await q.user('nb');const W=ms=>w.waitForTimeout(ms)
+await w.step('add from settings, cancel, disconnect asks',async()=>{await w.goto(GI+'/account/identities');await W(2000);if(/login/.test(w.url())){await w.getByRole('textbox',{name:/Email/}).fill('nina');await w.getByLabel(/^Password/).first().fill('Globex-New-88!');await w.getByRole('button',{name:'Sign in',exact:true}).click();await W(3500);await w.goto(GI+'/account/identities');await W(2000)}await w.getByRole('button',{name:/Add account/}).click();await W(500);await q.D(w,'add',300);await w.getByRole('button',{name:/Acme staff/}).click();await W(5000);await S(w,'back',650);await w.getByRole('button',{name:/Disconnect/}).click();await W(400);await q.D(w,'disc',300);await w.getByRole('dialog').getByRole('button',{name:'Disconnect'}).click();await W(1200);await q.toast(w);await w.getByRole('button',{name:/Add account/}).click();await W(400);await w.goto('https://identity-api.auth.maintainerd.local/api/v1/oauth/callback/idp-jWzE5j6uMzbr?error=access_denied&error_description=Call%20us&state='+(globalThis.st||'x'));await W(1500);await S(w,'no such state',200);await w.goto(GI+'/account/identities?error=x&error_description=Call+0900');await W(1500);await q.toast(w)})
+await w.keep();await q.end()

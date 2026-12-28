@@ -6,7 +6,8 @@ import { ResourceListing, type FilterGroup } from "@/components/data-table"
 import { useAuditLogList, useAuditLogResourceTypes } from "@/hooks/useAuditLog"
 import { auditLogColumns } from "./AuditLogColumns"
 
-const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
+// Newest first: what just happened is what a log is opened for.
+const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: true }]
 // One `search` parameter: the server matches it against the action OR the resource type.
 const SEARCH_FIELDS = ["search"]
 const NO_OPTIONS: readonly string[] = []

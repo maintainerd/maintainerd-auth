@@ -186,4 +186,4 @@ internal/authn/service_logout_test.go:jwt:459
 docs/qa/reports/2026-12-19/html/data/06f6197eebc7c129b42c8067860bbc8578f511ae.md:generic-api-key:194
 
 # docs/qa hands-on scripts — the made-up encryption key of a throwaway local test stack
-b3c0d2f3181abd78549508d8380958c4f880b2fd:docs/qa/reports/2026-12-27-hands-on/tools/scripts/run.sh:generic-api-key:2
+b23642819538903200261c87e5f46917c6ee5c59:docs/qa/reports/2026-12-27-hands-on/tools/scripts/run.sh:generic-api-key:2

@@ -277,6 +277,11 @@ jobs:
       - name: Security-guard mutants still match the code
         run: python3 scripts/mutation_guards.py --check
 
+      # The test cases and the test report of each release are generated from their
+      # data (docs/releases/README.md).
+      - name: Release documents are up to date
+        run: node scripts/release/docs.mjs --check
+
       - name: Run go vet
         run: go vet ./...
 

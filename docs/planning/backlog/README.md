@@ -168,15 +168,15 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 16 | 11 | 34 | 34/34 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 22 | 12 | 48 | 47/48 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 10 | 23 | 16 | 50 | 50/50 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 14 | 29 | 23 | 66 | 65/66 | 2 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 15 | 29 | 23 | 67 | 66/67 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 12 | 10 | 8 | 31 | 27/31 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 9/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 15 | 7 | 25 | 25/25 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 19 | 104 | 87 | 210 | 208/210 | 0 |
-| **Total** | **17** | **126** | **310** | **205** | **658** | **621/658** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 19 | 104 | 88 | 211 | 209/211 | 0 |
+| **Total** | **17** | **127** | **310** | **206** | **660** | **623/660** | **27** |
 
 ### All tickets (most severe first)
 
@@ -296,6 +296,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-065](07-platform-infra/PLT-065-vonage-and-sns-cannot-send.md) | 07-platform-infra | 🟠 High | Bug | Text messages can never be sent through Vonage or Amazon SNS | Confirmed |
 | ✅ Done | [PLT-068](07-platform-infra/PLT-068-webhook-redirects-lose-the-event.md) | 07-platform-infra | 🟠 High | Bug | A redirecting webhook receiver loses the event, and the delivery looks fine | Confirmed |
 | ✅ Done | [PLT-069](07-platform-infra/PLT-069-message-templates-that-cannot-work.md) | 07-platform-infra | 🟠 High | Bug | An email or SMS template without its link or code could be saved, and so could a mail server that can never be reached | Confirmed |
+| ✅ Done | [PLT-070](07-platform-infra/PLT-070-a-new-opentelemetry-does-not-stop-the-server.md) | 07-platform-infra | 🟠 High | Bug | A server with OpenTelemetry on refused to start after the package update | Confirmed |
 | ✅ Done | [TEN-001](04-tenancy-clients-setup/TEN-001-tenant-gates-keyed-on-request-host-are-bypassable.md) | 04-tenancy-clients-setup | 🟠 High | Security | Tenant IP allow-list, suspension and maintenance gates are keyed on the request host, so any caller not on the tenant's subdomain (and the whole token endpoint) bypasses them | Confirmed |
 | ✅ Done | [TEN-002](04-tenancy-clients-setup/TEN-002-any-tenant-admin-can-list-and-copy-system-tenant-users.md) | 04-tenancy-clients-setup | 🟠 High | Design change | Any tenant's admin can list every system-tenant user (email, username, name) and copy any of them, including their password hash and profile, into their own tenant | Confirmed |
 | ✅ Done | [TEN-003](04-tenancy-clients-setup/TEN-003-tenant-admins-can-lift-platform-suspension-and-rename-slug.md) | 04-tenancy-clients-setup | 🟠 High | Security | A tenant's own admins can lift a platform suspension and rename the tenant's DNS slug | Confirmed |
@@ -867,4 +868,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-366](14-frontend/UIX-366-messages-ignore-the-design.md) | 14-frontend | ⚪ Low | Bug | Pop-up messages ignore the design and the dark theme | Confirmed |
 | ✅ Done | [UIX-367](14-frontend/UIX-367-sms-settings-report-one-field-at-a-time.md) | 14-frontend | ⚪ Low | Bug | SMS settings report one missing field at a time and keep the old account | Confirmed |
 | ✅ Done | [UIX-368](14-frontend/UIX-368-login-app-says-validation-failed.md) | 14-frontend | ⚪ Low | Bug | The login app says "Validation failed" without a reason | Confirmed |
+| ✅ Done | [UIX-373](14-frontend/UIX-373-a-focused-option-row-shows-a-ring.md) | 14-frontend | ⚪ Low | Bug | A focused role row could not be told apart with the keyboard | Confirmed |
 <!-- index:end -->

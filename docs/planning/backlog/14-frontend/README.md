@@ -225,4 +225,5 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-366](UIX-366-messages-ignore-the-design.md) | ⚪ Low | Bug | Pop-up messages ignore the design and the dark theme | Confirmed |
 | ✅ Done | [UIX-367](UIX-367-sms-settings-report-one-field-at-a-time.md) | ⚪ Low | Bug | SMS settings report one missing field at a time and keep the old account | Confirmed |
 | ✅ Done | [UIX-368](UIX-368-login-app-says-validation-failed.md) | ⚪ Low | Bug | The login app says "Validation failed" without a reason | Confirmed |
+| ✅ Done | [UIX-373](UIX-373-a-focused-option-row-shows-a-ring.md) | ⚪ Low | Bug | A focused role row could not be told apart with the keyboard | Confirmed |
 <!-- index:end -->

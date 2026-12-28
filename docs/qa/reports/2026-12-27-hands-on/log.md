@@ -107,6 +107,7 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 77 | UIX-371 | Medium | Edit forms said "may have been removed" when the server was down or access was refused; the event route form opened empty; the same failure showed twice; Back right after a save could stay on the list (3 of 8 tries) | The page says which of the three it is, once, with "Try again" for an outage; Back works | `gone.mjs` 128 of 128 pages, `polb.mjs` 8 of 8 | 6370d186 |
 | 78 | UIX-372 | High | The app's settings did not load, the form opened with defaults, and the save erased the real ones; a sign-up flow lost its roles the same way | The form does not open until everything has loaded, and says why | `wipe.mjs`, database compared before and after each save | 6370d186 |
 | 79 | AUN-039 | High | Sign in from an app, later open the login page in the same tab: every second factor was refused with "Authentication failed" | All steps of a sign-in name the same app | `tools/final/f03.mjs`, cases MFA-08 and MFA-11 | dadb0bec |
+| 80 | UIX-373 | Low | The rows to pick a role showed only a faint tint when reached with the Tab key | The same blue ring as every other control | `tools/final/f07.mjs`, case KBD-01 | `git log --grep UIX-373` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 - Edit registration flow: a very long new name made the page 43,000 pixels wide (the warning about the changed link).
@@ -266,3 +267,4 @@ Every page of both apps with Tab: each stop has a name, a visible ring, is on th
 | 12:00 | Keyboard only and zoom, both apps | 1 bug (76) |
 | 13:20 | Light theme on all pages; records that do not load; saving half-loaded records | Bugs 77 and 78 found, fixed and repeated |
 | 14:20 | Final pass started: self-checking scripts on an empty database (`tools/final`), parts 1 to 4 | Bug 79 found, fixed and repeated; 86 of 88 cases pass, two checks to correct |
+| 19:10 | Final pass, keyboard part | Bug 80 found and fixed; the date fields are fine (the calendar icon has its own ring) |

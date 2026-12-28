@@ -11,6 +11,7 @@ Every case is recorded, and every run's report is committed.
 
 | Document | What it holds |
 |---|---|
+| [Test cases](test-cases.md) | Every scenario tested by hand, under the release in which it first passed. It only grows; each [release](../releases/README.md) reports a result for all of them |
 | [inventory.md](inventory.md) | Every console and identity route, form (fields, validation, server rule), action and public endpoint, derived from the code |
 | This file | The case taxonomy, the per-area checklists, the harness and the report format |
 | [reports/](reports/) | One folder per run: `summary.md`, `summary.json`, the Playwright HTML report |

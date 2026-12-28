@@ -30,11 +30,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # The GitHub Release carries docs/releases/<tag>.md as its notes (last step).
-      # Stop here, before anything is built or pushed, when they were not written.
-      - name: Check that the release notes exist
+      # A release carries its notes, test report and security report, linked from the
+      # notes and from SECURITY.md (docs/releases/README.md). Stop here, before
+      # anything is built or pushed, when one is missing or a test case has no result.
+      - name: Check that the documents of the release are complete
         if: github.event_name == 'push'
-        run: test -s "docs/releases/${GITHUB_REF_NAME}.md"
+        run: node scripts/release/docs.mjs --check "${GITHUB_REF_NAME}"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -194,6 +195,8 @@ jobs:
             sbom.spdx.json
             sbom.spdx.json.sig
             sbom.spdx.json.pem
+            docs/releases/${{ github.ref_name }}/test-report.md
+            docs/releases/${{ github.ref_name }}/security-report.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

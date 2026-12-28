@@ -9,6 +9,7 @@ This page says how to report one, what happens next, and what the project alread
 - [What happens after you report](#what-happens-after-you-report)
 - [Safe harbor](#safe-harbor)
 - [Hear about security fixes](#hear-about-security-fixes)
+- [What each release was tested for](#what-each-release-was-tested-for)
 - [Verify what you downloaded](#verify-what-you-downloaded)
 - [Your part as an operator](#your-part-as-an-operator)
 - [Known limits](#known-limits)
@@ -111,6 +112,22 @@ speak for the owners of other installations.
 
 On the [repository page](https://github.com/maintainerd/maintainerd-auth), choose **Watch → Custom → Security alerts**
 and **Releases**. Security fixes are also listed in the [changelog](CHANGELOG.md) and in the notes of the release.
+
+## What Each Release Was Tested For
+
+Every release comes with two reports, so that you can judge it yourself:
+
+| Release | Test report | Security report |
+|---|---|---|
+| v0.2.1 | [Every scenario with its steps, result and status](docs/releases/v0.2.1/test-report.md) | [What the scanners found and what happened with it](docs/releases/v0.2.1/security-report.md) |
+
+The problems that testing found were fixed and tested again before the release; the [changelog](CHANGELOG.md) lists
+them. What was not tested is listed as "Not tested". The tests were made by the maintainer with an AI assistant, not by
+an outside auditor.
+
+All [test cases](docs/qa/test-cases.md) are kept under the release in which each passed for the first time. The list
+only grows, and all of it is tested again for the next release. What a release must have before it can be published is
+in [Releases](docs/releases/README.md).
 
 ## Verify What You Downloaded
 
@@ -215,7 +232,8 @@ So that you can judge for yourself:
 | gosec, Trivy on the container image, `npm audit` for what ships | every pull request |
 | OWASP ZAP and the OpenID Foundation conformance suite, both against a running copy | every night |
 | OpenSSF Scorecard | every week |
-| Dependabot for Go modules, container images and GitHub Actions | every week |
+| Dependabot for Go modules, web packages, container images and GitHub Actions | every week |
+| Scenarios by hand in the browser, from the first setup to the deletion of a company | every release |
 
 GitHub Actions are pinned to a commit, and `main` only takes a change after CI has passed.
 

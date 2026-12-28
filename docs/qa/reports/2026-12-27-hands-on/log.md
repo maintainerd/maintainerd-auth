@@ -101,7 +101,7 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 71 | UIX-367 | Low | SMS settings: missing fields reported one by one, the old provider's account kept after switching | All at once, cleared | web tests + 24 tries by hand | 5f6fe0da |
 | 72 | TEN-034 | Medium | An app's token lifetime of -5 or "x" was "saved" and dropped, 99999999999 was a server error; same crash for the SMS limit and connection order | Refused with the allowed range | Go + web tests, 11 values by hand | 5f6fe0da |
 | 73 | UIX-366 | Low | Pop-up messages had the library's font and colors, not the app's | Design and dark theme apply | computed styles + pictures | 5f6fe0da |
-| 74 | UIX-368 | Low | Login app: "Validation failed" without a reason, a user name of spaces was sent, a button that did nothing | The field and the rule are named | web tests + 84 tries by hand | `git log --grep UIX-368` |
+| 74 | UIX-368 | Low | Login app: "Validation failed" without a reason, a user name of spaces was sent, a button that did nothing | The field and the rule are named | web tests + 84 tries by hand | 16c3cffd |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 

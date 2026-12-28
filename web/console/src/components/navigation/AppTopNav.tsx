@@ -153,7 +153,7 @@ export function AppTopNav() {
             >
               <Avatar className="h-8 w-8 shrink-0">
                 <AvatarImage src={undefined} alt={displayName} />
-                <AvatarFallback className="bg-white/10 text-xs text-white">
+                <AvatarFallback className="bg-current/10 text-xs text-inherit">
                   {initials}
                 </AvatarFallback>
               </Avatar>

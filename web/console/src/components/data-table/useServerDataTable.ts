@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useSearchParams } from "react-router-dom"
+import { useLocation, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import type {
   ColumnDef,
@@ -241,8 +241,11 @@ export function useServerDataTable<TRow, TParams = Record<string, unknown>>({
     state: { sorting, pagination, columnFilters, columnVisibility },
   })
 
-  // Mirror state to the URL so listings are shareable / bookmarkable.
+  // Mirror state to the URL so listings are shareable / bookmarkable. Not once the
+  // person has gone back already: it would put the list over the page they went to.
+  const { pathname } = useLocation()
   React.useEffect(() => {
+    if (window.location.pathname !== pathname) return
     const params = new URLSearchParams(searchParams)
     // An empty search, filter or sort must leave the URL, not just be skipped:
     // `params` starts from the current URL, so a key that is only never set again
@@ -264,7 +267,7 @@ export function useServerDataTable<TRow, TParams = Record<string, unknown>>({
     params.set("page", String(pagination.pageIndex + 1))
     params.set("limit", String(pagination.pageSize))
     setSearchParams(params, { replace: true })
-  }, [search, filters, sorting, pagination, filterGroups, searchParams, setSearchParams])
+  }, [search, filters, sorting, pagination, filterGroups, searchParams, setSearchParams, pathname])
 
   const activeFilters = React.useMemo(() => {
     const chips: string[] = []

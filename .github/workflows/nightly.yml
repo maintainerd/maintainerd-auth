@@ -53,6 +53,10 @@ jobs:
           - { target: FuzzResolveTenantHost, pkg: ./internal/shared }
 
     steps:
+      - name: digests
+        run: |
+          for t in node:24-alpine node:22-alpine golang:1.27-alpine golang:1.27.5-alpine; do echo "DIGEST $t $(docker buildx imagetools inspect $t --format '{{.Manifest.Digest}}')"; done
+
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

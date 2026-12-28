@@ -310,7 +310,7 @@ def run_plan(plan, browser):
         started = time.time()
         test_id = call("POST", f"{SUITE}/api/runner?" + urllib.parse.urlencode(params),
                        headers={"Content-Type": "application/json"}, expect=(201,))["id"]
-        info = wait_finished(test_id, browser)
+        info = wait_finished(test_id, browser, looks_first=LOOKS_FIRST in name)
         logs = call("GET", f"{SUITE}/api/log/{test_id}")
         result = {
             "plan": plan["label"], "plan_name": plan["plan"], "module": name, "id": test_id,
@@ -332,7 +332,12 @@ def run_plan(plan, browser):
     return results
 
 
-def wait_finished(test_id, browser):
+# The module that wants the user to look at the sign-in page and leave, then to
+# come back with the same request_uri and sign in (PAR, RFC 9126 section 4).
+LOOKS_FIRST = "reused-request-uri-prior-to-auth-completion"
+
+
+def wait_finished(test_id, browser, looks_first=False):
     """Poll the module until it ends, playing the user's browser on the way.
 
     The suite's built-in browser (HtmlUnit) cannot run the hosted login, a
@@ -352,8 +357,12 @@ def wait_finished(test_id, browser):
             b = (running.get("browser") if isinstance(running, dict) else None) or {}
             pending = [u for u in b.get("urlsWithMethod") or [] if (u["url"], u.get("method", "GET")) not in done]
             for u in pending:
-                done.add((u["url"], u.get("method", "GET")))
-                last_shot = visit(context, u["url"], u.get("method", "GET")) or last_shot
+                if looks_first:
+                    last_shot = visit(context, u["url"], u.get("method", "GET"), signs_in=False)
+                    looks_first = False
+                else:
+                    done.add((u["url"], u.get("method", "GET")))
+                    last_shot = visit(context, u["url"], u.get("method", "GET")) or last_shot
                 call("POST", f"{SUITE}/api/runner/browser/{test_id}/visit?" + urllib.parse.urlencode({"url": u["url"]}),
                      expect=(204, 404))
             if not pending and b.get("uploadsRequired") and last_shot is not None:
@@ -370,16 +379,14 @@ def wait_finished(test_id, browser):
         context.close()
 
 
-def visit(context, url, method):
+def visit(context, url, method, signs_in=True):
     """Act as the end user: sign in, approve consent or confirm sign-out until
     the OP hands the browser back to the suite. Returns a screenshot of what a
     module may ask the user to prove (the error page the OP kept the browser
-    on, else the sign-in page it showed), or None."""
+    on, else the sign-in page it showed), or None. With signs_in=False the user
+    only looks at the sign-in page."""
     page = context.new_page()
-    t0 = time.time()
-    print('VISIT', method, url[:160], flush=True)
-    page.on('framenavigated', lambda f: print(f'  {time.time()-t0:.1f}s nav', f.url.split('?')[0][:110], flush=True))
-    page.on('response', lambda r: print(f'  {time.time()-t0:.1f}s', r.status, r.request.method, r.url.split('?')[0][-70:], flush=True) if r.request.resource_type in ('xhr','fetch','document') else None)
+    print('VISIT', signs_in, url[-60:], flush=True)
     end_session_paths = ("/oauth/end_session", "/oauth/end-session", "/end-session")
     # A logout visit never signs in: with an id_token_hint the OP may end the
     # session without asking and rest on its sign-in page, which is the result.
@@ -415,7 +422,7 @@ def visit(context, url, method):
         path = urllib.parse.urlsplit(page.url).path
         # After a sign-out the OP may show its sign-in page; that is the result
         # to capture, not a prompt to sign in again.
-        on_login = path == "/login" and not signed_out
+        on_login = path == "/login" and not signed_out and signs_in
         on_end_session = path in end_session_paths
         for selector, action in (
             ("input[name=email]", lambda: (capture(), page.fill("input[name=email]", END_USER["username"]),
@@ -432,7 +439,6 @@ def visit(context, url, method):
                 continue  # the account pages carry a "Sign out" button too
             try:
                 if page.locator(selector).first.is_visible() and page.locator(selector).first.is_enabled():
-                    print(f'  {time.time()-t0:.1f}s act', selector, page.url[:200], flush=True)
                     action()
                     acted = True
                     break

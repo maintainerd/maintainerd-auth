@@ -22,13 +22,13 @@ import { continueOAuth } from '@/services/api/oauth'
 import { ACCOUNT_ROUTE, LOGIN_SUCCESS_ROUTE, resolvePostAuthRoute } from '@/utils/postAuthRoute'
 import {
   clearInviteCallback,
-  clearOAuthReturnTo,
+  clearReturnTo,
   consumeInviteCallback,
-  consumeOAuthReturnTo,
-  rememberOAuthReturnTo,
+  consumeReturnTo,
+  rememberReturnTo,
   safeAccountLinkReturnTo,
   safeAccountReturnTo,
-  safeOAuthReturnTo,
+  safeReturnTo,
   withRequestId,
 } from '@/utils/oauthRedirect'
 
@@ -74,8 +74,8 @@ export function finishAuthStep(input: FinishAuthStepInput): AuthStepOutcome {
   // Account-link continuation: the broker's email-collision page bounced this
   // sign-in through /login with return_to pointing back at /account-link (its
   // confirmation token + broker_session live only in that URL). It is not an
-  // OAuth interaction route, so the safeOAuthReturnTo branch below would drop
-  // it and clearOAuthReturnTo would strand the link — return to the pending
+  // OAuth interaction route, so the safeReturnTo branch below would drop
+  // it and clearReturnTo would strand the link — return to the pending
   // confirmation instead.
   const accountLinkReturnTo = safeAccountLinkReturnTo(returnTo)
   if (accountLinkReturnTo) {
@@ -92,7 +92,7 @@ export function finishAuthStep(input: FinishAuthStepInput): AuthStepOutcome {
   // returns to the page that asked for it rather than the account home.
   const accountReturnTo = safeAccountReturnTo(returnTo)
   if (accountReturnTo) {
-    clearOAuthReturnTo()
+    clearReturnTo()
     clearInviteCallback()
     navigate(accountReturnTo, { replace: true })
     return 'continued'
@@ -104,9 +104,9 @@ export function finishAuthStep(input: FinishAuthStepInput): AuthStepOutcome {
   // reload may have dropped it) and let LoginSuccessPage resume it. Clearing
   // here is what previously stranded every console→identity SSO login on the
   // identity account page instead of returning to the calling app.
-  const pendingReturnTo = safeOAuthReturnTo(returnTo)
+  const pendingReturnTo = safeReturnTo(returnTo)
   if (pendingReturnTo) {
-    rememberOAuthReturnTo(pendingReturnTo)
+    rememberReturnTo(pendingReturnTo)
     navigate(LOGIN_SUCCESS_ROUTE, { replace: true })
     return 'continued'
   }
@@ -114,7 +114,7 @@ export function finishAuthStep(input: FinishAuthStepInput): AuthStepOutcome {
   // Genuinely direct completion: drop any stale continuation markers so
   // LoginSuccessPage lands on the dashboard rather than resuming an abandoned
   // request, then converge on LoginSuccessPage.
-  clearOAuthReturnTo()
+  clearReturnTo()
   clearInviteCallback()
   navigate(LOGIN_SUCCESS_ROUTE, { replace: true })
   return 'dashboard'
@@ -150,7 +150,7 @@ export async function resumeOAuthContinuation(
     }
   }
 
-  const returnTo = consumeOAuthReturnTo()
+  const returnTo = consumeReturnTo()
   if (returnTo && !resumedMomentsAgo(returnTo)) {
     navigate(returnTo, { replace: true })
     return true
@@ -182,7 +182,7 @@ function resumedMomentsAgo(target: string): boolean {
     last = {}
   }
   const loop = last.target === target && typeof last.at === 'number' && now - last.at < RESUME_LOOP_WINDOW_MS
-  // Not a secret: target is an /oauth/* return path (safeOAuthReturnTo) holding only public authorize parameters, no token or verifier.
+  // Not a secret: target is an /oauth/* return path (safeReturnTo) holding only public authorize parameters, no token or verifier.
   sessionStorage.setItem(LAST_RESUME_KEY, JSON.stringify({ target, at: now }))
   return loop
 }

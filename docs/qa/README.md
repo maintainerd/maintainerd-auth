@@ -108,7 +108,7 @@ QA_REPORT_DATE=2026-12-06 npm run qa:report -- tests/console/users
 |---|---|
 | `reports/<date>/summary.md` | Pass, ❌ known bug, 💥 unexpected failure, ⚠️ flaky and ❓ fixed-but-still-marked counts per area, the tickets with links, one row per case, and the first lines of every unexpected failure |
 | `reports/<date>/summary.json` | The same per case: `area`, `id`, `title`, `file`, `outcome`, `durationMs`, `tickets`, `error` |
-| `reports/<date>/html/` | Playwright's HTML report (`npx playwright show-report docs/qa/reports/<date>/html`) |
+| `reports/<date>/html/` | Playwright's HTML report (`npx playwright show-report docs/qa/reports/<date>/html`). Stays on your machine: git ignores it |
 
 The area is the folder under `tests/<app>/`; specs directly under `tests/<app>/` (written before this plan) count as `<app>/other`. A run that ends with 💥 or ⚠️ is not committed as a result: fix the spec or file the bug, then run again. Commit the report folder with the specs it covers.
 

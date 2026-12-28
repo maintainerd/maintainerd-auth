@@ -34,7 +34,7 @@ var (
 // limit that was never set, and a number too large for the column was a server
 // error (TEN-034). Absent and null mean: the tenant's value.
 func validateClientLifetimes(raw map[string]any) error {
-	seconds := map[string]int{}
+	seconds := map[string]float64{}
 	for _, l := range []clientLifetime{accessTokenLifetime, refreshTokenLifetime, sessionIdleTimeout, sessionAbsoluteTimeout} {
 		value := firstPresentConfigValue(raw, l.name, l.alias)
 		if value == nil || value == "" {
@@ -44,7 +44,7 @@ func validateClientLifetimes(raw map[string]any) error {
 		if !ok || n < 1 || n > float64(l.maxSeconds) {
 			return fmt.Errorf("config.%s must be a whole number of seconds, from 1 to %d (%s)", l.name, l.maxSeconds, l.maxInWords)
 		}
-		seconds[l.name] = int(n)
+		seconds[l.name] = n
 	}
 	if err := notShorter(seconds, refreshTokenLifetime, accessTokenLifetime); err != nil {
 		return err
@@ -52,7 +52,7 @@ func validateClientLifetimes(raw map[string]any) error {
 	return notShorter(seconds, sessionAbsoluteTimeout, sessionIdleTimeout)
 }
 
-func notShorter(seconds map[string]int, long, short clientLifetime) error {
+func notShorter(seconds map[string]float64, long, short clientLifetime) error {
 	l, hasLong := seconds[long.name]
 	s, hasShort := seconds[short.name]
 	if hasLong && hasShort && l < s {

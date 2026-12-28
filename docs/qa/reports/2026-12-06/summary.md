@@ -134,4 +134,3 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | — | social sign-in with MFA: broker, second factor, back to the relying party | ✅ |  |
 | — | social sign-in: a tampered state on the return leg never reaches the token endpoint | ✅ |  |
 
-The Playwright HTML report for this run is [`html/index.html`](html/index.html) (open it with `npx playwright show-report <dir>/html`).

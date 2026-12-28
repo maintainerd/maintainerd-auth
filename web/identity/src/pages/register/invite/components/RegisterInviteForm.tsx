@@ -11,7 +11,7 @@ import { useAuth } from "@/hooks/useAuth"
 import { useTenant } from "@/hooks/useTenant"
 import { useToast } from "@/hooks/useToast"
 import { resolvePostAuthRoute, loginSuccessRoute } from "@/utils/postAuthRoute"
-import { rememberOAuthReturnTo, clearOAuthReturnTo, rememberInviteCallback } from "@/utils/oauthRedirect"
+import { rememberReturnTo, clearReturnTo, rememberInviteCallback } from "@/utils/oauthRedirect"
 import { useInviteContext } from "@/hooks/useInviteContext"
 import * as yup from "yup"
 import { lazyT } from "@/i18n"
@@ -135,10 +135,10 @@ const RegisterInviteForm = () => {
         return
       }
       const oauthReturnTo = dest === loginSuccessRoute()
-        ? rememberOAuthReturnTo(searchParams.get('return_to'))
+        ? rememberReturnTo(searchParams.get('return_to'))
         : null
       if (dest === loginSuccessRoute() && !oauthReturnTo) {
-        clearOAuthReturnTo()
+        clearReturnTo()
       }
       navigate(oauthReturnTo || dest, { replace: true })
     } catch (error: unknown) {

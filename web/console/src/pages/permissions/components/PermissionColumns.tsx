@@ -10,11 +10,11 @@ const columnHelper = createColumnHelper<PermissionEntity>()
 export const permissionColumns = [
   columnHelper.accessor("name", {
     header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("permissions.columns.name")} />,
-    cell: ({ getValue }) => <span className="font-medium">{getValue()}</span>,
+    cell: ({ getValue }) => <span className="font-medium max-md:whitespace-normal max-md:break-all">{getValue()}</span>,
   }),
   columnHelper.accessor("description", {
     header: () => i18n.t("permissions.columns.description"),
-    cell: ({ getValue }) => <span className="text-muted-foreground text-sm">{getValue() ?? EMPTY_VALUE}</span>,
+    cell: ({ getValue }) => <span className="text-sm text-muted-foreground max-md:whitespace-normal">{getValue() ?? EMPTY_VALUE}</span>,
   }),
   columnHelper.display({
     id: "api",

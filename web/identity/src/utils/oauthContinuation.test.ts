@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AccountEntity } from '@/services/api/auth/types'
 import { finishAuthStep, resumeOAuthContinuation } from './oauthContinuation'
-import { rememberOAuthReturnTo } from './oauthRedirect'
+import { rememberReturnTo } from './oauthRedirect'
 
 const { continueOAuthMock } = vi.hoisted(() => ({ continueOAuthMock: vi.fn() }))
 
@@ -24,7 +24,7 @@ beforeEach(() => {
   continueOAuthMock.mockReset()
   assignMock = vi.fn()
   // jsdom's location.assign is non-configurable, so replace the whole location
-  // object with a configurable stub, preserving origin for safeOAuthReturnTo.
+  // object with a configurable stub, preserving origin for safeReturnTo.
   Object.defineProperty(window, 'location', {
     configurable: true,
     value: { origin: testOrigin, href: `${testOrigin}/login-success`, assign: assignMock },
@@ -54,12 +54,12 @@ describe('finishAuthStep', () => {
 
   // UIX-115: a re-authentication asked for by an account page returns to it.
   it('returns a fresh sign-in to the account page that asked for it', () => {
-    rememberOAuthReturnTo('/authorize?client_id=stale')
+    rememberReturnTo('/authorize?client_id=stale')
     const navigate = vi.fn()
     const outcome = finishAuthStep({ account: complete, returnTo: '/account/delete', navigate })
     expect(outcome).toBe('continued')
     expect(navigate).toHaveBeenCalledWith('/account/delete', { replace: true })
-    expect(sessionStorage.getItem('maintainerd_auth_oauth_return_to')).toBeNull()
+    expect(sessionStorage.getItem('maintainerd_auth_return_to')).toBeNull()
   })
 
   it('ignores a re-auth return_to that is not an allowlisted account path', () => {
@@ -91,7 +91,7 @@ describe('finishAuthStep', () => {
     expect(outcome).toBe('continued')
     expect(navigate).toHaveBeenCalledWith('/login-success', { replace: true })
     // Left armed for LoginSuccessPage to consume and send the user back.
-    expect(sessionStorage.getItem('maintainerd_auth_oauth_return_to')).toContain('/authorize')
+    expect(sessionStorage.getItem('maintainerd_auth_return_to')).toContain('/authorize')
   })
 
   // The broker's email-collision page bounces an anonymous user to /login with
@@ -117,17 +117,17 @@ describe('finishAuthStep', () => {
     })
 
     expect(outcome).toBe('dashboard')
-    expect(sessionStorage.getItem('maintainerd_auth_oauth_return_to')).toBeNull()
+    expect(sessionStorage.getItem('maintainerd_auth_return_to')).toBeNull()
   })
 
   it('sends a fully-registered account with NO request_id to the dashboard landing and clears stale markers', () => {
-    rememberOAuthReturnTo('/authorize?client_id=stale')
+    rememberReturnTo('/authorize?client_id=stale')
     const navigate = vi.fn()
     const outcome = finishAuthStep({ account: complete, navigate })
     expect(outcome).toBe('dashboard')
     expect(navigate).toHaveBeenCalledWith('/login-success', { replace: true })
     // Stale return-to cleared so it can't hijack the direct login at login-success.
-    expect(sessionStorage.getItem('maintainerd_auth_oauth_return_to')).toBeNull()
+    expect(sessionStorage.getItem('maintainerd_auth_return_to')).toBeNull()
   })
 })
 
@@ -150,7 +150,7 @@ describe('resumeOAuthContinuation', () => {
   })
 
   it('falls back to the legacy sessionStorage return-to when there is no request_id', async () => {
-    rememberOAuthReturnTo('/authorize?client_id=external')
+    rememberReturnTo('/authorize?client_id=external')
     const navigate = vi.fn()
     const handled = await resumeOAuthContinuation(undefined, navigate)
     expect(continueOAuthMock).not.toHaveBeenCalled()
@@ -177,9 +177,9 @@ describe('resumeOAuthContinuation', () => {
   // seconds means the server keeps asking for a login; stop instead of spinning.
   it('refuses to resume the same return_to twice in a row', async () => {
     const navigate = vi.fn()
-    rememberOAuthReturnTo('/oauth/authorize?client_id=app&max_age=0')
+    rememberReturnTo('/oauth/authorize?client_id=app&max_age=0')
     expect(await resumeOAuthContinuation(undefined, navigate)).toBe(true)
-    rememberOAuthReturnTo('/oauth/authorize?client_id=app&max_age=0')
+    rememberReturnTo('/oauth/authorize?client_id=app&max_age=0')
     expect(await resumeOAuthContinuation(undefined, navigate)).toBe(false)
     expect(navigate).toHaveBeenCalledTimes(1)
   })

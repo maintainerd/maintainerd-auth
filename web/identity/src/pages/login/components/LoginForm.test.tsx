@@ -140,7 +140,7 @@ describe('LoginForm passwordless sign-in', () => {
 
   it('does not resume a stale OAuth return after direct login', async () => {
     const user = userEvent.setup()
-    sessionStorage.setItem('maintainerd_auth_oauth_return_to', '/authorize?client_id=old-client&response_type=code')
+    sessionStorage.setItem('maintainerd_auth_return_to', '/authorize?client_id=old-client&response_type=code')
     loginMock.mockResolvedValueOnce({
       mfaRequired: false,
       account: {
@@ -163,7 +163,7 @@ describe('LoginForm passwordless sign-in', () => {
 
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/login-success', { replace: true }))
     expect(navigateMock).not.toHaveBeenCalledWith(expect.stringContaining('/authorize'), expect.anything())
-    expect(sessionStorage.getItem('maintainerd_auth_oauth_return_to')).toBeNull()
+    expect(sessionStorage.getItem('maintainerd_auth_return_to')).toBeNull()
   })
 
   // UIX-115: a re-authentication asked for by an account page lands back on it.

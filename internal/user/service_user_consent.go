@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 )
 
 type UserConsentService interface {
@@ -91,7 +92,7 @@ func (s *userConsentService) Record(ctx context.Context, userID, tenantID int64,
 	if err := s.repo.CreateConsent(ctx, consent); err != nil {
 		slog.ErrorContext(ctx, "failed to record user consent",
 			"user_id", userID,
-			"consent_type", consentType,
+			"consent_type", logging.Sanitize(consentType),
 			"error", err,
 		)
 		return err
@@ -99,8 +100,8 @@ func (s *userConsentService) Record(ctx context.Context, userID, tenantID int64,
 
 	slog.InfoContext(ctx, "user consent recorded",
 		"user_id", userID,
-		"consent_type", consentType,
-		"policy_version", policyVersion,
+		"consent_type", logging.Sanitize(consentType),
+		"policy_version", logging.Sanitize(policyVersion),
 	)
 	return nil
 }
@@ -155,10 +156,10 @@ func (s *userConsentService) Withdraw(ctx context.Context, in ConsentWithdrawal)
 	})
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to withdraw user consent",
-			"user_id", userID, "consent_type", consentType, "error", err)
+			"user_id", userID, "consent_type", logging.Sanitize(consentType), "error", err)
 		return err
 	}
 	slog.InfoContext(ctx, "user consent withdrawn",
-		"user_id", userID, "consent_type", consentType)
+		"user_id", userID, "consent_type", logging.Sanitize(consentType))
 	return nil
 }

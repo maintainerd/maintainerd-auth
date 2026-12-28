@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] — 2026-12-28
+
 ### Fixed
 - **Signing in works for an app on another domain than Maintainerd Auth (OAU-047).** The password
   was accepted and the user was sent back to the login page.

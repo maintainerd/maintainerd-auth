@@ -18,8 +18,8 @@ import {
 import type { AccountEntity, ProfileEntity } from '@/services/api/auth/types'
 import { ApiError } from '@/services/api/client'
 import { useTenant } from '@/hooks/useTenant'
-import { clearOAuthReturnTo, clearInviteCallback } from '@/utils/oauthRedirect'
-import { clearPendingOAuthFlow } from '@/utils/oauthFlow'
+import { clearReturnTo, clearInviteCallback } from '@/utils/oauthRedirect'
+import { clearPendingSignIn } from '@/utils/oauthFlow'
 import { forgetRememberedClientId } from '@/utils/clientContext'
 
 // RegisterInput is the signup payload the form collects. fullname and phone are
@@ -70,9 +70,9 @@ function profileOf(account: AccountEntity | null): ProfileEntity | null {
 // behind, a stale return-to would throw the next login into an abandoned
 // /authorize flow instead of the account.
 function clearAuthContinuationState() {
-  clearOAuthReturnTo()
+  clearReturnTo()
   clearInviteCallback()
-  clearPendingOAuthFlow()
+  clearPendingSignIn()
   forgetRememberedClientId()
   try {
     window.sessionStorage.removeItem('register_email')

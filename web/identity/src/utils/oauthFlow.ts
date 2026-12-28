@@ -27,14 +27,14 @@
  *  a `redirect_uri` registered on the surface client. */
 export const OAUTH_CALLBACK_ROUTE = '/callback'
 
-const PENDING_KEY = 'maintainerd.auth.identity.oauth.pending'
+const PENDING_KEY = 'maintainerd.auth.identity.signin.pending'
 
 /** A stashed flow older than this is refused: the server forgets the authorize
  *  request and the broker session after 10 minutes, so a later callback can only
  *  be a stale or replayed one (TST-022 case 2). */
 export const PENDING_FLOW_MAX_AGE_MS = 10 * 60 * 1000
 
-export interface PendingOAuthFlow {
+export interface PendingSignIn {
   state: string
   codeVerifier: string
   clientId: string
@@ -48,7 +48,7 @@ export interface PendingOAuthFlow {
    * We first log the user into the identity app itself (so the IdP holds a
    * session on its own host), then resume the downstream `/oauth/authorize`.
    * Only same-origin OAuth-interaction paths are ever honored (see the callback
-   * page's safeOAuthReturnTo check) — never an absolute or external URL.
+   * page's safeReturnTo check) — never an absolute or external URL.
    */
   continueTo?: string
   /** An account page's re-authentication return path (safeAccountReturnTo),
@@ -83,7 +83,7 @@ export function identityRedirectUri(): string {
   return `${window.location.origin}${OAUTH_CALLBACK_ROUTE}`
 }
 
-export function savePendingOAuthFlow(flow: PendingOAuthFlow): void {
+export function savePendingSignIn(flow: PendingSignIn): void {
   window.sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...flow, createdAt: Date.now() }))
 }
 
@@ -92,12 +92,12 @@ export function savePendingOAuthFlow(flow: PendingOAuthFlow): void {
  * it is younger than PENDING_FLOW_MAX_AGE_MS, and clears it either way so a code
  * can never be replayed through this page.
  */
-export function consumePendingOAuthFlow(state: string): PendingOAuthFlow | null {
+export function consumePendingSignIn(state: string): PendingSignIn | null {
   try {
     const raw = window.sessionStorage.getItem(PENDING_KEY)
     if (!raw) return null
     window.sessionStorage.removeItem(PENDING_KEY)
-    const { createdAt, ...flow } = JSON.parse(raw) as PendingOAuthFlow & { createdAt?: unknown }
+    const { createdAt, ...flow } = JSON.parse(raw) as PendingSignIn & { createdAt?: unknown }
     if (flow.state !== state) return null
     if (typeof createdAt !== 'number' || Date.now() - createdAt > PENDING_FLOW_MAX_AGE_MS) return null
     return flow
@@ -107,7 +107,7 @@ export function consumePendingOAuthFlow(state: string): PendingOAuthFlow | null 
   }
 }
 
-export function clearPendingOAuthFlow(): void {
+export function clearPendingSignIn(): void {
   window.sessionStorage.removeItem(PENDING_KEY)
 }
 
@@ -130,7 +130,7 @@ export async function buildFirstPartyBrokerAuthorizeUrl(params: {
   const redirectUri = identityRedirectUri()
   const codeChallenge = await pkceChallenge(codeVerifier)
 
-  savePendingOAuthFlow({
+  savePendingSignIn({
     state,
     codeVerifier,
     clientId: params.clientId,

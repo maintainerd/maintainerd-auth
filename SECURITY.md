@@ -118,7 +118,7 @@ Releases are built by GitHub Actions and signed there without a stored key
 ([Sigstore](https://www.sigstore.dev/)). The image also carries build provenance and an SBOM.
 
 ```bash
-cosign verify maintainerd/maintainerd-auth:latest \
+cosign verify xreyc/maintainerd-auth:latest \
   --certificate-identity-regexp '^https://github.com/maintainerd/maintainerd-auth/\.github/workflows/release\.yml@' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```

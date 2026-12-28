@@ -593,7 +593,7 @@ func (s *workloadIdentityFederationService) update(ctx context.Context, tenantID
 			// fetched URL, which turned this into an arbitrary-GET-with-body-echo
 			// primitive from the server's network position. Log it, never return it.
 			slog.WarnContext(ctx, "workload identity federation issuer probe failed",
-				"issuer_url", in.IssuerURL, "error", err)
+				"issuer_url", logging.Sanitize(in.IssuerURL), "error", logging.Sanitize(err.Error()))
 			return nil, apperror.NewValidation(errWIFIssuerUnreachable)
 		}
 	}

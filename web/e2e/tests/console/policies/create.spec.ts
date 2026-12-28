@@ -81,7 +81,7 @@ test.describe('create policy', () => {
     // Uppercase is refused too: names are lowercase only.
     await form.name.fill('Upper-Case')
     await expect(form.error('Policy Name')).toBeVisible()
-    for (const ok of ['a:b/c\\d_e-f', 'arn:aws:s3:::bucket/*'.replace('*', 'x').toLowerCase()]) {
+    for (const ok of ['a:b/c\\d_e-f', 'arn:aws:s3:::bucket/x']) {
       await form.name.fill(ok)
       await expect(form.error('Policy Name'), ok).toHaveCount(0)
     }

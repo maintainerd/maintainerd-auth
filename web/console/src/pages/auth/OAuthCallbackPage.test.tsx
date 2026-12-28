@@ -19,7 +19,7 @@ vi.mock('@/hooks/useTenant', () => ({
 }))
 vi.mock('@/services/api/oauth', () => ({ exchangeAuthorizationCode: exchange, startConsoleOAuthLogin: startLogin }))
 
-const PENDING_KEY = 'maintainerd.auth.console.oauth.pending'
+const PENDING_KEY = 'maintainerd.auth.console.signin.pending'
 const pending = (state: string, returnTo = '') =>
   sessionStorage.setItem(PENDING_KEY, JSON.stringify({ state, codeVerifier: 'v', clientId: 'cc', tenantId: 'acme', returnTo, redirectUri: 'r', createdAt: Date.now() }))
 

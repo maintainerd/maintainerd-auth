@@ -94,3 +94,6 @@ ticket-updates-*.md
 
 # Redis snapshots of a local test stack
 *.rdb
+
+# Playwright's HTML reports hold a bundled viewer; the summaries are committed instead.
+docs/qa/reports/*/html/

@@ -20,7 +20,7 @@ import {
   getRequestId,
   safeAccountLinkReturnTo,
   safeAccountReturnTo,
-  safeOAuthReturnTo,
+  safeReturnTo,
 } from '@/utils/oauthRedirect'
 import { finishAuthStep } from '@/utils/oauthContinuation'
 import type { OAuthConnection } from '@/services/api/oauth/types'
@@ -42,7 +42,7 @@ type OAuthAuthorizeTarget = {
 }
 
 function oauthAuthorizeTargetFromLoginParams(searchParams: URLSearchParams): OAuthAuthorizeTarget | null {
-  const returnTo = safeOAuthReturnTo(searchParams.get('return_to'))
+  const returnTo = safeReturnTo(searchParams.get('return_to'))
   if (!returnTo) {
     return null
   }

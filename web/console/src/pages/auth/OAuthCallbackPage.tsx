@@ -9,7 +9,7 @@ import LoginLayout from '@/components/layout/LoginLayout'
 import { useAuth } from '@/hooks/useAuth'
 import { useConsoleSignIn } from '@/hooks/useConsoleSignIn'
 import { useTenant } from '@/hooks/useTenant'
-import { consumePendingOAuthFlow, discardPendingOAuthFlow, safeReturnTo } from '@/utils/oauthFlow'
+import { consumePendingSignIn, discardPendingSignIn, safeReturnTo } from '@/utils/oauthFlow'
 import { resolvePostAuthRoute } from '@/utils/postAuthRoute'
 
 // Short, actionable copy per RFC 6749 / OIDC authorization error (UIX-005).
@@ -41,7 +41,7 @@ const OAuthCallbackPage = () => {
   const { canStart, start, exchangeCode } = useConsoleSignIn()
   const [failure, setFailure] = useState<CallbackFailure | null>(null)
   const [retrying, setRetrying] = useState(false)
-  // The exchange is single-use: consumePendingOAuthFlow removes the stashed
+  // The exchange is single-use: consumePendingSignIn removes the stashed
   // flow, so a second invocation (StrictMode, or any dep change) finds nothing
   // and reports failure — which flashed an error while the first exchange was
   // still in flight. Identity's callback already guards this way.
@@ -60,7 +60,7 @@ const OAuthCallbackPage = () => {
       // The authorization server sent an error back (OAU-013): the pending flow
       // is spent, so clear it and say what happened.
       if (error) {
-        const flow = state ? discardPendingOAuthFlow(state) : null
+        const flow = state ? discardPendingSignIn(state) : null
         setFailure({
           message: t(CALLBACK_ERRORS[error] ?? 'status.oauthCallback.incomplete'),
           detail: searchParams.get('error_description') ?? undefined,
@@ -74,7 +74,7 @@ const OAuthCallbackPage = () => {
         return
       }
 
-      const flow = consumePendingOAuthFlow(state)
+      const flow = consumePendingSignIn(state)
       if (!flow) {
         setFailure({ message: t('status.oauthCallback.expired') })
         return

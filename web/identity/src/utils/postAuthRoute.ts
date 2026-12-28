@@ -14,7 +14,7 @@
 
 import type { AccountEntity } from '@/services/api/auth/types'
 import type { TenantEntity } from '@/services/api/tenants/types'
-import { getRequestId, oauthLoginRoute, rememberOAuthReturnTo, safeAccountLinkReturnTo, safeAccountReturnTo, withRequestId } from '@/utils/oauthRedirect'
+import { getRequestId, oauthLoginRoute, rememberReturnTo, safeAccountLinkReturnTo, safeAccountReturnTo, withRequestId } from '@/utils/oauthRedirect'
 
 export const VERIFY_EMAIL_ROUTE = '/email-verification'
 export const REGISTER_PROFILE_ROUTE = '/register/profile'
@@ -241,7 +241,7 @@ export function resolveGuardRedirect(ctx: GuardContext): string | null {
   // is remembered, or finishing the detour ends on the account page instead of
   // in the app (OAU-049).
   if (home !== LOGIN_SUCCESS_ROUTE) {
-    if (access === 'authorize' || access === 'oauth') rememberOAuthReturnTo(`${pathname}${search}`)
+    if (access === 'authorize' || access === 'oauth') rememberReturnTo(`${pathname}${search}`)
     return home
   }
 

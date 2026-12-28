@@ -45,7 +45,7 @@
     "eslint-plugin-i18next": "6.1.5",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^5.2.0",
-    "globals": "^16.4.0",
+    "globals": "^17.15.0",
     "i18next": "27.2.16",
     "i18next-icu": "2.7.1",
     "intl-messageformat": "12.2.0",

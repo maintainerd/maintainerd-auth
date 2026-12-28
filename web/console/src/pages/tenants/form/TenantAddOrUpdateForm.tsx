@@ -2,17 +2,16 @@ import { useEffect } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useForm, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { ArrowLeft, AlertCircle } from "lucide-react"
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
   Skeleton,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormInputField,
@@ -103,7 +102,7 @@ export default function TenantAddOrUpdateForm() {
   const backLabel =
     navState?.backLabel ?? (backTo === `/tenants` ? t("tenants.details.back") : t("common.actions.back"))
 
-  const { data: tenantData, isLoading: isFetchingTenant } = useTenantById(id)
+  const { data: tenantData, isLoading: isFetchingTenant, error: loadError } = useTenantById(id)
   const createTenantMutation = useCreateTenant()
   const updateTenantMutation = useUpdateTenant()
 
@@ -222,12 +221,7 @@ export default function TenantAddOrUpdateForm() {
             title={t("tenants.form.editTenant")}
             description={t("tenants.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("tenants.details.notFoundTitle")} description={t("tenants.details.notFoundDescription")}>
-            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("tenants.details.notFoundTitle")} notFoundDescription={t("tenants.details.notFoundDescription")} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} />
         </div>
       </DetailsContainer>
     )

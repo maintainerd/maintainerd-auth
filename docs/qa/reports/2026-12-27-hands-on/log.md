@@ -104,6 +104,8 @@ Each has a ticket in `docs/planning/backlog/` with the details. "Proof" is what 
 | 74 | UIX-368 | Low | Login app: "Validation failed" without a reason, a user name of spaces was sent, a button that did nothing | The field and the rule are named | web tests + 84 tries by hand | 605b366b |
 | 75 | UIX-369 | High | Saving any field of a user turned their custom data into text; users with a key like `employee_id` could not be edited; the last custom field could not be removed; all behind "saved" | Untouched data goes back as it came | web tests + 17 cases against the database | c2015b63 |
 | 76 | UIX-370 | Medium | Token settings: a label of the second list ticked the box of the first; focused tabs were invisible; no way past the menu by keyboard; five layouts broke at 400 % zoom | Own ids, visible ring, skip link, wrapping layouts | web tests + every page by keyboard and at 200 / 400 % | 7d21def9 |
+| 77 | UIX-371 | Medium | Edit forms said "may have been removed" when the server was down or access was refused; the event route form opened empty; the same failure showed twice; Back right after a save could stay on the list (3 of 8 tries) | The page says which of the three it is, once, with "Try again" for an outage; Back works | `gone.mjs` 128 of 128 pages, `polb.mjs` 8 of 8 | `git log --grep UIX-371` |
+| 78 | UIX-372 | High | The app's settings did not load, the form opened with defaults, and the save erased the real ones; a sign-up flow lost its roles the same way | The form does not open until everything has loaded, and says why | `wipe.mjs`, database compared before and after each save | `git log --grep UIX-372` |
 
 Smaller corrections without a ticket: labels of gender and language on the profile page; "unknown transport" on a passkey; an error that stayed when changing the sign-in method; the security page showed an old email; the wording when a role is already assigned; a cut-off message in empty lists on a phone (caused by UIX-342 and fixed in the next commit).
 - Edit registration flow: a very long new name made the page 43,000 pixels wide (the warning about the changed link).
@@ -261,3 +263,4 @@ Every page of both apps with Tab: each stop has a name, a visible ring, is on th
 | 10:40 | Bad input in the login app; faults found by the tests on GitHub | 1 bug (74), 3 faults in new code fixed |
 | 11:20 | Edit forms of the console, custom data | 1 bug (75, High) |
 | 12:00 | Keyboard only and zoom, both apps | 1 bug (76) |
+| 13:20 | Light theme on all pages; records that do not load; saving half-loaded records | Bugs 77 and 78 found, fixed and repeated |

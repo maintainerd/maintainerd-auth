@@ -33,6 +33,7 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-336](UIX-336-verification-code-never-sent.md) | 🟠 High | Bug | Sign-in asks for a verification code that was never sent | Confirmed |
 | ✅ Done | [UIX-363](UIX-363-search-from-a-later-page.md) | 🟠 High | Bug | Searching or filtering from a later page of a list said "No results" although there were some | Confirmed |
 | ✅ Done | [UIX-369](UIX-369-editing-a-user-rewrites-custom-data.md) | 🟠 High | Bug | Editing a user in the console rewrites their custom data | Confirmed |
+| ✅ Done | [UIX-372](UIX-372-a-form-opens-only-with-the-whole-record.md) | 🟠 High | Bug | Saving an app or a sign-up flow could erase settings that had not loaded | Confirmed |
 | ✅ Done | [UIX-004](UIX-004-one-error-model-codes-404-vs-403-and-limits.md) | 🟡 Medium | Bug | The console branches on one backend error code; 403, 5xx and the new codes all read as "not found" or a generic toast | Confirmed |
 | ✅ Done | [UIX-005](UIX-005-suspended-tenant-and-oauth-callback-errors-have-no-screen.md) | 🟡 Medium | Bug | A suspended or unavailable tenant and OAuth callback errors have no screen: admins bounce through SSO or land on "No access" | Confirmed |
 | ✅ Done | [UIX-006](UIX-006-signing-key-lifecycle-has-no-console-page.md) | 🟡 Medium | Feature gap | The signing-key lifecycle (list, rotate, retire, mark compromised) has no console page | Confirmed |
@@ -136,6 +137,7 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-364](UIX-364-read-only-role-sees-write-buttons-on-user-tabs.md) | 🟡 Medium | Bug | A read-only role sees write buttons on the tabs of a user | Confirmed |
 | ✅ Done | [UIX-365](UIX-365-offline-and-leaving-a-form-lose-people-and-text.md) | 🟡 Medium | Bug | Offline looks like an empty system, and the menu drops unsaved text | Confirmed |
 | ✅ Done | [UIX-370](UIX-370-keyboard-focus-and-zoom.md) | 🟡 Medium | Bug | Keyboard and zoom: lost focus, no way past the menu, labels that tick the wrong box | Confirmed |
+| ✅ Done | [UIX-371](UIX-371-an-outage-is-not-a-missing-record.md) | 🟡 Medium | Bug | An outage was reported as a deleted record on every edit form | Confirmed |
 | ✅ Done | [UIX-014](UIX-014-console-data-access-one-service-style-and-hooks-only.md) | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
 | ✅ Done | [UIX-015](UIX-015-console-dead-code-after-the-identity-split.md) | ⚪ Low | Tech debt | Dead console code left by the move of self-service and sign-in to the identity app | Confirmed |
 | ✅ Done | [UIX-016](UIX-016-oversized-forms-and-copied-server-error-mapping.md) | ⚪ Low | Maintainability | Two forms are thousands of lines of `useState`, and the server-field-error mapping is copied into ten forms | Confirmed |

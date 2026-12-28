@@ -74,6 +74,7 @@ export function useRegistrationFlows(params?: RegistrationFlowQueryParams) {
  */
 export function useRegistrationFlow(registrationFlowId: string) {
   return useQuery({
+    meta: { silent: true }, // the page says why the record did not load (UIX-371)
     queryKey: registrationFlowKeys.detail(registrationFlowId),
     queryFn: () => fetchRegistrationFlow(registrationFlowId),
     enabled: !!registrationFlowId,
@@ -153,6 +154,7 @@ export function useRegistrationFlowRoles(
   options?: { enabled?: boolean },
 ) {
   return useQuery({
+    meta: { silent: true }, // every page that reads them says why they did not load (UIX-372)
     queryKey: registrationFlowKeys.roles(registrationFlowId, params),
     queryFn: () => fetchRegistrationFlowRoles(registrationFlowId, params),
     placeholderData: keepPreviousData,

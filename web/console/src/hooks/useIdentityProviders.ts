@@ -64,6 +64,7 @@ export function useIdentityProviders(params?: IdentityProviderQueryParams) {
  */
 export function useIdentityProvider(identityProviderId: string) {
   return useQuery({
+    meta: { silent: true }, // the page says why the record did not load (UIX-371)
     queryKey: identityProviderKeys.detail(identityProviderId),
     queryFn: () => fetchIdentityProviderById(identityProviderId),
     enabled: !!identityProviderId,

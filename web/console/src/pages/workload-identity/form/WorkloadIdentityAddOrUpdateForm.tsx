@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react"
-import { AlertCircle, ArrowLeft } from "lucide-react"
 import { useNavigate, useParams, useLocation } from "react-router-dom"
 import { useForm, Controller, type Resolver } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
@@ -9,10 +8,10 @@ import {
   CardContent,
   CardHeader,
   Skeleton,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormInputField,
@@ -74,7 +73,7 @@ export default function WorkloadIdentityAddOrUpdateForm() {
   const backTo = navState?.from ?? "/workload-identity"
   const backLabel = navState?.backLabel ?? t("workloadIdentity.details.back")
 
-  const { data: federation, isLoading: isFetching } = useWorkloadIdentity(federationId || "")
+  const { data: federation, isLoading: isFetching, error: loadError } = useWorkloadIdentity(federationId || "")
   const createMutation = useCreateWorkloadIdentity()
   const updateMutation = useUpdateWorkloadIdentity()
 
@@ -284,12 +283,7 @@ export default function WorkloadIdentityAddOrUpdateForm() {
             title={t("workloadIdentity.form.editFederation")}
             description={pageDescription}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("workloadIdentity.details.notFoundTitle")} description={t("workloadIdentity.form.notFoundDescription")}>
-            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("workloadIdentity.details.notFoundTitle")} notFoundDescription={t("workloadIdentity.form.notFoundDescription")} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} />
         </div>
       </DetailsContainer>
     )

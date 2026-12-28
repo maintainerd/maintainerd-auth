@@ -33,12 +33,17 @@ function groupByCategory(types: EventType[]): [string, EventType[]][] {
 
 export default function EventTypesPage({ standalone = true }: { standalone?: boolean }) {
   const { t } = useTranslation()
-  const { data, isLoading, isError } = useEventTypes()
+  const catalog = useEventTypes()
   // The overrides are served for webhook-endpoint:read and written for
   // webhook-endpoint:update; the tab itself is open to event-route:read too (UIX-272).
   const canReadState = useCan("webhook-endpoint:read")
   const canUpdate = useCan("webhook-endpoint:update")
-  const { data: tenantConfigs } = useTenantEventTypes({ enabled: canReadState })
+  const states = useTenantEventTypes({ enabled: canReadState })
+  // Without the saved states every switch would read "on" (UIX-372).
+  const isLoading = catalog.isLoading || states.isLoading
+  const isError = catalog.isError || states.isError
+  const data = isLoading || isError ? undefined : catalog.data
+  const tenantConfigs = states.data
   const setTenantEventType = useSetTenantEventType()
   const { showSuccess, showError } = useToast()
   const [search, setSearch] = useState("")

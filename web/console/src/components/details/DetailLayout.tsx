@@ -1,9 +1,8 @@
 import type { ReactNode } from "react"
-import { ArrowLeft, AlertCircle } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button, Card, CardContent, Skeleton, StatusMessage } from "@maintainerd/maintainerd-ui"
+import { ArrowLeft } from "lucide-react"
+import { Button, Card, CardContent, Skeleton } from "@maintainerd/maintainerd-ui"
 import { DetailsContainer } from "@/components/container"
-import { errorKind } from "@/services/api/errors"
+import { RecordUnavailable } from "./RecordUnavailable"
 
 interface DetailLayoutProps {
   backLabel: string
@@ -33,17 +32,6 @@ export function DetailLayout({
   notFoundDescription,
   children,
 }: DetailLayoutProps) {
-  const { t } = useTranslation()
-  const kind = error ? errorKind(error) : "not-found"
-  const errorCopy =
-    kind === "forbidden"
-      ? { title: t("components.detailLayout.forbiddenTitle"), description: t("components.detailLayout.forbiddenDescription") }
-      : kind === "unavailable" || kind === "rate-limited" || kind === "unknown"
-        ? { title: t("components.detailLayout.unavailableTitle"), description: t("components.detailLayout.unavailableDescription") }
-        : {
-            title: notFoundTitle ?? t("components.detailLayout.notFoundTitle"),
-            description: notFoundDescription ?? t("components.detailLayout.notFoundDescription"),
-          }
   return (
     <DetailsContainer>
       <div className="flex flex-col gap-4">
@@ -61,12 +49,12 @@ export function DetailLayout({
         {isLoading ? (
           <DetailSkeleton />
         ) : isError ? (
-          <DetailError
-            title={errorCopy.title}
-            description={errorCopy.description}
+          <RecordUnavailable
+            error={error}
+            notFoundTitle={notFoundTitle}
+            notFoundDescription={notFoundDescription}
             backLabel={backLabel}
             onBack={onBack}
-            onRetry={kind === "unavailable" || kind === "rate-limited" || kind === "unknown" ? () => window.location.reload() : undefined}
           />
         ) : (
           children
@@ -100,30 +88,5 @@ function DetailSkeleton() {
       </Card>
       <Skeleton className="h-64 w-full rounded-xl" />
     </>
-  )
-}
-
-function DetailError({
-  title,
-  description,
-  backLabel,
-  onBack,
-  onRetry,
-}: {
-  title: string
-  description: string
-  backLabel: string
-  onBack: () => void
-  onRetry?: () => void
-}) {
-  const { t } = useTranslation()
-  return (
-    <StatusMessage variant="shell" icon={AlertCircle} title={title} description={description}>
-      <Button data-md-back-button variant="outline" onClick={onBack}>
-        <ArrowLeft className="mr-2 size-4" />
-        {backLabel}
-      </Button>
-      {onRetry && <Button onClick={onRetry}>{t("common.actions.tryAgain")}</Button>}
-    </StatusMessage>
   )
 }

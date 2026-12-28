@@ -2,17 +2,16 @@ import { useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { Controller, FormProvider, type FieldErrors } from "react-hook-form"
-import { ArrowLeft, AlertCircle } from "lucide-react"
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
   Skeleton,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormInputField,
@@ -101,12 +100,15 @@ export default function ClientAddOrUpdateForm() {
   const backLabel = navState?.backLabel ?? (backTo === `/clients` ? t("clients.details.backToClients") : t("common.actions.back"))
 
   // Fetch existing client if editing
-  const { data: clientData, isLoading: isFetchingClient } = useClient(clientId || '')
+  const { data: clientData, isLoading: isFetchingClient, error: clientError } = useClient(clientId || '')
   const createClientMutation = useCreateClient()
   const updateClientMutation = useUpdateClient()
 
   // Fetch client config if editing
-  const { data: clientConfigData } = useClientConfig(clientId || '')
+  const { data: clientConfigData, isLoading: isFetchingConfig, error: configError } = useClientConfig(clientId || '')
+  // A save replaces the whole config, so the form opens only once it has loaded:
+  // saved without it, the settings nobody had seen were wiped (UIX-372).
+  const loadError = clientError ?? configError
 
   // The URI set is saved in one replace-set write (UIX-003).
   const replaceClientUrisMutation = useReplaceClientUris()
@@ -269,7 +271,7 @@ export default function ClientAddOrUpdateForm() {
   const isSystemClient = Boolean(clientData?.is_system)
 
   // Loading state while fetching the client to edit
-  if (isEditing && isFetchingClient) {
+  if (isEditing && (isFetchingClient || isFetchingConfig)) {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
@@ -295,7 +297,7 @@ export default function ClientAddOrUpdateForm() {
   }
 
   // Not-found state
-  if (isEditing && !isFetchingClient && !clientData) {
+  if (isEditing && (!clientData || !clientConfigData)) {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
@@ -305,12 +307,7 @@ export default function ClientAddOrUpdateForm() {
             title={t("clients.form.editTitle")}
             description={pageDescription}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("clients.details.notFoundTitle")} description={t("clients.form.notFoundDescription")}>
-            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("clients.details.notFoundTitle")} notFoundDescription={t("clients.form.notFoundDescription")} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} />
         </div>
       </DetailsContainer>
     )

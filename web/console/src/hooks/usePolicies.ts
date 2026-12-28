@@ -60,6 +60,7 @@ export function usePoliciesList(params: Record<string, unknown>) {
  */
 export function usePolicy(policyId: string) {
   return useQuery({
+    meta: { silent: true }, // the page says why the record did not load (UIX-371)
     queryKey: policyKeys.detail(policyId),
     queryFn: () => fetchPolicyById(policyId),
     enabled: !!policyId,

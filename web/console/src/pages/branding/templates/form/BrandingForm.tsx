@@ -3,7 +3,6 @@ import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { FormProvider, useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { ArrowLeft, AlertCircle } from "lucide-react"
 import {
   Button,
   Card,
@@ -11,10 +10,10 @@ import {
   CardHeader,
   Separator,
   Skeleton,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormInputField,
@@ -78,7 +77,7 @@ export default function BrandingForm() {
   const backTo = navState?.from ?? listUrl
   const backLabel = navState?.backLabel ?? t("branding.themes.backToList")
 
-  const { data: branding, isLoading: isFetching } = useBranding(brandingId)
+  const { data: branding, isLoading: isFetching, error: loadError } = useBranding(brandingId)
   const createMutation = useCreateBranding()
   const updateMutation = useUpdateBranding()
 
@@ -259,12 +258,7 @@ export default function BrandingForm() {
             title={t("branding.themes.form.editTitle")}
             description={t("branding.themes.form.loadingDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("branding.themes.details.notFoundTitle")} description={t("branding.themes.details.notFoundDescription")}>
-            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("branding.themes.details.notFoundTitle")} notFoundDescription={t("branding.themes.details.notFoundDescription")} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} />
         </div>
       </DetailsContainer>
     )

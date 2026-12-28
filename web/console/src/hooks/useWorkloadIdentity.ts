@@ -52,6 +52,7 @@ export function useWorkloadIdentitiesList(params: Record<string, unknown>) {
  */
 export function useWorkloadIdentity(federationId: string) {
   return useQuery({
+    meta: { silent: true }, // the page says why the record did not load (UIX-371)
     queryKey: workloadIdentityKeys.detail(federationId),
     queryFn: () => fetchWorkloadIdentityById(federationId),
     enabled: !!federationId,

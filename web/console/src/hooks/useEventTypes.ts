@@ -34,6 +34,7 @@ export function useEventTypes() {
 /** The tenant's event-type overrides (only events with an explicit on/off). */
 export function useTenantEventTypes({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-372)
     queryKey: tenantEventTypeKeys.list(),
     queryFn: fetchTenantEventTypes,
     // The overrides need webhook-endpoint:read; asking without it is a 403 toast.

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
+import { useLocation } from "react-router-dom"
 import { holdNavigation, letNavigate } from "../lib/unsavedChanges"
 
 interface PendingLeave {
@@ -23,6 +24,7 @@ interface PendingLeave {
 export function useUnsavedChangesGuard(isDirty: boolean) {
   const [pending, setPending] = useState<PendingLeave | null>(null)
 
+  const { pathname } = useLocation()
   useEffect(() => {
     if (!isDirty) return
     const handler = (e: BeforeUnloadEvent) => {
@@ -30,12 +32,12 @@ export function useUnsavedChangesGuard(isDirty: boolean) {
       e.returnValue = ""
     }
     window.addEventListener("beforeunload", handler)
-    const release = holdNavigation((leave, stay) => setPending({ leave, stay }))
+    const release = holdNavigation(pathname, (leave, stay) => setPending({ leave, stay }))
     return () => {
       window.removeEventListener("beforeunload", handler)
       release()
     }
-  }, [isDirty])
+  }, [isDirty, pathname])
 
   const guard = useCallback(
     (action: () => void) => {

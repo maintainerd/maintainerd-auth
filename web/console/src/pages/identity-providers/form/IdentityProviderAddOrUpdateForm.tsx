@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useForm, Controller, type Resolver } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { ArrowLeft, AlertCircle, CheckCircle2, XCircle } from "lucide-react"
+import { CheckCircle2, XCircle } from "lucide-react"
 import {
   Button,
   Card,
@@ -12,10 +12,10 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormInputField,
@@ -93,7 +93,7 @@ export default function IdentityProviderAddOrUpdateForm() {
   const backLabel = navState?.backLabel ?? t("identityProviders.details.back")
 
   // Fetch existing provider if editing
-  const { data: providerData, isLoading: isFetchingProvider } = useIdentityProvider(providerId || '')
+  const { data: providerData, isLoading: isFetchingProvider, error: loadError } = useIdentityProvider(providerId || '')
   const createProviderMutation = useCreateIdentityProvider()
   const updateProviderMutation = useUpdateIdentityProvider()
   const [testResult, setTestResult] = useState<TestConnectionResult | null>(null)
@@ -370,12 +370,7 @@ export default function IdentityProviderAddOrUpdateForm() {
             title={t("identityProviders.form.editTitle")}
             description={t("identityProviders.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("identityProviders.form.notFoundTitle")} description={t("identityProviders.details.notFoundDescription")}>
-            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("identityProviders.form.notFoundTitle")} notFoundDescription={t("identityProviders.details.notFoundDescription")} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} />
         </div>
       </DetailsContainer>
     )

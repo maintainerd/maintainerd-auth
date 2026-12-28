@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 import { Button, Card, CardContent, CardHeader } from "@maintainerd/maintainerd-ui"
 import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import { FormSelectField, FormSubmitButton, FormSwitchField, type SelectOption } from "@/components/form"
 import { ConfirmationDialog } from "@/components/dialog"
@@ -35,7 +36,7 @@ export default function EventRouteForm() {
   const backTo = navState?.from ?? EVENT_ROUTES_LIST_URL
   const backLabel = navState?.backLabel ?? t("eventRoutes.navigation.backToList")
 
-  const { data: route, isLoading: isLoadingRoute } = useEventRoute(routeId)
+  const { data: route, isLoading: isLoadingRoute, error: loadError } = useEventRoute(routeId)
   const { data: routes, refetch: refetchRoutes } = useEventRoutes()
   const { data: eventTypes } = useEventTypes()
   const createMutation = useCreateEventRoute()
@@ -59,6 +60,8 @@ export default function EventRouteForm() {
 
   const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty)
   const busy = isLoadingRoute || isSubmitting || createMutation.isPending || updateMutation.isPending
+
+  const routeMissing = isEditing && !isLoadingRoute && !route
 
   const onSubmit = async (data: EventRouteFormData) => {
     try {
@@ -98,6 +101,9 @@ export default function EventRouteForm() {
           }
         />
 
+        {routeMissing ? (
+          <RecordUnavailable error={loadError} notFoundTitle={t("eventRoutes.form.notFoundTitle")} notFoundDescription={t("eventRoutes.form.notFoundDescription")} backLabel={backLabel} onBack={() => navigate(backTo)} />
+        ) : (
         <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={routeId || "create"}>
           <Card>
             <CardHeader>
@@ -158,6 +164,7 @@ export default function EventRouteForm() {
             />
           </div>
         </form>
+        )}
 
         <ConfirmationDialog
           open={isPromptOpen}

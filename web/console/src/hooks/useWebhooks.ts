@@ -65,6 +65,7 @@ export function useWebhooksList(params: Record<string, unknown>) {
  */
 export function useWebhook(webhookId: string) {
   return useQuery({
+    meta: { silent: true }, // the page says why the record did not load (UIX-371)
     queryKey: webhookKeys.detail(webhookId),
     queryFn: () => fetchWebhookById(webhookId),
     enabled: !!webhookId,

@@ -2,17 +2,16 @@ import { useEffect } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useForm, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { ArrowLeft, AlertCircle } from "lucide-react"
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
   Skeleton,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormInputField,
@@ -67,7 +66,7 @@ export default function ServiceAddOrUpdateForm() {
   const backLabel = navState?.backLabel ?? (backTo === `/services` ? t("services.details.back") : t("common.actions.back"))
 
   // Fetch existing service if editing
-  const { data: serviceData, isLoading: isFetchingService } = useService(serviceId || '')
+  const { data: serviceData, isLoading: isFetchingService, error: loadError } = useService(serviceId || '')
   const createServiceMutation = useCreateService()
   const updateServiceMutation = useUpdateService()
 
@@ -196,12 +195,7 @@ export default function ServiceAddOrUpdateForm() {
             title={t("services.form.editService")}
             description={t("services.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("services.details.notFoundTitle")} description={t("services.details.notFoundDescription")}>
-            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("services.details.notFoundTitle")} notFoundDescription={t("services.details.notFoundDescription")} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} />
         </div>
       </DetailsContainer>
     )

@@ -101,7 +101,7 @@ export function AppTopNav() {
               {logoLabel}
             </div>
             {logoDetail && (
-              <div className="mt-1 truncate text-[11px] leading-none text-[var(--md-top-control-text,#cbd5e1)]/70">
+              <div className="mt-1 truncate text-[11px] leading-none text-[var(--md-top-control-text,#cbd5e1)]/90">
                 {logoDetail}
               </div>
             )}

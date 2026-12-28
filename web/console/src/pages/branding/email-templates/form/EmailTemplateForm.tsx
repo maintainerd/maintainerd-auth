@@ -4,17 +4,16 @@ import { useForm, useWatch, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from "yup"
 import { useTranslation } from "react-i18next"
-import { ArrowLeft, AlertCircle } from "lucide-react"
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
   Skeleton,
-  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
+import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
   FormInputField,
@@ -70,7 +69,7 @@ export default function EmailTemplateForm() {
 
   const statusOptions: SelectOption[] = STATUS_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))
 
-  const { data: templateData, isLoading: isFetchingTemplate } = useEmailTemplate(templateId || '')
+  const { data: templateData, isLoading: isFetchingTemplate, error: loadError } = useEmailTemplate(templateId || '')
   const updateMutation = useUpdateEmailTemplate()
 
   const {
@@ -171,12 +170,7 @@ export default function EmailTemplateForm() {
       <DetailsContainer>
         <div className="flex flex-col gap-6">
           <FormPageHeader backUrl={backTo} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} title={t("branding.emailTemplates.form.title")} description={t("branding.emailTemplates.form.loadingDescription")} />
-          <StatusMessage variant="shell" icon={AlertCircle} title={t("branding.templateForm.notFoundTitle")} description={t("branding.emailTemplates.form.notFoundDescription")}>
-            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-              <ArrowLeft className="mr-2 size-4" />
-              {backLabel}
-            </Button>
-          </StatusMessage>
+          <RecordUnavailable error={loadError} notFoundTitle={t("branding.templateForm.notFoundTitle")} notFoundDescription={t("branding.emailTemplates.form.notFoundDescription")} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} />
         </div>
       </DetailsContainer>
     )

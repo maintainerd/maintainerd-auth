@@ -93,8 +93,8 @@ describe("useLeaveBlocker (UIX-365)", () => {
   })
 
   it("holds nothing for a form that was left but is still on screen", async () => {
-    const release = holdNavigation(() => {})
     const router = await openForm("")
+    const release = holdNavigation("/form", () => {})
     await act(() => router.navigate("/after-save"))
     await act(() => router.navigate(-1))
     expect(at(router)).toBe("/form")
@@ -103,7 +103,7 @@ describe("useLeaveBlocker (UIX-365)", () => {
 
   it("lets the person go when the form closed meanwhile", () => {
     let left = false
-    askToLeave(() => { left = true }, () => {})
+    askToLeave("/form", () => { left = true }, () => {})
     expect(left).toBe(true)
   })
 })

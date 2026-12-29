@@ -1,4 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { seedIdp } from '../../../lib/qa/authSeed'
+import type { Operator } from '../../../lib/qa/operator'
 
 // Page helpers of the console Identity providers lane (docs/qa/README.md).
 
@@ -45,7 +47,7 @@ KKpuiV8mNxnKLoc6e4OyLCiZClcNLJjQaBSYOoqT1pZLiFdfPJCZDgU=
 
 export type ProviderLabel = 'Google' | 'GitHub' | 'GitLab' | 'Facebook' | 'LinkedIn' | 'X (Twitter)' | 'AWS Cognito' | 'Auth0' | 'Microsoft Entra ID' | 'Maintainerd' | 'SAML 2.0'
 
-/** The create/edit form at /providers/identity/create and /providers/identity/:id/edit. */
+/** The edit form at /providers/identity/:id/edit: every setting of a provider at once. */
 export class IdpForm {
   constructor(private readonly page: Page) {}
 
@@ -64,7 +66,6 @@ export class IdpForm {
   get emailDomains() { return this.page.getByRole('textbox', { name: 'Email Domains' }) }
   get scopes() { return this.page.getByRole('textbox', { name: 'Scopes' }) }
   get test() { return this.page.getByRole('button', { name: 'Test Connection' }) }
-  get create() { return this.page.getByRole('button', { name: 'Create Provider' }) }
   get update() { return this.page.getByRole('button', { name: 'Update Provider' }) }
   get cancel() { return this.page.getByRole('button', { name: 'Cancel' }) }
   get summary() { return this.page.getByRole('alert').filter({ hasText: /need attention|needs attention/ }) }
@@ -78,9 +79,11 @@ export class IdpForm {
     return this.page.getByRole('group').filter({ has: control }).getByRole('alert')
   }
 
-  async openCreate(): Promise<void> {
-    await this.page.goto('/providers/identity/create')
-    await expect(this.create).toBeEnabled()
+  /** The form of a new Auth0 provider of its own; returns its id. */
+  async openNew(operator: Operator): Promise<string> {
+    const { id } = await seedIdp(operator)
+    await this.openEdit(id)
+    return id
   }
 
   async openEdit(id: string): Promise<void> {
@@ -109,6 +112,45 @@ export class IdpForm {
     await this.issuer.fill(`https://qa-${suffix}.auth0.com`)
     await this.clientId.fill(`qa-client-${suffix}`)
     await this.secret.fill('qa-client-secret')
+  }
+}
+
+/** The steps of a new identity provider at /providers/identity/create (UIX-389). */
+export class NewIdp {
+  constructor(private readonly page: Page) {}
+
+  get cancel() { return this.page.getByRole('button', { name: 'Cancel' }) }
+  get next() { return this.page.getByRole('button', { name: 'Next', exact: true }) }
+  get back() { return this.page.getByRole('button', { name: 'Back', exact: true }) }
+  get turnOn() { return this.page.getByRole('button', { name: /^(Turn on|Saving…)$/ }) }
+  get clientId() { return this.page.getByRole('textbox', { name: /Client ID/ }) }
+  get secret() { return this.page.getByRole('textbox', { name: /Client Secret/ }) }
+  get issuer() { return this.page.getByRole('textbox', { name: /^Issuer URL/ }) }
+  title(name: string | RegExp) { return this.page.getByRole('heading', { name, level: 2 }) }
+  provider(label: ProviderLabel | 'Another Maintainerd') { return this.page.getByRole('radio', { name: new RegExp(`^${label.replace(/[()]/g, '\\$&')}`) }) }
+  app(name: string) { return this.page.getByRole('group', { name: 'Applications' }).getByRole('checkbox', { name: new RegExp(name) }) }
+  errorOf(control: Locator) { return this.page.getByRole('group').filter({ has: control }).getByRole('alert') }
+
+  async open(): Promise<void> {
+    await this.page.goto('/providers/identity/create')
+    await expect(this.title('Who should check your users?')).toBeVisible()
+  }
+
+  /** From the start to the Connect step. The provider is saved from here on, switched off. */
+  async openConnect(label: ProviderLabel): Promise<void> {
+    await this.open()
+    await this.provider(label).check({ force: true })
+    await this.next.click()
+    await expect(this.title(`Connect ${label}`)).toBeVisible()
+  }
+
+  /** On to the third step with the keys of a provider that has an id and a secret. */
+  async connect(keys: { issuer?: string; clientId?: string; secret?: string } = {}): Promise<void> {
+    if (keys.issuer) await this.issuer.fill(keys.issuer)
+    await this.clientId.fill(keys.clientId ?? 'qa-client')
+    await this.secret.fill(keys.secret ?? 'qa-secret')
+    await this.next.click()
+    await expect(this.title('Who can use it?')).toBeVisible()
   }
 }
 

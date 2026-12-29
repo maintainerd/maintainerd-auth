@@ -69,7 +69,7 @@ test.describe('tenants listing and details', () => {
     await expect(page.getByRole('row').filter({ hasText: tenant.name })).toHaveCount(1)
   })
 
-  test('C-TEN-105 the details page shows the tenant, its console and login URLs and the Members tab', async ({ page, operator }) => {
+  test('C-TEN-105 the details page shows the tenant, its console and login URLs and its members', async ({ page, operator }) => {
     const tenant = await operator.tenant('qa-det')
     const api = await getTenant(operator, tenant.id)
     await openDetails(page, tenant)
@@ -77,11 +77,12 @@ test.describe('tenants listing and details', () => {
     await expect(page.getByText(api.console_url!)).toBeVisible()
     await expect(page.getByText(api.identity_url!)).toBeVisible()
     await expect(page.getByText('Open console')).toBeVisible()
-    await expect(page.getByRole('tab', { name: 'Members' })).toBeVisible()
-    await expect(page.getByRole('tab')).toHaveCount(1)
+    // One part has no tab: the members are on the page (UIX-376).
+    await expect(page.getByRole('heading', { name: 'Members' })).toBeVisible()
+    await expect(page.getByRole('tab')).toHaveCount(0)
   })
 
-  test('C-TEN-106 axe scan and raw-key check: the listing, the details page and the Members tab', async ({ page, operator, seedUser }) => {
+  test('C-TEN-106 axe scan and raw-key check: the listing, the details page with its members', async ({ page, operator, seedUser }) => {
     const tenant = await operator.tenant('qa-scan')
     const user = await seedUser({ label: 'qa-scan' })
     await addMemberApi(operator, tenant.id, user)
@@ -91,10 +92,9 @@ test.describe('tenants listing and details', () => {
     await openDetails(page, tenant)
     await expectAccessible(page, 'tenant details')
     await expectNoRawTranslationKeys(page, 'tenant details')
-    await page.getByRole('tab', { name: 'Members' }).click()
     await expect(page.getByText(user.email, { exact: true })).toBeVisible()
-    await expectAccessible(page, 'tenant details › Members')
-    await expectNoRawTranslationKeys(page, 'tenant details › Members')
+    await expectAccessible(page, 'tenant details with members')
+    await expectNoRawTranslationKeys(page, 'tenant details with members')
     await page.getByRole('button', { name: 'Open actions' }).click()
     await expect(page.getByRole('menu')).toBeVisible()
     await expectAccessible(page, 'tenant header menu', { include: '[role="menu"]' })

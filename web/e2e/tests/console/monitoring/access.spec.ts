@@ -1,7 +1,7 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
-import { eventList, EVENTS_API, HEADER_KBD, loginFrom, LOGS_URL, NO_ACCESS, openLogs, SERVER_ERROR, seedSignIns, uniqueIp } from './monitoring'
+import { eventList, EVENTS_API, HEADER_KBD, loginFrom, LOGS_URL, NO_ACCESS, openLogs, openWholeEvent, SERVER_ERROR, seedSignIns, uniqueIp } from './monitoring'
 
 // Console › Monitoring › server errors, permission denied for a lesser role,
 // isolation and leaving the page (docs/qa/README.md, console/monitoring
@@ -22,7 +22,7 @@ test.describe('server errors', () => {
     await page.route(`**${EVENTS_API}/${success.auth_event_id}`, (route) => route.fulfill(SERVER_ERROR))
     await page.goto(`/logs/${success.auth_event_id}`)
     await expect(page.getByText("Couldn't load this page")).toBeVisible()
-    await expect(page.getByRole('heading', { name: success.event_type })).toHaveCount(0)
+    await expect(page.getByText(success.event_type, { exact: true })).toHaveCount(0)
     await expectNoRawTranslationKeys(page, 'event details error')
   })
 })
@@ -36,7 +36,7 @@ test.describe('permission denied for a lesser role', () => {
     await openLogs(page, 'limit=50')
     await expect.poll(async () => (await page.getByRole('row').filter({ has: page.getByRole('cell') }).count())).toBeGreaterThan(0)
     await page.goto(`/logs/${success.auth_event_id}`)
-    await expect(page.getByRole('heading', { name: success.event_type })).toBeVisible()
+    await expect(page.getByText(success.event_type, { exact: true })).toBeVisible()
     expect((await pageFetch(page, 'GET', `${EVENTS_API}?page=1&limit=1&ip_address=${ip}`)).status).toBe(200)
     expect((await pageFetch(page, 'GET', `${EVENTS_API}/count?event_type=authn_login_fail`)).status).toBe(200)
     expect((await pageFetch(page, 'GET', `${EVENTS_API}/export?format=csv&ip_address=${ip}`)).status).toBe(200)
@@ -104,7 +104,7 @@ test.describe('leaving the page', () => {
     const row = page.getByRole('row').filter({ hasText: failure.event_type }).first()
     await expect(row).toBeVisible()
     await row.click()
-    await expect(page).toHaveURL(/\/logs\//)
+    await openWholeEvent(page)
     await page.reload()
     await expect(page.getByRole('main').last()).toContainText('Event Details')
     await page.goBack()

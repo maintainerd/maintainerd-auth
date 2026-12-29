@@ -58,17 +58,21 @@ export async function seedBranding(operator: Operator, opts: { name?: string } &
   return { id: created.branding_id, name }
 }
 
+type ImageName = 'Logo' | 'Logo on dark backgrounds' | 'Browser tab icon' | 'Sign-in picture' | 'User card picture'
+type SectionTitle = 'Basic information' | 'Images' | 'Console app' | 'Identity app' | 'Links' | 'Login template' | 'Buttons'
+
 /** The create/edit form at /branding/templates/create and /branding/templates/:id/edit. */
 export class BrandingForm {
   constructor(private readonly page: Page) {}
 
   get name() { return this.page.getByRole('textbox', { name: /^Name \*$/ }) }
   get company() { return this.page.getByRole('textbox', { name: 'Company name' }) }
-  get logoUrl() { return this.page.getByRole('textbox', { name: 'Logo URL' }) }
-  get favicon() { return this.page.getByRole('textbox', { name: 'Favicon URL' }) }
+  get logoUrl() { return this.link('Logo') }
+  get favicon() { return this.link('Browser tab icon') }
   get support() { return this.page.getByRole('textbox', { name: 'Support URL' }) }
   get privacy() { return this.page.getByRole('textbox', { name: 'Privacy policy URL' }) }
   get terms() { return this.page.getByRole('textbox', { name: 'Terms of service URL' }) }
+  /** In the Console app section. */
   get consoleLabel() { return this.page.getByRole('textbox', { name: /^Logo label/ }).first() }
   get consoleDetail() { return this.page.getByRole('textbox', { name: /^Logo detail/ }).first() }
   get create() { return this.page.getByRole('button', { name: 'Create Template' }) }
@@ -76,9 +80,30 @@ export class BrandingForm {
   get cancel() { return this.page.getByRole('button', { name: 'Cancel' }) }
   get summary() { return this.page.getByRole('alert').filter({ hasText: /need attention|needs attention/ }) }
 
-  /** The inline error under the control `control`. */
+  /** The inline error under the control `control`, a field or the address of a picture. */
   errorOf(control: Locator) {
-    return this.page.getByRole('group').filter({ has: control }).getByRole('alert')
+    return this.page.locator('[role="group"], [data-slot="image-field"]').filter({ has: control }).getByRole('alert')
+  }
+
+  /** The address field of a picture, once `useLink` opened it. */
+  link(image: ImageName) { return this.page.getByRole('textbox', { name: `${image}, link to the picture`, exact: true }) }
+  image(image: ImageName) { return this.page.locator('[data-slot="image-field"]').filter({ has: this.page.getByText(image, { exact: true }) }) }
+  section(title: SectionTitle) { return this.page.getByRole('button', { name: new RegExp(`^${title}`) }) }
+
+  /** Opens a section of the panel; the one that was open closes. */
+  async open(title: SectionTitle): Promise<void> {
+    if ((await this.section(title).getAttribute('aria-expanded')) !== 'true') await this.section(title).click()
+    await expect(this.section(title)).toHaveAttribute('aria-expanded', 'true')
+  }
+
+  /** Opens the address field of pictures in the Images section. */
+  async useLink(...images: ImageName[]): Promise<void> {
+    await this.open('Images')
+    for (const name of images) {
+      await this.image(name).getByRole('button', { name: 'Change' }).click()
+      await this.image(name).getByRole('button', { name: 'Use a link' }).click()
+      await expect(this.link(name)).toBeVisible()
+    }
   }
 
   async openCreate(): Promise<void> {

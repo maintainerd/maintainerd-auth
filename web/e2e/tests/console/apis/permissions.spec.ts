@@ -2,7 +2,7 @@ import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
-import { apiPermissions, hex, HEADER_KBD, openDetails, PermissionDialog, permissionAction, permissionItem, seedApi, seedPermission, SERVER_ERROR, SERVER_ERROR_TEXT, typeConfirmName } from './apis'
+import { apiPermissions, hex, HEADER_KBD, openDetails, PermissionDialog, permissionAction, permissionItem, seedApi, seedPermission, showPermissionList, SERVER_ERROR, SERVER_ERROR_TEXT, typeConfirmName } from './apis'
 
 // Console › APIs › permission management on the details Permissions tab
 // (docs/qa/README.md, console/apis C-API-70…89).
@@ -27,6 +27,7 @@ test.describe('api permissions', () => {
     await dialog.create.click()
     await expect(toast(page, 'Permission created successfully')).toBeVisible()
     await expect(dialog.dialog).toBeHidden()
+    await showPermissionList(page)
     const item = permissionItem(page, name)
     await expect(item).toContainText('read things')
     await expect(item).toContainText(/inactive/i)

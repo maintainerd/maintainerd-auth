@@ -61,7 +61,7 @@ test.describe('consent screen and connected apps', () => {
     expect(params.get('code')).toBeNull()
     // Nothing was granted.
     await page.goto('/oauth/grants')
-    await expect(page.getByText('No connected applications.')).toBeVisible()
+    await expect(page.getByText('No connected apps')).toBeVisible()
   })
 
   test('I-CON-26 "Not you?" signs the person out and goes back to the sign-in form', async ({ page, operator, readyUser }) => {
@@ -142,7 +142,7 @@ test.describe('consent screen and connected apps', () => {
     await signInToIdentity(page, await readyUser({ label: 'qa-con' }))
     await page.getByRole('link', { name: 'Connected apps' }).click()
     await expect(page).toHaveURL(`${IDENTITY}/oauth/grants`)
-    await expect(page.getByText('No connected applications.')).toBeVisible()
+    await expect(page.getByText('No connected apps')).toBeVisible()
   })
 
   test('I-CON-31 the consent screen links the client\'s website only; no Privacy or Terms link when none is registered', async ({ page, operator, readyUser }) => {
@@ -191,7 +191,7 @@ test.describe('consent screen and connected apps', () => {
       () => page.getByRole('button', { name: `Revoke access for ${client.displayName}` }).dblclick(),
       () => expect(toast(page, 'Access revoked')).toBeVisible(),
     )
-    await expect(page.getByText('No connected applications.')).toBeVisible()
+    await expect(page.getByText('No connected apps')).toBeVisible()
   })
 
   test('I-CON-07 G a 500 on Allow shows the reason, claims no success and offers the way back to the app', async ({ page, operator, readyUser }) => {
@@ -212,7 +212,7 @@ test.describe('consent screen and connected apps', () => {
     // Nothing was granted on the server.
     await page.unroute('**/api/v1/oauth/consent')
     await page.goto('/oauth/grants')
-    await expect(page.getByText('No connected applications.')).toBeVisible()
+    await expect(page.getByText('No connected apps')).toBeVisible()
   })
 
   test('I-CON-16 G a 500 on Revoke shows the reason and the app stays listed', async ({ page, operator, readyUser }) => {
@@ -243,7 +243,7 @@ test.describe('consent screen and connected apps', () => {
     )
     await page.goto('/oauth/grants')
     await expect(page.getByRole('alert').filter({ hasText: 'Grant store unavailable' })).toBeVisible()
-    await expect(page.getByText('No connected applications.')).toHaveCount(0)
+    await expect(page.getByText('No connected apps')).toHaveCount(0)
   })
 
   test('I-CON-08 H grants are self-service (no role needed, a read-only role is enough) and an anonymous request is refused', async ({ page, operator, readyUser }) => {
@@ -253,7 +253,7 @@ test.describe('consent screen and connected apps', () => {
     const user = await readyUser({ label: 'qa-con', roleIds: [reader.id] })
     await signInToIdentity(page, user)
     await page.goto('/oauth/grants')
-    await expect(page.getByText('No connected applications.')).toBeVisible()
+    await expect(page.getByText('No connected apps')).toBeVisible()
     expect((await pageFetch(page, 'GET', '/api/v1/oauth/consent/grants')).status).toBe(200)
     // A grant UUID that is not theirs is not found, with or without a role.
     expect((await pageFetch(page, 'DELETE', '/api/v1/oauth/consent/grants/00000000-0000-4000-8000-000000000000')).status).toBe(404)
@@ -339,7 +339,7 @@ test.describe('consent screen and connected apps', () => {
     const client = await createClient(operator)
     await signInToIdentity(page, user)
     await page.goto('/oauth/grants')
-    await expect(page.getByText('No connected applications.')).toBeVisible()
+    await expect(page.getByText('No connected apps')).toBeVisible()
     await expectAccessible(page, 'grants: empty')
 
     const flow = new CodeFlow(page, client.clientId)
@@ -361,7 +361,7 @@ test.describe('consent screen and connected apps', () => {
     await expect(revoke).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(toast(page, 'Access revoked')).toBeVisible()
-    await expect(page.getByText('No connected applications.')).toBeVisible()
+    await expect(page.getByText('No connected apps')).toBeVisible()
   })
 
   test('I-CON-32 K axe on the consent error state and the Deny button path', async ({ page, readyUser }) => {
@@ -376,7 +376,7 @@ test.describe('consent screen and connected apps', () => {
     const client = await createClient(operator, { scopes: ALLOWED })
     await signInToIdentity(page, user)
     await page.goto('/oauth/grants')
-    await expect(page.getByText('No connected applications.')).toBeVisible()
+    await expect(page.getByText('No connected apps')).toBeVisible()
     await expectNoRawTranslationKeys(page, 'grants: empty')
 
     const flow = new CodeFlow(page, client.clientId, SCOPES)

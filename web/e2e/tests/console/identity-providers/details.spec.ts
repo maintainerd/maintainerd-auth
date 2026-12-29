@@ -283,10 +283,9 @@ test.describe('test connection', () => {
     await signInToConsole(page, admin)
   })
 
-  test('C-IDP-95 Test Connection with a passing probe lists every check as passed; with a failing one, the failed checks and their errors', async ({ page }) => {
+  test('C-IDP-95 Test Connection with a passing probe lists every check as passed; with a failing one, the failed checks and their errors', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
-    await form.chooseProvider('Auth0')
+    await form.openNew(operator)
     await form.issuer.fill('https://qa-probe.auth0.com')
     await form.clientId.fill('probe-client')
     await page.route('**/api/v1/identity_providers/test', (route) =>
@@ -311,10 +310,9 @@ test.describe('test connection', () => {
     await expectNoRawTranslationKeys(page, 'test connection, failed')
   })
 
-  test('C-IDP-96 Test Connection against an issuer the server cannot reach shows a failure, not a success; a 500 is shown too', async ({ page }) => {
+  test('C-IDP-96 Test Connection against an issuer the server cannot reach shows a failure, not a success; a 500 is shown too', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
-    await form.chooseProvider('Auth0')
+    await form.openNew(operator)
     await form.issuer.fill('http://127.0.0.1:9')
     await form.clientId.fill('probe-client')
     await form.test.click()

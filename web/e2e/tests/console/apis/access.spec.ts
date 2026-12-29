@@ -54,7 +54,7 @@ test.describe('apis listing', () => {
     await expect(page.getByRole('row').filter({ hasText: inactive.name })).toHaveCount(0)
   })
 
-  test('C-API-103 a row opens the details page (header, type, Permissions tab); Back returns to the same filtered list', async ({ page, operator }) => {
+  test('C-API-103 a row opens the details page (header, type, permissions); Back returns to the same filtered list', async ({ page, operator }) => {
     const api = await seedApi(operator, { identifier: `https://api.example.com/${hex(8)}` })
     await seedPermission(operator, api.id)
     await page.goto('/apis?sortBy=created_at&sortOrder=desc&limit=100')
@@ -64,7 +64,7 @@ test.describe('apis listing', () => {
     await expect(page.getByText(api.identifier)).toBeVisible()
     await expect(page.getByText(api.serviceDisplayName)).toBeVisible()
     await expect(page.getByText('Custom API')).toBeVisible()
-    await expect(page.getByText('Permissions assigned to this API')).toBeVisible()
+    await expect(page.getByText('1 thing this API can allow, grouped by what they are about')).toBeVisible()
     await page.goBack()
     await expect(page).toHaveURL(/\/apis\?sortBy=created_at&sortOrder=desc&limit=100/)
     await expect(page.getByRole('row').filter({ hasText: api.name })).toHaveCount(1)

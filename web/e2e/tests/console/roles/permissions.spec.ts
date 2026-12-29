@@ -2,7 +2,7 @@ import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
-import { chooseApi, permissionBox, HEADER_KBD, openDetails, rolePermissionNames, SERVER_ERROR, SERVER_ERROR_TEXT, seedApi } from './roles'
+import { chooseApi, permissionBox, HEADER_KBD, openDetails, rolePermissionNames, SERVER_ERROR, SERVER_ERROR_TEXT, seedApi, showPermissionNames } from './roles'
 
 // Console › Roles › the Permissions tab: add and remove permissions
 // (docs/qa/README.md, console/roles C-ROL-60…).
@@ -29,6 +29,9 @@ test.describe('role permissions', () => {
     await expect(toast(page, '2 permissions added successfully')).toBeVisible()
     await expect(dialog).toBeHidden()
     const panel = page.getByRole('tabpanel', { name: 'Permissions' })
+    // The table says what the role can do; the list has the names and their API.
+    for (const p of api.permissions.slice(0, 2)) await expect(panel.getByRole('table').getByRole('img', { name: p.name })).toBeVisible()
+    await showPermissionNames(page)
     for (const p of api.permissions.slice(0, 2)) await expect(panel).toContainText(p.name)
     await expect(panel).not.toContainText(api.permissions[2].name)
     await expect(panel).toContainText(`API: ${api.displayName}`)
@@ -115,6 +118,7 @@ test.describe('role permissions', () => {
     await operator.api('POST', `/api/v1/roles/${role.id}/permissions`, { permissions: api.permissions.map((p) => p.id) })
     await openDetails(page, role, 'permissions')
     const panel = page.getByRole('tabpanel', { name: 'Permissions' })
+    await showPermissionNames(page)
     await expect(panel).toContainText(api.permissions[0].name)
     await panel.getByRole('button', { name: 'Open menu' }).first().click()
     await page.getByRole('menuitem', { name: 'Remove Permission' }).click()
@@ -140,6 +144,7 @@ test.describe('role permissions', () => {
     await page.route(`**/api/v1/roles/${role.id}/permissions/*`, (route) => (route.request().method() === 'DELETE' ? route.fulfill(SERVER_ERROR) : route.fallback()))
     await openDetails(page, role, 'permissions')
     const panel = page.getByRole('tabpanel', { name: 'Permissions' })
+    await showPermissionNames(page)
     await panel.getByRole('button', { name: 'Open menu' }).click()
     await page.getByRole('menuitem', { name: 'Remove Permission' }).click()
     await page.getByRole('dialog', { name: 'Remove Permission' }).getByRole('button', { name: 'Remove' }).click()
@@ -155,6 +160,7 @@ test.describe('role permissions', () => {
     await operator.api('POST', `/api/v1/roles/${role.id}/permissions`, { permissions: [api.permissions[0].id] })
     await openDetails(page, role, 'permissions')
     const panel = page.getByRole('tabpanel', { name: 'Permissions' })
+    await showPermissionNames(page)
     await panel.getByRole('button', { name: 'Open menu' }).click()
     await page.getByRole('menuitem', { name: 'Remove Permission' }).click()
     const dialog = page.getByRole('dialog', { name: 'Remove Permission' })
@@ -239,9 +245,13 @@ test.describe('role permissions', () => {
     const role = await operator.role([], 'qa-perma11y')
     await operator.api('POST', `/api/v1/roles/${role.id}/permissions`, { permissions: [api.permissions[0].id] })
     await openDetails(page, role, 'permissions')
+    await expect(page.getByRole('tabpanel', { name: 'Permissions' }).getByRole('table')).toBeVisible()
+    await expectAccessible(page, 'permissions tab, table', { ...HEADER_KBD })
+    await expectNoRawTranslationKeys(page, 'permissions tab, table')
+    await showPermissionNames(page)
     await expect(page.getByRole('tabpanel', { name: 'Permissions' })).toContainText(api.permissions[0].name)
-    await expectAccessible(page, 'permissions tab', { ...HEADER_KBD })
-    await expectNoRawTranslationKeys(page, 'permissions tab')
+    await expectAccessible(page, 'permissions tab, list', { ...HEADER_KBD })
+    await expectNoRawTranslationKeys(page, 'permissions tab, list')
     await page.getByRole('button', { name: 'Add Permission' }).click()
     const dialog = page.getByRole('dialog', { name: 'Add Permissions to Role' })
     await chooseApi(page, dialog, api)

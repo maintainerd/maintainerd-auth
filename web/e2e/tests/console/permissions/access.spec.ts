@@ -1,22 +1,30 @@
-import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
-import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
-import { findPermissions, foreignApi, foreignPermission, getPermission, HEADER_KBD, openListingFor, permissionName, seedApi, seedPermission } from './permissions'
+import { findPermissions, foreignApi, foreignPermission, getPermission, openPermissionsOf, permissionName, seedApi, seedPermission } from './permissions'
+import { permissionItem } from '../apis/apis'
 
-// Console › Permissions › permission denied for a lesser role, cross-tenant
+// Console › APIs › permissions: permission denied for a lesser role, cross-tenant
 // isolation and the server rules behind the form
 // (docs/qa/README.md, console/permissions C-PRM-30…).
 
 test.describe.configure({ timeout: 90_000 })
 
 test.describe('permission denied for a lesser role', () => {
-  test('C-PRM-30 a permission:read-only admin sees the list but is not offered New Permission', async ({ page, operator, readyUser }) => {
-    const reader = await operator.role(['permission:read', 'user:read'], 'qa-prm-reader')
+  test('C-PRM-30 the old Permissions address opens the APIs, where permissions are managed', async ({ page, admin }) => {
+    await signInToConsole(page, admin)
+    await page.goto('/permissions')
+    await expect(page).toHaveURL(/\/apis$/)
+    await expect(page.getByRole('heading', { name: 'APIs', level: 1 })).toBeVisible()
+  })
+
+  test('C-PRM-30b a read-only admin sees the permissions of an API but is not offered Add Permission', async ({ page, operator, readyUser }) => {
+    const reader = await operator.role(['api:read', 'permission:read', 'user:read'], 'qa-prm-reader')
     const lesser = await readyUser({ roleIds: [reader.id] })
-    const target = await seedPermission(operator, await seedApi(operator))
+    const api = await seedApi(operator)
+    const target = await seedPermission(operator, api)
     await signInToConsole(page, lesser)
-    await openListingFor(page, target.name)
-    await expect(page.getByRole('button', { name: 'New Permission' })).toHaveCount(0)
+    await openPermissionsOf(page, api)
+    await expect(page.getByText(target.name, { exact: true }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Add Permission' })).toHaveCount(0)
   })
 
   test('C-PRM-31 every write from a permission:read-only session is refused by the server (403), nothing changes', async ({ page, operator, readyUser }) => {
@@ -37,14 +45,11 @@ test.describe('permission denied for a lesser role', () => {
     expect(await findPermissions(operator, name)).toEqual([])
   })
 
-  test('C-PRM-32 an admin without permission:read gets "You don\'t have access" on /permissions and a 403 from the API', async ({ page, operator, readyUser }) => {
+  test('C-PRM-32 an admin without permission:read gets a 403 from the API', async ({ page, operator, readyUser }) => {
     const none = await operator.role(['user:read'], 'qa-no-prm')
     const lesser = await readyUser({ roleIds: [none.id] })
     await signInToConsole(page, lesser)
     expect((await pageFetch(page, 'GET', '/api/v1/permissions?page=1&limit=1')).status).toBe(403)
-    await page.goto('/permissions')
-    await expect(page.getByRole('heading', { name: "You don't have access" })).toBeVisible()
-    await expectNoRawTranslationKeys(page, '/permissions, denied')
   })
 
   test('C-PRM-33 an admin who may create permissions cannot mint a reserved one (tenant:delete) or grant themselves access', async ({ page, operator, readyUser }) => {
@@ -89,18 +94,21 @@ test.describe('permission lifecycle behind the listing', () => {
     await signInToConsole(page, admin)
   })
 
-  test('C-PRM-36 status, edit and delete through the API show up in the listing (the console edits permissions on the API details page)', async ({ page, operator }) => {
-    const permission = await seedPermission(operator, await seedApi(operator))
-    const row = await openListingFor(page, permission.name)
+  test('C-PRM-36 status, edit and delete through the API show up on the Permissions tab of the API', async ({ page, operator }) => {
+    const api = await seedApi(operator)
+    const permission = await seedPermission(operator, api)
+    await openPermissionsOf(page, api)
+    const row = permissionItem(page, permission.name)
     await expect(row).toContainText(/active/i)
     await operator.api('PUT', `/api/v1/permissions/${permission.permission_id}/status`, { status: 'inactive' })
     await operator.api('PUT', `/api/v1/permissions/${permission.permission_id}`, { name: permission.name, description: `${permission.name} edited`, status: 'inactive' })
-    await page.reload()
+    await openPermissionsOf(page, api)
     await expect(row).toContainText(/inactive/i)
     await expect(row).toContainText('edited')
     await operator.api('DELETE', `/api/v1/permissions/${permission.permission_id}`)
     await page.reload()
-    await expect(page.getByRole('row').filter({ hasText: permission.name })).toHaveCount(0)
+    await expect(page.getByText(/No permissions/).first()).toBeVisible()
+    await expect(row).toHaveCount(0)
     expect((await operator.raw('GET', `/api/v1/permissions/${permission.permission_id}`)).status()).toBe(404)
   })
 })
@@ -110,13 +118,9 @@ test.describe('cross-tenant isolation', () => {
     await signInToConsole(page, admin)
   })
 
-  test('C-PRM-40 another tenant\'s permission is absent from the listing and its search', async ({ page, operator, otherTenant }) => {
+  test('C-PRM-40 another tenant\'s permission is absent from the list and its search', async ({ operator, otherTenant }) => {
     const api = await foreignApi(operator, otherTenant.tenant.id)
     const theirs = await foreignPermission(operator, otherTenant.tenant.id, api.id)
-    await page.goto('/permissions')
-    await page.getByRole('textbox', { name: /Search permissions/ }).fill(theirs.name)
-    await expect(page.getByText(/No (permissions|results)/).first()).toBeVisible()
-    await expect(page.getByRole('row').filter({ hasText: theirs.name })).toHaveCount(0)
     expect(await findPermissions(operator, theirs.name)).toEqual([])
   })
 
@@ -141,30 +145,5 @@ test.describe('cross-tenant isolation', () => {
     const mine = await seedApi(operator)
     const res = await pageFetch(page, 'POST', '/api/v1/permissions', { name: theirs.name, description: 'mine', status: 'active', api_id: mine.id })
     expect(res.status).toBe(201)
-  })
-
-  test('C-PRM-43 the API picker offers only this tenant\'s APIs', async ({ page, operator, otherTenant }) => {
-    const api = await foreignApi(operator, otherTenant.tenant.id)
-    const mine = await seedApi(operator)
-    await page.goto('/permissions')
-    await page.getByRole('button', { name: 'New Permission' }).click()
-    await page.getByRole('combobox', { name: /^API/ }).click()
-    const search = page.getByPlaceholder(/Search/).last()
-    await search.fill(api.name.replace('qa-fapi-', 'Foreign API '))
-    await expect(page.getByText('No API found.')).toBeVisible()
-    await search.fill(mine.displayName)
-    await expect(page.getByRole('option')).toHaveCount(1)
-  })
-})
-
-test.describe('page-level scans', () => {
-  test('C-PRM-50 axe scan and raw-key check on /permissions as a read-only admin', async ({ page, operator, readyUser }) => {
-    const reader = await operator.role(['permission:read', 'user:read'], 'qa-prm-reader')
-    const lesser = await readyUser({ roleIds: [reader.id] })
-    await signInToConsole(page, lesser)
-    await page.goto('/permissions')
-    await expect(page.getByRole('row').nth(1)).toBeVisible()
-    await expectAccessible(page, '/permissions (reader)', HEADER_KBD)
-    await expectNoRawTranslationKeys(page, '/permissions (reader)')
   })
 })

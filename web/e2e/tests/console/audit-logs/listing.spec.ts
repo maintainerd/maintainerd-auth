@@ -1,7 +1,7 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
-import { AUDIT_API, AUDIT_URL, type AuditEntry, auditList, changesOf, entriesFor, HEADER_KBD, openAudit, seedAuditPadding } from './audit'
+import { AUDIT_API, AUDIT_URL, type AuditEntry, auditList, changesOf, entriesFor, HEADER_KBD, openAudit, openWholeEntry, seedAuditPadding } from './audit'
 
 // Console › Audit logs › the list, its filters, paging, sorting and the details
 // page (docs/qa/README.md, console/audit-logs C-AUD-01…12). The area has no
@@ -20,7 +20,7 @@ test.describe('audit log list', () => {
     await signInToConsole(page, admin)
   })
 
-  test('C-AUD-01 the list shows action, outcome, actor, resource id, address and time, newest first; a row opens its details and Back returns', async ({ page, operator }) => {
+  test('C-AUD-01 the list shows action, outcome, actor, resource id, address and time, newest first; a row opens beside the list, and from there on its own page', async ({ page, operator }) => {
     await seedAuditPadding(operator, 1)
     await openAudit(page, 'sortBy=created_at&sortOrder=desc&resource_type=role')
     for (const header of ['Action', 'Outcome', 'Actor', 'Resource ID', 'IP Address', 'Timestamp']) await expect(page.getByRole('columnheader', { name: header })).toBeVisible()
@@ -31,7 +31,7 @@ test.describe('audit log list', () => {
     await expect(first).toContainText(/ago|now/)
     expect(api.length).toBeGreaterThan(0)
     await first.click()
-    await expect(page).toHaveURL(/\/audit-log\/[0-9a-f-]{36}$/)
+    await openWholeEntry(page, 'Created a role')
     await expect(page.getByRole('button', { name: 'Back to Audit Log' }).first()).toBeVisible()
     await page.getByRole('button', { name: 'Back to Audit Log' }).first().click()
     await expect(page).toHaveURL(/\/monitoring\?tab=audit/)
@@ -42,17 +42,19 @@ test.describe('audit log list', () => {
     const role = await operator.role([], 'qa-audd')
     const entry = (await entriesFor(operator, 'role', role.id))[0]
     await page.goto(`/audit-log/${entry.uuid}`)
-    await expect(page.getByRole('heading', { name: 'role.create' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Created a role' })).toBeVisible()
     const main = page.getByRole('main').last()
     await expect(main).toContainText(entry.uuid)
     await expect(main).toContainText('success')
     await expect(main).toContainText(entry.ip_address!)
     await expect(main).toContainText(entry.actor_user_name!)
-    await expect(main).toContainText('User')
+    await expect(main).toContainText('role.create')
     await expect(main).toContainText('Resource Type')
     await expect(main).toContainText('role')
     await expect(main).toContainText(role.id)
-    await expect(main).toContainText('Changes')
+    // What changed is a table in words; the record as it was stored is one click away.
+    await expect(main.getByRole('table')).toContainText(role.name)
+    await main.getByRole('button', { name: 'Show the raw record' }).click()
     await expect(main.locator('pre')).toContainText(role.name)
     // The payload is shown as parsed JSON, not as an escaped string.
     expect(() => JSON.parse(changesOf(entry).after ? JSON.stringify(changesOf(entry)) : '{}')).not.toThrow()
@@ -222,7 +224,7 @@ test.describe('audit log details states', () => {
     await expect.poll(async () => (await auditList(operator, { outcome: 'failure' })).rows.length, { timeout: 15_000 }).toBeGreaterThan(0)
     const failure: AuditEntry = (await auditList(operator, { outcome: 'failure' })).rows[0]
     await page.goto(`/audit-log/${failure.uuid}`)
-    await expect(page.getByRole('heading', { name: failure.action })).toBeVisible()
+    await expect(page.getByText(failure.action, { exact: true })).toBeVisible()
     await expect(page.getByRole('main').last()).toContainText('failure')
     for (const id of ['01a2a10e-496a-7198-9112-000000000000', 'not-a-uuid']) {
       await page.goto(`/audit-log/${id}`)
@@ -264,8 +266,13 @@ test.describe('audit log axe and translation keys', () => {
     await expect(page.getByText('No results found')).toBeVisible()
     await expectAccessible(page, 'audit empty', HEADER_KBD)
     await expectNoRawTranslationKeys(page, 'audit empty')
+    await openAudit(page, 'resource_type=role&sortBy=created_at&sortOrder=desc')
+    await page.getByRole('row').filter({ hasText: 'role.create' }).first().click()
+    await expect(page.getByRole('dialog', { name: 'Created a role' })).toBeVisible()
+    await expectAccessible(page, 'audit entry beside the list', HEADER_KBD)
+    await expectNoRawTranslationKeys(page, 'audit entry beside the list')
     await page.goto(`/audit-log/${entry.uuid}`)
-    await expect(page.getByRole('heading', { name: 'role.create' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Created a role' })).toBeVisible()
     await expectAccessible(page, 'audit details', HEADER_KBD)
     await expectNoRawTranslationKeys(page, 'audit details')
     await page.goto('/audit-log/01a2a10e-496a-7198-9112-000000000000')
@@ -273,7 +280,7 @@ test.describe('audit log axe and translation keys', () => {
     await expectAccessible(page, 'audit not found', HEADER_KBD)
   })
 
-  test('C-AUD-28 keyboard only: Tab to the search and Filters, tick a filter with Space, Escape returns to Filters, Tab into a row and Enter opens the entry', async ({ page, operator }) => {
+  test('C-AUD-28 keyboard only: Tab to the search and Filters, tick a filter with Space, Escape returns to Filters, Tab into a row and Enter opens the entry beside the list, Escape returns to the row', async ({ page, operator }) => {
     const role = await operator.role([], 'qa-audkbd')
     const entry = (await entriesFor(operator, 'role', role.id))[0]
     await openAudit(page, 'resource_type=role&sortBy=created_at&sortOrder=desc')
@@ -292,7 +299,11 @@ test.describe('audit log axe and translation keys', () => {
     await row.focus()
     await expect(row).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/audit-log\/[0-9a-f-]{36}$/)
+    const panel = page.getByRole('dialog', { name: 'Created a role' })
+    await expect(panel).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+    await expect(row).toBeFocused()
     void entry
   })
 })

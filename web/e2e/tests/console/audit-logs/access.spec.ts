@@ -1,7 +1,7 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, pageFetch, signInToConsole, test, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
-import { AUDIT_API, AUDIT_URL, auditList, entriesFor, HEADER_KBD, NO_ACCESS, openAudit, SERVER_ERROR } from './audit'
+import { AUDIT_API, AUDIT_URL, auditList, entriesFor, HEADER_KBD, NO_ACCESS, openAudit, openWholeEntry, SERVER_ERROR } from './audit'
 
 // Console › Audit logs › server errors, permission denied for a lesser role,
 // isolation and leaving the page (docs/qa/README.md, console/audit-logs
@@ -26,7 +26,7 @@ test.describe('server errors', () => {
     await page.goto(`/audit-log/${entry.uuid}`)
     await expect(page.getByText("Couldn't load this page")).toBeVisible()
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'role.create' })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Created a role' })).toHaveCount(0)
     await expectNoRawTranslationKeys(page, 'audit details error')
   })
 })
@@ -41,7 +41,7 @@ test.describe('permission denied for a lesser role', () => {
     await page.goto(`${AUDIT_URL}&resource_type=role&sortBy=created_at&sortOrder=desc`)
     await expect(page.getByRole('row').filter({ hasText: 'role.create' }).first()).toBeVisible()
     await page.goto(`/audit-log/${entry.uuid}`)
-    await expect(page.getByRole('heading', { name: 'role.create' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Created a role' })).toBeVisible()
     expect((await pageFetch(page, 'GET', `${AUDIT_API}?page=1&limit=1`)).status).toBe(200)
     for (const method of ['PUT', 'PATCH', 'DELETE', 'POST'] as const) expect([403, 404, 405]).toContain((await pageFetch(page, method, `${AUDIT_API}/${entry.uuid}`, {})).status)
     expect((await operator.api<{ uuid: string }>('GET', `${AUDIT_API}/${entry.uuid}`)).uuid).toBe(entry.uuid)
@@ -112,9 +112,9 @@ test.describe('leaving the page', () => {
     await openAudit(page, 'resource_type=role&outcome=success&sortBy=created_at&sortOrder=desc&page=1&limit=10')
     const listUrl = page.url()
     await page.getByRole('row').filter({ hasText: 'role.create' }).first().click()
-    await expect(page).toHaveURL(/\/audit-log\//)
+    await openWholeEntry(page, 'Created a role')
     await page.reload()
-    await expect(page.getByRole('heading', { name: 'role.create' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Created a role' })).toBeVisible()
     await page.goBack()
     await expect(page).toHaveURL(listUrl)
     await expect(page.getByRole('row').filter({ hasText: 'role.create' }).first()).toBeVisible()

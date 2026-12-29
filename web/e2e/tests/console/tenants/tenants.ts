@@ -39,13 +39,12 @@ export async function findTenants(operator: Operator, name: string): Promise<Api
 
 /** The create/edit form at /tenants/create and /tenants/:id/edit. */
 export class TenantForm {
-  constructor(private readonly page: Page) {}
+  constructor(protected readonly page: Page) {}
 
   get name() { return this.page.getByRole('textbox', { name: 'Tenant Name' }) }
   get displayName() { return this.page.getByRole('textbox', { name: 'Display Name' }) }
   get description() { return this.page.getByRole('textbox', { name: 'Description' }) }
   get status() { return this.page.getByRole('combobox', { name: 'Status' }) }
-  get create() { return this.page.getByRole('button', { name: 'Create Tenant' }) }
   get update() { return this.page.getByRole('button', { name: 'Update Tenant' }) }
   get cancel() { return this.page.getByRole('button', { name: 'Cancel' }) }
   get summary() { return this.page.getByRole('alert').filter({ hasText: /need attention|needs attention/ }) }
@@ -55,11 +54,6 @@ export class TenantForm {
     return this.page.getByRole('group').filter({ has: this.page.getByRole('textbox', { name: field }) }).getByRole('alert')
   }
 
-  async openCreate(): Promise<void> {
-    await this.page.goto('/tenants/create')
-    await expect(this.create).toBeEnabled()
-  }
-
   async openEdit(tenantId: string): Promise<void> {
     await this.page.goto(`/tenants/${tenantId}/edit`)
     await expect(this.update).toBeEnabled()
@@ -67,8 +61,9 @@ export class TenantForm {
   }
 
   async fill(values: { name?: string; displayName?: string; description?: string }): Promise<void> {
-    if (values.name !== undefined) await this.name.fill(values.name)
+    // The name of a new tenant follows its display name until it is typed.
     if (values.displayName !== undefined) await this.displayName.fill(values.displayName)
+    if (values.name !== undefined) await this.name.fill(values.name)
     if (values.description !== undefined) await this.description.fill(values.description)
   }
 
@@ -76,6 +71,43 @@ export class TenantForm {
     await this.status.click()
     await this.page.getByRole('option', { name: label, exact: true }).click()
     await expect(this.status).toHaveText(label)
+  }
+}
+
+/** The steps of a new tenant at /tenants/create (UIX-389): what it is called, then who runs it. */
+export class NewTenant extends TenantForm {
+  get next() { return this.page.getByRole('button', { name: 'Next', exact: true }) }
+  get back() { return this.page.getByRole('button', { name: 'Back', exact: true }) }
+  get create() { return this.page.getByRole('button', { name: /^(Create tenant|Create and invite|Saving…)$/ }) }
+  get email() { return this.page.getByRole('textbox', { name: 'Email of the first owner' }) }
+  title(name: string | RegExp) { return this.page.getByRole('heading', { name, level: 2 }) }
+  /** The last screen, for which there is no toast: it would cover its buttons. */
+  get done() { return this.page.getByRole('button', { name: 'Create another tenant' }) }
+  ready(displayName: string) { return this.title(`${displayName} is created`) }
+
+  async openCreate(): Promise<void> {
+    await this.page.goto('/tenants/create')
+    await expect(this.next).toBeEnabled()
+  }
+
+  async chooseOwner(label: 'Invite by email' | 'Someone who has an account' | 'Decide later'): Promise<void> {
+    const choice = this.page.getByRole('radio', { name: new RegExp(`^${label}`) })
+    await choice.check({ force: true })
+    await expect(choice).toBeChecked()
+  }
+
+  /** From a filled first step to the last button, with the owner left for later. */
+  async toCreate(): Promise<void> {
+    await this.next.click()
+    await expect(this.title('Who will run it?')).toBeVisible()
+    await this.chooseOwner('Decide later')
+  }
+
+  async submit(values: { name: string; displayName: string; description: string }): Promise<void> {
+    await this.openCreate()
+    await this.fill(values)
+    await this.toCreate()
+    await this.create.click()
   }
 }
 

@@ -250,7 +250,7 @@ func TestOAuthTokenExchangeService_ActorToken(t *testing.T) {
 
 		svc := newOAuthTokenExchangeSvc(db, &mockUserRepo{}, &mockAuthEventService{})
 		_, oerr := svc.Exchange(ctx, OAuthTokenExchangeRequestDTO{
-			SubjectToken:     exchangeSubjectToken(t, nil),
+			SubjectToken:     exchangeSubjectToken(t, &jwt.AccessTokenOptions{SubjectType: subjectTypeService}),
 			SubjectTokenType: tokenTypeAccessToken,
 			ActorToken:       serviceActor(t),
 			ActorTokenType:   tokenTypeAccessToken,

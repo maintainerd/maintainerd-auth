@@ -15,6 +15,8 @@ Every case is recorded, and every run's report is committed.
 | [inventory.md](inventory.md) | Every console and identity route, form (fields, validation, server rule), action and public endpoint, derived from the code |
 | This file | The case taxonomy, the per-area checklists, the harness and the report format |
 | [reports/](reports/) | One folder per run: `summary.md`, `summary.json`, the Playwright HTML report |
+| [Somebody leaves the company](reports/2026-12-29-offboarding/log.md) | The test by hand of closing an account, before and after OAU-052 |
+| [Hands-on test of v0.2.2](reports/2026-12-29-v0.2.2/log.md) | What was tested by hand before v0.2.2, what it found, and the scripts |
 | [Hands-on test of 2026-12-27](reports/2026-12-27-hands-on/log.md) | The running record of the test by hand before v0.2.1: every bug, its fix and proof, and what is still to test |
 | [`web/e2e`](../../web/e2e/README.md) | The Playwright suite and the harness (`lib/qa`) |
 | [Backlog](../planning/backlog/README.md) | Where a case that finds a bug files its ticket |
@@ -119,7 +121,7 @@ Status today: **console Users** is the reference area, written to the full taxon
 
 ### Console › Users (`C-USR`) — reference area
 
-[Inventory §8](inventory.md#c8) · specs in [`web/e2e/tests/console/users/`](../../web/e2e/tests/console/users/) · 72 cases: 58 ✅, 14 ❌ on 13 tickets (run 2026-12-06).
+[Inventory §8](inventory.md#c8) · specs in [`web/e2e/tests/console/users/`](../../web/e2e/tests/console/users/) · 74 cases: 60 ✅, 14 ❌ on 13 tickets (run 2026-12-06; C-USR-39 and C-USR-49 on 2026-12-29).
 
 Scope: create, edit, status, delete and roles, the listing, and the access rules around them. The other details tabs (profiles, identities, MFA, sessions, consents, trusted devices) are scanned for axe and raw keys in C-USR-64; their write actions belong to the Sessions, MFA and Consent rows below and to a follow-up Users pass.
 
@@ -165,6 +167,7 @@ Scope: create, edit, status, delete and roles, the listing, and the access rules
 | C-USR-36 | G | PATCH answers 500 (stubbed) | Error toast; no success toast; badge still active | [status.spec.ts](../../web/e2e/tests/console/users/status.spec.ts) | ✅ |
 | C-USR-37 | K | Keyboard: row menu → Suspend User → confirm with Enter | Suspended | [status.spec.ts](../../web/e2e/tests/console/users/status.spec.ts) | ✅ |
 | C-USR-38 | K, L | axe and raw-key scan on the confirm dialog and the toast | No violations; no raw keys | [status.spec.ts](../../web/e2e/tests/console/users/status.spec.ts) | ✅ |
+| C-USR-39 | A | A user signs in to an app and approves a device; suspend them in the console (OAU-052) | Introspection answers inactive for both tokens; renewing and exchanging answer `invalid_grant`; their open browser is signed out | [offboarding.spec.ts](../../web/e2e/tests/console/users/offboarding.spec.ts) | ✅ |
 | C-USR-40 | A | Details ⋮ → Delete User; wrong name, then the right name; Delete | Button disabled until the name matches; toast; /users; API 404; not listed | [delete.spec.ts](../../web/e2e/tests/console/users/delete.spec.ts) | ✅ |
 | C-USR-41 | A | Delete from the row; open Show › deleted | Deleted user listed there with Request Erasure only | [delete.spec.ts](../../web/e2e/tests/console/users/delete.spec.ts) | ✅ |
 | C-USR-42 | F | Double click Delete | Exactly one DELETE | [delete.spec.ts](../../web/e2e/tests/console/users/delete.spec.ts) | ✅ |
@@ -174,6 +177,7 @@ Scope: create, edit, status, delete and roles, the listing, and the access rules
 | C-USR-46 | H | Signed-in admin opens their own details menu | Delete User is disabled with an explanatory tooltip; no DELETE sent; account and session kept | [delete.spec.ts](../../web/e2e/tests/console/users/delete.spec.ts) | ✅ |
 | C-USR-47 | K | Keyboard: type the name, Tab to Delete, Enter | Deleted | [delete.spec.ts](../../web/e2e/tests/console/users/delete.spec.ts) | ✅ |
 | C-USR-48 | K, L | axe and raw-key scan on the delete dialog | No violations; no raw keys | [delete.spec.ts](../../web/e2e/tests/console/users/delete.spec.ts) | ✅ |
+| C-USR-49 | A | The same with Delete User (OAU-052) | As C-USR-39 | [offboarding.spec.ts](../../web/e2e/tests/console/users/offboarding.spec.ts) | ✅ |
 | C-USR-50 | A | Roles tab → Assign Role → search → tick → Assign Roles | "1 role assigned successfully"; listed; API has it | [roles.spec.ts](../../web/e2e/tests/console/users/roles.spec.ts) | ✅ |
 | C-USR-51 | B | Open the dialog with nothing ticked; search a held role | Assign disabled; held roles not offered | [roles.spec.ts](../../web/e2e/tests/console/users/roles.spec.ts) | ✅ |
 | C-USR-52 | F | Double click Assign Roles | Exactly one POST | [roles.spec.ts](../../web/e2e/tests/console/users/roles.spec.ts) | ✅ |
@@ -1253,6 +1257,7 @@ Scope: The Themes grid, the template form (create, edit, logo upload), the detai
 | C-BRD-46 | G | Server error | A real 4xx on delete (template deleted elsewhere) is shown to the user | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
 | C-BRD-47 | J | Reload with the delete dialog open closes it and writes nothing | Back after deleting sends no second DELETE | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
 | C-BRD-48 | K, L | Axe scan and raw-key check | The delete dialog and the header menu | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-49 | L | The details page of a theme on a phone (UIX-390) | As wide as the screen, with both pictures in it | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
 | C-BRD-60 | A, F | Activate from the card | The dialog says what happens; Cancel writes nothing; the toast, the badges and the API follow | [activate.spec.ts](../../web/e2e/tests/console/branding/activate.spec.ts) | ✅ |
 | C-BRD-61 | A | Activate from the details header | The active template offers no second activation | [activate.spec.ts](../../web/e2e/tests/console/branding/activate.spec.ts) | ✅ |
 | C-BRD-62 | A | The hosted login shows the active theme | Its identity label and details appear on the sign-in page; the previous theme returns with it | [activate.spec.ts](../../web/e2e/tests/console/branding/activate.spec.ts) | ✅ |

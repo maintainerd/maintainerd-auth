@@ -400,9 +400,10 @@ jobs:
           # rest, pulls and starts. The override keeps the image built above.
           export QUICKSTART_URL="file://$PWD/examples/quickstart"
           mkdir "$RUNNER_TEMP/quickstart" && cp examples/quickstart/setup.sh "$RUNNER_TEMP/quickstart/" && cd "$RUNNER_TEMP/quickstart"
-          printf 'services:\n  auth:\n    pull_policy: never\n' > docker-compose.override.yml
-          # Now and then something on the runner holds port 443 for a moment. Show
-          # what it is and try once more; setup.sh is safe to run again.
+          # On some runners GitHub's own "outbound-proxy" holds port 443 of 127.0.0.2,
+          # so nginx takes the ports of 127.0.0.1 only, not of every address.
+          printf 'services:\n  auth:\n    pull_policy: never\n  nginx:\n    ports: !override ["127.0.0.1:80:80", "127.0.0.1:443:443"]\n' > docker-compose.override.yml
+          # Should something else hold a port: show what it is and try once more.
           bash setup.sh || { sudo ss -tanp '( sport = :80 or sport = :443 )'; sleep 20; bash setup.sh; }
           get() { curl -fsSk --max-time 5 --resolve "$1:443:127.0.0.1" "https://$1$2"; }
           get identity-api.auth.maintainerd.local /.well-known/openid-configuration | grep -q '"issuer":"https://identity-api.auth.maintainerd.local"'

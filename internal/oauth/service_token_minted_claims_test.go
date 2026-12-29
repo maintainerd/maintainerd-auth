@@ -94,7 +94,7 @@ func TestIntrospect_TokenOfAnotherTenantsClientIsInactive(t *testing.T) {
 		tok, err := jwt.GenerateAccessToken("victim-sub", "openid admin", "https://auth.example.com", "other-client", "other-client", "default-provider")
 		require.NoError(t, err)
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{}, &mockOAuthRefreshTokenRepo{},
-			&mockUserRepo{}, &mockUserIdentityRepo{}, &mockAuthEventService{})
+			activeUserRepo(), &mockUserIdentityRepo{}, &mockAuthEventService{})
 		result, oerr := svc.Introspect(context.Background(), OAuthIntrospectRequestDTO{Token: tok},
 			OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)

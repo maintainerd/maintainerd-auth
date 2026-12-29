@@ -359,15 +359,8 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 
-	// Resolve the user identity sub for token claims.
-	sub, err := s.resolveUserSub(ctx, authCode.UserID, client.ClientID)
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "failed to resolve user sub")
-		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
-	}
-
-	// Get user for ID token profile claims.
+	// Get user for ID token profile claims. Before the sub: a deleted account
+	// has no identity left, and that is a refusal, not a fault.
 	user, err := s.userRepo.FindByID(ctx, authCode.UserID)
 	if err != nil {
 		span.RecordError(err)
@@ -377,6 +370,13 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 	if !userMayGetTokens(user) {
 		span.SetStatus(codes.Error, "user not active")
 		return nil, apperror.NewOAuthInvalidGrant("the user account is not active")
+	}
+	// Resolve the user identity sub for token claims.
+	sub, err := s.resolveUserSub(ctx, authCode.UserID, client.ClientID)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "failed to resolve user sub")
+		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 	// The code carries the browser session it was issued from; a logout or
 	// "sign out everywhere" between issuance and redemption ends it (OAU-005).
@@ -752,7 +752,7 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 	// Client credentials grant only produces an access token — no refresh or
 	// ID token.
 	identifier := resolveClientIdentifier(client)
-	subjectType := "client"
+	subjectType := subjectTypeClient
 	// RFC 8707: an m2m client naming a registered API gets a token addressed to
 	// that API instead of to itself, which is the only way an api_permissions-
 	// gated resource server can ever be handed a usable token.
@@ -766,7 +766,7 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 	if client.Service != nil && client.Service.Name != "" {
 		subject = client.Service.Name
 		serviceName = client.Service.Name
-		subjectType = "service"
+		subjectType = subjectTypeService
 	}
 	opts := s.clientAccessTokenOpts(ctx, client, nil) // client_credentials: no user, no roles
 	opts.Service = serviceName
@@ -1028,52 +1028,22 @@ func (s *oauthTokenService) introspectFor(ctx context.Context, req OAuthIntrospe
 		// can do. RFC 7662 §2.2: a token the caller is not authorized to introspect
 		// is reported as inactive, not as an error, so the answer is
 		// indistinguishable from an unknown token.
-		if !s.callerMayIntrospect(claims, client) || !s.introspectedSessionIsLive(ctx, claims) {
+		if !s.callerMayIntrospect(claims, client) {
 			span.SetStatus(codes.Ok, "token inactive")
 			return &OAuthIntrospectResponseDTO{Active: false}, nil
 		}
-		resp := &OAuthIntrospectResponseDTO{
-			Active:    true,
-			TokenType: tokenTypeBearer,
+		// The token's own signature cannot say that its user has left (OAU-052).
+		if _, err := liveTokenSubject(ctx, s.userRepo, s.sessionValidator, claims, client.TenantID); err != nil {
+			if !errors.Is(err, errTokenSubjectEnded) {
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "token subject lookup failed")
+				return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+			}
+			span.SetStatus(codes.Ok, "token inactive")
+			return &OAuthIntrospectResponseDTO{Active: false}, nil
 		}
-		if tokenType == jwt.TokenTypeDPoP {
-			resp.TokenType = jwt.TokenTypeDPoP
-		}
-		if sub, ok := claims["sub"].(string); ok {
-			resp.Sub = sub
-		}
-		if scope, ok := claims["scope"].(string); ok {
-			resp.Scope = scope
-		}
-		if clientID, ok := claims["client_id"].(string); ok {
-			resp.ClientID = clientID
-		}
-		if aud, ok := claims["aud"].(string); ok {
-			resp.Aud = aud
-		}
-		if iss, ok := claims["iss"].(string); ok {
-			resp.Iss = iss
-		}
-		if jti, ok := claims["jti"].(string); ok {
-			resp.Jti = jti
-		}
-		if exp, ok := claims["exp"].(float64); ok {
-			resp.Exp = int64(exp)
-		}
-		if iat, ok := claims["iat"].(float64); ok {
-			resp.Iat = int64(iat)
-		}
-		if nbf, ok := claims["nbf"].(float64); ok {
-			resp.Nbf = int64(nbf)
-		}
-		if cnf, ok := claims["cnf"].(map[string]any); ok {
-			resp.Cnf = cnf
-		}
-		resp.TenantID, _ = claims["tenant_id"].(string)
-		resp.Permissions = amrClaimValues(claims["permissions"])
-
 		span.SetStatus(codes.Ok, "")
-		return resp, nil
+		return introspectedAccessToken(claims, tokenType), nil
 	}
 
 	// Try as a refresh token. Same tenant scoping as above — the stored row
@@ -1105,30 +1075,52 @@ func (s *oauthTokenService) introspectFor(ctx context.Context, req OAuthIntrospe
 	return &OAuthIntrospectResponseDTO{Active: false}, nil
 }
 
-func (s *oauthTokenService) SetClientPermissionResolver(r ClientPermissionResolver) {
-	s.permResolver = r
+// introspectedAccessToken is what introspection says about a live access token.
+func introspectedAccessToken(claims map[string]any, tokenType string) *OAuthIntrospectResponseDTO {
+	resp := &OAuthIntrospectResponseDTO{
+		Active:    true,
+		TokenType: tokenTypeBearer,
+	}
+	if tokenType == jwt.TokenTypeDPoP {
+		resp.TokenType = jwt.TokenTypeDPoP
+	}
+	if sub, ok := claims["sub"].(string); ok {
+		resp.Sub = sub
+	}
+	if scope, ok := claims["scope"].(string); ok {
+		resp.Scope = scope
+	}
+	if clientID, ok := claims["client_id"].(string); ok {
+		resp.ClientID = clientID
+	}
+	if aud, ok := claims["aud"].(string); ok {
+		resp.Aud = aud
+	}
+	if iss, ok := claims["iss"].(string); ok {
+		resp.Iss = iss
+	}
+	if jti, ok := claims["jti"].(string); ok {
+		resp.Jti = jti
+	}
+	if exp, ok := claims["exp"].(float64); ok {
+		resp.Exp = int64(exp)
+	}
+	if iat, ok := claims["iat"].(float64); ok {
+		resp.Iat = int64(iat)
+	}
+	if nbf, ok := claims["nbf"].(float64); ok {
+		resp.Nbf = int64(nbf)
+	}
+	if cnf, ok := claims["cnf"].(map[string]any); ok {
+		resp.Cnf = cnf
+	}
+	resp.TenantID, _ = claims["tenant_id"].(string)
+	resp.Permissions = amrClaimValues(claims["permissions"])
+	return resp
 }
 
-// introspectedSessionIsLive applies the request path's session rule to an
-// introspected token (TOK-020): a token bound to a session (sid) is active only
-// while that session is, so a resource server and maintainerd agree after
-// logout, revocation or idle-out. Tokens without a session are not checked.
-func (s *oauthTokenService) introspectedSessionIsLive(ctx context.Context, claims map[string]any) bool {
-	sid, _ := claims["sid"].(string)
-	if strings.TrimSpace(sid) == "" || s.sessionValidator == nil {
-		return true
-	}
-	sessionUUID, err := uuid.Parse(sid)
-	if err != nil {
-		return false
-	}
-	sub, _ := claims["sub"].(string)
-	clientID, _ := claims["client_id"].(string)
-	user, err := s.userRepo.FindBySubAndClientID(ctx, sub, clientID)
-	if err != nil || user == nil {
-		return false
-	}
-	return s.sessionValidator.ValidateAndTouch(ctx, sessionUUID, user.UserID) == nil
+func (s *oauthTokenService) SetClientPermissionResolver(r ClientPermissionResolver) {
+	s.permResolver = r
 }
 
 // callerMayIntrospect reports whether the authenticated client is entitled to

@@ -27,14 +27,8 @@ export interface ClientOptions {
   scopes?: string[]
 }
 
-let providerId = ''
-
 /** A public (SPA, PKCE) client on the RP origin, with its own consent setting. */
 export async function createClient(operator: Operator, opts: ClientOptions = {}): Promise<TestClient> {
-  if (!providerId) {
-    const rows = await operator.api<{ rows: { identity_provider_id: string }[] }>('GET', '/api/v1/identity_providers?page=1&limit=10')
-    providerId = rows.rows[0].identity_provider_id
-  }
   const name = uniqueName('qa-con')
   const displayName = `QA ${name}`
   const created = await operator.api<{ client: { client_id: string; identifier: string } }>('POST', '/api/v1/clients', {
@@ -43,7 +37,7 @@ export async function createClient(operator: Operator, opts: ClientOptions = {})
     client_type: 'spa',
     domain: new URL(RP).hostname,
     status: 'active',
-    identity_provider_id: providerId,
+    identity_provider_id: await operator.ownProviderId(),
     config: {
       grant_types: opts.grantTypes ?? ['authorization_code', 'refresh_token'],
       token_endpoint_auth_method: 'none',

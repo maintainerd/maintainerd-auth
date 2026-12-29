@@ -60,11 +60,13 @@ const (
 	ResponseTypeCode = "code"
 )
 
-// Subject-type labels (the `sub_type` claim) for grants that produce a user
-// token with no browser session behind it. Session validation uses them to tell
-// "legitimately sessionless" apart from "unbound, and therefore unrevokable" —
-// see middleware.sessionlessSubjectTypes.
+// Subject-type labels (the `sub_type` claim) for tokens with no browser session
+// behind them: a machine's own, and the grants that produce such a user token.
+// Session validation uses them to tell "legitimately sessionless" apart from
+// "unbound, and therefore unrevokable" — see middleware.sessionlessSubjectTypes.
 const (
+	subjectTypeClient   = "client"   // a client itself (client_credentials)
+	subjectTypeService  = "service"  // a client that runs a service, itself
 	subjectTypeDevice   = "device"   // RFC 8628 device authorization grant
 	subjectTypeCIBA     = "ciba"     // OIDC CIBA
 	subjectTypeExchange = "exchange" // RFC 8693 token exchange

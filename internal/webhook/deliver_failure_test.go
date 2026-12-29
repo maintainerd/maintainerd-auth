@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"syscall"
 	"testing"
 
@@ -43,4 +44,10 @@ func TestAttemptOnce_RedirectIsAFailure(t *testing.T) {
 	assert.Equal(t, "pending", hist.attempts[0].finalStatus)
 	assert.Contains(t, hist.attempts[0].summary, "HTTP 302. Redirects are not followed")
 	assert.Len(t, rcv.received(), 1)
+}
+
+func TestStatusSummary_NamesRedirectsOnly(t *testing.T) {
+	for status, isRedirect := range map[int]bool{299: false, 300: true, 399: true, 400: false} {
+		assert.Equal(t, isRedirect, strings.Contains(statusSummary(status), "Redirects are not followed"), "HTTP %d", status)
+	}
 }

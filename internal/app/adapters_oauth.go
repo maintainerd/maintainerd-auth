@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/server"
@@ -109,9 +110,12 @@ func newOAuthUserRepo(db *gorm.DB) oauth.UserRepository {
 // parsing. These finders therefore query the real `users` table model and map
 // the result instead of relying on the embedded BaseRepository.
 func (r *oauthUserRepo) FindByID(ctx context.Context, id any, _ ...string) (*oauth.User, error) {
+	return r.take(userWithRolesQuery(r.Conn(ctx)).Where("users.user_id = ?", id))
+}
+
+func (r *oauthUserRepo) take(query *gorm.DB) (*oauth.User, error) {
 	var u user.User
-	err := userWithRolesQuery(r.Conn(ctx)).Where("users.user_id = ?", id).First(&u).Error
-	if err != nil {
+	if err := query.Take(&u).Error; err != nil {
 		return nil, firstOrNil(err)
 	}
 	return mapUserToOAuthUser(&u), nil
@@ -122,17 +126,15 @@ func (r *oauthUserRepo) FindByEmailAndTenantID(ctx context.Context, email string
 	if email == "" {
 		return nil, nil
 	}
-	var u user.User
-	err := userWithRolesQuery(r.Conn(ctx)).Where("lower(users.email) = lower(?) AND users.tenant_id = ?", email, tenantID).Take(&u).Error // unique by uq_users_tenant_email; no ORDER BY
-	if err != nil {
-		return nil, firstOrNil(err)
-	}
-	return mapUserToOAuthUser(&u), nil
+	return r.take(userWithRolesQuery(r.Conn(ctx)).Where("lower(users.email) = lower(?) AND users.tenant_id = ?", email, tenantID)) // unique by uq_users_tenant_email
+}
+
+func (r *oauthUserRepo) FindByUUIDAndTenantID(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*oauth.User, error) {
+	return r.take(userWithRolesQuery(r.Conn(ctx)).Where("users.user_uuid = ? AND users.tenant_id = ?", userUUID, tenantID))
 }
 
 func (r *oauthUserRepo) FindBySubAndClientID(ctx context.Context, sub, clientID string) (*oauth.User, error) {
-	var u user.User
-	err := userWithRolesQuery(r.Conn(ctx)).
+	return r.take(userWithRolesQuery(r.Conn(ctx)).
 		Joins("JOIN user_identities ON user_identities.user_id = users.user_id").
 		Joins(`JOIN clients ON clients.identifier = ?
 			AND clients.tenant_id = user_identities.tenant_id
@@ -153,11 +155,7 @@ func (r *oauthUserRepo) FindBySubAndClientID(ctx context.Context, sub, clientID 
 			AND idp.deleted_at IS NULL
 			AND idp.status = ?`, shared.StatusActive).
 		Where("user_identities.sub = ?", sub).
-		First(&u).Error
-	if err != nil {
-		return nil, firstOrNil(err)
-	}
-	return mapUserToOAuthUser(&u), nil
+		Order("users.user_id"))
 }
 
 // userWithRolesQuery loads what ToAuthUser maps in two statements (DAT-028). No

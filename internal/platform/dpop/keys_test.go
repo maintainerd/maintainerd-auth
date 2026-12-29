@@ -34,6 +34,8 @@ func TestBuildECPublicKey(t *testing.T) {
 		{name: "valid P-384", curve: "P-384", x: p384.x, y: p384.y},
 		{name: "valid P-521", curve: "P-521", x: p521.x, y: p521.y},
 		{name: "unsupported curve", curve: "P-224", x: x, y: y, wantErr: "unsupported EC curve"},
+		{name: "x too long", curve: "P-256", x: append([]byte{1}, x...), y: y, wantErr: "too long"},
+		{name: "y too long", curve: "P-256", x: x, y: append([]byte{1}, y...), wantErr: "too long"},
 		{name: "point off curve", curve: "P-256", x: []byte{1}, y: []byte{1}, wantErr: "not on curve"},
 	}
 

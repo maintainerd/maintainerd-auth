@@ -139,6 +139,15 @@ test.describe('template details and delete', () => {
     await expect(page.getByRole('menuitem', { name: 'Delete Branding' })).toHaveCount(0)
   })
 
+  test('C-BRD-49 on a phone the details page is as wide as the screen, with both pictures', async ({ page, operator }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const brand = await seedBranding(operator, {})
+    await openDetails(page, brand)
+    await expect(page.getByRole('figure')).toHaveCount(2)
+    for (const picture of await page.getByRole('figure').all()) expect((await picture.boundingBox())!.width).toBeLessThanOrEqual(390)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  })
+
   test('C-BRD-42 delete from the card: the button waits for the exact name; toast, gone from the grid and the API', async ({ page, operator }) => {
     const brand = await seedBranding(operator)
     const card = await openListingFor(page, brand.name)

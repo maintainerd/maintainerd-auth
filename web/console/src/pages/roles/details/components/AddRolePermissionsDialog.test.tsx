@@ -328,6 +328,13 @@ describe("AddRolePermissionsDialog", () => {
     expect(screen.getByText("Loading permissions…")).toBeInTheDocument()
   })
 
+  it("says so when the API has no permissions at all", async () => {
+    setPermissions([])
+    renderWithProviders(<AddRolePermissionsDialog {...baseProps} />)
+    await selectApi()
+    expect(screen.getByText(/This API has no permissions yet/)).toBeInTheDocument()
+  })
+
   it("shows the all-added empty state when nothing is selectable", async () => {
     setPermissions([makePermission()])
     renderWithProviders(<AddRolePermissionsDialog {...baseProps} existingPermissionIds={["perm-read"]} />)

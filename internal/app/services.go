@@ -790,7 +790,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		oauthConsentService:     oauth.NewOAuthConsentService(r.oauthConsentGrantRepo, r.oauthRefreshTokenRepo, authEventSvc),
 		oauthPARService:         oauth.NewOAuthPARService(db, clk, oauthClientRepo, clientSvc, oauthClientURIRepo, r.oauthPARRequestRepo, authEventSvc, assertionReplay, r.securitySettingRepo),
 		oauthDeviceService:      oauth.NewOAuthDeviceService(db, clk, oauthClientRepo, clientSvc, r.oauthDeviceCodeRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, assertionReplay, mailer, r.securitySettingRepo),
-		oauthTokenExchangeService: oauth.NewOAuthTokenExchangeService(db, oauthClientRepo, clientSvc, oauthUserRepo, authEventSvc, r.tokenExchangeRepo,
+		oauthTokenExchangeService: oauth.NewOAuthTokenExchangeService(db, oauthClientRepo, clientSvc, oauthUserRepo, sessionSvc, authEventSvc, r.tokenExchangeRepo,
 			// RFC 8693 with subject_issuer: an upstream IdP's token exchanged at
 			// /oauth/token (IDP-029).
 			&oauthUpstreamTokenExchanger{federation: federationSvc}, tokenMinter, assertionReplay, r.securitySettingRepo),

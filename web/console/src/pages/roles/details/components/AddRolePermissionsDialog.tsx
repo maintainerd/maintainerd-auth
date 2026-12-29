@@ -374,7 +374,9 @@ function PermissionPicker({
           <div className="text-center py-8 text-muted-foreground text-sm">
             {debouncedValue
               ? t("roles.addPermissionsDialog.noMatches")
-              : t("roles.addPermissionsDialog.allAdded")}
+              : permissionsData?.rows.length
+                ? t("roles.addPermissionsDialog.allAdded")
+                : t("roles.addPermissionsDialog.noneYet")}
           </div>
         )}
 

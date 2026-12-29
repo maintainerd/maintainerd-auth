@@ -23,6 +23,9 @@ func newOAuthTokenExchangeSvc(
 	userRepo *mockUserRepo,
 	authEventSvc *mockAuthEventService,
 ) OAuthTokenExchangeService {
+	if userRepo.findBySubAndClientIDFn == nil {
+		userRepo = activeUserRepo()
+	}
 	return &oauthTokenExchangeService{
 		db:               db,
 		clientRepo:       &mockClientRepo{},

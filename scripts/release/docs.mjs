@@ -46,6 +46,7 @@ function takeOver(file, tag) {
   for (const { id, area, title, steps, expected, status, actual } of last.values()) {
     let entry = known.find((c) => c.id === id);
     if (!entry) known.push(entry = { id });
+    else keepWording(entry, { area, title, steps, expected }, tag);
     Object.assign(entry, { area, title, steps, expected });
     run.results[id] = { status: status === 'pass' ? 'passed' : status === 'fail' ? 'failed' : status, seen: actual };
     if (status === 'pass') entry.passedIn ??= tag;
@@ -53,6 +54,19 @@ function takeOver(file, tag) {
   fs.mkdirSync(path.join(ROOT, RELEASES, tag), { recursive: true });
   fs.writeFileSync(path.join(ROOT, CASES), `${JSON.stringify(known, null, 1)}\n`);
   fs.writeFileSync(path.join(ROOT, target), `${JSON.stringify(run, null, 1)}\n`);
+}
+
+// The report of an earlier release keeps the words of the steps as they were then.
+function keepWording({ id, area, title, steps, expected }, now, tag) {
+  if (area === now.area && title === now.title && steps === now.steps && expected === now.expected) return;
+  for (const dir of fs.readdirSync(path.join(ROOT, RELEASES))) {
+    const file = `${RELEASES}/${dir}/results.json`;
+    if (dir === tag || !exists(file)) continue;
+    const run = json(file);
+    if (!run.results[id] || run.results[id].as) continue;
+    run.results[id].as = { area, title, steps, expected };
+    fs.writeFileSync(path.join(ROOT, file), `${JSON.stringify(run, null, 1)}\n`);
+  }
 }
 
 function catalogue() {
@@ -80,7 +94,7 @@ function tables(list, line, head) {
 
 function testReport(tag) {
   const run = json(`${RELEASES}/${tag}/results.json`);
-  const known = cases.filter((c) => run.results[c.id]);
+  const known = cases.filter((c) => run.results[c.id]).map((c) => ({ ...c, ...run.results[c.id].as }));
   const count = (status) => known.filter((c) => run.results[c.id].status === status).length;
   const line = (c) => {
     const r = run.results[c.id];

@@ -240,6 +240,19 @@ export class Operator {
     }
   }
 
+  private ownProvider = ''
+  /**
+   * The provider with the tenant's own accounts. Not the first of the list: that
+   * is the newest one, which another test may have made.
+   */
+  async ownProviderId(): Promise<string> {
+    if (!this.ownProvider) {
+      const providers = await this.api<Page<{ identity_provider_id: string; is_system: boolean }>>('GET', '/api/v1/identity_providers?page=1&limit=50&name=maintainerd')
+      this.ownProvider = providers.rows.find((p) => p.is_system)!.identity_provider_id
+    }
+    return this.ownProvider
+  }
+
   private identityClient = ''
   private async identityClientId(): Promise<string> {
     if (!this.identityClient) {

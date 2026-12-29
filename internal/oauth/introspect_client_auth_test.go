@@ -32,7 +32,7 @@ func TestOAuthTokenService_IntrospectAsClient(t *testing.T) {
 		db, mock := newMockDB(t)
 		expectClientLookup(mock, mockClientRows())
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{}, &mockOAuthRefreshTokenRepo{},
-			&mockUserRepo{}, &mockUserIdentityRepo{}, &mockAuthEventService{})
+			activeUserRepo(), &mockUserIdentityRepo{}, &mockAuthEventService{})
 		result, oerr := svc.IntrospectAsClient(ctx, OAuthIntrospectRequestDTO{Token: token}, "my-client")
 		require.Nil(t, oerr)
 		return result

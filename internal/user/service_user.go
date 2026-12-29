@@ -1255,6 +1255,8 @@ func (s *userService) DeleteByUUID(ctx context.Context, userUUID uuid.UUID, tena
 
 	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		tx := database.Conn(txCtx, s.db)
+		// First: the apps know the user by an identity that is deleted below (OAU-052).
+		s.notifyLogout(txCtx, user.UserID)
 		// The user row is SOFT-deleted (deleted_at) for audit/compliance
 		// retention, but user_identities has no soft-delete and its (tenant, sub)
 		// uniqueness is NOT partial. A lingering identity would therefore (a) still
@@ -1272,7 +1274,6 @@ func (s *userService) DeleteByUUID(ctx context.Context, userUUID uuid.UUID, tena
 		// only fires on a HARD delete; this is a soft delete, so revoke explicitly.
 		// (Access-token JWTs stay valid until they expire — short-lived — but every
 		// session/refresh lookup for a deleted user fails regardless.)
-		s.notifyLogout(txCtx, user.UserID)
 		if e := s.sessions.EndSessions(txCtx, user.UserID, nil, shared.SessionRevokeUserDeleted); e != nil {
 			return apperror.NewInternal("revoke user sessions", e)
 		}

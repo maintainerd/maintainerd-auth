@@ -55,7 +55,6 @@ export interface ClientOptions {
 /** Registers a client of its own through the management API (the operator is acr=2). */
 export async function createClient(operator: Operator, opts: ClientOptions = {}): Promise<TestClient> {
   const type = opts.type ?? 'traditional'
-  const providers = await operator.api<{ rows: { identity_provider_id: string }[] }>('GET', '/api/v1/identity_providers?page=1&limit=10')
   const name = `qa-p-${randomBytes(4).toString('hex')}`
   const created = await operator.api<{
     client: { client_id: string; identifier: string }
@@ -66,7 +65,7 @@ export async function createClient(operator: Operator, opts: ClientOptions = {})
     client_type: type,
     domain: new URL(RP).hostname,
     status: 'active',
-    identity_provider_id: providers.rows[0].identity_provider_id,
+    identity_provider_id: await operator.ownProviderId(),
     ...opts.extra,
     config: {
       grant_types: opts.grants ?? ['authorization_code', 'refresh_token'],

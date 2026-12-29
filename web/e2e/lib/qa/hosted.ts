@@ -69,7 +69,6 @@ export async function tenantUser(operator: Operator, tenant: LiveTenant, label =
 
 /** A client of the system tenant for the stand-in relying party, with the options a case needs. */
 export async function rpClient(operator: Operator, opts: { magicLink?: boolean; label?: string } = {}): Promise<string> {
-  const providers = await operator.api<{ rows: { identity_provider_id: string }[] }>('GET', '/api/v1/identity_providers?page=1&limit=10')
   const name = uniqueName(opts.label ?? 'qa-rp')
   const body = {
     name,
@@ -86,7 +85,7 @@ export async function rpClient(operator: Operator, opts: { magicLink?: boolean; 
   }
   const created = await operator.api<{ client: { client_id: string; identifier: string } }>('POST', '/api/v1/clients', {
     ...body,
-    identity_provider_id: providers.rows[0].identity_provider_id,
+    identity_provider_id: await operator.ownProviderId(),
   })
   // The create call has no magic-link option (it is always off); an update sets it.
   if (opts.magicLink) await operator.api('PUT', `/api/v1/clients/${created.client.client_id}`, { ...body, allow_magic_link: true })

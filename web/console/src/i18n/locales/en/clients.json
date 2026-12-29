@@ -326,6 +326,7 @@
     "title": "Add Permissions to {name}",
     "description": "Select permissions to grant to this client for the selected API.",
     "allAdded": "All permissions for this API have already been added to the client",
+    "noneYet": "This API has no permissions yet. Add them on the page of the API.",
     "moreMatches": "Showing the first {shown} of {total} matches. Refine your search to narrow the list.",
     "submit": "Add Permissions"
   },

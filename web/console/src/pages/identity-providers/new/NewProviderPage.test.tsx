@@ -34,6 +34,7 @@ vi.mock("@/hooks/useClients", () => ({
     isLoading: false,
   }),
   useClient: (id: string) => ({ data: id ? { identifier: "cid-1" } : undefined }),
+  useClientUris: () => ({ data: { uris: [{ type: "logout_uri", uri: "https://app.acme.test/bye" }, { type: "redirect_uri", uri: "https://app.acme.test/callback" }] }, isLoading: false }),
   useAddClientIdentityProvider: () => ({ mutateAsync: mocks.link, isPending: false }),
 }))
 vi.mock("@/hooks/useTenant", () => ({
@@ -97,7 +98,7 @@ describe("NewProviderPage", () => {
     expect(mocks.update).toHaveBeenLastCalledWith({ identityProviderId: "p1", data: expect.objectContaining({ status: "active" }) })
     expect(mocks.link).toHaveBeenCalledTimes(1)
     expect(mocks.link).toHaveBeenCalledWith({ clientId: "c1", data: expect.objectContaining({ identity_provider_id: "p1", enabled: true, is_default: false }) })
-    expect(screen.getByRole("link", { name: /try it/i })).toHaveAttribute("href", "https://identity.acme.test/login?client_id=cid-1")
+    expect(screen.getByRole("link", { name: /try it/i })).toHaveAttribute("href", expect.stringMatching(/^https:\/\/identity\.acme\.test\/oauth\/authorize\?.*client_id=cid-1&redirect_uri=https%3A%2F%2Fapp\.acme\.test%2Fcallback&/))
   })
 
   it("takes the next free name when there is one of this kind already", async () => {

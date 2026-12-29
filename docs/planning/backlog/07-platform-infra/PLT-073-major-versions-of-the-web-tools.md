@@ -27,6 +27,10 @@
 
 Dependabot brings fixes and small updates in one pull request a week and leaves major versions to this ticket (`.github/dependabot.yml`). Look at this list for every release.
 
+## Looked at for v0.2.2 (2026-12-29)
+
+Left for the release after it: `npm audit` still reports nothing, and v0.2.2 changes the look of every page already. A new bundler and new form, text and list packages in the same release would make it hard to say what a problem comes from.
+
 ## Done when
 
 Each row is taken over, or has a reason why it waits.

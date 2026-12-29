@@ -62,7 +62,7 @@ test.describe('activate and restore', () => {
     try {
       const tab = await visitor.newPage()
       await tab.goto('https://identity.e2e.localhost:4001/login')
-      await expect(tab.getByText('QA Brand Label').first()).toBeVisible()
+      await expect(tab.getByText('QA Brand Label').filter({ visible: true }).first()).toBeVisible()
       await operator.api('PATCH', `/api/v1/branding/${previous}/activate`, {})
       await tab.reload()
       await expect(tab.getByText('QA Brand Label')).toHaveCount(0)

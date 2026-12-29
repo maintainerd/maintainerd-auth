@@ -2,18 +2,19 @@ import { useNavigate } from "react-router-dom"
 import { useCan } from "@/hooks/useAccess"
 import { useTranslation } from "react-i18next"
 import { ShieldAlert, Hash, Clock, Settings, Check, X } from "lucide-react"
-import { Button, Card, CardContent, Badge, Separator } from "@maintainerd/maintainerd-ui"
+import { Button, Card, CardContent, Separator } from "@maintainerd/maintainerd-ui"
 import { SettingsViewSkeleton } from "@/components/details/SettingsViewSkeleton"
 import { DetailsContainer } from "@/components/container"
 import { PageHeader } from "@/components/layout"
 import { useLockoutConfig } from "@/hooks/useLockoutConfig"
 import type { LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
+import { StatusBadge } from "@/components/badges"
 
 function Attr({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <Icon className="size-3.5" />
         {label}
       </div>
@@ -56,15 +57,7 @@ export default function LockoutViewPage({ standalone = true }: { standalone?: bo
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <h2 className="text-lg font-semibold tracking-tight">{t("security.lockout.title")}</h2>
-                    <Badge
-                      variant="secondary"
-                      className={data.enabled
-                        ? "gap-1 border-success/30 bg-success-subtle text-success-text"
-                        : "gap-1"
-                      }
-                    >
-                      {data.enabled ? t("security.common.enabled") : t("security.common.disabled")}
-                    </Badge>
+                    <StatusBadge status={data.enabled ? "enabled" : "disabled"} label={data.enabled ? t("security.common.enabled") : t("security.common.disabled")} />
                   </div>
                 </div>
               </div>

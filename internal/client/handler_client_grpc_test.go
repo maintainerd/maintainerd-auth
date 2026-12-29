@@ -84,6 +84,9 @@ func (m *testClientService) Update(ctx context.Context, clientUUID uuid.UUID, te
 func (m *testClientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, gracePeriodHours int) (string, error) {
 	return m.rotateSecretFn(ctx, clientUUID, tenantID, actorUserUUID, gracePeriodHours)
 }
+func (m *testClientService) SetLogo(context.Context, uuid.UUID, int64, string, uuid.UUID) (*ClientServiceDataResult, error) {
+	return nil, errors.New("not used over gRPC")
+}
 func (m *testClientService) SetStatusByUUID(ctx context.Context, clientUUID uuid.UUID, tenantID int64, status string, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
 	return m.setStatusByUUIDFn(ctx, clientUUID, tenantID, status, actorUserUUID)
 }

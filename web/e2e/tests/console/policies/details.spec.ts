@@ -85,7 +85,7 @@ test.describe('policies listing', () => {
     await expect(page.getByText('Header check')).toBeVisible()
   })
 
-  test('C-POL-85 the Statements tab: summaries, deny overrides, wildcard counts; expand and collapse show the pattern annotations', async ({ page, operator }) => {
+  test('C-POL-85 the Statements tab: each rule is a sentence, deny overrides, wildcard counts; expand and collapse show the pattern annotations', async ({ page, operator }) => {
     const policy = await seedPolicy(operator, {
       document: {
         version: 'v1',
@@ -97,11 +97,11 @@ test.describe('policies listing', () => {
     })
     await openDetails(page, policy)
     await expect(page.getByText('ReadAll')).toBeVisible()
-    await expect(page.getByText('Grants 2 actions against 2 resource patterns.')).toBeVisible()
-    await expect(page.getByText('Blocks 1 action against 1 resource pattern.')).toBeVisible()
+    await expect(page.getByText(/anyone with this policy to do user:read, user:\* on auth:\*, every resource \(\*\)/)).toBeVisible()
+    await expect(page.getByText(/anyone with this policy from doing user:delete on auth:users/)).toBeVisible()
     await expect(page.getByText('Overrides allows')).toBeVisible()
-    await expect(page.getByText('1 wildcard actions')).toBeVisible()
-    await expect(page.getByText('2 wildcard resources')).toBeVisible()
+    await expect(page.getByText('3 wildcards')).toBeVisible()
+    await expect(page.getByText('Everything else is refused.')).toBeVisible()
     const expand = page.getByRole('button', { name: 'Expand statement' })
     await expand.first().click()
     await expect(page.getByText('Global wildcard')).toBeVisible()

@@ -99,8 +99,23 @@
     "assign": "Assign"
   },
   "permissionsTab": {
-    "title": "Permissions",
+    "title": "What this role can do",
     "description": "Permissions assigned to this role",
+    "summary": "{count, plural, one {# permission} other {# permissions}} in {apis, plural, one {# API} other {# APIs}}",
+    "view": "How to show the permissions",
+    "table": "Table",
+    "list": "List",
+    "ownAccount": "own account",
+    "notAllowed": "Not allowed",
+    "showing": "Showing {shown} of {total}",
+    "showAll": "Show all",
+    "actions": {
+      "read": "Read",
+      "create": "Create",
+      "update": "Update",
+      "delete": "Delete",
+      "other": "Other"
+    },
     "add": "Add Permission",
     "loadFailed": "Failed to load permissions",
     "emptyTitle": "No permissions",

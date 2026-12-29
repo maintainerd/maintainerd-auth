@@ -35,10 +35,7 @@
   "details": {
     "back": "Back to Tenants",
     "notFoundTitle": "Tenant not found",
-    "notFoundDescription": "The tenant you're looking for doesn't exist or may have been removed.",
-    "tabs": {
-      "members": "Members"
-    }
+    "notFoundDescription": "The tenant you're looking for doesn't exist or may have been removed."
   },
   "header": {
     "tenantId": "Tenant ID",
@@ -139,17 +136,13 @@
     }
   },
   "form": {
-    "createTitle": "Create Tenant",
     "editTitle": "Edit {name}",
     "tenantFallback": "Tenant",
     "editTenant": "Edit Tenant",
     "update": "Update Tenant",
-    "createDescription": "Create a new tenant organization to manage users, roles, and authentication",
     "editDescription": "Update tenant organization settings and configuration",
     "controlledWarning": "This instance is managed by a control plane. Tenants are created, renamed, suspended and deleted there.",
     "systemWarning": "This is a system tenant. Some settings may be restricted to prevent system instability.",
-    "pendingNotice": "A new tenant starts as pending and becomes active when its first owner is assigned.",
-    "created": "Tenant created successfully",
     "updated": "Tenant updated successfully",
     "renamed": "Tenant renamed. Its console is now at {url}",
     "basicInfo": {
@@ -183,6 +176,54 @@
       "description": "You have unsaved changes. If you leave now, they will be lost.",
       "confirm": "Discard changes",
       "cancel": "Keep editing"
+    }
+  },
+  "wizard": {
+    "title": "New tenant",
+    "steps": {
+      "about": "About",
+      "owner": "First owner"
+    },
+    "about": {
+      "title": "Name the organization",
+      "description": "A tenant has its own users, applications and look.",
+      "nameDescription": "Filled in for you. Used in its addresses."
+    },
+    "owner": {
+      "title": "Who will run it?",
+      "description": "The tenant starts working when it has its first owner.",
+      "kind": "How to choose the first owner",
+      "invite": {
+        "label": "Invite by email",
+        "description": "They get a link and set their own password."
+      },
+      "existing": {
+        "label": "Someone who has an account",
+        "description": "Pick a person from the list."
+      },
+      "later": {
+        "label": "Decide later",
+        "description": "It stays pending until you choose an owner."
+      },
+      "email": "Email of the first owner",
+      "emailPlaceholder": "name@example.com",
+      "emailInvalid": "Enter a valid email address",
+      "search": "Search people by name or email",
+      "people": "People",
+      "pick": "Pick a person"
+    },
+    "create": "Create tenant",
+    "createInvite": "Create and invite",
+    "done": {
+      "title": "{name} is created",
+      "waiting": "It is waiting for {email} to accept the invitation. Then it becomes active.",
+      "active": "It is active and its owner can sign in.",
+      "pending": "It is pending. Choose its first owner on its page to make it active.",
+      "ownerProblem": "The tenant was created, but its first owner was not set: {reason}. Choose the owner on its page.",
+      "console": "Console",
+      "signIn": "Sign-in page",
+      "open": "Open the tenant",
+      "again": "Create another tenant"
     }
   }
 }

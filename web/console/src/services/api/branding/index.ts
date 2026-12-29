@@ -8,7 +8,7 @@ import { get, post, put, patch, deleteRequest } from '../client'
 import { API_ENDPOINTS } from '../config'
 import type { ApiResponse } from '../types'
 import { unwrap, assertSuccess } from '../_lib/unwrap'
-import type { Branding, BrandingRequest } from './types'
+import type { Branding, BrandingImage, BrandingRequest } from './types'
 
 // List all branding themes for the current tenant (system themes first).
 export async function fetchBrandings(): Promise<Branding[]> {
@@ -45,4 +45,16 @@ export async function restoreBranding(brandingId: string): Promise<Branding> {
 export async function deleteBranding(brandingId: string): Promise<void> {
   const r = await deleteRequest<ApiResponse<void>>(`${API_ENDPOINTS.BRANDING}/${brandingId}`)
   assertSuccess(r, 'components.services.failed.deleteBranding')
+}
+
+// Upload a picture for a theme or an application's logo; the answer is the
+// address to save. Nothing uses it until it is saved.
+export async function uploadBrandingImage(file: File): Promise<BrandingImage> {
+  const body = new FormData()
+  body.append('file', file)
+  const r = await post<ApiResponse<BrandingImage>>(`${API_ENDPOINTS.BRANDING}/images`, body, {
+    // Not the JSON default of the client: the browser adds the boundary.
+    headers: { 'Content-Type': undefined },
+  })
+  return unwrap(r, 'components.services.failed.uploadBrandingImage')
 }

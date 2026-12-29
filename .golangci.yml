@@ -174,7 +174,6 @@ linters:
       - {linters: [depguard], path: '^internal/setup/service_setup\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
       - {linters: [depguard], path: '^internal/shared/frontend\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
       - {linters: [depguard], path: '^internal/tenant/handler_tenant\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
-      - {linters: [dupl], path: '^internal/branding/branding_theme_defaults\.go$', text: 'duplicate of `(?:internal/branding/branding_theme_defaults\.go):'} # ARC-005
       - {linters: [dupl], path: '^internal/branding/routes\.go$', text: 'duplicate of `(?:internal/branding/routes\.go):'} # ARC-005
       - {linters: [dupl], path: '^internal/client/handler_client\.go$', text: 'duplicate of `(?:internal/client/handler_client\.go):'} # ARC-005
       - {linters: [dupl], path: '^internal/iam/handler_api\.go$', text: 'duplicate of `(?:internal/iam/handler_permission\.go):'} # ARC-005
@@ -262,7 +261,6 @@ linters:
       - {linters: [funlen], path: '^internal/authn/service_reset_password\.go$', text: '^Function ''(?:ResetPassword)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/authn/service_sms_login\.go$', text: '^Function ''(?:VerifyOTP)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/authn/token_helper\.go$', text: '^Function ''(?:generateTokenSetWithAuthContext)'' is too long'} # ARC-013
-      - {linters: [funlen], path: '^internal/branding/branding_theme_defaults\.go$', text: '^Function ''(?:mustBrandingMetadata)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/client/handler_client\.go$', text: '^Function ''(?:Get)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/client/routes\.go$', text: '^Function ''(?:ClientRoute)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/client/service_client\.go$', text: '^Function ''(?:Create|DeleteByUUID|ToClientServiceDataResult|Update)'' is too long'} # ARC-013
@@ -452,7 +450,6 @@ linters:
       - {linters: [gocyclo], path: '^internal/iam/service_policy\.go$', text: 'of func `(?:\(\*policyService\)\.Update|\(\*policyService\)\.enforceMRNTenantBoundary)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/iam/service_role\.go$', text: 'of func `(?:\(\*roleService\)\.AddRolePermissions|\(\*roleService\)\.RemoveRolePermissions|\(\*roleService\)\.Update)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/iam/service_role_policy\.go$', text: 'of func `(?:\(\*roleService\)\.changeRolePolicy)` is high'} # ARC-013
-      - {linters: [gocyclo], path: '^internal/idp/saml_provider\.go$', text: 'of func `(?:buildSAMLServiceProvider)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/idp/service_federated_principal\.go$', text: 'of func `(?:\(\*federationService\)\.resolveFederatedPrincipal)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/idp/service_federation_broker\.go$', text: 'of func `(?:\(\*federationService\)\.ResolveBrokerUser)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/idp/service_federation_exchange\.go$', text: 'of func `(?:\(\*federationService\)\.exchangeExternalToken)` is high'} # ARC-013
@@ -518,7 +515,6 @@ linters:
       - {linters: [revive], path: '^internal/authn/service_security_policy\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:createSessionWithPolicy)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/authn/service_session\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:CreateSessionWithPolicy)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/authn/service_sms_login\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewSMSLoginService)[\[(]'} # ARC-012
-      - {linters: [revive], path: '^internal/branding/branding_theme_defaults\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:componentTheme|switchTheme)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/branding/service_branding\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create|Update|UpdateByUUID)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/branding/service_email_template\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create|GetAll|Update)[\[(]'} # ARC-012
       - {linters: [revive], path: '^internal/branding/service_sms_template\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:GetAll)[\[(]'} # ARC-012

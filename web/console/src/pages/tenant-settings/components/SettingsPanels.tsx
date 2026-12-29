@@ -23,6 +23,7 @@ import {
   type MaintenanceConfigFormData,
   type RateLimitConfigFormData,
 } from "@/lib/validations"
+import { FormPage } from "@/components/form/FormPage"
 
 /**
  * `onDirtyChange` reports whether the panel holds an edit that is not saved, so
@@ -101,9 +102,9 @@ export function RateLimitSettingsPanel({ onDirtyChange }: SettingsPanelProps) {
   if (isError) return <FailedSettings label={t("tenantSettings.rateLimit.loadFailed")} />
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)}>
+    <FormPage onSubmit={handleSubmit(onSubmit)}>
       {/* A role that may only read the settings sees them, not edits them. */}
-      <fieldset disabled={!canUpdate} role="none" className="grid min-w-0 gap-6">
+      <fieldset disabled={!canUpdate} role="none" className="contents">
       <SettingsCard title={t("tenantSettings.rateLimit.general.title")} description={t("tenantSettings.rateLimit.general.description")}>
         <FormSwitchSubContainer
           label={t("tenantSettings.enabled")}
@@ -144,7 +145,7 @@ export function RateLimitSettingsPanel({ onDirtyChange }: SettingsPanelProps) {
       </SettingsCard>
 
       {canUpdate && (
-      <div className="flex justify-end">
+      <div data-form-actions className="flex justify-end">
         <Button type="submit" className="min-w-[140px] px-6" disabled={updateMutation.isPending || isSubmitting}>
           <Save className="mr-2 h-4 w-4" />
           {updateMutation.isPending || isSubmitting ? t("tenantSettings.saving") : t("tenantSettings.saveChanges")}
@@ -152,7 +153,7 @@ export function RateLimitSettingsPanel({ onDirtyChange }: SettingsPanelProps) {
       </div>
       )}
       </fieldset>
-    </form>
+    </FormPage>
   )
 }
 
@@ -203,9 +204,9 @@ export function AuditSettingsPanel({ onDirtyChange }: SettingsPanelProps) {
   if (isError) return <FailedSettings label={t("tenantSettings.audit.loadFailed")} />
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)}>
+    <FormPage onSubmit={handleSubmit(onSubmit)}>
       {/* A role that may only read the settings sees them, not edits them. */}
-      <fieldset disabled={!canUpdate} role="none" className="grid min-w-0 gap-6">
+      <fieldset disabled={!canUpdate} role="none" className="contents">
       <SettingsCard title={t("tenantSettings.audit.general.title")} description={t("tenantSettings.audit.general.description")}>
         <FormSwitchSubContainer
           label={t("tenantSettings.enabled")}
@@ -242,7 +243,7 @@ export function AuditSettingsPanel({ onDirtyChange }: SettingsPanelProps) {
       </SettingsCard>
 
       {canUpdate && (
-      <div className="flex justify-end">
+      <div data-form-actions className="flex justify-end">
         <Button type="submit" className="min-w-[140px] px-6" disabled={updateMutation.isPending || isSubmitting}>
           <Save className="mr-2 h-4 w-4" />
           {updateMutation.isPending || isSubmitting ? t("tenantSettings.saving") : t("tenantSettings.saveChanges")}
@@ -250,7 +251,7 @@ export function AuditSettingsPanel({ onDirtyChange }: SettingsPanelProps) {
       </div>
       )}
       </fieldset>
-    </form>
+    </FormPage>
   )
 }
 
@@ -313,9 +314,9 @@ export function MaintenanceSettingsPanel({ onDirtyChange }: SettingsPanelProps) 
   if (isError) return <FailedSettings label={t("tenantSettings.maintenance.loadFailed")} />
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)}>
+    <FormPage onSubmit={handleSubmit(onSubmit)}>
       {/* A role that may only read the settings sees them, not edits them. */}
-      <fieldset disabled={!canUpdate} role="none" className="grid min-w-0 gap-6">
+      <fieldset disabled={!canUpdate} role="none" className="contents">
       <SettingsCard title={t("tenantSettings.maintenance.mode.title")} description={t("tenantSettings.maintenance.mode.description")}>
         <FormSwitchSubContainer
           label={t("tenantSettings.enabled")}
@@ -354,7 +355,7 @@ export function MaintenanceSettingsPanel({ onDirtyChange }: SettingsPanelProps) 
       </SettingsCard>
 
       {canUpdate && (
-      <div className="flex justify-end">
+      <div data-form-actions className="flex justify-end">
         <Button type="submit" className="min-w-[140px] px-6" disabled={updateMutation.isPending || isSubmitting}>
           <Save className="mr-2 h-4 w-4" />
           {updateMutation.isPending || isSubmitting ? t("tenantSettings.saving") : t("tenantSettings.saveChanges")}
@@ -362,6 +363,6 @@ export function MaintenanceSettingsPanel({ onDirtyChange }: SettingsPanelProps) 
       </div>
       )}
       </fieldset>
-    </form>
+    </FormPage>
   )
 }

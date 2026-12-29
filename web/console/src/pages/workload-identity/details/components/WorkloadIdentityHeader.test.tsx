@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest"
 import { screen } from "@testing-library/react"
 import { renderWithProviders } from "@/test/utils"
 import { WorkloadIdentityHeader } from "./WorkloadIdentityHeader"
+import { WorkloadIdentityTrust } from "./WorkloadIdentityTrust"
 import type { WorkloadIdentityFederation } from "@/services/api/workload-identity/types"
 
 vi.mock("@/hooks/useWorkloadIdentity", () => ({
@@ -18,7 +19,7 @@ const federation = {
 
 describe("WorkloadIdentityHeader", () => {
   it("links to the client its tokens act as", () => {
-    renderWithProviders(<WorkloadIdentityHeader federation={{ ...federation, client_id: "c1" }} federationId="fed-1" />)
+    renderWithProviders(<WorkloadIdentityTrust federation={{ ...federation, client_id: "c1" }} />)
     expect(screen.getByRole("link", { name: "Nightly job" })).toHaveAttribute("href", expect.stringContaining("/clients/c1"))
   })
 

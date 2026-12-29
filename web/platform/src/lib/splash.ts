@@ -23,13 +23,19 @@ export function holdSplash(): () => void {
   }
 }
 
+/** The theme is known: from here the page and the loading screen have its colour. */
+export function markThemeReady(): void {
+  document.documentElement.setAttribute("data-theme-ready", "")
+}
+
 /**
  * Remembers the themed page colour, which public/boot.js paints on the next page
  * load, before the tenant's theme is known. A sign-in is several page loads, and
  * a dark theme flashed white on each.
  */
 export function rememberPageBackground(): void {
-  const background = getComputedStyle(document.documentElement).getPropertyValue("--md-auth-page-bg").trim()
+  const style = getComputedStyle(document.documentElement)
+  const background = (style.getPropertyValue("--md-auth-page-bg") || style.getPropertyValue("--background")).trim()
   try {
     if (background && !background.includes("url(")) localStorage.setItem(PAGE_BACKGROUND_KEY, background)
     else localStorage.removeItem(PAGE_BACKGROUND_KEY)

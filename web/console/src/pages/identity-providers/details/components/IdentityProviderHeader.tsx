@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { Edit, Trash2, MoreVertical, KeyRound, Building2, CalendarDays, Globe2, Play, Pause } from "lucide-react"
+import { Edit, Trash2, MoreVertical, Play, Pause } from "lucide-react"
 import {
   Button,
   DropdownMenu,
@@ -10,7 +10,7 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
-import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
+import { DetailHead, StatusBadge, type DetailFact } from "@/components/details"
 import { SystemBadge } from "@/components/badges"
 import { ProviderLogo } from "@/components/provider-config"
 import { useDeleteIdentityProvider, useUpdateIdentityProviderStatus } from "@/hooks/useIdentityProviders"
@@ -74,24 +74,20 @@ export function IdentityProviderHeader({ provider, providerId }: IdentityProvide
 
   const providerLabel = getProviderDisplayName(provider.provider, provider.is_system)
 
-  const attributes: DetailAttribute[] = [
+  const attributes: DetailFact[] = [
     {
-      icon: KeyRound,
       label: t("identityProviders.header.systemName"),
       value: <span className="font-mono text-xs">{provider.name}</span>,
     },
     {
-      icon: KeyRound,
       label: t("identityProviders.header.identifier"),
       value: <span className="font-mono text-xs">{provider.identifier}</span>,
     },
     {
-      icon: Building2,
       label: t("identityProviders.header.providerType"),
       value: providerLabel,
     },
     {
-      icon: Globe2,
       label: t("identityProviders.header.issuer"),
       value: provider.issuer ? (
         <span className="break-all font-mono text-xs">{provider.issuer}</span>
@@ -100,12 +96,10 @@ export function IdentityProviderHeader({ provider, providerId }: IdentityProvide
       ),
     },
     {
-      icon: CalendarDays,
       label: t("identityProviders.columns.created"),
       value: formatDateTime(provider.created_at, "date"),
     },
     {
-      icon: CalendarDays,
       label: t("identityProviders.header.lastUpdated"),
       value: formatDateTime(provider.updated_at, "date"),
     },
@@ -113,8 +107,8 @@ export function IdentityProviderHeader({ provider, providerId }: IdentityProvide
 
   return (
     <>
-      <DetailHeaderCard
-        leading={<ProviderLogo provider={provider.provider} className="size-14" iconClassName="size-6" />}
+      <DetailHead
+        leading={<ProviderLogo provider={provider.provider} className="size-12" iconClassName="size-6" />}
         title={provider.display_name}
         badge={
           <div className="flex items-center gap-2">
@@ -162,7 +156,6 @@ export function IdentityProviderHeader({ provider, providerId }: IdentityProvide
                   {canDeactivate && (
                     <DropdownMenuItem
                       onClick={() => setStatusAction("inactive")}
-                      className="text-destructive focus:text-destructive"
                     >
                       <Pause className="mr-2 size-4" />
                       {t("identityProviders.actions.deactivate")}

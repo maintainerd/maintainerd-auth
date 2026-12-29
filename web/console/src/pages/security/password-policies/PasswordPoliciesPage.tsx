@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { AlertTriangle, RotateCcw } from 'lucide-react'
+import { AlertTriangle, RotateCcw, TriangleAlert } from 'lucide-react'
 import {
   Skeleton,
   Button,
@@ -18,7 +18,7 @@ import { useTranslation } from 'react-i18next'
 import { yupResolver } from '@hookform/resolvers/yup'
 import { DetailsContainer } from '@/components/container'
 import { FormPageHeader } from '@/components/header'
-import { FormInputField, FormSelectField, FormSubmitButton, applyServerErrors, hintsFromFieldMap, FormErrorSummary } from '@/components/form'
+import { FormPage, FormInputField, FormSelectField, FormSubmitButton, applyServerErrors, hintsFromFieldMap, FormErrorSummary } from '@/components/form'
 import { FormSwitchSubContainer } from '@/components/inputs'
 import { ConfirmationDialog } from '@/components/dialog'
 import { usePasswordPolicies, useUpdatePasswordPolicies } from '@/hooks/usePasswordPolicies'
@@ -219,7 +219,7 @@ export default function PasswordPoliciesFormPage() {
           description={t('security.passwordPolicy.form.description')}
         />
 
-        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <FormPage onSubmit={handleSubmit(onSubmit)}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t('security.passwordPolicy.form.complexity.title')}</CardTitle>
@@ -367,7 +367,7 @@ export default function PasswordPoliciesFormPage() {
             </CardContent>
           </Card>
 
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+          <div data-form-actions className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
             {/* A config surface needs a way back to the shipped baseline. Without
                 it, an operator who has drifted the policy has to remember 13
                 values to undo it. */}
@@ -383,12 +383,14 @@ export default function PasswordPoliciesFormPage() {
               <FormSubmitButton isSubmitting={isBusy} submitText={t('security.common.saveChanges')} />
             </div>
           </div>
-        </form>
+        </FormPage>
 
         <ConfirmationDialog
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
+          icon={TriangleAlert}
+          tone="warning"
           title={t('security.common.discard.title')}
           description={t('security.common.discard.description')}
           confirmText={t('security.common.discard.confirm')}

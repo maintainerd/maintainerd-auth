@@ -1491,6 +1491,41 @@ func TestOAuthAuthorizeService_GetConsentChallenge(t *testing.T) {
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 
+	// UIX-386: the logo an operator set on the application goes before the one of
+	// its theme; what an application registered about itself does not.
+	for via, want := range map[string]string{
+		"console": "https://shop.example.com/own.png",
+		"dcr":     "https://shop.example.com/theme.png",
+	} {
+		t.Run("the application's own logo and its theme's, registered via "+via, func(t *testing.T) {
+			db, mock := newMockDB(t)
+			brandingID, own := int64(7), "https://shop.example.com/own.png"
+			mock.ExpectQuery(`SELECT .* FROM "branding" WHERE branding_id = \$1 AND tenant_id = \$2`).
+				WithArgs(brandingID, int64(3), 1).
+				WillReturnRows(sqlmock.NewRows([]string{"logo_url"}).AddRow("https://shop.example.com/theme.png"))
+			svc := newOAuthAuthorizeSvc(db,
+				&mockClientRepo{}, &mockClientURIRepo{}, &mockOAuthAuthCodeRepo{},
+				&mockOAuthConsentGrantRepo{},
+				&mockOAuthConsentChallRepo{
+					findChallengeByUUIDFn: func(_ uuid.UUID) (*OAuthConsentChallenge, error) {
+						return &OAuthConsentChallenge{
+							OAuthConsentChallengeUUID: challengeUUID,
+							UserID:                    1,
+							ExpiresAt:                 time.Now().Add(5 * time.Minute),
+							Client: &Client{ClientUUID: clientUUID, TenantID: 3, DisplayName: "Shop", BrandingID: &brandingID,
+								LogoURI: &own, RegisteredVia: via},
+						}, nil
+					},
+				},
+				&mockAuthEventService{},
+			)
+
+			result, err := svc.GetConsentChallenge(ctx, challengeUUID, 1)
+			require.NoError(t, err)
+			assert.Equal(t, want, result.ClientLogoURL)
+		})
+	}
+
 	t.Run("no branding of its own shows none", func(t *testing.T) {
 		db, mock := newMockDB(t)
 		svc := newOAuthAuthorizeSvc(db,

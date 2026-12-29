@@ -167,7 +167,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 10 | 21 | 6 | 38 | 38/38 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 16 | 11 | 34 | 34/34 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 22 | 12 | 48 | 47/48 | 0 |
-| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 10 | 23 | 16 | 50 | 50/50 | 8 |
+| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 10 | 24 | 16 | 51 | 51/51 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 16 | 30 | 24 | 70 | 68/70 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 12 | 10 | 8 | 31 | 27/31 | 0 |
@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 15 | 7 | 25 | 25/25 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 19 | 104 | 88 | 211 | 209/211 | 0 |
-| **Total** | **17** | **128** | **311** | **207** | **663** | **625/663** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 22 | 110 | 95 | 227 | 225/227 | 0 |
+| **Total** | **17** | **131** | **318** | **214** | **680** | **642/680** | **27** |
 
 ### All tickets (most severe first)
 
@@ -338,6 +338,9 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-363](14-frontend/UIX-363-search-from-a-later-page.md) | 14-frontend | 🟠 High | Bug | Searching or filtering from a later page of a list said "No results" although there were some | Confirmed |
 | ✅ Done | [UIX-369](14-frontend/UIX-369-editing-a-user-rewrites-custom-data.md) | 14-frontend | 🟠 High | Bug | Editing a user in the console rewrites their custom data | Confirmed |
 | ✅ Done | [UIX-372](14-frontend/UIX-372-a-form-opens-only-with-the-whole-record.md) | 14-frontend | 🟠 High | Bug | Saving an app or a sign-up flow could erase settings that had not loaded | Confirmed |
+| ✅ Done | [UIX-386](14-frontend/UIX-386-every-picture-is-the-organizations.md) | 14-frontend | 🟠 High | Improvement | Every picture can be replaced, and the branding form shows the result | Confirmed |
+| ✅ Done | [UIX-387](14-frontend/UIX-387-a-theme-holds-only-what-it-changes.md) | 14-frontend | 🟠 High | Improvement | A theme holds only what it changes | Confirmed |
+| ✅ Done | [UIX-389](14-frontend/UIX-389-new-things-step-by-step.md) | 14-frontend | 🟠 High | Improvement | A new application, identity provider and tenant is made step by step | Confirmed |
 | ✅ Done | [ARC-007](10-architecture-consistency/ARC-007-error-contract-differs-per-transport-and-leaks-internals.md) | 10-architecture-consistency | 🟡 Medium | Consistency | The error contract is applied unevenly — raw errors from services, handlers deciding HTTP status from `err.Error()`, internals echoed to clients | Confirmed |
 | ✅ Done | [ARC-008](10-architecture-consistency/ARC-008-context-tracing-logging-and-transactions-drop-the-request-context.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Context, tracing, logging and transactions drop the request context by convention | Confirmed |
 | ✅ Done | [ARC-009](10-architecture-consistency/ARC-009-layer-responsibilities-leak-across-handler-service-repository.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Layer responsibilities leak — handlers call repositories and enforce isolation, services hold HTTP handlers, transport builds services | Confirmed |
@@ -454,6 +457,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IDP-051](06-idp-users-privacy/IDP-051-your-own-email-is-refused-as-a-username.md) | 06-idp-users-privacy | 🟡 Medium | Bug | Your own email address is refused as a username | Confirmed |
 | ✅ Done | [IDP-052](06-idp-users-privacy/IDP-052-ip-rule-blocks-its-author.md) | 06-idp-users-privacy | 🟡 Medium | Bug | One IP rule locks its author and the whole tenant out | Confirmed |
 | ✅ Done | [IDP-055](06-idp-users-privacy/IDP-055-sign-up-phone-number-is-lost.md) | 06-idp-users-privacy | 🟡 Medium | Bug | The phone number that a sign-up requires is thrown away when the email is verified | Confirmed |
+| ✅ Done | [IDP-059](06-idp-users-privacy/IDP-059-saml-values-before-the-idp-has-them.md) | 06-idp-users-privacy | 🟡 Medium | Bug | Our SAML values are there before the identity provider has given its own | Confirmed |
 | ✅ Done | [MTN-004](13-multi-tenancy/MTN-004-one-cross-tenant-root-it-authorizer-for-rest-and-grpc.md) | 13-multi-tenancy | 🟡 Medium | Design change | Root-IT cross-tenant access is decided by three different rules, and REST and gRPC disagree on what root IT may do and how narrowly it can be granted | Confirmed |
 | ✅ Done | [MTN-005](13-multi-tenancy/MTN-005-one-tenant-resolution-and-scoping-mechanism-with-arch-test.md) | 13-multi-tenancy | 🟡 Medium | Design change | The request tenant is resolved five different ways and every repository scopes by hand, with no architecture test or real-Postgres test that fails on unscoped tenant access | Confirmed |
 | ✅ Done | [MTN-006](13-multi-tenancy/MTN-006-tenant-owners-and-members-are-copies-of-root-accounts.md) | 13-multi-tenancy | 🟡 Medium | Design change | Tenant owners and members can only be copies of root-tenant accounts (password hash included), the `admin` member role means nothing, and any member holding `tenant:update` can remove other members | Confirmed |
@@ -663,6 +667,12 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-365](14-frontend/UIX-365-offline-and-leaving-a-form-lose-people-and-text.md) | 14-frontend | 🟡 Medium | Bug | Offline looks like an empty system, and the menu drops unsaved text | Confirmed |
 | ✅ Done | [UIX-370](14-frontend/UIX-370-keyboard-focus-and-zoom.md) | 14-frontend | 🟡 Medium | Bug | Keyboard and zoom: lost focus, no way past the menu, labels that tick the wrong box | Confirmed |
 | ✅ Done | [UIX-371](14-frontend/UIX-371-an-outage-is-not-a-missing-record.md) | 14-frontend | 🟡 Medium | Bug | An outage was reported as a deleted record on every edit form | Confirmed |
+| ✅ Done | [UIX-374](14-frontend/UIX-374-one-look-from-the-ui-library.md) | 14-frontend | 🟡 Medium | Improvement | One look, and it comes from maintainerd-ui | Confirmed |
+| ✅ Done | [UIX-376](14-frontend/UIX-376-pages-have-one-frame-and-permissions-live-under-their-api.md) | 14-frontend | 🟡 Medium | Improvement | Every page has one frame, and permissions live under their API | Confirmed |
+| ✅ Done | [UIX-377](14-frontend/UIX-377-application-page-for-the-one-who-connects-it.md) | 14-frontend | 🟡 Medium | Improvement | The page of an application starts with what its developer needs | Confirmed |
+| ✅ Done | [UIX-378](14-frontend/UIX-378-user-page-with-an-id-card.md) | 14-frontend | 🟡 Medium | Improvement | The page of a user shows who it is beside everything else | Confirmed |
+| ✅ Done | [UIX-379](14-frontend/UIX-379-the-audit-log-in-plain-words.md) | 14-frontend | 🟡 Medium | Improvement | The audit log and the sign-in logs read as sentences | Confirmed |
+| ✅ Done | [UIX-388](14-frontend/UIX-388-emails-have-the-look-of-the-tenant.md) | 14-frontend | 🟡 Medium | Improvement | Emails have the logo, the name and the colour of the tenant | Confirmed |
 | ✅ Done | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |
@@ -872,4 +882,11 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-367](14-frontend/UIX-367-sms-settings-report-one-field-at-a-time.md) | 14-frontend | ⚪ Low | Bug | SMS settings report one missing field at a time and keep the old account | Confirmed |
 | ✅ Done | [UIX-368](14-frontend/UIX-368-login-app-says-validation-failed.md) | 14-frontend | ⚪ Low | Bug | The login app says "Validation failed" without a reason | Confirmed |
 | ✅ Done | [UIX-373](14-frontend/UIX-373-a-focused-option-row-shows-a-ring.md) | 14-frontend | ⚪ Low | Bug | A focused role row could not be told apart with the keyboard | Confirmed |
+| ✅ Done | [UIX-375](14-frontend/UIX-375-sign-in-pages-with-the-layered-shield.md) | 14-frontend | ⚪ Low | Improvement | Sign-in pages with the layered shield, also on a phone | Confirmed |
+| ✅ Done | [UIX-380](14-frontend/UIX-380-role-page-as-a-table-of-what-it-can-do.md) | 14-frontend | ⚪ Low | Improvement | The page of a role shows what it can do | Confirmed |
+| ✅ Done | [UIX-381](14-frontend/UIX-381-pop-ups-and-menus-by-what-they-do.md) | 14-frontend | ⚪ Low | Improvement | Pop-ups and menus look like what they do | Confirmed |
+| ✅ Done | [UIX-382](14-frontend/UIX-382-lists-without-buttons-that-do-nothing.md) | 14-frontend | ⚪ Low | Improvement | Lists show page buttons only when there is another page | Confirmed |
+| ✅ Done | [UIX-383](14-frontend/UIX-383-api-service-and-policy-pages-by-purpose.md) | 14-frontend | ⚪ Low | Improvement | The pages of an API, a service and a policy show what they are for | Confirmed |
+| ✅ Done | [UIX-384](14-frontend/UIX-384-flow-webhook-and-workload-pages-by-purpose.md) | 14-frontend | ⚪ Low | Improvement | Registration flows, webhooks and workload identities show how they work | Confirmed |
+| ✅ Done | [UIX-385](14-frontend/UIX-385-an-audit-entry-shows-what-changed.md) | 14-frontend | ⚪ Low | Improvement | An audit entry shows what each field was and what it became | Confirmed |
 <!-- index:end -->

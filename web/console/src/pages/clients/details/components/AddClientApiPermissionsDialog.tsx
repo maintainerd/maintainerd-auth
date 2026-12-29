@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react"
 import { useTranslation } from "react-i18next"
-import { Search, Plus } from "lucide-react"
+import { Search, Plus, Key } from "lucide-react"
 import {
   Button,
   Input,
@@ -8,11 +8,10 @@ import {
   Checkbox,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   ListSkeleton,
+  DialogHead,
+  PickCount,
 } from "@maintainerd/maintainerd-ui"
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
 import { usePermissions } from "@/hooks/usePermissions"
@@ -124,14 +123,13 @@ export function AddClientApiPermissionsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("clients.addPermissions.title", { name: apiName })}</DialogTitle>
-          <DialogDescription>
-            {t("clients.addPermissions.description")}
-          </DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={Key}
+          title={t("clients.addPermissions.title", { name: apiName })}
+          description={t("clients.addPermissions.description")}
+        />
 
-        <div className="space-y-4 py-4">
+        <div className="space-y-4 pb-1">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <Label>{t("clients.addApi.selectPermissions")}</Label>
@@ -164,7 +162,7 @@ export function AddClientApiPermissionsDialog({
             </div>
 
             {/* Permissions List */}
-            <div className="border rounded-lg max-h-[400px] overflow-y-auto">
+            <div data-pick-list className="max-h-[400px] divide-y overflow-y-auto rounded-lg border">
               {isLoadingPermissions && (
                 <ListSkeleton rows={3} label={t("clients.addApi.loadingPermissions")} className="p-3" />
               )}
@@ -182,7 +180,8 @@ export function AddClientApiPermissionsDialog({
                   {availablePermissions.map((permission) => (
                     <div
                       key={permission.permission_id}
-                      className="flex items-start gap-3 p-3 hover:bg-accent/50 transition-colors"
+                      data-pick-row
+                className="flex items-center gap-3 px-3.5 py-2.5"
                     >
                       <Checkbox
                         id={permission.permission_id}
@@ -211,15 +210,11 @@ export function AddClientApiPermissionsDialog({
               </p>
             )}
 
-            {selectedPermissions.length > 0 && (
-              <p className="text-sm text-muted-foreground">
-                {t("clients.addApi.permissionsSelected", { count: selectedPermissions.length })}
-              </p>
-            )}
           </div>
         </div>
 
         <DialogFooter>
+          {selectedPermissions.length > 0 && <PickCount>{t("clients.addApi.permissionsSelected", { count: selectedPermissions.length })}</PickCount>}
           <Button
             type="button"
             variant="outline"

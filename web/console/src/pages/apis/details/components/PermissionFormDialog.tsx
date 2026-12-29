@@ -6,11 +6,9 @@ import { Key } from "lucide-react"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   Button,
+  DialogHead,
 } from "@maintainerd/maintainerd-ui"
 import { FormInputField, FormTextareaField, FormSelectField, applyServerErrors, hintsFromFieldMap, type SelectOption } from "@/components/form"
 import { permissionSchema, type PermissionFormData } from "@/lib/validations"
@@ -118,17 +116,13 @@ export function PermissionFormDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Key className="h-5 w-5" />
-            {isEditing ? t("apis.permissionsTab.edit") : t("apis.permissionsTab.add")}
-          </DialogTitle>
-          <DialogDescription>
-            {isEditing
-              ? t("apis.permissionDialog.editDescription")
-              : t("apis.permissionDialog.addDescription")}
-          </DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={Key}
+          title={isEditing ? t("apis.permissionsTab.edit") : t("apis.permissionsTab.add")}
+          description={isEditing
+            ? t("apis.permissionDialog.editDescription")
+            : t("apis.permissionDialog.addDescription")}
+        />
 
         <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <FormInputField

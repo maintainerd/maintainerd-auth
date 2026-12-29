@@ -13,6 +13,7 @@ const validBasics = {
   displayName: "My Client App",
   clientType: "spa",
   domain: "app.example.com",
+  logoUri: "",
   status: "active",
 }
 

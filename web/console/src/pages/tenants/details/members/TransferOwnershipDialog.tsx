@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react"
-import { Search, ArrowRightLeft, User, AlertTriangle } from "lucide-react"
+import { Search, ArrowRightLeft, AlertTriangle } from "lucide-react"
 import {
   Button,
   Input,
@@ -11,10 +11,9 @@ import {
   AlertTitle,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHead,
+  InitialsAvatar,
 } from "@maintainerd/maintainerd-ui"
 import { useTransferTenantOwnership, useTenantMembers } from "@/hooks/useTenantMembers"
 import { useToast } from "@/hooks/useToast"
@@ -91,14 +90,13 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("tenants.members.item.transferOwnership")}</DialogTitle>
-          <DialogDescription>
-            {t("tenants.members.transfer.description")}
-          </DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={ArrowRightLeft} tone="warning"
+          title={t("tenants.members.item.transferOwnership")}
+          description={t("tenants.members.transfer.description")}
+        />
 
-        <div className="space-y-6 py-4">
+        <div className="space-y-6 pb-1">
           <Alert variant="destructive">
             <AlertTriangle className="h-4 w-4" />
             <AlertTitle>{t("tenants.members.transfer.warningTitle")}</AlertTitle>
@@ -129,7 +127,7 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
               />
             </div>
 
-            <div data-md-checkbox-sub-container className="border rounded-lg max-h-[300px] overflow-y-auto">
+            <div data-pick-list className="max-h-[300px] divide-y overflow-y-auto rounded-lg border">
               {eligibleMembers.length === 0 && (
                 <div className="text-center py-8 text-muted-foreground text-sm">
                   {t("tenants.members.transfer.noEligible")}
@@ -149,9 +147,8 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
                     <div
                       key={member.tenant_member_id}
                       role="presentation"
-                      className={`flex items-start gap-3 p-3 hover:bg-accent/50 transition-colors cursor-pointer ${
-                        selectedMemberId === member.tenant_member_id ? 'bg-accent' : ''
-                      }`}
+                      data-pick-row
+                      className="flex cursor-pointer items-center gap-3 px-3.5 py-2.5"
                       onClick={() => setSelectedMemberId(member.tenant_member_id)}
                     >
                       <Checkbox
@@ -162,18 +159,18 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
                         }}
                         disabled={isLoading}
                       />
+                      <InitialsAvatar name={memberName(member)} />
                       <label
                         htmlFor={member.tenant_member_id}
                         className="flex-1 cursor-pointer"
                       >
                         <div className="flex items-center gap-2 mb-1">
-                          <User className="h-4 w-4 text-muted-foreground" />
-                          <span className="font-medium">{memberName(member)}</span>
+                          <span className="text-sm font-medium">{memberName(member)}</span>
                           <Badge variant="secondary" className="text-xs capitalize">
                             {member.role}
                           </Badge>
                         </div>
-                        <div className="text-sm text-muted-foreground">{member.user.email}</div>
+                        <div className="text-xs text-muted-foreground">{member.user.email}</div>
                         {member.user.username && member.user.username !== member.user.email && (
                           <div className="text-xs text-muted-foreground mt-0.5">
                             @{member.user.username}

@@ -66,8 +66,8 @@ describe("ClientInformation", () => {
     )
     expect(screen.getByText("Required")).toBeInTheDocument()
     expect(screen.getByText("Step-up — MFA (ACR 2)")).toBeInTheDocument()
-    expect(screen.getByText("1800s · 30 min")).toBeInTheDocument()
-    expect(screen.getByText("86400s · 1 day")).toBeInTheDocument()
+    expect(screen.getByText("30 minutes (1800 seconds)")).toBeInTheDocument()
+    expect(screen.getByText("1 day (86400 seconds)")).toBeInTheDocument()
   })
 
   it("formats disabled PKCE, hour-based timeouts, and raw seconds", () => {
@@ -81,7 +81,7 @@ describe("ClientInformation", () => {
       />,
     )
     expect(screen.getByText("Disabled")).toBeInTheDocument()
-    expect(screen.getByText("3600s · 1 hour")).toBeInTheDocument()
-    expect(screen.getByText("90s")).toBeInTheDocument()
+    expect(screen.getByText("1 hour (3600 seconds)")).toBeInTheDocument()
+    expect(screen.getByText("90 seconds")).toBeInTheDocument()
   })
 })

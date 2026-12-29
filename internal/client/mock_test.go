@@ -95,6 +95,7 @@ type mockClientService struct {
 	getConfigByUUIDFn     func(uuid.UUID, int64) (datatypes.JSON, error)
 	createFn              func(int64, string, string, string, string, datatypes.JSON, string, string, *uuid.UUID, bool, *string, *string, *bool, *bool, ClientActor, *string) (*ClientCreateServiceResult, error)
 	updateFn              func(uuid.UUID, int64, string, string, string, string, datatypes.JSON, string, *uuid.UUID, *bool, *string, *string, *bool, *bool, ClientActor, *string) (*ClientServiceDataResult, error)
+	setLogoFn             func(id uuid.UUID, tid int64, logo string, actor uuid.UUID) (*ClientServiceDataResult, error)
 	setStatusByUUIDFn     func(uuid.UUID, int64, string, uuid.UUID) (*ClientServiceDataResult, error)
 	deleteByUUIDFn        func(uuid.UUID, int64, uuid.UUID) (*ClientServiceDataResult, error)
 	createURIFn           func(uuid.UUID, int64, string, string, uuid.UUID) (*ClientServiceDataResult, error)
@@ -168,6 +169,12 @@ func (m *mockClientService) RotateSecret(_ context.Context, id uuid.UUID, tid in
 		return m.rotateSecretFn(id, tid, actor, gracePeriodHours)
 	}
 	return "", nil
+}
+func (m *mockClientService) SetLogo(_ context.Context, id uuid.UUID, tid int64, logo string, actor uuid.UUID) (*ClientServiceDataResult, error) {
+	if m.setLogoFn != nil {
+		return m.setLogoFn(id, tid, logo, actor)
+	}
+	return nil, nil
 }
 func (m *mockClientService) SetStatusByUUID(_ context.Context, id uuid.UUID, tid int64, s string, actor uuid.UUID) (*ClientServiceDataResult, error) {
 	if m.setStatusByUUIDFn != nil {

@@ -31,6 +31,7 @@
     "activeFilters": "Active filters:",
     "clearAll": "Clear all",
     "rowsPerPage": "Rows per page",
+    "resultCount": "{count, plural, one {# result} other {# results}}",
     "resultsRange": "{start}-{end} of {total} results",
     "resultsRangeEstimate": "{start}-{end} of {total}+ results",
     "firstPage": "Go to first page",
@@ -469,6 +470,7 @@
       "activateBranding": "Failed to activate branding",
       "restoreBranding": "Failed to restore branding",
       "deleteBranding": "Failed to delete branding",
+      "uploadBrandingImage": "Failed to upload the picture",
       "fetchMaintenanceConfig": "Failed to fetch maintenance config",
       "updateMaintenanceConfig": "Failed to update maintenance config",
       "fetchAuthEvents": "Failed to fetch auth events",
@@ -629,5 +631,36 @@
   "userAgent": {
     "unknownDevice": "Unknown device",
     "browserOnOs": "{browser} on {os}"
+  },
+  "formPage": {
+    "sections": "Sections of this form"
+  },
+  "entryPanel": {
+    "openFull": "Open full entry"
+  },
+  "imageField": {
+    "change": "Change",
+    "upload": "Upload a picture",
+    "uploading": "Uploading…",
+    "useLink": "Use a link",
+    "remove": "Remove",
+    "link": "{name}, link to the picture",
+    "hint": "PNG, JPG, WebP or GIF, up to 2 MB",
+    "wrongType": "Use a PNG, JPG, WebP or GIF picture.",
+    "tooLarge": "The picture is larger than 2 MB."
+  },
+  "wizard": {
+    "steps": "Steps",
+    "back": "Back",
+    "next": "Next",
+    "saving": "Saving…",
+    "change": "Change",
+    "changeLabel": "Change {name}",
+    "discard": {
+      "title": "Leave without saving?",
+      "description": "What you filled in so far will be lost.",
+      "confirm": "Leave",
+      "cancel": "Keep editing"
+    }
   }
 }

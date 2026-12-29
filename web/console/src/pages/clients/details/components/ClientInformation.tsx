@@ -5,6 +5,7 @@ import type { ClientResponse } from "@/services/api/clients/types"
 import { API_CONFIG } from "@/services/api/config"
 import i18n from "@/i18n"
 import { EMPTY_VALUE, formatDateTime } from "@/lib/format"
+import { formatSecondsValue } from "../../clientConfig"
 
 interface ClientInformationProps {
   client: ClientResponse
@@ -27,13 +28,8 @@ function formatPkce(requirePkce?: boolean | null): string {
   return requirePkce ? i18n.t("clients.information.required") : i18n.t("clients.configValue.disabled")
 }
 
-// Render a seconds value as "1800s · 30 min" with the coarsest exact unit.
 function formatSeconds(value?: number | null): string {
-  if (value == null) return inheritLabel()
-  if (value % 86400 === 0) return i18n.t("clients.information.secondsDays", { value, count: value / 86400 })
-  if (value % 3600 === 0) return i18n.t("clients.information.secondsHours", { value, count: value / 3600 })
-  if (value % 60 === 0) return i18n.t("clients.information.secondsMinutes", { value, count: value / 60 })
-  return i18n.t("clients.information.seconds", { value })
+  return value == null ? inheritLabel() : formatSecondsValue(value)
 }
 
 export function ClientInformation({ client }: ClientInformationProps) {

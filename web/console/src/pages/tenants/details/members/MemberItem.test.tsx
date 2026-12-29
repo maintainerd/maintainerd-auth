@@ -26,14 +26,14 @@ const member: TenantMember = {
 }
 
 describe("MemberItem", () => {
-  it("renders with the shared listing row and icon hooks", () => {
+  it("renders with the shared listing row and the initials", () => {
     const { container } = render(<MemberItem member={member} />)
 
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument()
     expect(screen.getByText("ada@example.com")).toBeInTheDocument()
     expect(screen.getByText("@ada")).toBeInTheDocument()
     expect(container.querySelector("[data-md-listing-item]")).toBeInTheDocument()
-    expect(container.querySelector("[data-md-listing-icon]")).toBeInTheDocument()
+    expect(screen.getByText("AL")).toBeInTheDocument()
   })
 
   it("keeps member actions available", async () => {

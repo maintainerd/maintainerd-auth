@@ -48,11 +48,16 @@
     }
   },
   "header": {
-    "edit": "Edit",
-    "client": "Acts as client"
+    "edit": "Edit"
   },
   "trust": {
-    "description": "Which external tokens this federation accepts. These fields together are the entire trust boundary.",
+    "description": "Everything outside these checks is refused. They are the whole trust boundary, so keep the subject pattern as narrow as you can.",
+    "from": "A token comes from",
+    "when": "It is let in only when",
+    "bothMatch": "Both of these match",
+    "subjectOf": "Subject ({claim})",
+    "actsAs": "Then it acts as",
+    "actsAsDetail": "With the permissions of that application, and nothing more.",
     "issuer": "Issuer",
     "audience": "Audience",
     "subjectClaim": "Subject claim",

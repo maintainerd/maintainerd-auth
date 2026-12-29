@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react"
 import { useTranslation } from "react-i18next"
-import { Search, Plus } from "lucide-react"
+import { Search, Plus, UserPlus } from "lucide-react"
 import {
   Button,
   Input,
@@ -8,11 +8,11 @@ import {
   Checkbox,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   ListSkeleton,
+  DialogHead,
+  InitialsAvatar,
+  PickCount,
 } from "@maintainerd/maintainerd-ui"
 import { useUsers } from "@/hooks/useUsers"
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
@@ -113,14 +113,13 @@ export function AssignUsersToRoleDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("roles.assignUsersDialog.title")}</DialogTitle>
-          <DialogDescription>
-            {t("roles.assignUsersDialog.description")}
-          </DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={UserPlus}
+          title={t("roles.assignUsersDialog.title")}
+          description={t("roles.assignUsersDialog.description")}
+        />
 
-        <div className="space-y-4 py-4">
+        <div className="space-y-4 pb-1">
           <div className="flex items-center justify-between">
             <Label>{t("roles.assignUsersDialog.selectUsers")}</Label>
             {availableUsers.length > 0 && (
@@ -141,7 +140,7 @@ export function AssignUsersToRoleDialog({
             />
           </div>
 
-          <div className="border rounded-lg max-h-[300px] overflow-y-auto">
+          <div data-pick-list className="max-h-[300px] divide-y overflow-y-auto rounded-lg border">
             {isLoading && (
               <ListSkeleton rows={3} label={t("roles.assignUsersDialog.loading")} className="p-3" />
             )}
@@ -155,7 +154,8 @@ export function AssignUsersToRoleDialog({
             {!isLoading && availableUsers.map((user) => (
               <div
                 key={user.user_id}
-                className="flex items-start gap-3 p-3 hover:bg-accent/50 transition-colors"
+                data-pick-row
+                className="flex items-center gap-3 px-3.5 py-2.5"
               >
                 <Checkbox
                   id={user.user_id}
@@ -163,6 +163,7 @@ export function AssignUsersToRoleDialog({
                   onCheckedChange={() => handleToggle(user.user_id)}
                   disabled={isLoadingMutation}
                 />
+                <InitialsAvatar name={user.fullname || user.username} />
                 <label htmlFor={user.user_id} className="flex-1 cursor-pointer min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="font-medium text-sm">{user.fullname || user.username}</span>
@@ -180,14 +181,10 @@ export function AssignUsersToRoleDialog({
             </p>
           )}
 
-          {selectedUserIds.length > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {t("roles.assignUsersDialog.selected", { count: selectedUserIds.length })}
-            </p>
-          )}
         </div>
 
         <DialogFooter>
+          {selectedUserIds.length > 0 && <PickCount>{t("roles.assignUsersDialog.selected", { count: selectedUserIds.length })}</PickCount>}
           <form onSubmit={handleSubmit} className="contents">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isLoadingMutation}>
               {t("common.actions.cancel")}

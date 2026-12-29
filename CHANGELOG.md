@@ -7,9 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **New look** (UIX-374 to UIX-385): the console, the sign-in pages and the account pages have one look, from `@maintainerd/maintainerd-ui` 0.4.0. Every detail page shows what it is for: an application starts with the values to paste into your app, a user with who it is, a role with what it can do, a log with sentences
+- **Step by step** (UIX-389): a new application, identity provider and tenant is made in a few steps with the safe settings filled in. Their edit pages keep every setting on one page
+- **Every picture can be yours** (UIX-386): logo, logo on dark backgrounds, tab icon, sign-in picture and user card, uploaded or by link, beside a live preview. An application has a logo of its own. New endpoints `POST /branding/images`, `GET /public/branding/images/{image_id}` and `PUT /clients/{client_uuid}/logo`
+- **Emails in your look** (UIX-388): logo, company name and colour come from the active theme
+
 ### Changed
 
+- **Themes hold only what they change** (UIX-387). Updating takes the values nobody changed out of saved themes, so they get the new look and later ones. Colours that someone chose stay.
+- **Messages** appear at the bottom left, so they no longer cover the button that saves (UIX-389)
+- **Permissions** are managed on the page of their API (UIX-376). The old address leads there
+
 - **Packages**: `golang.org/x/crypto` 0.62.0 and i18next 27.2.16, whose fixes keep a value from adding a placeholder to a translated text; the test tools are up to date
+
+### Fixed
+
+- Our SAML metadata is there as soon as the provider is created, since most identity providers ask for it first (IDP-059)
+- Changing a saved identity provider to one without an issuer, such as GitHub, no longer blocks the save with an error nobody could see (UIX-389)
+- The windows that give a role to a user or a registration flow find every role, not only the first 100 (UIX-381)
 
 ## [0.2.1] — 2026-12-28
 

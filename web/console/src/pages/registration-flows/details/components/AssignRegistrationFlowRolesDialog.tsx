@@ -1,19 +1,19 @@
 import { useState, useEffect } from "react"
-import { Plus, Search } from "lucide-react"
+import { Plus, Search, Shield } from "lucide-react"
 import {
   Button,
   Input,
   Label,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   ListSkeleton,
+  DialogHead,
+  PickCount,
 } from "@maintainerd/maintainerd-ui"
 import { useRoles } from "@/hooks/useRoles"
 import { useAssignRegistrationFlowRoles } from "@/hooks/useRegistrationFlows"
+import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
 import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
 import { assignableFlowRoles } from "../utils"
@@ -34,7 +34,10 @@ export function AssignRegistrationFlowRolesDialog({
   existingRoleIds,
 }: AssignRegistrationFlowRolesDialogProps) {
   const [selectedRoles, setSelectedRoles] = useState<string[]>([])
-  const [searchQuery, setSearchQuery] = useState("")
+  // The search is sent to the server: filtering the first 100 roles in the
+  // browser made role 101 and later impossible to assign (UIX-225). The rows of
+  // the search before are filtered here until the answer is there.
+  const { searchInput, debouncedValue: searchQuery, handleSearchChange, handleKeyDown, setSearchValue } = useDebouncedSearch()
 
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
@@ -42,12 +45,13 @@ export function AssignRegistrationFlowRolesDialog({
 
   // Fetch all roles — only while the dialog is open, so opening the details page
   // doesn't pull 100 roles nobody asked for (mirrors AssignUserRolesDialog).
-  const { data: rolesData, isLoading: isLoadingRoles } = useRoles(
+  const { data: rolesData, isLoading: isLoadingRoles, isPlaceholderData } = useRoles(
     {
       page: 1,
       limit: 100,
       sort_by: 'name',
-      sort_order: 'asc'
+      sort_order: 'asc',
+      search: searchQuery || undefined,
     },
     { enabled: open }
   )
@@ -56,9 +60,9 @@ export function AssignRegistrationFlowRolesDialog({
   useEffect(() => {
     if (!open) {
       setSelectedRoles([])
-      setSearchQuery("")
+      setSearchValue("")
     }
-  }, [open])
+  }, [open, setSearchValue])
 
   const handleRoleToggle = (roleId: string) => {
     setSelectedRoles(prev =>
@@ -111,25 +115,25 @@ export function AssignRegistrationFlowRolesDialog({
   )
 
   const filteredRoles = assignableRoles.filter(role =>
-    role.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    role.description.toLowerCase().includes(searchQuery.toLowerCase())
+    role.name.toLowerCase().includes(searchInput.trim().toLowerCase()) ||
+    role.description.toLowerCase().includes(searchInput.trim().toLowerCase())
   )
 
   const availableRolesCount = assignableRoles.length
   const allListedSelected =
     filteredRoles.length > 0 && filteredRoles.every(role => selectedRoles.includes(role.role_id))
+  const isSearching = isLoadingRoles || ((searchInput !== searchQuery || isPlaceholderData) && filteredRoles.length === 0)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("registrationFlows.assignRoles.title")}</DialogTitle>
-          <DialogDescription>
-            {t("registrationFlows.assignRoles.description")}
-          </DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={Shield}
+          title={t("registrationFlows.assignRoles.title")}
+          description={t("registrationFlows.assignRoles.description")}
+        />
 
-        <div className="space-y-4 py-4">
+        <div className="space-y-4 pb-1">
           {/* Search and Select All */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -154,20 +158,21 @@ export function AssignRegistrationFlowRolesDialog({
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder={t("registrationFlows.assignRoles.searchPlaceholder")}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                value={searchInput}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                onKeyDown={handleKeyDown}
                 className="pl-8"
               />
             </div>
           </div>
 
           {/* Roles List */}
-          <div className="border rounded-md divide-y max-h-[400px] overflow-y-auto">
-            {isLoadingRoles ? (
+          <div data-pick-list className="max-h-[400px] divide-y overflow-y-auto rounded-lg border">
+            {isSearching ? (
               <ListSkeleton rows={3} label={t("registrationFlows.assignRoles.loading")} className="p-3" />
             ) : filteredRoles.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground">
-                {searchQuery
+                {searchInput
                   ? t("registrationFlows.assignRoles.noResults")
                   : availableRolesCount === 0
                   ? t("registrationFlows.assignRoles.allAssigned")
@@ -186,15 +191,10 @@ export function AssignRegistrationFlowRolesDialog({
             )}
           </div>
 
-          {/* Selected Count */}
-          {selectedRoles.length > 0 && (
-            <div className="text-sm text-muted-foreground">
-              {t("registrationFlows.assignRoles.selected", { count: selectedRoles.length })}
-            </div>
-          )}
         </div>
 
         <DialogFooter>
+          {selectedRoles.length > 0 && <PickCount>{t("registrationFlows.assignRoles.selected", { count: selectedRoles.length })}</PickCount>}
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}

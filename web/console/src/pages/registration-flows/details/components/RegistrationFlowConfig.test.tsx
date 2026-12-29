@@ -24,12 +24,33 @@ describe("RegistrationFlowConfig", () => {
   it("renders the flow it is given without re-fetching it", () => {
     renderWithProviders(<RegistrationFlowConfig flow={makeFlow()} />)
     expect(screen.getByText("Required")).toBeInTheDocument()
-    expect(screen.getByText("Email, Phone")).toBeInTheDocument()
+    expect(screen.getByText("Username, password, Email, Phone")).toBeInTheDocument()
+  })
+
+  it("links to the application the flow is for, by its display name", () => {
+    const client = { client_id: "c1", name: "storefront", display_name: "Storefront", identifier: "abc", status: "active" as const }
+    const { unmount } = renderWithProviders(<RegistrationFlowConfig flow={makeFlow({ client })} />)
+    expect(screen.getByRole("link", { name: "Storefront" })).toHaveAttribute("href", "/clients/c1")
+    unmount()
+
+    renderWithProviders(<RegistrationFlowConfig flow={makeFlow({ client: { ...client, display_name: undefined } })} />)
+    expect(screen.getByRole("link", { name: "storefront" })).toBeInTheDocument()
+  })
+
+  it("still reads as a sentence without an application, or for a role that may not open it", () => {
+    const { unmount } = renderWithProviders(<RegistrationFlowConfig flow={makeFlow({ client: undefined })} />)
+    expect(screen.queryByRole("link", { name: /storefront/i })).not.toBeInTheDocument()
+    unmount()
+
+    const client = { client_id: "c1", name: "storefront", display_name: "Storefront", identifier: "abc", status: "active" as const }
+    renderWithProviders(<RegistrationFlowConfig flow={makeFlow({ client })} />, { session: { permissions: ["registration-flow:read"] } })
+    expect(screen.getByText("Storefront")).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Storefront" })).not.toBeInTheDocument()
   })
 
   it("labels the required fields in human form", () => {
     renderWithProviders(<RegistrationFlowConfig flow={makeFlow({ required_fields: ["fullname"] })} />)
-    expect(screen.getByText("Full name")).toBeInTheDocument()
+    expect(screen.getByText("Username, password, Full name")).toBeInTheDocument()
   })
 
   it("explains when only username and password are collected", () => {

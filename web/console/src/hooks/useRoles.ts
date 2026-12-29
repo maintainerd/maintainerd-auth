@@ -22,6 +22,7 @@ import type {
   UpdateRoleStatusRequest,
   AddRolePermissionsRequest
 } from '@/services/api/roles/types'
+import { fetchAllPages, MAX_PAGE_SIZE } from '@/services/api/fetchAllPages'
 
 /**
  * Query key factory for Roles
@@ -33,17 +34,6 @@ export const roleKeys = {
   details: () => [...roleKeys.all, 'detail'] as const,
   detail: (id: string) => [...roleKeys.details(), id] as const,
   permissions: (id: string) => [...roleKeys.all, 'permissions', id] as const,
-  permissionsList: (id: string, params?: RolePermissionsQueryParams) =>
-    [...roleKeys.permissions(id), params] as const,
-}
-
-/** Query params for a role's paginated permissions listing. */
-export type RolePermissionsQueryParams = {
-  page?: number
-  limit?: number
-  sort_by?: string
-  sort_order?: 'asc' | 'desc'
-  status?: string
 }
 
 /**
@@ -178,21 +168,12 @@ export function useRemoveRolePermission() {
   })
 }
 
-/**
- * Hook to fetch permissions assigned to a role
- */
-export function useRolePermissions(
-  roleId: string,
-  params?: RolePermissionsQueryParams,
-) {
+/** Every permission of a role at once, for the table of what it can do (UIX-378). */
+export function useAllRolePermissions(roleId: string) {
   return useQuery({
     meta: { silent: true }, // the page renders its own error state (UIX-012)
-    // params MUST be part of the key — otherwise changing page/limit reuses the
-    // cached first page and pagination appears broken.
-    queryKey: roleKeys.permissionsList(roleId, params),
-    queryFn: () => fetchRolePermissions(roleId, params),
+    queryKey: [...roleKeys.permissions(roleId), 'all'] as const,
+    queryFn: () => fetchAllPages((page) => fetchRolePermissions(roleId, { status: 'active', page, limit: MAX_PAGE_SIZE })),
     enabled: !!roleId,
-    // Keep the current page visible while the next loads (no skeleton flash).
-    placeholderData: keepPreviousData,
   })
 }

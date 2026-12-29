@@ -335,6 +335,42 @@ func (h *ClientHandler) Update(w http.ResponseWriter, r *http.Request) {
 	resp.Success(w, dtoRes, "Auth client updated successfully")
 }
 
+// SetLogo sets or takes away the application's own logo.
+//
+// PUT /clients/{client_uuid}/logo
+func (h *ClientHandler) SetLogo(w http.ResponseWriter, r *http.Request) {
+	tenant := tenancy.FromContext(r.Context())
+	if tenant == nil {
+		resp.TenantNotInContext(w)
+		return
+	}
+	user := middleware.AuthFromRequest(r).User
+	if user == nil {
+		resp.UserNotInContext(w)
+		return
+	}
+	clientUUID, err := uuid.Parse(chi.URLParam(r, "client_uuid"))
+	if err != nil {
+		resp.Error(w, http.StatusBadRequest, "Invalid auth client UUID")
+		return
+	}
+	var req ClientSetLogoRequestDTO
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		resp.BadRequestBody(w)
+		return
+	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
+	client, err := h.ClientService.SetLogo(r.Context(), clientUUID, tenant.TenantID, strings.TrimSpace(req.LogoURI), user.UserUUID)
+	if err != nil {
+		resp.HandleServiceError(w, r, "Failed to update the application's logo", err)
+		return
+	}
+	resp.Success(w, toClientResponseDTO(*client), "Application logo updated successfully")
+}
+
 // Set Auth client status
 func (h *ClientHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context

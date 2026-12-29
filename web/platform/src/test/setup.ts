@@ -22,6 +22,10 @@ if (!window.matchMedia) {
 }
 
 class ResizeObserverStub {
+  callback: unknown
+  constructor(callback?: unknown) {
+    this.callback = callback
+  }
   observe() {}
   unobserve() {}
   disconnect() {}

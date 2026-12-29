@@ -8,8 +8,8 @@ const CIBANotificationEmailHTML = `<!DOCTYPE html>
 <p><strong>{{.ClientName}}</strong> is requesting access to your account.</p>
 {{if .BindingMessage}}<p>Message: <strong>{{.BindingMessage}}</strong></p>{{end}}
 <p>Open the request to approve or deny it. If you did not just try to sign in, deny it.</p>
-<p><a href="{{.ApproveURL}}" style="display: inline-block; margin-top: 20px; padding: 12px 20px; background: #007bff; color: #fff; text-decoration: none; border-radius: 4px;">Open the request</a></p>
-<p style="font-size: 12px; color: #555;">If the button does not work, copy this address into your browser:<br/><a href="{{.ApproveURL}}" style="color: #007bff; word-break: break-all;">{{.ApproveURL}}</a></p>
+<p><a href="{{.ApproveURL}}" style="display: inline-block; margin-top: 20px; padding: 12px 20px; background: {{.BrandColor}}; color: {{.BrandTextColor}}; text-decoration: none; border-radius: 4px;">Open the request</a></p>
+<p style="font-size: 12px; color: #555;">If the button does not work, copy this address into your browser:<br/><a href="{{.ApproveURL}}" style="color: {{.BrandColor}}; word-break: break-all;">{{.ApproveURL}}</a></p>
 </body>
 </html>`
 

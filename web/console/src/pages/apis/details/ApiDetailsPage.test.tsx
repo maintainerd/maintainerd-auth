@@ -4,10 +4,9 @@ import { renderWithProviders } from "@/test/utils"
 import ApiDetailsPage from "./ApiDetailsPage"
 import type { Api } from "@/services/api/api/types"
 
-const { useApiMock, navigateMock, searchParamsRef } = vi.hoisted(() => ({
+const { useApiMock, navigateMock } = vi.hoisted(() => ({
   useApiMock: vi.fn(),
   navigateMock: vi.fn(),
-  searchParamsRef: { current: new URLSearchParams() },
 }))
 
 vi.mock("react-router-dom", async (importOriginal: () => Promise<typeof import("react-router-dom")>) => {
@@ -16,7 +15,6 @@ vi.mock("react-router-dom", async (importOriginal: () => Promise<typeof import("
     ...actual,
     useParams: () => ({ apiId: "a1" }),
     useNavigate: () => navigateMock,
-    useSearchParams: () => [searchParamsRef.current, vi.fn()],
   }
 })
 
@@ -26,6 +24,7 @@ vi.mock("@/hooks/useApis", () => ({
 
 vi.mock("./components", () => ({
   ApiHeader: ({ api }: { api: Api }) => <div data-testid="api-header">{api.display_name}</div>,
+  ApiIdentity: () => <div data-testid="api-identity" />,
   ApiPermissionsTab: () => <div data-testid="permissions-tab" />,
 }))
 
@@ -45,7 +44,6 @@ function makeApi(overrides: Partial<Api> = {}): Api {
 describe("ApiDetailsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    searchParamsRef.current = new URLSearchParams()
     useApiMock.mockReturnValue({ data: undefined, isLoading: false })
   })
 
@@ -67,17 +65,11 @@ describe("ApiDetailsPage", () => {
     expect(screen.getByTestId("api-header")).toHaveTextContent("Billing API")
   })
 
-  it("renders the permissions tab", () => {
+  it("shows its address and its permissions on one page", () => {
     useApiMock.mockReturnValue({ data: makeApi(), isLoading: false })
     renderWithProviders(<ApiDetailsPage />)
-    expect(screen.getByRole("tab", { name: "Permissions" })).toBeInTheDocument()
+    expect(screen.getByTestId("api-identity")).toBeInTheDocument()
     expect(screen.getByTestId("permissions-tab")).toBeInTheDocument()
-  })
-
-  it("falls back to the permissions tab for an unknown ?tab value", () => {
-    searchParamsRef.current = new URLSearchParams("tab=bogus")
-    useApiMock.mockReturnValue({ data: makeApi(), isLoading: false })
-    renderWithProviders(<ApiDetailsPage />)
-    expect(screen.getByRole("tab", { name: "Permissions" })).toHaveAttribute("aria-selected", "true")
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument()
   })
 })

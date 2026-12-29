@@ -108,7 +108,7 @@ for (const kind of [EMAIL, SMS]) {
       await expect(page.getByRole('menuitem', { name: 'Edit Template' })).toBeVisible()
     })
 
-    test(`${idFor(kind, 7)} K and L axe and raw-key scan: the listing, the row menu, the details page${kind.key === 'email' ? ' with both tabs' : ''}, the header menu`, async ({ page, operator }) => {
+    test(`${idFor(kind, 7)} K and L axe and raw-key scan: the listing, the row menu, the details page, the header menu`, async ({ page, operator }) => {
       const t = await getTemplate(operator, kind, kind.reader)
       const row = await openListingFor(page, kind, t.name)
       await expectAccessible(page, `${kind.key} templates list`, HEADER_KBD)
@@ -119,17 +119,11 @@ for (const kind of [EMAIL, SMS]) {
       await page.keyboard.press('Escape')
       await page.goto(`/branding/${kind.tab}/${idOf(kind, t)}`)
       await expect(page.getByRole('heading', { name: t.name })).toBeVisible()
-      await expectAccessible(page, `${kind.key} template details`, HEADER_KBD)
+      // The message is beside its code, in a sandboxed frame without scripts
+      // (UIX-020, UIX-388): axe cannot run inside it and waits for it forever.
+      if (kind.key === 'email') await expect(page.locator('iframe[sandbox]')).toBeVisible()
+      await expectAccessible(page, `${kind.key} template details`, { ...HEADER_KBD, exclude: ['iframe[sandbox]'] })
       await expectNoRawTranslationKeys(page, `${kind.key} template details`)
-      if (kind.key === 'email') {
-        await page.getByRole('tab', { name: 'Preview' }).click()
-        await expect(page.getByRole('tabpanel', { name: 'Preview' })).toBeVisible()
-        // The preview is the template author's own HTML in a sandboxed, script-less
-        // frame (UIX-020): axe cannot run inside it and waits for it forever, and it
-        // is not console markup, so the frame is left out and the page around it scanned.
-        await expectAccessible(page, 'email template preview', { ...HEADER_KBD, exclude: ['iframe[sandbox]'] })
-        await expectNoRawTranslationKeys(page, 'email template preview')
-      }
       await page.getByRole('button', { name: 'Open actions' }).click()
       await expect(page.getByRole('menu')).toBeVisible()
       await expectAccessible(page, 'header menu', { include: '[role="menu"]' })

@@ -64,38 +64,38 @@
   },
   "header": {
     "activateConfirmDescription": "Are you sure you want to activate this webhook? It will start receiving event deliveries again.",
-    "events": "Events",
-    "maxRetries": "Max retries",
-    "timeout": "Timeout",
-    "timeoutValue": "{seconds}s",
-    "lastTriggered": "Last triggered",
     "created": "Created",
     "lastUpdated": "Last updated",
     "edit": "Edit"
   },
+  "health": {
+    "none": "Nothing sent yet",
+    "noneDetail": "The first delivery shows up here when one of its events happens.",
+    "allArrived": "{count, plural, one {The last delivery arrived} other {All of the last # deliveries arrived}}",
+    "someArrived": "{arrived} of the last {total} deliveries arrived",
+    "last": "Last one: {date}",
+    "failed": "{count, plural, one {# did} other {# did}} not arrive, the last one on {date}.",
+    "failedWith": "{count, plural, one {# did} other {# did}} not arrive. The last answer was {status}, on {date}.",
+    "oldestFirst": "Oldest on the left, newest on the right",
+    "see": "See deliveries"
+  },
   "information": {
     "endpoint": {
-      "title": "Endpoint",
-      "description": "Delivery destination and subscription scope for this webhook.",
+      "title": "Where and how it is sent",
       "payloadUrl": "Payload URL",
       "eventSubscription": "Event subscription",
       "allEventTypes": "All event types",
-      "selectedEventTypes": "Selected event types",
-      "descriptionLabel": "Description",
-      "noDescription": "No description"
+      "selectedEventTypes": "Selected event types"
     },
     "delivery": {
-      "title": "Delivery Settings",
-      "description": "Retry and timeout controls used for each delivery attempt.",
-      "maxRetries": "Max retries",
-      "attempts": "{count, plural, one {# attempt} other {# attempts}}",
-      "requestTimeout": "Request timeout",
+      "maxRetries": "If it fails",
+      "retries": "{count, plural, =0 {It is not tried again} one {Tries again once} other {Tries again up to # times}}",
+      "requestTimeout": "Waits for an answer",
       "seconds": "{count, plural, one {# second} other {# seconds}}"
     },
     "signature": {
       "title": "Signature",
-      "description": "Every delivery is signed so receivers can verify its origin.",
-      "body": "The signing secret is shown once when created. Rotate it from the edit form when the receiver needs a fresh verification key."
+      "body": "Every delivery is signed, so the receiver can check where it comes from. The signing secret is shown once when created. Rotate it from the edit form when the receiver needs a fresh verification key."
     }
   },
   "events": {

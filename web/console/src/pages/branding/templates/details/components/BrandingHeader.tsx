@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { Edit, Trash2, MoreVertical, Palette, CalendarDays, CheckCircle2, RotateCcw } from "lucide-react"
+import { Edit, Trash2, MoreVertical, CheckCircle2, RotateCcw, Palette } from "lucide-react"
 import {
   Button,
   DropdownMenu,
@@ -10,24 +10,16 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { DeleteConfirmationDialog, ConfirmationDialog } from "@/components/dialog"
-import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
+import { DetailHead, StatusBadge, type DetailFact } from "@/components/details"
 import { useDeleteBranding, useActivateBranding, useRestoreBranding } from "@/hooks/useBranding"
 import { useCan, useCanAccess } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { formatDateTime } from "@/lib/format"
-import { isHex } from "../../themeTokens"
 import type { Branding } from "@/services/api/branding/types"
 
 interface BrandingHeaderProps {
   branding: Branding
   brandingId: string
-}
-
-function primaryColor(b: Branding): string {
-  const colors = b.metadata?.colors as Record<string, unknown> | undefined
-  const value = colors?.primary
-  if (typeof value === "string" && isHex(value)) return value
-  return "#e2e8f0"
 }
 
 export function BrandingHeader({ branding, brandingId }: BrandingHeaderProps) {
@@ -80,19 +72,16 @@ export function BrandingHeader({ branding, brandingId }: BrandingHeaderProps) {
     }
   }
 
-  const attributes: DetailAttribute[] = [
+  const attributes: DetailFact[] = [
     {
-      icon: Palette,
       label: t("branding.themes.header.type"),
       value: branding.is_system ? t("branding.themes.header.systemTemplate") : t("branding.themes.header.customTemplate"),
     },
     {
-      icon: CalendarDays,
       label: t("branding.themes.header.created"),
       value: formatDateTime(branding.created_at, "date"),
     },
     {
-      icon: CalendarDays,
       label: t("branding.themes.header.lastUpdated"),
       value: formatDateTime(branding.updated_at, "date"),
     },
@@ -100,14 +89,8 @@ export function BrandingHeader({ branding, brandingId }: BrandingHeaderProps) {
 
   return (
     <>
-      <DetailHeaderCard
-        leading={
-          <div
-            className="flex size-14 shrink-0 items-center justify-center rounded-xl border"
-            style={{ backgroundColor: primaryColor(branding) }}
-            aria-hidden
-          />
-        }
+      <DetailHead
+        icon={Palette}
         title={branding.name}
         badge={<StatusBadge status={branding.is_active ? "active" : "inactive"} />}
         subtitle={branding.company_name || undefined}
@@ -181,6 +164,7 @@ export function BrandingHeader({ branding, brandingId }: BrandingHeaderProps) {
         open={showRestoreDialog}
         onOpenChange={setShowRestoreDialog}
         onConfirm={handleRestore}
+        icon={RotateCcw}
         title={t("branding.themes.actions.restoreTitle")}
         description={t("branding.themes.actions.restoreDescription", { name: branding.name })}
         confirmText={t("branding.themes.actions.restore")}

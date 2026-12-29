@@ -70,6 +70,8 @@ export interface OAuthConsentDecisionResult {
 
 export interface OAuthConsentGrant {
   consent_grant_id: string
+  /** The application's own logo: an uploaded picture or a link. */
+  client_logo_url?: string
   client_name: string
   client_id: string
   scopes: string[]

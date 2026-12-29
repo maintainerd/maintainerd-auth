@@ -14,11 +14,8 @@ const { useApiPermissionsMock, deleteMutateAsync, showSuccessMock, showErrorMock
     dialogSpy: vi.fn(),
   }))
 
-vi.mock("../hooks/useApiPermissions", () => ({
-  useApiPermissions: (...args: unknown[]) => useApiPermissionsMock(...args),
-}))
-
 vi.mock("@/hooks/usePermissions", () => ({
+  useAllApiPermissions: (...args: unknown[]) => useApiPermissionsMock(...args),
   useDeletePermission: () => ({ mutateAsync: deleteMutateAsync, isPending: false }),
 }))
 
@@ -57,11 +54,15 @@ function makePermission(overrides: Partial<PermissionEntity> = {}): PermissionEn
   }
 }
 
-function response(rows: PermissionEntity[], total = rows.length) {
-  return { rows, total, page: 1, limit: 10, total_pages: 1 }
-}
-
 const u = () => userEvent.setup({ pointerEventsCheck: 0 })
+
+/** Opens the tab in the list, which has the actions of each permission. */
+async function openList(rows: PermissionEntity[], options?: Parameters<typeof renderWithProviders>[1]) {
+  useApiPermissionsMock.mockReturnValue({ data: rows, isLoading: false, isError: false })
+  const view = renderWithProviders(<ApiPermissionsTab apiId="a1" />, options)
+  await u().click(screen.getByRole("button", { name: "List" }))
+  return view
+}
 
 describe("ApiPermissionsTab", () => {
   beforeEach(() => {
@@ -82,33 +83,40 @@ describe("ApiPermissionsTab", () => {
   })
 
   it("renders empty", () => {
-    useApiPermissionsMock.mockReturnValue({ data: response([]), isLoading: false, isError: false })
+    useApiPermissionsMock.mockReturnValue({ data: [], isLoading: false, isError: false })
     renderWithProviders(<ApiPermissionsTab apiId="a1" />)
     expect(screen.getByText("No permissions")).toBeInTheDocument()
   })
 
-  it("renders a permission with badges and pagination", () => {
-    useApiPermissionsMock.mockReturnValue({ data: response([makePermission()], 5), isLoading: false, isError: false })
+  it("groups the permissions by what they are about, and filters them (UIX-381)", async () => {
+    useApiPermissionsMock.mockReturnValue({ data: [makePermission(), makePermission({ permission_id: "p2", name: "audit:read", description: "" })], isLoading: false, isError: false })
     renderWithProviders(<ApiPermissionsTab apiId="a1" />)
+    expect(screen.getByText("Billing")).toBeInTheDocument()
+    expect(screen.getByText("Audit")).toBeInTheDocument()
+
+    await u().type(screen.getByRole("searchbox"), "invoices")
+    expect(screen.getByText("billing:read")).toBeInTheDocument()
+    expect(screen.queryByText("audit:read")).not.toBeInTheDocument()
+    await u().type(screen.getByRole("searchbox"), "zzz")
+    expect(screen.queryByText("billing:read")).not.toBeInTheDocument()
+  })
+
+  it("renders a permission with badges in the list", async () => {
+    await openList([makePermission()])
     expect(screen.getByText("billing:read")).toBeInTheDocument()
     expect(screen.getByText("Read invoices")).toBeInTheDocument()
     expect(screen.getByText("Active")).toBeInTheDocument()
-    expect(screen.getByText("Rows per page")).toBeInTheDocument()
+    expect(screen.getByText("1 result")).toBeInTheDocument()
   })
 
-  it("hides all row actions for system permissions", () => {
-    useApiPermissionsMock.mockReturnValue({
-      data: response([makePermission({ is_system: true })]),
-      isLoading: false,
-      isError: false,
-    })
-    renderWithProviders(<ApiPermissionsTab apiId="a1" />)
+  it("hides all row actions for system permissions", async () => {
+    await openList([makePermission({ is_system: true })])
     expect(screen.getByText("System")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /open menu/i })).not.toBeInTheDocument()
   })
 
   it("opens the create dialog via Add Permission", async () => {
-    useApiPermissionsMock.mockReturnValue({ data: response([]), isLoading: false, isError: false })
+    useApiPermissionsMock.mockReturnValue({ data: [], isLoading: false, isError: false })
     renderWithProviders(<ApiPermissionsTab apiId="a1" />)
     await u().click(screen.getByRole("button", { name: /add permission/i }))
     await waitFor(() =>
@@ -119,8 +127,7 @@ describe("ApiPermissionsTab", () => {
   })
 
   it("opens the edit dialog with the selected permission", async () => {
-    useApiPermissionsMock.mockReturnValue({ data: response([makePermission()]), isLoading: false, isError: false })
-    renderWithProviders(<ApiPermissionsTab apiId="a1" />)
+    await openList([makePermission()])
     await u().click(screen.getByRole("button", { name: /open menu/i }))
     await u().click(await screen.findByText("Edit Permission"))
     await waitFor(() =>
@@ -135,8 +142,7 @@ describe("ApiPermissionsTab", () => {
 
   it("deletes a permission with type-to-confirm", async () => {
     deleteMutateAsync.mockResolvedValueOnce(undefined)
-    useApiPermissionsMock.mockReturnValue({ data: response([makePermission()]), isLoading: false, isError: false })
-    renderWithProviders(<ApiPermissionsTab apiId="a1" />)
+    await openList([makePermission()])
     await u().click(screen.getByRole("button", { name: /open menu/i }))
     await u().click(await screen.findByText("Delete Permission"))
 
@@ -151,8 +157,7 @@ describe("ApiPermissionsTab", () => {
   it("shows an error when deleting rejects", async () => {
     const err = new Error("fail")
     deleteMutateAsync.mockRejectedValueOnce(err)
-    useApiPermissionsMock.mockReturnValue({ data: response([makePermission()]), isLoading: false, isError: false })
-    renderWithProviders(<ApiPermissionsTab apiId="a1" />)
+    await openList([makePermission()])
     await u().click(screen.getByRole("button", { name: /open menu/i }))
     await u().click(await screen.findByText("Delete Permission"))
 
@@ -164,13 +169,12 @@ describe("ApiPermissionsTab", () => {
   })
 
   it("offers each permission write only to a caller who holds it (UIX-321)", async () => {
-    useApiPermissionsMock.mockReturnValue({ data: response([makePermission()]), isLoading: false, isError: false })
-    const { unmount } = renderWithProviders(<ApiPermissionsTab apiId="a1" />, { session: { permissions: ["api:read", "permission:read"] } })
+    const { unmount } = await openList([makePermission()], { session: { permissions: ["api:read", "permission:read"] } })
     expect(screen.queryByRole("button", { name: "Add Permission" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /open menu/i })).not.toBeInTheDocument()
     unmount()
 
-    renderWithProviders(<ApiPermissionsTab apiId="a1" />, { session: { permissions: ["permission:update"] } })
+    await openList([makePermission()], { session: { permissions: ["permission:update"] } })
     await u().click(screen.getByRole("button", { name: /open menu/i }))
     expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["Edit Permission"])
   })

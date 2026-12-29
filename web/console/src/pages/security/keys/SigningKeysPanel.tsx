@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { KeyRound, RefreshCw } from "lucide-react"
+import { KeyRound, RefreshCw, RotateCcw, CircleOff } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Badge, Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
@@ -82,7 +82,7 @@ export function SigningKeysPanel() {
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-mono text-sm font-medium">{key.kid}</p>
-                    <Badge variant={key.signing ? "default" : "secondary"} className="text-xs">
+                    <Badge variant="secondary" className={key.signing ? "border-transparent bg-[var(--md-icon-container-bg,var(--tint))] text-xs text-[var(--md-icon-container-text,var(--tint-foreground))]" : "text-xs"}>
                       {key.signing ? t("security.signingKeys.signing") : t("security.signingKeys.verifying")}
                     </Badge>
                   </div>
@@ -101,6 +101,7 @@ export function SigningKeysPanel() {
       <ConfirmationDialog
         open={confirmRotate}
         onOpenChange={setConfirmRotate}
+        icon={RotateCcw}
         title={t("security.signingKeys.rotateDialog.title")}
         description={t("security.signingKeys.rotateDialog.description")}
         confirmText={t("security.signingKeys.rotateKey")}
@@ -111,6 +112,7 @@ export function SigningKeysPanel() {
       <ConfirmationDialog
         open={!!retiring}
         onOpenChange={(open) => { if (!open) setRetiring(null) }}
+        icon={CircleOff}
         title={t("security.signingKeys.retireDialog.title")}
         description={t("security.signingKeys.retireDialog.description", { kid: retiring?.kid ?? t("security.signingKeys.retireDialog.thisKey") })}
         confirmText={t("security.signingKeys.retireDialog.confirm")}

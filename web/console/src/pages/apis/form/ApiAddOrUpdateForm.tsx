@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react"
 import { useMemo, useEffect, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useTranslation } from "react-i18next"
@@ -15,6 +16,7 @@ import { DetailsContainer } from "@/components/container"
 import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
+  FormPage,
   FormInputField,
   FormTextareaField,
   FormSelectField,
@@ -263,7 +265,7 @@ export default function ApiAddOrUpdateForm() {
         />
 
         {/* Form */}
-        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={apiId || 'create'}>
+        <FormPage onSubmit={handleSubmit(onSubmit)} key={apiId || 'create'}>
           {/* Basic Information */}
           <Card>
             <CardHeader>
@@ -376,7 +378,7 @@ export default function ApiAddOrUpdateForm() {
 
           {/* Actions */}
           <FormErrorSummary errors={errors} />
-          <div className="flex items-center justify-end gap-3">
+          <div data-form-actions className="flex items-center justify-end gap-3">
             <Button
               type="button"
               variant="outline"
@@ -391,12 +393,14 @@ export default function ApiAddOrUpdateForm() {
               disabled={existingApi?.is_system && isEditing}
             />
           </div>
-        </form>
+        </FormPage>
 
         <ConfirmationDialog
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
+          icon={TriangleAlert}
+          tone="warning"
           title={t("apis.form.discard.title")}
           description={t("apis.form.discard.description")}
           confirmText={t("apis.form.discard.confirm")}

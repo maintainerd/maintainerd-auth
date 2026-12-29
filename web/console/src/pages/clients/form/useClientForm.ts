@@ -42,6 +42,7 @@ const CREATE_DEFAULTS: ClientFormData = {
   displayName: "",
   clientType: "spa",
   domain: "",
+  logoUri: "",
   status: "active",
   grantTypes: DEFAULT_GRANT_TYPES,
   responseTypes: ["code"],
@@ -83,6 +84,7 @@ function valuesFromClient(client: ClientResponse): Partial<ClientFormData> {
     displayName: client.display_name,
     clientType: client.client_type,
     domain: client.domain ?? "",
+    logoUri: client.logo_uri ?? "",
     status: client.status,
     allowRegistration: client.allow_registration ?? true,
     allowMagicLink: client.allow_magic_link ?? false,
@@ -282,10 +284,10 @@ export type ClientMetadataEditor = ReturnType<typeof useClientForm>["metadata"]
 /**
  * Sets a client form value from a control the sections render. Like a
  * registered input it marks the form dirty, and re-validates once a submit has
- * shown errors.
+ * shown errors, or this field shows one.
  */
 export function useSetClientField() {
-  const { setValue, formState: { isSubmitted } } = useFormContext<ClientFormData>()
+  const { setValue, getFieldState, formState: { isSubmitted } } = useFormContext<ClientFormData>()
   return <K extends FieldPath<ClientFormData>>(name: K, value: FieldPathValue<ClientFormData, K>) =>
-    setValue(name, value, { shouldDirty: true, shouldValidate: isSubmitted })
+    setValue(name, value, { shouldDirty: true, shouldValidate: isSubmitted || getFieldState(name).invalid })
 }

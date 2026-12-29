@@ -1,3 +1,4 @@
+import { brandLabel } from "@maintainerd/auth-platform/lib/brandNames"
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ExternalLink } from 'lucide-react'
@@ -14,7 +15,7 @@ type Props = {
 const LoginLayout = ({ children, branding }: Props) => {
   const { t } = useTranslation()
   const companyName = branding?.company_name || 'Maintainerd'
-  const logoLabel = branding?.logo_label || companyName
+  const logoLabel = brandLabel(branding?.logo_label, companyName)
   const logoDetail = branding?.logo_detail
   const showLogoLabel = branding?.show_logo_label ?? true
   const logoUrl = resolveBrandingLogoUrl(branding?.logo_url)

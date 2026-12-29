@@ -3,16 +3,14 @@ import { useTranslation } from "react-i18next"
 import { useForm, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from "yup"
-import { Plus, X } from "lucide-react"
+import { Plus, X, IdCard } from "lucide-react"
 import {
   Button,
   Input,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHead,
 } from "@maintainerd/maintainerd-ui"
 import {
   FormInputField,
@@ -152,14 +150,13 @@ export function ProfileFormDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{isEditing ? t("users.profileDialog.editTitle") : t("users.profileDialog.createTitle")}</DialogTitle>
-          <DialogDescription>
-            {isEditing
-              ? t("users.profileDialog.editDescription")
-              : t("users.profileDialog.createDescription")}
-          </DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={IdCard}
+          title={isEditing ? t("users.profileDialog.editTitle") : t("users.profileDialog.createTitle")}
+          description={isEditing
+            ? t("users.profileDialog.editDescription")
+            : t("users.profileDialog.createDescription")}
+        />
 
         <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           {/* Basic Information */}

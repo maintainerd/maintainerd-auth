@@ -4,6 +4,8 @@ import { cn } from "@maintainerd/maintainerd-ui"
 
 type ListingItemBaseProps = {
   icon?: LucideIcon
+  /** Instead of an icon, such as the initials of a person. */
+  leading?: ReactNode
   action?: ReactNode
   actionClassName?: string
   children: ReactNode
@@ -17,6 +19,7 @@ type ListingItemCardProps =
 
 function ListingItemContent({
   icon: Icon,
+  leading,
   action,
   actionClassName,
   children,
@@ -26,7 +29,8 @@ function ListingItemContent({
   return (
     <>
       <div className={cn("flex min-w-0 flex-1 items-start gap-3", contentClassName)}>
-        {Icon && (
+        {leading}
+        {!leading && Icon && (
           <ListingItemIcon className={iconClassName}>
             <Icon className="size-4" />
           </ListingItemIcon>
@@ -41,6 +45,7 @@ function ListingItemContent({
 export function ListingItemCard({
   as = "div",
   icon: Icon,
+  leading,
   action,
   actionClassName,
   children,
@@ -58,6 +63,7 @@ export function ListingItemCard({
   const content = (
     <ListingItemContent
       icon={Icon}
+      leading={leading}
       action={action}
       actionClassName={actionClassName}
       contentClassName={contentClassName}

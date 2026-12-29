@@ -59,8 +59,6 @@ describe("ApiHeader", () => {
     expect(screen.getByText("Invoices and payments")).toBeInTheDocument()
     expect(screen.getByText("Active")).toBeInTheDocument()
     expect(screen.getByText("billing-api")).toBeInTheDocument()
-    expect(screen.getByText("https://api.example.com/billing")).toBeInTheDocument()
-    expect(screen.getByText("Billing Service")).toBeInTheDocument()
     expect(screen.getByText("Custom API")).toBeInTheDocument()
   })
 

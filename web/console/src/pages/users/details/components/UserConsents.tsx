@@ -8,6 +8,7 @@ import { useUserConsents, useWithdrawUserConsent } from "@/hooks/useUsers"
 import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { formatDateTime } from "@/lib/format"
+import { StatusBadge } from "@/components/badges"
 
 interface UserConsentsProps {
   userId: string
@@ -92,9 +93,7 @@ export function UserConsents({ userId }: UserConsentsProps) {
                       <p className="text-sm font-medium capitalize">
                         {consent.consent_type.replace(/_/g, " ")}
                       </p>
-                      <Badge variant={consent.accepted ? "default" : "secondary"} className="text-xs">
-                        {consent.accepted ? t("users.consents.accepted") : t("users.consents.withdrawn")}
-                      </Badge>
+                      <StatusBadge status={consent.accepted ? "enabled" : "disabled"} label={consent.accepted ? t("users.consents.accepted") : t("users.consents.withdrawn")} />
                       <Badge variant="outline" className="text-xs font-normal">
                         {t("users.consents.version", { version: consent.policy_version })}
                       </Badge>

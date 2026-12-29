@@ -1,9 +1,6 @@
 package branding
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 
@@ -74,27 +71,4 @@ func mustHash(t *testing.T, b []byte) string {
 	h, ok := canonicalBrandingHash(b)
 	require.True(t, ok)
 	return h
-}
-
-// consoleDefaultsFile is the console editor's copy of the system themes: its
-// "reset to default" values (themeTokens.ts DEFAULT_TOKENS) are read from it.
-// Regenerate with UPDATE_BRANDING_DEFAULTS=1 go test ./internal/branding.
-const consoleDefaultsFile = "../../web/console/src/pages/branding/templates/systemThemeDefaults.json"
-
-func TestSystemBrandingDefaults_ConsoleCopyIsCurrent(t *testing.T) {
-	themes := map[string]json.RawMessage{}
-	for _, theme := range SystemBrandingThemeDefaults() {
-		themes[theme.Name] = json.RawMessage(theme.Metadata)
-	}
-	want, err := json.MarshalIndent(themes, "", "  ")
-	require.NoError(t, err)
-	want = append(want, '\n')
-
-	path := filepath.FromSlash(consoleDefaultsFile)
-	if os.Getenv("UPDATE_BRANDING_DEFAULTS") == "1" {
-		require.NoError(t, os.WriteFile(path, want, 0o644))
-	}
-	got, err := os.ReadFile(path)
-	require.NoError(t, err)
-	assert.Equal(t, string(want), string(got), "run UPDATE_BRANDING_DEFAULTS=1 go test ./internal/branding")
 }

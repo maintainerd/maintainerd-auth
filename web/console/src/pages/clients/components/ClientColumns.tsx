@@ -1,9 +1,10 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { Badge } from "@maintainerd/maintainerd-ui"
-import { AppWindow, Monitor, Smartphone, Globe, Cog, type LucideIcon } from "lucide-react"
+import { Monitor, Smartphone, Globe, Cog, type LucideIcon } from "lucide-react"
 import i18n from "@/i18n"
 import { formatDateTime, formatRelative } from "@/lib/format"
 import { ClientActions } from "./ClientActions"
+import { ClientLogo } from "@/components/client/ClientLogo"
 import { DataTableColumnHeader } from "@/components/data-table"
 import { DcrBadge, SystemBadge } from "@/components/badges"
 import { StatusBadge } from "@/components/details/StatusBadge"
@@ -39,9 +40,7 @@ export const clientColumns: ColumnDef<Client>[] = [
       const client = row.original
       return (
         <div className="flex items-center gap-3 px-3 py-1 max-w-xs">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-            <AppWindow className="size-5" />
-          </div>
+          <ClientLogo logoUri={client.logo_uri} />
           <div className="flex min-w-0 flex-col gap-1">
             <div className="flex items-center gap-2">
               <span className="font-medium truncate">{client.display_name}</span>

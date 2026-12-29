@@ -273,3 +273,8 @@ func (r ClientSetStatusRequestDTO) Validate() error {
 		),
 	)
 }
+
+// Validate validates the logo request.
+func (r ClientSetLogoRequestDTO) Validate() error {
+	return validation.ValidateStruct(&r, validation.Field(&r.LogoURI, shared.ValidateImageURL("Logo")))
+}

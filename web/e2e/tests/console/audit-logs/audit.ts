@@ -75,3 +75,12 @@ export async function openAudit(page: Page, query = ''): Promise<void> {
 export async function seedAuditPadding(operator: Operator, n: number): Promise<void> {
   for (let i = 0; i < n; i++) await operator.role([], 'qa-pad')
 }
+
+/** From the panel beside the list to the page of the entry. */
+export async function openWholeEntry(page: Page, title: string): Promise<void> {
+  const panel = page.getByRole('dialog', { name: title })
+  await expect(panel).toBeVisible()
+  await panel.getByRole('link', { name: 'Open full entry' }).click()
+  await expect(page).toHaveURL(/\/audit-log\/[0-9a-f-]{36}$/)
+  await expect(page.getByRole('heading', { name: title })).toBeVisible()
+}

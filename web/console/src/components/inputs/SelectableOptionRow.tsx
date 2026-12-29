@@ -27,6 +27,7 @@ export function SelectableOptionRow({
 }: SelectableOptionRowProps) {
   return (
     <div
+      data-pick-row
       role="checkbox"
       aria-checked={selected}
       aria-disabled={disabled || undefined}
@@ -41,17 +42,17 @@ export function SelectableOptionRow({
         }
       }}
       className={cn(
-        "flex items-start gap-3 p-3 outline-none transition-colors",
+        "flex items-center gap-3 px-3.5 py-2.5 outline-none transition-colors",
         disabled
           ? "cursor-not-allowed opacity-60"
-          : "cursor-pointer hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          : "cursor-pointer focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
       )}
     >
       <span
         aria-hidden
         className={cn(
-          "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[3px] border transition-colors",
-          selected ? "border-primary bg-primary text-primary-foreground" : "border-input",
+          "flex size-4 shrink-0 items-center justify-center rounded-[3px] border transition-colors",
+          selected ? "border-primary bg-primary text-primary-foreground" : "border-[var(--checkbox-edge)] bg-card",
         )}
       >
         {selected && <Check className="size-3.5" />}

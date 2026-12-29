@@ -52,7 +52,7 @@ describe("UserMFA", () => {
   it("renders method cards when nothing is enabled", () => {
     setData({ data: { is_totp_enabled: false, is_webauthn_enabled: false, is_sms_enabled: false, backup_codes_count: 0 } })
     renderWithProviders(<UserMFA userId="u1" />)
-    expect(screen.getByText("TOTP")).toBeInTheDocument()
+    expect(screen.getByText("Authenticator app")).toBeInTheDocument()
     expect(screen.getByText("SMS")).toBeInTheDocument()
     expect(screen.getByText("Passkeys")).toBeInTheDocument()
   })
@@ -60,7 +60,7 @@ describe("UserMFA", () => {
   it("renders method cards and backup codes", () => {
     setData({ data: { is_totp_enabled: true, is_webauthn_enabled: true, is_sms_enabled: true, backup_codes_count: 5 } })
     renderWithProviders(<UserMFA userId="u1" />)
-    expect(screen.getByText("TOTP")).toBeInTheDocument()
+    expect(screen.getByText("Authenticator app")).toBeInTheDocument()
     expect(screen.getByText("SMS")).toBeInTheDocument()
     expect(screen.getByText("Passkeys")).toBeInTheDocument()
     expect(screen.getByText("5 unused recovery codes remaining")).toBeInTheDocument()
@@ -89,12 +89,12 @@ describe("UserMFA", () => {
     setData({ data: { is_totp_enabled: true, is_webauthn_enabled: false, is_sms_enabled: false, backup_codes_count: 0 } })
     resetMethodMutateAsync.mockResolvedValueOnce(undefined)
     renderWithProviders(<UserMFA userId="u1" />)
-    // Open the TOTP row's actions menu (the first "Open menu" trigger), then reset.
+    // Open the authenticator row's actions menu (the first "Open menu" trigger), then reset.
     await u.click(screen.getAllByRole("button", { name: "Open menu" })[0])
-    await u.click(screen.getByText("Reset TOTP"))
+    await u.click(screen.getByText("Reset Authenticator app"))
     await u.click(screen.getByRole("button", { name: "Reset" }))
     await waitFor(() => expect(resetMethodMutateAsync).toHaveBeenCalledWith({ userId: "u1", method: "totp" }))
-    expect(showSuccessMock).toHaveBeenCalledWith("TOTP reset for this user")
+    expect(showSuccessMock).toHaveBeenCalledWith("Authenticator app reset for this user")
   })
 
   it("shows error when reset fails", async () => {

@@ -352,7 +352,7 @@ func TestBrandingService_RestoreSystem(t *testing.T) {
 				assert.Equal(t, "Maintainerd", cols["company_name"])
 				assert.NotContains(t, cols, "name", "a system theme keeps its name")
 				assert.NotContains(t, cols, "is_active", "restore never touches activation")
-				assert.Contains(t, string(cols["metadata"].(datatypes.JSON)), `"authPageBackground"`)
+				assert.NotContains(t, string(cols["metadata"].(datatypes.JSON)), `"colors"`, "a restored theme changes nothing about the look")
 				return nil, nil
 			},
 		})
@@ -362,7 +362,7 @@ func TestBrandingService_RestoreSystem(t *testing.T) {
 		assert.Equal(t, "centered", res.Layout)
 		assert.Equal(t, "Maintainerd", res.CompanyName)
 		assert.True(t, res.IsActive)
-		assert.Contains(t, string(res.Metadata), `"authPageBackground"`)
+		assert.Contains(t, string(res.Metadata), `"mode": "dark"`)
 	})
 
 	t.Run("rejects custom theme", func(t *testing.T) {

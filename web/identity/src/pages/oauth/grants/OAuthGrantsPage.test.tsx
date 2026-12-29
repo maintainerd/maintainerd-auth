@@ -56,7 +56,7 @@ describe('OAuthGrantsPage', () => {
   it('says so when there are none', async () => {
     listMock.mockResolvedValue([])
     open()
-    expect(await screen.findByText('No connected applications.')).toBeInTheDocument()
+    expect(await screen.findByText('No connected apps')).toBeInTheDocument()
   })
 
   it('shows the server error when the list fails to load', async () => {

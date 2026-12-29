@@ -42,8 +42,8 @@ export function TemplateParametersCard({ description, parametersDoc }: TemplateP
             <TableBody>
               {rows.map((row) => (
                 <TableRow key={row.parameter}>
-                  <TableCell className="font-mono text-xs">{row.parameter}</TableCell>
-                  <TableCell className="text-muted-foreground">{row.description}</TableCell>
+                  <TableCell className="whitespace-normal font-mono text-xs [overflow-wrap:anywhere]">{row.parameter}</TableCell>
+                  <TableCell className="whitespace-normal text-muted-foreground">{row.description}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

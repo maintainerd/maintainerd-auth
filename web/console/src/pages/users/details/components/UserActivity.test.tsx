@@ -117,6 +117,6 @@ describe("UserActivity", () => {
       isError: false,
     })
     renderWithProviders(<UserActivity userId="u1" />)
-    expect(screen.getByText("Rows per page")).toBeInTheDocument()
+    expect(screen.getByText(/^\d+ results?$/)).toBeInTheDocument()
   })
 })

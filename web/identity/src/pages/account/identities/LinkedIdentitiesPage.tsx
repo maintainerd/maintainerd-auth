@@ -6,10 +6,8 @@ import {
   Button,
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
   ListSkeleton,
+  DialogHead,
 } from "@maintainerd/maintainerd-ui"
 import { SettingsCard } from "@/components/card"
 import { ListingItemCard } from "@/components/details"
@@ -181,12 +179,11 @@ export default function LinkedIdentitiesPage() {
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("mfa.identities.addTitle")}</DialogTitle>
-            <DialogDescription>
-              {t("mfa.identities.addDescription")}
-            </DialogDescription>
-          </DialogHeader>
+          <DialogHead
+            icon={Link2}
+            title={t("mfa.identities.addTitle")}
+            description={t("mfa.identities.addDescription")}
+          />
           <div className="grid grid-cols-1 gap-2">
             {available.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">

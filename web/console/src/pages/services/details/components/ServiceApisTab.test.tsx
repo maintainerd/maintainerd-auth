@@ -82,7 +82,7 @@ describe("ServiceApisTab", () => {
     expect(screen.getByText("Billing API")).toBeInTheDocument()
     expect(screen.getByText("billing-api")).toBeInTheDocument()
     expect(screen.getByText("https://api.example.com/billing")).toBeInTheDocument()
-    expect(screen.getByText("Rows per page")).toBeInTheDocument()
+    expect(screen.getByText(/^\d+ results?$/)).toBeInTheDocument()
   })
 
   it("navigates to the API when the row body is clicked", async () => {

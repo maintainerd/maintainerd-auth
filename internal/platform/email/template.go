@@ -43,18 +43,19 @@ func RenderTemplate(ctx context.Context, m *Mailer, templateName string, tenantI
 	if err != nil {
 		return nil, err
 	}
-	return Render(*row, data)
+	return Render(*row, BrandFrom(ctx, m.templates, tenantID), data)
 }
 
-// Render fills a template with data. It is the only place an email body is
+// Render fills a template with data and the tenant's brand. It is the only place an email body is
 // rendered, so every sender gets the same escaping (ARC-005).
-func Render(row StoredTemplate, data any) (*RenderedEmail, error) {
-	htmlTmpl, err := template.New("html").Parse(row.BodyHTML)
+func Render(row StoredTemplate, brand Brand, data any) (*RenderedEmail, error) {
+	values := withBrand(brand, data)
+	htmlTmpl, err := template.New("html").Option("missingkey=error").Parse(row.BodyHTML)
 	if err != nil {
 		return nil, err
 	}
 	var htmlBuf bytes.Buffer
-	if err := htmlTmpl.Execute(&htmlBuf, data); err != nil {
+	if err := htmlTmpl.Execute(&htmlBuf, values); err != nil {
 		return nil, err
 	}
 
@@ -62,12 +63,12 @@ func Render(row StoredTemplate, data any) (*RenderedEmail, error) {
 	if row.BodyPlain != nil && *row.BodyPlain != "" {
 		// The plain part is not HTML: html/template escaped "&" in signed links
 		// to "&amp;", which text-only clients then sent back verbatim (PLT-024).
-		plainTmpl, err := texttemplate.New("plain").Parse(*row.BodyPlain)
+		plainTmpl, err := texttemplate.New("plain").Option("missingkey=error").Parse(*row.BodyPlain)
 		if err != nil {
 			return nil, err
 		}
 		var plainBuf bytes.Buffer
-		if err := plainTmpl.Execute(&plainBuf, data); err != nil {
+		if err := plainTmpl.Execute(&plainBuf, values); err != nil {
 			return nil, err
 		}
 		plainStr = plainBuf.String()

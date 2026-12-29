@@ -468,13 +468,17 @@ func (s *federationService) SAMLMetadata(ctx context.Context, identifier string)
 		return nil, apperror.OnMiss(err, apperror.NewNotFound("identity provider"))
 	}
 
-	cfg, err := parseSAMLConfig(idp)
-	if err != nil {
-		return nil, apperror.NewValidation(fmt.Sprintf("invalid SAML config: %s", err))
-	}
-
 	entityID, acsURL, metadataURL, sloURL := samlSPURLs(identifier)
-	sp, err := buildSAMLServiceProvider(cfg, entityID, acsURL, metadataURL, sloURL)
+	var sp *crewsaml.ServiceProvider
+	if idp.ProviderType == shared.IDPTypeSAML && !hasSAMLIdPValues(idp) {
+		sp, err = samlDraftServiceProvider(entityID, acsURL, metadataURL)
+	} else {
+		cfg, cfgErr := parseSAMLConfig(idp)
+		if cfgErr != nil {
+			return nil, apperror.NewValidation(fmt.Sprintf("invalid SAML config: %s", cfgErr))
+		}
+		sp, err = buildSAMLServiceProvider(cfg, entityID, acsURL, metadataURL, sloURL)
+	}
 	if err != nil {
 		return nil, apperror.NewInternal("failed to build SAML SP", err)
 	}

@@ -61,10 +61,9 @@ export default function RegistrationFlowDetailsPage() {
         </TabsList>
 
         <TabsContent value="config">
-          {/* The link is the primary artifact of a flow, so it leads the default tab. */}
-          <div className="space-y-4">
-            <RegistrationFlowLink flow={registrationFlow!} />
+          <div className="space-y-6">
             <RegistrationFlowConfig flow={registrationFlow!} />
+            <RegistrationFlowLink flow={registrationFlow!} />
           </div>
         </TabsContent>
         <TabsContent value="roles">

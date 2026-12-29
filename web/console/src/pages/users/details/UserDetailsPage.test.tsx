@@ -22,6 +22,8 @@ vi.mock("@/hooks/useUsers", () => ({
 // Isolate the page from its tab content by stubbing each child component.
 vi.mock("./components", () => ({
   UserHeader: ({ user }: { user: User }) => <div data-testid="user-header">{user.username}</div>,
+  UserCard: ({ user }: { user: User }) => <div data-testid="user-card">{user.username}</div>,
+  UserOverview: () => <div data-testid="tab-overview">overview</div>,
   UserProfiles: () => <div data-testid="tab-profiles">profiles</div>,
   UserRoles: () => <div data-testid="tab-roles">roles</div>,
   UserIdentities: () => <div data-testid="tab-identities">identities</div>,
@@ -77,11 +79,11 @@ describe("UserDetailsPage", () => {
     expect(screen.getByRole("heading", { name: "User not found" })).toBeInTheDocument()
   })
 
-  it("renders the header and the default Profiles tab on success", () => {
+  it("shows who it is beside the overview on success", () => {
     useUserMock.mockReturnValue({ data: makeUser(), isLoading: false, isError: false })
     renderWithProviders(<UserDetailsPage />, { route: "/users/u1", path: "/users/:userId" })
-    expect(screen.getByTestId("user-header")).toHaveTextContent("jdoe")
-    expect(screen.getByTestId("tab-profiles")).toBeInTheDocument()
+    expect(screen.getByTestId("user-card")).toHaveTextContent("jdoe")
+    expect(screen.getByTestId("tab-overview")).toBeInTheDocument()
     // useUser is called with the userId param.
     expect(useUserMock).toHaveBeenCalledWith("u1")
   })

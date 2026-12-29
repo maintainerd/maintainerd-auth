@@ -5,7 +5,6 @@ import {
   MessageSquare,
   Mail,
   RefreshCw,
-  ShieldOff,
   Clock,
   Calendar,
 } from "lucide-react"
@@ -14,13 +13,10 @@ import { useTranslation } from "react-i18next"
 import { InformationCard } from "@/components/card"
 import { StatusBadge } from "@/components/details"
 import { RowActions, type RowActionItem } from "@/components/data-table"
-import { useUserMFA, useResetUserMfa, useResetUserMfaMethod } from "@/hooks/useUsers"
-import { useCan } from "@/hooks/useAccess"
-import { USER_MFA_RESET } from "@/lib/access"
-import { useToast } from "@/hooks/useToast"
+import { useUserMFA } from "@/hooks/useUsers"
 import { formatDateTime } from "@/lib/format"
-import type { UserMfaMethod } from "@/services/api/users"
 import type { UserMFAWebAuthnKey } from "@/services/api/users/types"
+import { useMfaActions } from "./useMfaActions"
 import { ListSkeleton } from "@maintainerd/maintainerd-ui"
 
 interface UserMFAProps {
@@ -32,7 +28,7 @@ const formatDate = (value?: string | null) => formatDateTime(value, "dateTime")
 /** A compact section heading used to group rows within the card. */
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{children}</p>
+    <p className="text-xs font-medium text-muted-foreground">{children}</p>
   )
 }
 
@@ -68,60 +64,7 @@ function MethodRow({ icon: Icon, title, description, enabled, actions }: MethodR
 export function UserMFA({ userId }: UserMFAProps) {
   const { t } = useTranslation()
   const { data, isLoading, isError } = useUserMFA(userId)
-  const mayReset = useCan(USER_MFA_RESET)
-  const { showSuccess, showError } = useToast()
-  const resetMfaMutation = useResetUserMfa()
-  const resetMethodMutation = useResetUserMfaMethod()
-
-  const handleReset = async () => {
-    try {
-      await resetMfaMutation.mutateAsync(userId)
-      showSuccess(t("users.mfa.resetAllDone"))
-    } catch (error) {
-      showError(error)
-    }
-  }
-
-  const resetAllActions: RowActionItem[] = !mayReset ? [] : [
-    {
-      key: "reset-mfa",
-      label: t("users.mfa.resetAll"),
-      icon: ShieldOff,
-      destructive: true,
-      onSelect: handleReset,
-      confirm: {
-        title: t("users.mfa.resetAll"),
-        description: t("users.mfa.resetAllDescription"),
-        confirmText: t("users.mfa.resetAll"),
-      },
-    },
-  ]
-
-  // Per-method reset (e.g. wipe a lost phone's TOTP while leaving a passkey).
-  // RowActions handles the confirmation step before this runs.
-  const resetMethod = async (method: UserMfaMethod, label: string) => {
-    try {
-      await resetMethodMutation.mutateAsync({ userId, method })
-      showSuccess(t("users.mfa.resetMethodDone", { method: label }))
-    } catch (error) {
-      showError(error)
-    }
-  }
-
-  const resetAction = (method: UserMfaMethod, label: string): RowActionItem[] => !mayReset ? [] : [
-    {
-      key: "reset",
-      label: t("users.mfa.resetMethod", { method: label }),
-      icon: ShieldOff,
-      destructive: true,
-      onSelect: () => resetMethod(method, label),
-      confirm: {
-        title: t("users.mfa.resetMethod", { method: label }),
-        description: t("users.mfa.resetMethodDescription", { method: label }),
-        confirmText: t("users.mfa.resetMethodConfirm"),
-      },
-    },
-  ]
+  const { resetAllActions, resetAction } = useMfaActions(userId)
 
   const hasAnyMfa =
     !!data && (data.is_totp_enabled || data.is_webauthn_enabled || data.is_sms_enabled || data.is_email_otp_enabled)

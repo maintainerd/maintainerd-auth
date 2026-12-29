@@ -1,34 +1,30 @@
+import { useMemo, useState, type ReactNode } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { ShieldCheck, ShieldAlert, MapPin, Clock, FileText, Activity } from "lucide-react"
-import { DetailLayout, type DetailAttribute } from "@/components/details"
-import { DetailHeaderCard } from "@/components/details"
-import { InformationCard } from "@/components/card/InformationCard"
-import { Badge } from "@maintainerd/maintainerd-ui"
+import { Code, ScrollText } from "lucide-react"
+import { Button, Card, CardContent, InitialsAvatar } from "@maintainerd/maintainerd-ui"
+import { DetailHead, DetailLayout } from "@/components/details"
+import { OutcomeBadge } from "@/components/badges"
 import { useAuditLogEntry } from "@/hooks/useAuditLog"
-import { formatDateTime } from "@/lib/format"
+import { EMPTY_VALUE, formatDateTime } from "@/lib/format"
+import type { AuditLogEntry } from "@/services/api/audit-log/types"
+import { auditActionName } from "../actionName"
 import { formatAuditActor } from "../formatActor"
+import { formatChangesJson } from "../formatChanges"
+import { ChangesTable } from "../ChangesTable"
+import { changedName, readChanges } from "../readChanges"
 
+/** Who changed what: the change first, the technical record below it (UIX-385). */
 export default function AuditLogDetailsPage() {
   const { t } = useTranslation()
   const { uuid } = useParams<{ uuid: string }>()
   const navigate = useNavigate()
+  const [showsRaw, setShowsRaw] = useState(false)
 
   const { data: entry, isLoading, isError, error } = useAuditLogEntry(uuid || "")
   const actor = entry ? formatAuditActor(entry) : null
-
-  const attributes: DetailAttribute[] = entry
-    ? [
-        { icon: Activity, label: t("auditLog.details.action"), value: entry.action },
-        {
-          icon: entry.outcome === "success" ? ShieldCheck : ShieldAlert,
-          label: t("auditLog.details.outcome"),
-          value: <OutcomeBadge outcome={entry.outcome} />,
-        },
-        { icon: MapPin, label: t("auditLog.details.ipAddress"), value: entry.ip_address || "—" },
-        { icon: Clock, label: t("auditLog.details.timestamp"), value: formatDateTime(entry.created_at, "dateTimeSeconds") },
-      ]
-    : []
+  const changes = useMemo(() => readChanges(entry?.changes), [entry?.changes])
+  const name = useMemo(() => changedName(entry?.changes), [entry?.changes])
 
   return (
     <DetailLayout
@@ -40,103 +36,71 @@ export default function AuditLogDetailsPage() {
       notFoundTitle={t("auditLog.details.notFoundTitle")}
       notFoundDescription={t("auditLog.details.notFoundDescription")}
     >
-      {entry && (
+      {entry && actor && (
         <>
-          <DetailHeaderCard
-            leading={
-              <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                <FileText className="size-6" />
+          <DetailHead icon={ScrollText} title={auditActionName(entry)} badge={<OutcomeBadge value={entry.outcome} />} />
+
+          <Card className="gap-0 overflow-hidden py-0">
+            <div className="flex items-center gap-3.5 px-6 py-5">
+              <InitialsAvatar name={actor.label} className="size-10 text-sm" />
+              <div className="min-w-0">
+                <p className="text-base font-semibold [overflow-wrap:anywhere]">
+                  {actor.label}
+                  <span className="font-normal"> {whatHappened(entry)}</span>
+                  {name && <> {name}</>}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {entry.ip_address
+                    ? t("auditLog.details.whenAndWhere", { date: formatDateTime(entry.created_at, "dateTimeSeconds"), ip: entry.ip_address })
+                    : formatDateTime(entry.created_at, "dateTimeSeconds")}
+                </p>
               </div>
-            }
-            title={entry.action}
-            badge={<OutcomeBadge outcome={entry.outcome} />}
-            subtitle={<span className="font-mono text-xs text-muted-foreground">{entry.uuid}</span>}
-            attributes={attributes}
-          />
+            </div>
+            {changes && (changes.fields.length > 0 || changes.emptyCount > 0) && <ChangesTable {...changes} />}
+          </Card>
 
-          <InformationCard title={t("auditLog.details.detailsCard")} icon={FileText}>
-            <dl className="space-y-4">
-              <InfoRow label={t("auditLog.details.resourceType")} value={entry.resource_type} />
-              <InfoRow
-                label={t("auditLog.details.resourceId")}
-                value={<span className="font-mono text-xs break-all">{entry.resource_id || "—"}</span>}
-              />
-              <InfoRow
-                label={t("auditLog.details.actor")}
-                value={
-                  <span>
-                    {actor?.label}
-                    {actor && actor.kind !== "system" && (
-                      <span className="ml-2 text-xs text-muted-foreground">{actor.context}</span>
-                    )}
-                  </span>
-                }
-              />
-            </dl>
-          </InformationCard>
-
-          {entry.changes && (
-            <InformationCard title={t("auditLog.details.changesCard")} icon={FileText}>
-              <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">
-                {formatChangesJson(entry.changes)}
-              </pre>
-            </InformationCard>
-          )}
+          <Card>
+            <CardContent>
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-base font-semibold">{t("auditLog.details.technical")}</h2>
+                  <p className="text-sm text-muted-foreground">{t("auditLog.details.technicalDescription")}</p>
+                </div>
+                {Boolean(entry.changes) && (
+                  <Button variant="outline" size="sm" className="h-9 gap-2" aria-expanded={showsRaw} onClick={() => setShowsRaw(!showsRaw)}>
+                    <Code className="size-4" />
+                    {showsRaw ? t("auditLog.details.hideRaw") : t("auditLog.details.showRaw")}
+                  </Button>
+                )}
+              </div>
+              <dl className="mt-4.5 grid gap-x-5 gap-y-4 sm:grid-cols-2">
+                <Technical label={t("auditLog.details.action")} value={entry.action} />
+                <Technical label={t("auditLog.details.resourceType")} value={entry.resource_type} />
+                <Technical label={t("auditLog.details.resourceId")} value={entry.resource_id || EMPTY_VALUE} />
+                <Technical label={t("auditLog.details.entryId")} value={entry.uuid} />
+              </dl>
+              {showsRaw && (
+                <pre className="mt-5 overflow-auto rounded-md bg-muted p-3 text-xs">{formatChangesJson(entry.changes)}</pre>
+              )}
+            </CardContent>
+          </Card>
         </>
       )}
     </DetailLayout>
   )
 }
 
-function formatChangesJson(changes: unknown): string {
-  const parsed = parseJsonStrings(changes)
-  const formatted = JSON.stringify(parsed, null, 2)
-  return formatted ?? String(parsed)
+/** The action as the rest of a sentence: "Alex saved a profile". */
+function whatHappened(entry: AuditLogEntry): string {
+  const text = auditActionName(entry)
+  return text.charAt(0).toLowerCase() + text.slice(1)
 }
 
-function parseJsonStrings(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(parseJsonStrings)
-
-  if (isPlainObject(value)) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, nestedValue]) => [key, parseJsonStrings(nestedValue)]),
-    )
-  }
-
-  if (typeof value !== "string") return value
-
-  const trimmed = value.trim()
-  if (!trimmed || !["{", "["].includes(trimmed[0])) return value
-
-  try {
-    return parseJsonStrings(JSON.parse(trimmed))
-  } catch {
-    return value
-  }
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-}
-
-function OutcomeBadge({ outcome }: { outcome: string }) {
+function Technical({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <Badge
-      variant={outcome === "success" ? "default" : outcome === "failure" ? "destructive" : "secondary"}
-      className="text-xs font-normal capitalize"
-    >
-      {outcome}
-    </Badge>
-  )
-}
-
-function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4">
-      <dt className="w-44 shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {label}
-      </dt>
-      <dd className="min-w-0 text-sm">{value}</dd>
+    <div className="min-w-0">
+      <dt className="text-[12.5px] text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 font-mono text-[12.5px] [overflow-wrap:anywhere]">{value}</dd>
     </div>
   )
 }

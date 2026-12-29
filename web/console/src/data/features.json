@@ -81,12 +81,7 @@
         {
           "label": "APIs",
           "path": "/apis",
-          "keywords": ["api", "endpoints", "resources"]
-        },
-        {
-          "label": "Permissions",
-          "path": "/permissions",
-          "keywords": ["permission", "scopes", "actions"]
+          "keywords": ["api", "endpoints", "resources", "permissions", "scopes", "actions"]
         },
         {
           "label": "Policies",

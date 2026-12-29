@@ -1,20 +1,7 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import {
-  type LucideIcon,
-  Edit,
-  Trash2,
-  MoreVertical,
-  Play,
-  Pause,
-  Webhook as WebhookIcon,
-  Radio,
-  RefreshCw,
-  Timer,
-  Activity,
-  CalendarDays,
-} from "lucide-react"
+import { type LucideIcon, Edit, Trash2, MoreVertical, Play, Pause, Webhook as WebhookIcon } from "lucide-react"
 import {
   Button,
   DropdownMenu,
@@ -24,11 +11,11 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
-import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
+import { DetailHead, StatusBadge, type DetailFact } from "@/components/details"
 import { useDeleteWebhook, useUpdateWebhookStatus } from "@/hooks/useWebhooks"
 import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
-import { formatDateTime, formatRelative } from "@/lib/format"
+import { formatDateTime } from "@/lib/format"
 import type { UpdateWebhookStatusRequest, Webhook } from "@/services/api/webhooks/types"
 import { webhookDetailState } from "../../webhookNavigation"
 
@@ -102,36 +89,12 @@ export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHead
     }
   }
 
-  const attributes: DetailAttribute[] = [
+  const attributes: DetailFact[] = [
     {
-      icon: Radio,
-      label: t("webhooks.header.events"),
-      value: webhook.subscribe_all ? t("webhooks.columns.allEvents") : t("webhooks.columns.selectedEvents"),
-    },
-    {
-      icon: RefreshCw,
-      label: t("webhooks.header.maxRetries"),
-      value: String(webhook.max_retries),
-    },
-    {
-      icon: Timer,
-      label: t("webhooks.header.timeout"),
-      value: t("webhooks.header.timeoutValue", { seconds: webhook.timeout_seconds }),
-    },
-    {
-      icon: Activity,
-      label: t("webhooks.header.lastTriggered"),
-      value: webhook.last_triggered_at
-        ? formatRelative(new Date(webhook.last_triggered_at))
-        : t("webhooks.columns.never"),
-    },
-    {
-      icon: CalendarDays,
       label: t("webhooks.header.created"),
       value: formatDateTime(webhook.created_at, "date"),
     },
     {
-      icon: CalendarDays,
       label: t("webhooks.header.lastUpdated"),
       value: formatDateTime(webhook.updated_at, "date"),
     },
@@ -139,12 +102,8 @@ export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHead
 
   return (
     <>
-      <DetailHeaderCard
-        leading={
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-            <WebhookIcon className="size-6" />
-          </div>
-        }
+      <DetailHead
+        icon={WebhookIcon}
         title={<span className="font-mono text-base break-all">{webhook.url}</span>}
         badge={<StatusBadge status={webhook.status} />}
         subtitle={webhook.description ? <span>{webhook.description}</span> : undefined}
@@ -180,7 +139,6 @@ export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHead
                   <DropdownMenuItem
                     key={action.status}
                     onClick={() => setStatusAction(action)}
-                    className={action.destructive ? "text-destructive focus:text-destructive" : undefined}
                   >
                     <action.icon className="mr-2 size-4" />
                     {action.label}

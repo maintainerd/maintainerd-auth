@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Search, Plus } from "lucide-react"
+import { Search, Plus, Key } from "lucide-react"
 import {
   Button,
   Input,
@@ -8,10 +8,7 @@ import {
   Checkbox,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   Command,
   CommandEmpty,
   CommandGroup,
@@ -22,6 +19,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   ListSkeleton,
+  DialogHead,
 } from "@maintainerd/maintainerd-ui"
 import { useApis } from "@/hooks/useApis"
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
@@ -138,14 +136,13 @@ export function AddRolePermissionsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("roles.addPermissionsDialog.title")}</DialogTitle>
-          <DialogDescription>
-            {t("roles.addPermissionsDialog.description")}
-          </DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={Key}
+          title={t("roles.addPermissionsDialog.title")}
+          description={t("roles.addPermissionsDialog.description")}
+        />
 
-        <div className="space-y-6 py-4">
+        <div className="space-y-6 pb-1">
           {/* API Selection */}
           <div className="space-y-2">
             <Label id={apiLabelId}>
@@ -368,7 +365,7 @@ function PermissionPicker({
       </div>
 
       {/* Permissions List */}
-      <div className="border rounded-lg max-h-[300px] overflow-y-auto">
+      <div data-pick-list className="max-h-[300px] divide-y overflow-y-auto rounded-lg border">
         {isLoadingPermissions && (
           <ListSkeleton rows={3} label={t("roles.addPermissionsDialog.loadingPermissions")} className="p-3" />
         )}
@@ -386,7 +383,8 @@ function PermissionPicker({
             {availablePermissions.map((permission) => (
               <div
                 key={permission.permission_id}
-                className="flex items-start gap-3 p-3 hover:bg-accent/50 transition-colors"
+                data-pick-row
+                className="flex items-center gap-3 px-3.5 py-2.5"
               >
                 <Checkbox
                   id={permission.permission_id}

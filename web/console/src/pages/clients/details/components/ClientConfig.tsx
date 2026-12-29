@@ -4,7 +4,7 @@ import { InformationCard } from "@/components/card"
 import { EmptyState } from "@/components/details"
 import { useClientConfig } from "@/hooks/useClients"
 import { EMPTY_VALUE } from "@/lib/format"
-import { formatClientConfigValue, getClientConfigSections } from "../../clientConfig"
+import { clientConfigName, formatClientConfigEntry, getClientConfigSections } from "../../clientConfig"
 import { ListSkeleton } from "@maintainerd/maintainerd-ui"
 
 interface ClientConfigProps {
@@ -40,11 +40,14 @@ export function ClientConfig({ clientId }: ClientConfigProps) {
                 <p className="text-sm text-muted-foreground">{section.description}</p>
               </div>
               <div className="grid gap-4 md:grid-cols-2">
-                {section.entries.map(([key, value]) => (
-                  <div key={key} className="space-y-1">
-                    <p className="font-mono text-sm font-medium text-muted-foreground">{key}</p>
+                {section.entries.map((entry) => (
+                  <div key={entry[0]} className="space-y-1">
+                    <p className="flex flex-wrap items-baseline gap-x-2 text-[13.5px] font-medium">
+                      {clientConfigName(entry[0]) ?? entry[0]}
+                      {clientConfigName(entry[0]) && <span className="font-mono text-xs font-normal text-muted-foreground">{entry[0]}</span>}
+                    </p>
                     <p className="break-all rounded bg-muted px-2 py-1.5 font-mono text-sm">
-                      {formatClientConfigValue(value) || EMPTY_VALUE}
+                      {formatClientConfigEntry(entry) || EMPTY_VALUE}
                     </p>
                   </div>
                 ))}

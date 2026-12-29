@@ -297,6 +297,31 @@ func TestClientHandler_Update(t *testing.T) {
 	})
 }
 
+func TestClientHandler_SetLogo(t *testing.T) {
+	call := func(logo string) (int, string) {
+		var saved string
+		svc := &mockClientService{setLogoFn: func(_ uuid.UUID, _ int64, logoURI string, _ uuid.UUID) (*ClientServiceDataResult, error) {
+			saved = logoURI
+			return &ClientServiceDataResult{LogoURI: &logoURI}, nil
+		}}
+		w := httptest.NewRecorder()
+		NewClientHandler(svc).SetLogo(w, withTenantAndUser(withChiParam(
+			httptest.NewRequest(http.MethodPut, "/", strings.NewReader(`{"logo_uri":"`+logo+`"}`)), "client_uuid", testResourceUUID.String())))
+		return w.Code, saved
+	}
+
+	for _, good := range []string{"https://example.com/logo.png", "/public/branding/images/" + uuid.NewString(), ""} {
+		code, saved := call(good)
+		assert.Equal(t, http.StatusOK, code, good)
+		assert.Equal(t, good, saved)
+	}
+	for _, bad := range []string{"javascript:alert(1)", "/etc/passwd"} {
+		code, saved := call(bad)
+		assert.Equal(t, http.StatusBadRequest, code, bad)
+		assert.Empty(t, saved)
+	}
+}
+
 func TestClientHandler_SetStatus(t *testing.T) {
 	// The endpoint applies the status the caller asked for. It used to ignore the
 	// body and flip whatever was currently in the DB, so a stale view could

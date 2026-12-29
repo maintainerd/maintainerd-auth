@@ -1,14 +1,15 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Key, Plus, Trash2 } from "lucide-react"
-import { Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
+import { Key, List, Plus, Table2, Trash2 } from "lucide-react"
+import { Button, ListSkeleton, SegmentedControl } from "@maintainerd/maintainerd-ui"
 import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
 import { SystemBadge } from "@/components/badges"
 import { EmptyState } from "@/components/details"
 import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem } from "@/components/data-table"
+import { RolePermissionTable } from "./RolePermissionTable"
 import { AddRolePermissionsDialog } from "./AddRolePermissionsDialog"
-import { useRolePermissions, useRemoveRolePermission } from "@/hooks/useRoles"
+import { useAllRolePermissions, useRemoveRolePermission } from "@/hooks/useRoles"
 import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { type PaginationState } from "@tanstack/react-table"
@@ -22,11 +23,10 @@ export function RolePermissionsTab({ roleId }: RolePermissionsTabProps) {
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [isAddOpen, setIsAddOpen] = useState(false)
 
-  const { data, isLoading, isError } = useRolePermissions(roleId, {
-    page: pagination.pageIndex + 1,
-    limit: pagination.pageSize,
-    status: "active",
-  })
+  const [view, setView] = useState<"table" | "list">("table")
+  const { data: permissions, isLoading, isError } = useAllRolePermissions(roleId)
+  const pageRows = permissions?.slice(pagination.pageIndex * pagination.pageSize, (pagination.pageIndex + 1) * pagination.pageSize) ?? []
+  const apiCount = new Set(permissions?.map((permission) => permission.api?.api_id)).size
   const removePermissionMutation = useRemoveRolePermission()
   const { showSuccess, showError } = useToast()
   // Only what the caller's role can do is offered; the server refuses the rest (UIX-233).
@@ -36,10 +36,10 @@ export function RolePermissionsTab({ roleId }: RolePermissionsTabProps) {
   const table = usePaginationTable({
     pagination,
     onPaginationChange: setPagination,
-    pageCount: data?.total_pages ?? 0,
+    pageCount: Math.ceil((permissions?.length ?? 0) / pagination.pageSize),
   })
 
-  const existingPermissionIds = data?.rows?.map((p) => p.permission_id) ?? []
+  const existingPermissionIds = permissions?.map((p) => p.permission_id) ?? []
 
   const removePermission = async (permissionId: string) => {
     try {
@@ -54,15 +54,29 @@ export function RolePermissionsTab({ roleId }: RolePermissionsTabProps) {
     <>
       <InformationCard
         title={t("roles.permissionsTab.title")}
-        description={t("roles.permissionsTab.description")}
-        icon={Key}
+        description={permissions?.length
+          ? t("roles.permissionsTab.summary", { count: permissions.length, apis: apiCount })
+          : t("roles.permissionsTab.description")}
         action={
-          canAdd ? (
-            <Button onClick={() => setIsAddOpen(true)} size="sm">
-              <Plus className="h-4 w-4 mr-2" />
-              {t("roles.permissionsTab.add")}
-            </Button>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-2.5">
+            {Boolean(permissions?.length) && (
+              <SegmentedControl
+                label={t("roles.permissionsTab.view")}
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: "table", label: t("roles.permissionsTab.table"), icon: Table2 },
+                  { value: "list", label: t("roles.permissionsTab.list"), icon: List },
+                ]}
+              />
+            )}
+            {canAdd && (
+              <Button onClick={() => setIsAddOpen(true)} size="sm" className="h-9">
+                <Plus className="h-4 w-4 mr-2" />
+                {t("roles.permissionsTab.add")}
+              </Button>
+            )}
+          </div>
         }
       >
         <div className="space-y-4">
@@ -72,7 +86,7 @@ export function RolePermissionsTab({ roleId }: RolePermissionsTabProps) {
             <p className="py-8 text-center text-sm text-destructive">{t("roles.permissionsTab.loadFailed")}</p>
           )}
 
-          {data && data.rows.length === 0 && (
+          {permissions?.length === 0 && (
             <EmptyState
               icon={Key}
               title={t("roles.permissionsTab.emptyTitle")}
@@ -80,9 +94,11 @@ export function RolePermissionsTab({ roleId }: RolePermissionsTabProps) {
             />
           )}
 
-          {data && data.rows.length > 0 && (
+          {view === "table" && permissions && permissions.length > 0 && <RolePermissionTable permissions={permissions} />}
+
+          {view === "list" && pageRows.length > 0 && (
             <div className="space-y-3">
-              {data.rows.map((permission) => {
+              {pageRows.map((permission) => {
                 const actions: RowActionItem[] = !canRemove ? [] : [
                   {
                     key: "remove",
@@ -129,9 +145,9 @@ export function RolePermissionsTab({ roleId }: RolePermissionsTabProps) {
             </div>
           )}
 
-          {data && data.total > 0 && (
+          {view === "list" && permissions && permissions.length > 0 && (
             <div className="border-t pt-4">
-              <DataTablePagination table={table} rowCount={data.total} />
+              <DataTablePagination table={table} rowCount={permissions.length} />
             </div>
           )}
         </div>

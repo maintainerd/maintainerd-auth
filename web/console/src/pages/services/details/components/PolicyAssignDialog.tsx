@@ -1,5 +1,5 @@
 import { useState, useEffect, type SyntheticEvent } from "react"
-import { Plus, Search } from "lucide-react"
+import { Plus, Search, FileText } from "lucide-react"
 import {
   Button,
   Input,
@@ -7,11 +7,10 @@ import {
   Checkbox,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   ListSkeleton,
+  DialogHead,
+  PickCount,
 } from "@maintainerd/maintainerd-ui"
 import { usePolicies } from "@/hooks/usePolicies"
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
@@ -141,14 +140,13 @@ export function PolicyAssignDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("services.assignPolicies.title")}</DialogTitle>
-          <DialogDescription>
-            {t("services.assignPolicies.description")}
-          </DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={FileText}
+          title={t("services.assignPolicies.title")}
+          description={t("services.assignPolicies.description")}
+        />
 
-        <div className="space-y-4 py-4">
+        <div className="space-y-4 pb-1">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <Label>{t("services.assignPolicies.selectLabel")}</Label>
@@ -182,7 +180,7 @@ export function PolicyAssignDialog({
             </div>
           </div>
 
-          <div className="border rounded-lg max-h-[400px] overflow-y-auto">
+          <div data-pick-list className="max-h-[400px] divide-y overflow-y-auto rounded-lg border">
             {isLoadingPolicies && (
               <ListSkeleton rows={3} label={t("services.assignPolicies.loading")} className="p-3" />
             )}
@@ -200,7 +198,8 @@ export function PolicyAssignDialog({
                 {filteredPolicies.map((policy) => (
                   <div
                     key={policy.policy_id}
-                    className="flex items-start gap-3 p-3 hover:bg-accent/50 transition-colors"
+                    data-pick-row
+                className="flex items-center gap-3 px-3.5 py-2.5"
                   >
                     <Checkbox
                       id={policy.policy_id}
@@ -213,7 +212,7 @@ export function PolicyAssignDialog({
                       className="flex-1 cursor-pointer"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="font-medium">{policy.name}</span>
+                        <span className="text-sm font-medium">{policy.name}</span>
                         {policy.is_system && (
                           <span className="text-xs px-1.5 py-0.5 rounded bg-secondary text-secondary-foreground">
                             {t("common.labels.system")}
@@ -239,14 +238,10 @@ export function PolicyAssignDialog({
             </p>
           )}
 
-          {selectedPolicies.length > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {t("services.assignPolicies.selected", { count: selectedPolicies.length })}
-            </p>
-          )}
         </div>
 
         <DialogFooter>
+          {selectedPolicies.length > 0 && <PickCount>{t("services.assignPolicies.selected", { count: selectedPolicies.length })}</PickCount>}
           <form onSubmit={handleSubmit} className="contents">
             <Button
               type="button"

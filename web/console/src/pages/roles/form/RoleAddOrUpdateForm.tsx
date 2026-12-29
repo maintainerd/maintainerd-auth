@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react"
 import { useEffect } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useTranslation } from "react-i18next"
@@ -15,6 +16,7 @@ import { DetailsContainer } from "@/components/container"
 import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
+  FormPage,
   FormTextareaField,
   FormSelectField,
   FormSubmitButton,
@@ -165,7 +167,7 @@ export default function RoleAddOrUpdateForm() {
           warningMessage={t("roles.form.systemWarning")}
         />
 
-        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={roleId || "create"}>
+        <FormPage onSubmit={handleSubmit(onSubmit)} key={roleId || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("roles.form.basicInfo")}</CardTitle>
@@ -215,7 +217,7 @@ export default function RoleAddOrUpdateForm() {
           </Card>
 
           <FormErrorSummary errors={errors} />
-          <div className="flex flex-wrap justify-end gap-3">
+          <div data-form-actions className="flex flex-wrap justify-end gap-3">
             <Button
               type="button"
               variant="outline"
@@ -230,12 +232,14 @@ export default function RoleAddOrUpdateForm() {
               disabled={existingRole?.is_system && isEditing}
             />
           </div>
-        </form>
+        </FormPage>
 
         <ConfirmationDialog
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
+          icon={TriangleAlert}
+          tone="warning"
           title={t("roles.discardDialog.title")}
           description={t("roles.discardDialog.description")}
           confirmText={t("roles.discardDialog.confirm")}

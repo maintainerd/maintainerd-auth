@@ -95,7 +95,7 @@ describe("ServicePoliciesTab", () => {
     useServicePoliciesMock.mockReturnValue({ data: response([makePolicy()], 5), isLoading: false, isError: false })
     const { router, container } = renderWithProviders(<ServicePoliciesTab serviceId="s1" />)
     expect(screen.getByText("Read only access")).toBeInTheDocument()
-    expect(screen.getByText("Rows per page")).toBeInTheDocument()
+    expect(screen.getByText(/^\d+ results?$/)).toBeInTheDocument()
 
     expect(await seriousA11yViolations(container)).toEqual([])
 

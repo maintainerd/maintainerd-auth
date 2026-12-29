@@ -6,8 +6,8 @@
 |---|---|
 | **Status** | Implemented (branding themes, email templates, SMS templates). Email and SMS templates are edited, not created or deleted: the seeder owns the set. |
 | **Code** | `internal/branding` (models, services, handlers, routes, client resolver); `internal/setup/seeder/emailtemplate` (seed HTML bodies); `internal/platform/email` + `internal/platform/sms` (`template.go` renderers); `internal/branding/branding_theme_defaults.go` (seeded theme palettes) |
-| **Endpoints** | Control API (`:8080`, VPN-only, base `/api/v1`): `GET/POST /branding`, `PUT/PATCH/DELETE /branding/{branding_uuid}...`, `GET/PUT/PATCH /email_templates...`, `GET/PUT/PATCH /sms_templates...`. Public API (`:8081`, base `/api/v1`, no auth): `GET /public/branding/{branding_id}/logo`. Public branding by tenant comes from the tenant bootstrap (`GET /tenant?domain=`) and `GET /tenant/{name}` |
-| **Storage** | Tables `branding` (migration `002_create_branding_table.go`), `email_templates` (`058_...`), `sms_templates` (`059_...`). Redis for logo + rendered-template caches |
+| **Endpoints** | Control API (`:8080`, VPN-only, base `/api/v1`): `GET/POST /branding`, `PUT/PATCH/DELETE /branding/{branding_uuid}...`, `GET/PUT/PATCH /email_templates...`, `GET/PUT/PATCH /sms_templates...`. Public API (`:8081`, base `/api/v1`, no auth): `GET /public/branding/{branding_id}/logo`, `GET /public/branding/images/{image_id}`. Public branding by tenant comes from the tenant bootstrap (`GET /tenant?domain=`) and `GET /tenant/{name}` |
+| **Storage** | Tables `branding` (migration `002_create_branding_table.go`), `brand_images` (`087_...`), `email_templates` (`058_...`), `sms_templates` (`059_...`). Redis for logo + rendered-template caches |
 | **Config** | No dedicated env vars. Redis (`RedisClient` in the `email`/`sms` packages) enables template caching when present; degrades to direct DB reads when nil. All theming/template data is **per-tenant rows**, seeded on tenant creation |
 
 ## Overview
@@ -31,7 +31,22 @@ The former singleton `branding` model no longer matches the code: branding is no
 3. **Per-client theming** for OAuth login flows goes through `ClientBrandingResolver.ResolveForClient(brandingID, tenantID)` (`client_branding_resolver.go`), consumed by the OAuth connections service (`internal/oauth/service_connections.go`): resolve by the client's attached `branding_id` → the tenant's active theme → system fallback (`{}` if none). It returns colors + `layout` + legal URLs + raw `metadata` for the login UI.
 4. **Layout** (`centered` / `full_page` / `split`) and logo-label preferences are **not columns** — they are read from `metadata` and defaulted (`layout` → `centered`) so the connections endpoint and the branding API agree (`service_branding.go`, `client_branding_resolver.go`).
 
-### Logo storage & serving
+### What a theme holds
+
+The look of the apps is the default of the UI library, [`@maintainerd/maintainerd-ui`](https://github.com/maintainerd/maintainerd-ui). A theme stores **only the values someone changed** (UIX-387), and `web/platform/src/theme` puts them on top as `--md-*` variables. So a better default reaches every tenant. The seeded `default` theme changes nothing, `dark` only says that it is dark, and `light` has a light top bar. Migration `089` took the unchanged values out of the themes saved up to v0.2.1.
+
+### Pictures (UIX-386)
+
+- The branding form has every picture of an organization: logo, logo on dark backgrounds, tab icon, sign-in picture and the picture of the user card. Each is an uploaded file or a link. The last two and the dark logo are in `metadata` (`split_showcase_image_url`, `user_card_image_url`, `logo_dark_url`) and follow the same rule as the logo.
+- `POST /branding/images` (multipart field `file`) stores **PNG, JPEG, WebP or GIF up to 2 MB** in `brand_images` and returns its address, `/public/branding/images/{image_id}`. The type comes from the content of the file, not from its name or header. An SVG is refused, since it can hold a script.
+- `GET /public/branding/images/{image_id}` serves it to everyone, as the sign-in page and emails need, with `nosniff` and a cache of a year: a new picture gets a new address.
+- An application has a logo of its own: `PUT /clients/{client_uuid}/logo`. It goes before the logo of the theme on the consent page, except when the application registered itself (RFC 7591).
+
+### Emails in the look of the tenant (UIX-388)
+
+`email.BrandFrom` gives every template `LogoURL`, `CompanyName`, `BrandColor` and `BrandTextColor` from the active theme. `BrandTextColor` is white, or dark ink where white cannot be read on the colour. A theme that cannot be read never stops an email.
+
+### Logo of a theme sent with the request (older way)
 
 - On create/update, the request may carry `logo_data` (base64) + `logo_content_type`. `storeLogoUpload` decodes and calls `SetLogoData`, which enforces **PNG/JPEG/WebP only** and **< 256 KB** (`service_branding.go`), stores the bytes in the `logo_data` BYTEA column, and rewrites `logo_url` to `/public/branding/{uuid}/logo`.
 - `GET /public/branding/{branding_id}/logo` (`ServeLogo`) streams the bytes with `Cache-Control: public, max-age=3600` and an `ETag` of the branding UUID. Bytes are additionally cached in Redis (`branding:logo:{uuid}`, 1h TTL); the cache is invalidated on update/restore/delete.
@@ -73,7 +88,7 @@ System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in t
 | Routes | `internal/branding/routes.go` (`BrandingRoute`, `BrandingPublicRoute`); mounted at `internal/server/router.go` (control) and (public) |
 | Client resolver | `internal/branding/client_branding_resolver.go` |
 | Validation | `internal/branding/validation_branding.go` (URL fields must be http/https; length caps; layout enum) |
-| Seeded system themes | `internal/branding/branding_theme_defaults.go` (palettes for `default`/`light`/`dark`) + seeder `internal/setup/seeder/015_branding.go` |
+| Seeded system themes | `internal/branding/branding_theme_defaults.go` (what `default`/`light`/`dark` change) + seeder `internal/setup/seeder/015_branding.go` |
 | Migration | `internal/platform/database/migration/002_create_branding_table.go` |
 
 **`branding` table columns:** `branding_id` (BIGSERIAL PK), `branding_uuid` (UUID unique), `tenant_id` (FK → `tenants`, `ON DELETE CASCADE`), `name`, `company_name`, `logo_url`, `logo_data` (BYTEA), `logo_content_type`, `favicon_url`, `support_url`, `privacy_policy_url`, `terms_of_service_url`, `metadata` (JSONB, default `'{}'`), `is_system`, `is_active`, `created_by`/`updated_by` (FK → `users`, added in migration 026), `created_at`/`updated_at`, `deleted_at` (soft delete).
@@ -90,6 +105,8 @@ System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in t
 | PATCH | `/branding/{branding_uuid}/restore` | `branding:update` | `RestoreSystem` |
 | PATCH | `/branding/{branding_uuid}/activate` | `branding:activate` | `Activate` |
 | DELETE | `/branding/{branding_uuid}` | `branding:delete` | `Delete` |
+| POST | `/branding/images` | any of `branding:create`, `branding:update`, `client:create`, `client:update` | `BrandImageHandler.Upload` |
+| GET | `/public/branding/images/{image_id}` | none (public `:8081`) | `BrandImageHandler.Serve` |
 | GET | `/public/branding/{branding_id}/logo` | none (public `:8081`) | `ServeLogo` |
 
 ### Email templates
@@ -151,8 +168,8 @@ The look of the hosted login page comes from the branding theme: `metadata.layou
 ## Security considerations
 
 - **Tenant isolation**: every service method scopes by `tenant_id`; cross-tenant UUIDs resolve to `not found`. Management routes require JWT auth, tenant-context middleware, and granular permissions (`branding:*`, `email-template:*`, `sms-template:*`).
-- **Public surface is intentionally minimal**: there is no `GET /public/branding`; it selected a tenant by internal id, which let anyone enumerate every tenant (MTN-016). The bootstrap's `branding` returns colors, layout, logo/favicon URLs, and legal URLs only — never logo bytes, `created_by`, or internal IDs beyond the UUID. Logo bytes are served from a separate cached endpoint.
-- **Logo upload hardening**: content-type allowlist (PNG/JPEG/WebP) and a 256 KB size cap block oversized or script-bearing uploads; bytes are stored in Postgres, not on a filesystem/URL fetch, avoiding SSRF from remote logo URLs.
+- **Public surface is intentionally minimal**: there is no `GET /public/branding`; it selected a tenant by internal id, which let anyone enumerate every tenant (MTN-016). The bootstrap's `branding` returns colors, layout, logo/favicon URLs, and legal URLs only — never logo bytes, `created_by`, or internal IDs beyond the UUID. Logo bytes are served from separate cached endpoints.
+- **Upload hardening**: an allowlist of picture types and a size cap (`POST /branding/images`: by content, 2 MB; `logo_data`: PNG/JPEG/WebP, 256 KB) block oversized or script-bearing uploads; bytes are stored in Postgres, not on a filesystem/URL fetch, avoiding SSRF from remote logo URLs.
 - **URL validation**: logo/favicon/support/privacy/terms URLs must parse as `http`/`https` with a host (`validation_branding.go`), and are length-capped at 2048.
 - **Template injection surface**: email bodies render through `html/template` (contextual auto-escaping). **SMS bodies render through `text/template` with no escaping** — acceptable for plain-text SMS, but template authors control the body and interpolated `data` comes from server-side flow structs, not raw end-user input.
 - **Immutable system content**: seeded system branding themes and system email/SMS templates cannot be deleted (and system messages cannot be edited), preserving working auth flows even if an admin misconfigures a custom theme.

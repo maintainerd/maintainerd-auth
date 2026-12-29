@@ -1,15 +1,10 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { ShieldAlert, ShieldCheck } from "lucide-react"
-import { Badge } from "@maintainerd/maintainerd-ui"
 import i18n from "@/i18n"
 import { EMPTY_VALUE, formatDateTime, formatRelative } from "@/lib/format"
+import { OutcomeBadge } from "@/components/badges"
+import { authEventName } from "../eventName"
 import type { AuthEvent } from "@/services/api/auth-events/types"
-
-const severityVariant: Record<string, "default" | "destructive" | "secondary" | "outline"> = {
-  INFO: "secondary",
-  WARN: "outline",
-  CRITICAL: "destructive",
-}
 
 // The server lists newest first and takes no caller-chosen order (DAT-011), so no
 // column here sorts (UIX-278): a header that did nothing would only mislead.
@@ -31,8 +26,10 @@ export const authEventColumns: ColumnDef<AuthEvent>[] = [
             )}
           </div>
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="font-mono text-sm font-medium truncate">{event.event_type}</span>
-            <span className="text-xs text-muted-foreground">{event.category}</span>
+            <span className="truncate text-sm font-medium">{authEventName(event.event_type)}</span>
+            <span className="truncate text-xs text-muted-foreground">
+              <span className="font-mono">{event.event_type}</span>{` · ${event.category}`}
+            </span>
           </div>
         </div>
       )
@@ -65,9 +62,7 @@ export const authEventColumns: ColumnDef<AuthEvent>[] = [
     header: () => i18n.t("logMonitoring.columns.severity"),
     cell: ({ row }) => (
       <div className="px-3 py-1">
-        <Badge variant={severityVariant[row.original.severity] ?? "outline"} className="text-xs font-normal">
-          {row.original.severity}
-        </Badge>
+        <OutcomeBadge value={row.original.severity} />
       </div>
     ),
   },
@@ -78,12 +73,7 @@ export const authEventColumns: ColumnDef<AuthEvent>[] = [
     header: () => i18n.t("logMonitoring.columns.result"),
     cell: ({ row }) => (
       <div className="px-3 py-1">
-        <Badge
-          variant={row.original.result === "success" ? "default" : "destructive"}
-          className="text-xs font-normal"
-        >
-          {row.original.result}
-        </Badge>
+        <OutcomeBadge value={row.original.result} />
       </div>
     ),
   },

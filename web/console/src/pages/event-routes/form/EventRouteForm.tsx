@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react"
 import { useEffect, useMemo } from "react"
 import { useLocation, useNavigate, useParams } from "react-router-dom"
 import { Controller, useForm } from "react-hook-form"
@@ -7,7 +8,7 @@ import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
 import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
-import { FormSelectField, FormSubmitButton, FormSwitchField, type SelectOption } from "@/components/form"
+import { FormPage, FormSelectField, FormSubmitButton, FormSwitchField, type SelectOption } from "@/components/form"
 import { ConfirmationDialog } from "@/components/dialog"
 import { useCreateEventRoute, useEventRoute, useEventRoutes, useUpdateEventRoute } from "@/hooks/useEventRoutes"
 import { useEventTypes } from "@/hooks/useEventTypes"
@@ -104,7 +105,7 @@ export default function EventRouteForm() {
         {routeMissing ? (
           <RecordUnavailable error={loadError} notFoundTitle={t("eventRoutes.form.notFoundTitle")} notFoundDescription={t("eventRoutes.form.notFoundDescription")} backLabel={backLabel} onBack={() => navigate(backTo)} />
         ) : (
-        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={routeId || "create"}>
+        <FormPage onSubmit={handleSubmit(onSubmit)} key={routeId || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("eventRoutes.form.card.title")}</CardTitle>
@@ -153,7 +154,7 @@ export default function EventRouteForm() {
             </CardContent>
           </Card>
 
-          <div className="flex flex-wrap justify-end gap-3">
+          <div data-form-actions className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={busy}>
               {t("common.actions.cancel")}
             </Button>
@@ -163,13 +164,15 @@ export default function EventRouteForm() {
               submitText={isEditing ? t("eventRoutes.form.update") : t("eventRoutes.form.create")}
             />
           </div>
-        </form>
+        </FormPage>
         )}
 
         <ConfirmationDialog
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
+          icon={TriangleAlert}
+          tone="warning"
           title={t("eventRoutes.form.discard.title")}
           description={t("eventRoutes.form.discard.description")}
           confirmText={t("eventRoutes.form.discard.confirm")}

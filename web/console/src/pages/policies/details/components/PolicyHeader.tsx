@@ -1,16 +1,7 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import {
-  CalendarDays,
-  Edit,
-  FileText,
-  MoreVertical,
-  Pause,
-  Play,
-  Shield,
-  Trash2,
-} from "lucide-react"
+import { Edit, MoreVertical, Pause, Play, Shield, Trash2 } from "lucide-react"
 import {
   Button,
   DropdownMenu,
@@ -23,7 +14,7 @@ import { useDeletePolicy, useUpdatePolicyStatus } from "@/hooks/usePolicies"
 import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
-import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
+import { DetailHead, StatusBadge, type DetailFact } from "@/components/details"
 import { SystemBadge } from "@/components/badges"
 import { formatDateTime } from "@/lib/format"
 import type { PolicyDetail, PolicyStatus } from "@/services/api/policies/types"
@@ -101,29 +92,24 @@ export function PolicyHeader({ policy, policyId, afterDeleteTo }: PolicyHeaderPr
     ? []
     : Object.values(STATUS_ACTIONS).filter((action) => action.status !== policy.status)
 
-  const attributes: DetailAttribute[] = [
+  const attributes: DetailFact[] = [
     {
-      icon: Shield,
       label: t("policies.header.type"),
       value: policy.is_system ? t("policies.header.systemPolicy") : t("policies.header.customPolicy"),
     },
     {
-      icon: FileText,
       label: t("policies.header.policyVersion"),
       value: <span className="font-mono text-xs">{policy.version}</span>,
     },
     {
-      icon: FileText,
       label: t("policies.header.documentVersion"),
       value: <span className="font-mono text-xs">{policy.document.version}</span>,
     },
     {
-      icon: CalendarDays,
       label: t("policies.header.created"),
       value: formatDateTime(policy.created_at, "date"),
     },
     {
-      icon: CalendarDays,
       label: t("policies.header.lastUpdated"),
       value: formatDateTime(policy.updated_at, "date"),
     },
@@ -131,12 +117,8 @@ export function PolicyHeader({ policy, policyId, afterDeleteTo }: PolicyHeaderPr
 
   return (
     <>
-      <DetailHeaderCard
-        leading={
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-            <Shield className="size-6" />
-          </div>
-        }
+      <DetailHead
+        icon={Shield}
         title={policy.name}
         badge={
           <div className="flex items-center gap-2">
@@ -178,11 +160,6 @@ export function PolicyHeader({ policy, policyId, afterDeleteTo }: PolicyHeaderPr
                       <DropdownMenuItem
                         key={action.status}
                         onClick={() => setStatusAction(action)}
-                        className={
-                          action.status !== "active"
-                            ? "text-destructive focus:text-destructive"
-                            : undefined
-                        }
                       >
                         <action.icon className="mr-2 size-4" />
                         {t(action.labelKey)}

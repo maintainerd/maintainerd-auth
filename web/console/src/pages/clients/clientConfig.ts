@@ -1,4 +1,5 @@
 import i18n from "@/i18n"
+import { formatNumber } from "@/lib/format"
 
 export type ConfigEntry = [string, unknown]
 
@@ -235,6 +236,35 @@ function getKnownClientConfig(config: Record<string, unknown>): Record<string, u
   }
 
   return commonConfig
+}
+
+/** A length of time in the largest unit that fits, with the stored seconds: "1 hour (3600 seconds)". */
+export function formatSecondsValue(value: number): string {
+  if (value > 0 && value % 86400 === 0) return i18n.t("clients.information.secondsDays", { value, count: value / 86400 })
+  if (value > 0 && value % 3600 === 0) return i18n.t("clients.information.secondsHours", { value, count: value / 3600 })
+  if (value > 0 && value % 60 === 0) return i18n.t("clients.information.secondsMinutes", { value, count: value / 60 })
+  return i18n.t("clients.information.seconds", { value })
+}
+
+/** "1 hour", "7 days": the same length for a short summary. */
+export function shortDuration(seconds: number): string {
+  const [size, unit] = ([[86400, "day"], [3600, "hour"], [60, "minute"]] as const).find(([length]) => seconds > 0 && seconds % length === 0) ?? [1, "second"]
+  return formatNumber(seconds / size, { style: "unit", unit, unitDisplay: "long" })
+}
+
+/** What a setting is called in plain words, or nothing for one this console does not know. */
+export function clientConfigName(key: string): string | undefined {
+  const path = `clients.config.names.${key}`
+  return i18n.exists(path) ? i18n.t(path as "clients.config.names.grant_types") : undefined
+}
+
+const DURATION_KEY = /_(lifetime|ttl|timeout)$/
+
+/** The value of one setting: lengths of time are written out, the rest as it is stored. */
+export function formatClientConfigEntry([key, value]: ConfigEntry): string {
+  return DURATION_KEY.test(key) && Number.isInteger(Number(value)) && value !== "" && value !== null
+    ? formatSecondsValue(Number(value))
+    : formatClientConfigValue(value)
 }
 
 export function formatClientConfigValue(value: unknown): string {

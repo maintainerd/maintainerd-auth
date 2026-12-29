@@ -50,10 +50,13 @@ type TenantPublicResponseDTO struct {
 // system client for the resolved surface. It is a public (unauthenticated)
 // response and carries only public fields.
 type TenantBootstrapResponseDTO struct {
-	Tenant             TenantBootstrapTenantDTO  `json:"tenant"`
-	Surface            string                    `json:"surface"`
-	IdentityURL        string                    `json:"identity_url"`
-	ConsoleURL         string                    `json:"console_url"`
+	Tenant      TenantBootstrapTenantDTO `json:"tenant"`
+	Surface     string                   `json:"surface"`
+	IdentityURL string                   `json:"identity_url"`
+	ConsoleURL  string                   `json:"console_url"`
+	// Issuer is the `iss` of every token and the address an application sets up
+	// its OIDC library with. The console shows it with a client's credentials.
+	Issuer             string                    `json:"issuer"`
 	PasswordConfig     *PasswordConfigPublic     `json:"password_config,omitempty"`
 	RegistrationConfig *RegistrationConfigPublic `json:"registration_config,omitempty"`
 	Branding           *BrandingPublic           `json:"branding,omitempty"`

@@ -68,6 +68,7 @@ type App struct {
 	EmailTemplateService         branding.EmailTemplateService
 	SMSTemplateService           branding.SMSTemplateService
 	BrandingService              branding.BrandingService
+	BrandImageService            branding.BrandImageService
 	TenantSettingService         tenant.TenantSettingService
 	EmailConfigService           notifier.EmailConfigService
 	SMSConfigService             notifier.SMSConfigService
@@ -239,6 +240,7 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 		EmailTemplateService:         s.emailTemplateService,
 		SMSTemplateService:           s.smsTemplateService,
 		BrandingService:              s.brandingService,
+		BrandImageService:            s.brandImageService,
 		TenantSettingService:         s.tenantSettingService,
 		EmailConfigService:           s.emailConfigService,
 		SMSConfigService:             s.smsConfigService,

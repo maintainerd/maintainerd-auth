@@ -233,6 +233,17 @@ export async function typeConfirmName(dialog: Locator): Promise<void> {
 export async function openDetails(page: Page, api: { id: string; displayName: string }): Promise<void> {
   await page.goto(`/apis/${api.id}`)
   await expect(page.getByRole('heading', { name: api.displayName })).toBeVisible()
+  const search = permissionSearch(page)
+  await expect(search.or(page.getByText('No permissions', { exact: true })).or(page.getByText('Failed to load permissions')).first()).toBeVisible()
+  if (await search.isVisible()) await showPermissionList(page)
+}
+
+export const permissionSearch = (page: Page) => page.getByRole('searchbox', { name: 'Search permissions of this API' })
+
+/** The permissions start in groups; the list has their status, description and menu. */
+export async function showPermissionList(page: Page): Promise<void> {
+  await page.getByLabel('How to show the permissions').getByText('List', { exact: true }).click()
+  await expect(page.locator('[data-md-listing-item]').first()).toBeVisible()
 }
 
 /** An API (with its permission) in another tenant, created through the root admin routes. */

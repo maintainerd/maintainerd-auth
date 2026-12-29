@@ -68,12 +68,12 @@ describe('AccountLayout', () => {
     expect(screen.getByText('Account content')).toBeInTheDocument()
   })
 
-  it('uses login-template label details and ignores console asset logo URLs in the top panel', () => {
+  it('shows the logo, the name and the detail line of the organization in the top panel', () => {
     renderAccountLayout()
 
     expect(screen.getByText('Acme ID')).toBeInTheDocument()
     expect(screen.getByText('Identity access')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Acme ID' })).toHaveAttribute('src', '/logo.png')
+    expect(screen.getByRole('img', { name: 'Acme ID' })).toHaveAttribute('src', 'https://console-assets.example/logo.svg')
   })
 
   it('lands on the login page after signing out', async () => {

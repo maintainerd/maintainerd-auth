@@ -5,7 +5,7 @@ import { Alert, AlertDescription, AlertTitle, TabsContent, TabsList, TabsTrigger
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { DetailLayout } from "@/components/details"
 import { useWebhook } from "@/hooks/useWebhooks"
-import { WebhookHeader, WebhookInformation, WebhookEvents } from "./components"
+import { WebhookHeader, WebhookInformation, WebhookEvents, WebhookHealth } from "./components"
 import { WebhookDeliveries } from "./components/WebhookDeliveries"
 import { WEBHOOKS_LIST_URL } from "../webhookNavigation"
 
@@ -73,7 +73,8 @@ export default function WebhookDetailsPage() {
               ))}
             </TabsList>
 
-            <TabsContent value="overview">
+            <TabsContent value="overview" className="space-y-6">
+              <WebhookHealth webhookId={webhookId!} onShowDeliveries={() => handleTabChange("deliveries")} />
               <WebhookInformation webhook={webhook} />
             </TabsContent>
 

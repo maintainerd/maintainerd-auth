@@ -855,6 +855,39 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /clients/{client_uuid}/logo:
+    parameters:
+      - $ref: '#/components/parameters/client_uuid'
+    put:
+      tags: [Clients]
+      summary: Set the logo of an OAuth client
+      description: >-
+        `logo_uri` is an uploaded picture (`POST /branding/images`) or an
+        http(s) address. An empty value takes the logo away.
+      operationId: setClientLogo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [logo_uri]
+              properties:
+                logo_uri:
+                  type: string
+                  maxLength: 2048
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /clients/{client_uuid}/uris:
     parameters:
       - $ref: '#/components/parameters/client_uuid'
@@ -1873,6 +1906,9 @@ paths:
       tags: [OAuth 2.0]
       summary: List user consent grants
       operationId: listConsentGrants
+      description: |
+        Each row has the client's name, its own logo (`client_logo_url`, omitted
+        when it has none), the granted scopes and the dates.
       parameters:
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/include_total'
@@ -5806,6 +5842,10 @@ paths:
       tags: [Identity Providers]
       summary: SAML Metadata (Federation)
       operationId: idpFederationSAMLMetadata
+      description: |
+        Our entity ID, ACS address and certificate, to paste at the identity
+        provider. It is there as soon as the provider is created, before the
+        values of the identity provider are filled in.
       security: []
       responses:
         '2XX':
@@ -6482,6 +6522,57 @@ paths:
       tags: [Users]
       summary: Set Default Profile (Profile)
       operationId: userProfileSetDefaultProfile
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /branding/images:
+    post:
+      tags: [Branding]
+      summary: Upload a picture for a theme or an application
+      description: >-
+        Takes a PNG, JPEG, WebP or GIF of up to 2 MiB and returns the address to
+        save in a theme (`logo_url`, `favicon_url`, or `logo_dark_url`,
+        `split_showcase_image_url`, `user_card_image_url` in `metadata`) or with
+        `PUT /clients/{client_uuid}/logo`. A picture that nothing uses after a
+        day is removed.
+      operationId: uploadBrandImage
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /public/branding/images/{image_id}:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    parameters:
+      - name: image_id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Branding]
+      summary: Serve an uploaded picture
+      operationId: serveBrandImage
+      security: []
       responses:
         '2XX':
           description: Success
@@ -7258,6 +7349,38 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
       summary: Set OAuth client status (root IT, another tenant)
+      tags:
+      - Clients
+  /admin/tenants/{tenant_uuid}/clients/{client_uuid}/logo:
+    parameters:
+    - *id001
+    - $ref: '#/components/parameters/client_uuid'
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /clients/{client_uuid}/logo` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITSetClientLogo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [logo_uri]
+              properties:
+                logo_uri:
+                  type: string
+                  maxLength: 2048
+        required: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Set the logo of an OAuth client (root IT, another tenant)
       tags:
       - Clients
   /admin/tenants/{tenant_uuid}/clients/{client_uuid}/uris:
@@ -9938,7 +10061,7 @@ components:
         client_logo_url:
           type: string
           format: uri
-          description: Logo from the client's own branding, else its RFC 7591 logo_uri; omitted when it has none (never the tenant's).
+          description: The logo an operator set on the client, else the one of its own branding, else its RFC 7591 logo_uri; omitted when it has none (never the tenant's).
         client_uri:
           type: string
           format: uri

@@ -9,17 +9,16 @@ import { useToast } from "@/hooks/useToast"
 import { formatDateTime } from "@/lib/format"
 import type { DeliveryHistoryItem } from "@/services/api/webhooks"
 import { useReplayWebhookDelivery, useWebhookDeliveries } from "@/hooks/useWebhooks"
+import { StatusBadge } from "@/components/badges"
 
 interface Props {
   webhookId: string
 }
 
-function deliveryStatusVariant(
-  status: DeliveryHistoryItem["final_status"],
-): "default" | "destructive" | "secondary" {
-  if (status === "success") return "default"
-  if (status === "dead_letter") return "destructive"
-  return "secondary"
+/** The tone of the pill: arrived, given up, or still to be tried again. */
+function deliveryTone(status: DeliveryHistoryItem["final_status"]) {
+  if (status === "success") return "accepted"
+  return status === "dead_letter" ? "blocked" : "pending"
 }
 
 function deliveryStatusLabel(d: DeliveryHistoryItem) {
@@ -102,12 +101,7 @@ export function WebhookDeliveries({ webhookId }: Props) {
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-medium">{d.event_type}</span>
-                      <Badge
-                        variant={deliveryStatusVariant(d.final_status)}
-                        className="font-normal"
-                      >
-                        {t(deliveryStatusLabel(d))}
-                      </Badge>
+                      <StatusBadge status={deliveryTone(d.final_status)} label={t(deliveryStatusLabel(d))} />
                       {d.is_replay && (
                         <Badge variant="outline" className="font-normal">
                           {t("webhooks.deliveries.replayBadge")}

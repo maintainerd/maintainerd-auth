@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next"
 
 import {
   cn,
-  Button,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -15,6 +14,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  TopBarButton,
 } from "@maintainerd/maintainerd-ui"
 import featureIndex from "@/data/features.json"
 import { useCanAccess } from "@/hooks/useAccess"
@@ -115,13 +115,12 @@ export function FeatureSearch({ className }: { className?: string }) {
     <div className={cn("min-w-0", className)}>
       <Popover open={open} onOpenChange={(v) => { setOpen(v); if (!v) setQuery("") }}>
         <PopoverTrigger asChild>
-          <Button
-            data-console-top-search-trigger
-            variant="ghost"
+          <TopBarButton
+            variant="search"
             role="combobox"
             aria-expanded={open}
             aria-label={t("components.featureSearch.label")}
-            className="h-10 w-full justify-center gap-2 border border-[var(--md-top-search-border)] bg-[var(--md-top-search-bg)] px-0 text-sm text-[var(--md-top-search-text)] md:justify-start md:px-3 hover:bg-[var(--md-top-search-hover)] hover:text-[var(--md-top-search-text)] data-[state=open]:bg-[var(--md-top-search-hover)] data-[state=open]:text-[var(--md-top-search-text)]"
+            className="w-full justify-center px-0 text-sm md:justify-start md:px-3"
           >
             <Search className="size-4 shrink-0 opacity-60" />
             <span className="hidden min-w-0 flex-1 truncate text-left font-medium md:inline">
@@ -130,7 +129,7 @@ export function FeatureSearch({ className }: { className?: string }) {
             <kbd className="hidden h-5 items-center gap-0.5 rounded border border-current/25 bg-transparent px-1.5 font-sans text-[10px] text-inherit md:inline-flex">
               {t(SEARCH_SHORTCUT_KEY)}
             </kbd>
-          </Button>
+          </TopBarButton>
         </PopoverTrigger>
 
         <PopoverContent className="w-96 max-w-[calc(100vw-2rem)] p-0" align="start">

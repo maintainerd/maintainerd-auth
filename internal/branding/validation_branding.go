@@ -1,12 +1,14 @@
 package branding
 
 import (
+	"encoding/json"
 	"net/url"
 	"strings"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/go-ozzo/ozzo-validation/v4/is"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
+	"gorm.io/datatypes"
 )
 
 var httpURL = validation.By(func(value any) error {
@@ -34,6 +36,29 @@ func validBrandingName(value any) error {
 	)
 }
 
+// metadataImages are the pictures a theme keeps in its metadata.
+var metadataImages = []string{"logo_dark_url", "split_showcase_image_url", "user_card_image_url"}
+
+// validImagesInMetadata holds the pictures of the metadata to the rule of the
+// logo: they are shown to everyone in the same way.
+func validImagesInMetadata(value any) error {
+	raw, _ := value.(datatypes.JSON)
+	var metadata map[string]any
+	if len(raw) == 0 {
+		return nil
+	}
+	if err := json.Unmarshal(raw, &metadata); err != nil {
+		return nil //nolint:nilerr // another rule reports metadata that is not an object
+	}
+	for _, key := range metadataImages {
+		image, _ := metadata[key].(string)
+		if err := validation.Validate(image, shared.ValidateImageURL(key)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Validate validates the branding update request.
 func (r BrandingUpdateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
@@ -49,14 +74,9 @@ func (r BrandingUpdateRequestDTO) Validate() error {
 		validation.Field(&r.IdentityLogoLabel,
 			validation.RuneLength(0, 255).Error("Identity logo label must not exceed 255 characters"),
 		),
-		validation.Field(&r.LogoURL,
-			validation.RuneLength(0, 2048).Error("Logo URL must not exceed 2048 characters"),
-			validation.When(r.LogoURL != "", is.URL.Error("Logo URL must be a valid URL"), httpURL),
-		),
-		validation.Field(&r.FaviconURL,
-			validation.RuneLength(0, 2048).Error("Favicon URL must not exceed 2048 characters"),
-			validation.When(r.FaviconURL != "", is.URL.Error("Favicon URL must be a valid URL"), httpURL),
-		),
+		validation.Field(&r.LogoURL, shared.ValidateImageURL("Logo URL")),
+		validation.Field(&r.FaviconURL, shared.ValidateImageURL("Favicon URL")),
+		validation.Field(&r.Metadata, validation.By(validImagesInMetadata)),
 		validation.Field(&r.Name, validation.By(validBrandingName)),
 		validation.Field(&r.Layout,
 			validation.In(

@@ -111,13 +111,13 @@ export function UserIdentities({ userId }: UserIdentitiesProps) {
                         {/* Provider + subject */}
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div className="space-y-0.5">
-                            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                            <p className="text-xs font-medium text-muted-foreground">
                               {t("users.identities.provider")}
                             </p>
                             <p className="text-sm font-medium capitalize">{identity.provider}</p>
                           </div>
                           <div className="min-w-0 space-y-0.5">
-                            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                            <p className="text-xs font-medium text-muted-foreground">
                               {t("users.identities.subject")}
                             </p>
                             <p className="break-all font-mono text-sm">{identity.sub}</p>
@@ -129,7 +129,7 @@ export function UserIdentities({ userId }: UserIdentitiesProps) {
                             the provider's connections, not stored here. */}
                         {identity.identity_provider_name && (
                           <div data-md-listing-nested className="space-y-2 rounded-md border bg-muted/30 p-3">
-                            <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                            <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                               <Globe className="size-3.5" />
                               {t("users.identities.identityProvider")}
                             </div>

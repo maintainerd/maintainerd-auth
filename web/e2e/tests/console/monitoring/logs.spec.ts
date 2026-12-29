@@ -1,7 +1,7 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
-import { type AuthEvent, EVENTS_API, eventList, HEADER_KBD, loadedRows, LOGS_URL, openLogs, rowTexts, seedSignIns } from './monitoring'
+import { type AuthEvent, EVENTS_API, eventList, eventPanel, HEADER_KBD, loadedRows, LOGS_URL, openLogs, openWholeEvent, rowTexts, seedSignIns } from './monitoring'
 
 // Console › Monitoring › the sign-in (auth event) log: list, details, filters,
 // date ranges, paging, search, export and count (docs/qa/README.md,
@@ -11,7 +11,7 @@ import { type AuthEvent, EVENTS_API, eventList, HEADER_KBD, loadedRows, LOGS_URL
 test.describe.configure({ timeout: 120_000 })
 
 test.describe('sign-in log', () => {
-  test('C-MON-01 the list shows event, category, severity, result, address and time; a row opens its details and Back returns', async ({ page, admin, operator, seedUser }) => {
+  test('C-MON-01 the list shows event, category, severity, result, address and time; a row opens beside the list, and from there on its own page', async ({ page, admin, operator, seedUser }) => {
     const { ip, failure } = await seedSignIns(operator, seedUser)
     await signInToConsole(page, admin)
     await openLogs(page, 'limit=50')
@@ -21,8 +21,9 @@ test.describe('sign-in log', () => {
     await expect(row.first()).toContainText('WARN')
     await expect(row.first()).toContainText('failure')
     await row.first().click()
+    await openWholeEvent(page)
     await expect(page).toHaveURL(new RegExp(`/logs/${failure.auth_event_id}$`))
-    await expect(page.getByRole('heading', { name: failure.event_type })).toBeVisible()
+    await expect(page.getByText(failure.event_type, { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Back to Monitoring' }).first().click()
     await expect(page).toHaveURL(/\/monitoring\?tab=logs/)
     await expect(page.getByRole('tab', { name: 'Sign-in Logs' })).toHaveAttribute('aria-selected', 'true')
@@ -34,7 +35,7 @@ test.describe('sign-in log', () => {
     for (const event of [success, failure] as AuthEvent[]) {
       const detail = await operator.api<AuthEvent>('GET', `${EVENTS_API}/${event.auth_event_id}`)
       await page.goto(`/logs/${event.auth_event_id}`)
-      await expect(page.getByRole('heading', { name: event.event_type })).toBeVisible()
+      await expect(page.getByText(event.event_type, { exact: true })).toBeVisible()
       const main = page.getByRole('main').last()
       await expect(main).toContainText(event.auth_event_id)
       await expect(main).toContainText(event.category)
@@ -190,7 +191,7 @@ test.describe('sign-in log details states', () => {
     }
     await page.goto(`/logs/${success.auth_event_id}`)
     await page.reload()
-    await expect(page.getByRole('heading', { name: success.event_type })).toBeVisible()
+    await expect(page.getByText(success.event_type, { exact: true })).toBeVisible()
     expect((await operator.raw('GET', `${EVENTS_API}/not-a-uuid`)).status()).toBe(400)
     expect((await operator.raw('GET', `${EVENTS_API}/01a2a10e-496a-7198-9112-000000000000`)).status()).toBe(404)
   })
@@ -271,8 +272,13 @@ test.describe('sign-in log axe and translation keys', () => {
     await expect(page.getByText('No results found')).toBeVisible()
     await expectAccessible(page, 'sign-in log empty', HEADER_KBD)
     await expectNoRawTranslationKeys(page, 'sign-in log empty')
+    await openLogs(page, 'limit=50')
+    await page.getByRole('row').filter({ hasText: success.event_type }).first().click()
+    await expect(eventPanel(page)).toBeVisible()
+    await expectAccessible(page, 'event beside the list', HEADER_KBD)
+    await expectNoRawTranslationKeys(page, 'event beside the list')
     await page.goto(`/logs/${success.auth_event_id}`)
-    await expect(page.getByRole('heading', { name: success.event_type })).toBeVisible()
+    await expect(page.getByText(success.event_type, { exact: true })).toBeVisible()
     await expectAccessible(page, 'event details', HEADER_KBD)
     await expectNoRawTranslationKeys(page, 'event details')
     await page.goto('/logs/01a2a10e-496a-7198-9112-000000000000')
@@ -280,7 +286,7 @@ test.describe('sign-in log axe and translation keys', () => {
     await expectAccessible(page, 'event not found', HEADER_KBD)
   })
 
-  test('C-MON-31 keyboard only: Tab to the search, Filters, Columns and Export; Escape returns to Export; Tab into a row and Enter opens the event', async ({ page, admin, operator, seedUser }) => {
+  test('C-MON-31 keyboard only: Tab to the search, Filters, Columns and Export; Escape returns to Export; Tab into a row and Enter opens the event beside the list, Escape returns to the row', async ({ page, admin, operator, seedUser }) => {
     const { ip, failure } = await seedSignIns(operator, seedUser)
     await signInToConsole(page, admin)
     await openLogs(page, 'limit=50')
@@ -299,6 +305,9 @@ test.describe('sign-in log axe and translation keys', () => {
     await row.focus()
     await expect(row).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(new RegExp(`/logs/${failure.auth_event_id}$`))
+    await expect(eventPanel(page)).toContainText(failure.event_type)
+    await page.keyboard.press('Escape')
+    await expect(eventPanel(page)).toBeHidden()
+    await expect(row).toBeFocused()
   })
 })

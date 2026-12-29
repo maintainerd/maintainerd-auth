@@ -1,4 +1,6 @@
 export { UserHeader } from './UserHeader'
+export { UserCard } from './UserCard'
+export { UserOverview } from './UserOverview'
 export { UserMetadata } from './UserMetadata'
 export { UserRoles } from './UserRoles'
 export { UserIdentities } from './UserIdentities'
@@ -9,6 +11,3 @@ export { UserMFA } from './UserMFA'
 export { UserConsents } from './UserConsents'
 export { UserTrustedDevices } from './UserTrustedDevices'
 export { UserDeletionNotice } from './UserDeletionNotice'
-
-
-

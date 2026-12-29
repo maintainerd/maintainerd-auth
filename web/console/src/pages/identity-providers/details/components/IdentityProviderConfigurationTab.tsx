@@ -1,7 +1,6 @@
 import { ExternalLink, Settings2, ShieldCheck } from "lucide-react"
 import { InformationCard } from "@/components/card"
 import { EmptyState } from "@/components/details"
-import { Badge } from "@maintainerd/maintainerd-ui"
 import {
   getPromotedProviderFieldKeys,
   getProviderConfigSchema,
@@ -10,6 +9,7 @@ import {
 import type { IdentityProviderDetail } from "@/services/api/identity-providers/types"
 import { useTranslation } from "react-i18next"
 import { EMPTY_VALUE } from "@/lib/format"
+import { StatusBadge } from "@/components/badges"
 
 interface IdentityProviderConfigurationTabProps {
   provider: IdentityProviderDetail
@@ -52,9 +52,7 @@ export function IdentityProviderConfigurationTab({ provider }: IdentityProviderC
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-1">
             <p className="text-sm font-medium text-muted-foreground">{t("identityProviders.configuration.allowRegistration")}</p>
-            <Badge variant={provider.allow_registration ? "default" : "secondary"}>
-              {provider.allow_registration ? t("identityProviders.configuration.enabled") : t("identityProviders.configuration.disabled")}
-            </Badge>
+            <StatusBadge status={provider.allow_registration ? "enabled" : "disabled"} label={provider.allow_registration ? t("identityProviders.configuration.enabled") : t("identityProviders.configuration.disabled")} />
             <p className="text-xs text-muted-foreground">
               {provider.allow_registration
                 ? t("identityProviders.configuration.registrationOn")
@@ -64,9 +62,7 @@ export function IdentityProviderConfigurationTab({ provider }: IdentityProviderC
 
           <div className="space-y-1">
             <p className="text-sm font-medium text-muted-foreground">{t("identityProviders.configuration.tokenFederation")}</p>
-            <Badge variant={provider.allow_token_federation ? "default" : "secondary"}>
-              {provider.allow_token_federation ? t("identityProviders.configuration.enabled") : t("identityProviders.configuration.disabled")}
-            </Badge>
+            <StatusBadge status={provider.allow_token_federation ? "enabled" : "disabled"} label={provider.allow_token_federation ? t("identityProviders.configuration.enabled") : t("identityProviders.configuration.disabled")} />
             <p className="text-xs text-muted-foreground">
               {provider.allow_token_federation
                 ? t("identityProviders.configuration.federationOn")

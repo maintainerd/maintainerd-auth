@@ -92,6 +92,6 @@ describe("UserIdentities", () => {
     renderWithProviders(<UserIdentities userId="u1" />)
     expect(screen.queryByText("Identity provider")).not.toBeInTheDocument()
     // total > 0 -> pagination shown.
-    expect(screen.getByText("Rows per page")).toBeInTheDocument()
+    expect(screen.getByText(/^\d+ results?$/)).toBeInTheDocument()
   })
 })

@@ -14,6 +14,7 @@ export type LogoPlacement = 'inside-form' | 'above-form'
 
 export const SPLIT_VISUAL_STYLES = [
   'default',
+  'layered-shield',
   'identity-mesh',
   'access-grid',
   'security-radar',
@@ -40,7 +41,7 @@ export const DEFAULT_AUTH_UI_TEMPLATE_PRESENTATION: AuthTemplatePresentation = {
   logoPlacement: 'above-form',
   // The default copy is read in the current language each time it is used.
   get logoDetail() { return i18n.t('components.authUiTemplates.logoDetail') },
-  splitShowcaseVisualStyle: 'default',
+  splitShowcaseVisualStyle: 'layered-shield',
   get splitShowcaseTitle() { return i18n.t('components.authUiTemplates.splitShowcaseTitle') },
   get splitShowcaseSubtitle() { return i18n.t('components.authUiTemplates.splitShowcaseSubtitle') },
   splitShowcaseImageUrl: '',
@@ -85,7 +86,7 @@ export function authUiTemplatePresentationFromMetadata(
   }
 }
 
-export function safeAuthTemplateImageUrl(value: string): string | undefined {
+export function safeAuthTemplateImageUrl(value: string | undefined): string | undefined {
   if (!value || /[<>"'{}]/.test(value)) return undefined
   if (value.startsWith('/') || value.startsWith('https://') || value.startsWith('http://')) return value
   return undefined

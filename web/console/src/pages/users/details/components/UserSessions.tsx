@@ -1,14 +1,13 @@
 import { useState, useMemo } from "react"
 import { useTranslation } from "react-i18next"
-import { Monitor, Globe, Calendar, Clock, Trash2 } from "lucide-react"
+import { Monitor, Globe, Calendar, Clock } from "lucide-react"
 import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
 import { EmptyState } from "@/components/details"
-import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem } from "@/components/data-table"
-import { useUserSessions, useRevokeUserSession, useRevokeAllUserSessions } from "@/hooks/useUsers"
-import { useCan } from "@/hooks/useAccess"
-import { useToast } from "@/hooks/useToast"
-import type { UserSession } from "@/services/api/users/types"
+import { DataTablePagination, usePaginationTable, RowActions } from "@/components/data-table"
+import { useUserSessions } from "@/hooks/useUsers"
+import { formatUserAgent } from "@maintainerd/auth-platform/lib/userAgent"
+import { useSessionActions } from "./useSessionActions"
 import { type PaginationState } from "@tanstack/react-table"
 import { ListSkeleton } from "@maintainerd/maintainerd-ui"
 
@@ -24,36 +23,9 @@ export function UserSessions({ userId }: UserSessionsProps) {
   const { t } = useTranslation()
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const { data, isLoading, isError } = useUserSessions(userId)
-  const mayUpdate = useCan("user:update")
-  const { showSuccess, showError } = useToast()
-  const revokeMutation = useRevokeUserSession()
-  const revokeAllMutation = useRevokeAllUserSessions()
+  const { revokeAllActions, sessionActions } = useSessionActions(userId)
 
   const sessions = useMemo(() => data ?? [], [data])
-
-  const handleRevokeAll = async () => {
-    try {
-      await revokeAllMutation.mutateAsync(userId)
-      showSuccess(t("users.sessions.allRevoked"))
-    } catch (error) {
-      showError(error)
-    }
-  }
-
-  const revokeAllActions: RowActionItem[] = !mayUpdate ? [] : [
-    {
-      key: "revoke-all",
-      label: t("users.sessions.revokeAll"),
-      icon: Trash2,
-      destructive: true,
-      onSelect: handleRevokeAll,
-      confirm: {
-        title: t("users.sessions.revokeAllTitle"),
-        description: t("users.sessions.revokeAllDescription"),
-        confirmText: t("users.sessions.revokeAllConfirm"),
-      },
-    },
-  ]
 
   const paginatedSessions = useMemo(() => {
     const start = pagination.pageIndex * pagination.pageSize
@@ -65,30 +37,6 @@ export function UserSessions({ userId }: UserSessionsProps) {
     onPaginationChange: setPagination,
     pageCount: Math.max(1, Math.ceil(sessions.length / pagination.pageSize)),
   })
-
-  const revokeSession = async (session: UserSession) => {
-    try {
-      await revokeMutation.mutateAsync({ userId, sessionId: session.session_id })
-      showSuccess(t("users.sessions.revoked"))
-    } catch (error) {
-      showError(error)
-    }
-  }
-
-  const sessionActions = (session: UserSession): RowActionItem[] => !mayUpdate ? [] : [
-    {
-      key: "revoke",
-      label: t("users.sessions.revoke"),
-      icon: Trash2,
-      destructive: true,
-      onSelect: () => revokeSession(session),
-      confirm: {
-        title: t("users.sessions.revoke"),
-        description: t("users.sessions.revokeDescription"),
-        confirmText: t("users.sessions.revokeConfirm"),
-      },
-    },
-  ]
 
   return (
     <InformationCard
@@ -123,7 +71,10 @@ export function UserSessions({ userId }: UserSessionsProps) {
                     <Monitor className="size-4" />
                   </div>
                   <div className="min-w-0 space-y-1">
-                    <p className="break-words text-sm font-medium">{session.user_agent || t("users.sessions.unknownDevice")}</p>
+                    <p className="break-words text-sm font-medium">{session.user_agent ? formatUserAgent(session.user_agent) : t("users.sessions.unknownDevice")}</p>
+                    {session.user_agent && (
+                      <p className="max-w-2xl truncate text-xs text-muted-foreground" title={session.user_agent}>{session.user_agent}</p>
+                    )}
                     <div data-md-listing-meta className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                       {session.ip_address && (
                         <span className="inline-flex items-center gap-1 font-mono">

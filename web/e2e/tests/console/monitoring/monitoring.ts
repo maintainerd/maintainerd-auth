@@ -97,3 +97,12 @@ export async function loadedRows(page: Page): Promise<string[]> {
   await expect.poll(async () => (rows = (await rowTexts(page)).filter((t) => t !== '')).length, { message: 'the list has loaded' }).toBeGreaterThan(0)
   return rows
 }
+
+/** An event beside the list. */
+export const eventPanel = (page: Page) => page.getByRole('dialog').filter({ has: page.getByRole('link', { name: 'Open full entry' }) })
+
+/** From the panel beside the list to the page of the event. */
+export async function openWholeEvent(page: Page): Promise<void> {
+  await eventPanel(page).getByRole('link', { name: 'Open full entry' }).click()
+  await expect(page).toHaveURL(/\/logs\/[0-9a-f-]{36}$/)
+}

@@ -9,7 +9,7 @@ const InviteEmailHTML = `<!DOCTYPE html>
     <div style="font-size: 15px; line-height: 1.6;">
       You have been invited to join <strong>{{.Organization}}</strong>. Accept the invitation to create your account.
     </div>
-    <a href="{{.InviteURL}}" style="display: inline-block; margin-top: 20px; padding: 12px 20px; background: #007bff; color: #fff; text-decoration: none; border-radius: 4px;">Accept Invitation</a>
+    <a href="{{.InviteURL}}" style="display: inline-block; margin-top: 20px; padding: 12px 20px; background: {{.BrandColor}}; color: {{.BrandTextColor}}; text-decoration: none; border-radius: 4px;">Accept Invitation</a>
     <p style="font-size: 12px; color: #999; margin-top: 30px;">If you did not expect this email, you can safely ignore it.</p>
   </div>
 </body>

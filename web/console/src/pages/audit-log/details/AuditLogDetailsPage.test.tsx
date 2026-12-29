@@ -67,7 +67,7 @@ describe("AuditLogDetailsPage", () => {
 
   it("renders audit entry details and navigates back to the monitoring audit tab", async () => {
     useAuditLogEntryMock.mockReturnValue({
-      data: makeAuditEntry({ uuid: "audit-9" }),
+      data: makeAuditEntry({ uuid: "audit-9", changes: { before: { name: "Old" }, after: { name: "Maintainerd" } } }),
       isLoading: false,
       isError: false,
     })
@@ -78,17 +78,17 @@ describe("AuditLogDetailsPage", () => {
       path: "/audit-log/:uuid",
     })
 
-    expect(screen.getByRole("heading", { name: "tenant.updated" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Tenant updated")
+    expect(screen.getByText("tenant.updated")).toBeInTheDocument()
     expect(screen.getByText("audit-9")).toBeInTheDocument()
     expect(screen.getByText("tenant-123")).toBeInTheDocument()
-    expect(screen.getByText("Jane Admin")).toBeInTheDocument()
-    expect(screen.getByText(/Maintainerd/)).toBeInTheDocument()
+    expect(screen.getByText(/^Jane Admin/)).toHaveTextContent("Jane Admin tenant updated Maintainerd")
 
     await u.click(screen.getByRole("button", { name: /back to audit log/i }))
     expect(navigateMock).toHaveBeenCalledWith("/monitoring?tab=audit")
   })
 
-  it("parses stringified JSON changes into multiline formatted JSON", () => {
+  it("shows the raw record on request, with JSON inside a text opened up", async () => {
     useAuditLogEntryMock.mockReturnValue({
       data: makeAuditEntry({
         changes: JSON.stringify({
@@ -108,6 +108,8 @@ describe("AuditLogDetailsPage", () => {
       path: "/audit-log/:uuid",
     })
 
+    expect(container.querySelector("pre")).toBeNull()
+    await user().click(screen.getByRole("button", { name: /raw record/i }))
     const changesBlock = container.querySelector("pre")
 
     expect(changesBlock?.textContent).toContain('{\n  "display_name": {\n    "old": "Old Tenant"')

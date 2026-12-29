@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
+import { ClientLogo } from "@/components/client/ClientLogo"
 import { AppWindow, CalendarDays, Edit, Globe, KeyRound, MoreVertical, Palette, ShieldCheck, Trash2, Play, Pause } from "lucide-react"
 import {
   Button,
@@ -129,11 +130,7 @@ export function ClientHeader({ client, clientId }: ClientHeaderProps) {
   return (
     <>
       <DetailHeaderCard
-        leading={
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-            <AppWindow className="size-6" />
-          </div>
-        }
+        leading={<ClientLogo logoUri={client.logo_uri} className="size-14 rounded-xl [&>svg]:size-6" />}
         title={client.display_name}
         badge={
           <div className="flex items-center gap-2">
@@ -191,7 +188,6 @@ export function ClientHeader({ client, clientId }: ClientHeaderProps) {
                       onClick={() =>
                         setStatusAction({ status: "inactive", key: "deactivate" })
                       }
-                      className="text-destructive focus:text-destructive"
                     >
                       <Pause className="mr-2 size-4" />
                       {t("clients.actions.deactivate.label")}

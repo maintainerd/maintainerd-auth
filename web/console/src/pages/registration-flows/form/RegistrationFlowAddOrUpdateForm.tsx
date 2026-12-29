@@ -19,6 +19,7 @@ import { DetailsContainer } from "@/components/container"
 import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
+  FormPage,
   FormTextareaField,
   FormSelectField,
   FormSubmitButton,
@@ -296,7 +297,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
           warningMessage={t("registrationFlows.form.systemWarning")}
         />
 
-        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={registrationFlowId || "create"}>
+        <FormPage onSubmit={handleSubmit(onSubmit)} key={registrationFlowId || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("registrationFlows.form.basicInfo.title")}</CardTitle>
@@ -511,7 +512,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
           </Card>
 
           <FormErrorSummary errors={errors} />
-          <div className="flex flex-wrap justify-end gap-3">
+          <div data-form-actions className="flex flex-wrap justify-end gap-3">
             <Button
               type="button"
               variant="outline"
@@ -527,12 +528,14 @@ export default function RegistrationFlowAddOrUpdateForm() {
               disabled={existingFlow?.is_system && isEditing}
             />
           </div>
-        </form>
+        </FormPage>
 
         <ConfirmationDialog
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
+          icon={TriangleAlert}
+          tone="warning"
           title={t("registrationFlows.form.discard.title")}
           description={t("registrationFlows.form.discard.description")}
           confirmText={t("registrationFlows.form.discard.confirm")}

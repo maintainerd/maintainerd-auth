@@ -732,6 +732,10 @@ func (s *oauthAuthorizeService) GetConsentChallenge(ctx context.Context, challen
 		// What a DCR client registered about itself fills what branding leaves
 		// empty (RFC 7591 §2; validated https at registration).
 		dto.ClientLogoURL = cmp.Or(dto.ClientLogoURL, ptr.Deref(c.LogoURI))
+		// A logo an operator set on the application itself says more than its theme (UIX-386).
+		if c.RegisteredVia != "dcr" {
+			dto.ClientLogoURL = cmp.Or(ptr.Deref(c.LogoURI), dto.ClientLogoURL)
+		}
 		dto.PolicyURI = cmp.Or(dto.PolicyURI, ptr.Deref(c.PolicyURI))
 		dto.TOSURI = cmp.Or(dto.TOSURI, ptr.Deref(c.TOSURI))
 	}

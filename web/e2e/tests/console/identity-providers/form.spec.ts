@@ -3,9 +3,9 @@ import { slug } from '../../../lib/qa/authSeed'
 import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
-import { CREATE, getIdp, HEADER_KBD, IdpForm, SAML_CERT, seedIdp, SERVER_ERROR, SERVER_ERROR_TEXT, update } from './idp'
+import { getIdp, HEADER_KBD, IdpForm, SAML_CERT, seedIdp, SERVER_ERROR, SERVER_ERROR_TEXT, update } from './idp'
 
-// Console › Identity providers › create and edit form
+// Console › Identity providers › the edit form, with every setting (new ones: new.spec.ts)
 // (docs/qa/README.md, console/identity-providers C-IDP-01…).
 
 test.describe.configure({ timeout: 120_000 })
@@ -24,27 +24,27 @@ async function freeShortName(operator: import('../../../lib/qa/operator').Operat
   throw new Error('no free 3 character provider name')
 }
 
-test.describe('create identity provider', () => {
+test.describe('every setting of an identity provider', () => {
   test.beforeEach(async ({ page, admin }) => {
     await signInToConsole(page, admin)
   })
 
   test('C-IDP-01 happy path: an Auth0 provider with every field, saved as entered; the secret is never returned', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
+    await form.openNew(operator)
     const name = slug('qa-full', 40)
     const suffix = name.slice(-8)
     await form.fillAuth0(name, suffix)
     await form.allowRegistration.click()
     await form.jit.click()
+    await expect(form.jit).toBeChecked()
     await form.tokenFederation.click()
     await form.audiences.fill('api://one, api://two')
     await form.tokenExchange.click()
     await form.emailDomains.fill('qa-one.example.com, qa-two.example.com')
     await form.scopes.fill('openid, email')
-    await form.create.click()
-    await expect(toast(page, 'Identity provider created successfully')).toBeVisible()
-    await expect(page).toHaveURL(/\/providers\/identity(\?|$)/)
+    await form.update.click()
+    await expect(toast(page, 'Identity provider updated successfully')).toBeVisible()
     const found = await operator.api<{ rows: { identity_provider_id: string }[] }>('GET', `/api/v1/identity_providers?page=1&limit=10&name=${name}`)
     expect(found.rows).toHaveLength(1)
     const saved = await getIdp(operator, found.rows[0].identity_provider_id)
@@ -56,7 +56,7 @@ test.describe('create identity provider', () => {
       issuer: `https://qa-${suffix}.auth0.com`,
       provider_client_id: `qa-client-${suffix}`,
       status: 'active',
-      allow_jit_provisioning: false,
+      allow_jit_provisioning: true,
       allow_token_federation: true,
       allow_token_exchange: true,
       is_system: false,
@@ -65,13 +65,11 @@ test.describe('create identity provider', () => {
     expect([...(saved.email_domains ?? [])].sort()).toEqual(['qa-one.example.com', 'qa-two.example.com'])
     expect(JSON.stringify(saved)).not.toContain('qa-client-secret')
     expect(saved.config).toMatchObject({ scopes: ['openid', 'email'] })
-    await page.getByRole('textbox', { name: /Search identity providers/ }).fill(name)
-    await expect(page.getByRole('row').filter({ hasText: name })).toContainText('Active')
   })
 
   test('C-IDP-02 happy path: an inactive Google provider needs only its names, no connection details', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
+    await form.openNew(operator)
     const name = slug('qa-inact', 40)
     await form.name.fill(name)
     await form.displayName.fill('QA inactive Google')
@@ -79,15 +77,16 @@ test.describe('create identity provider', () => {
     await form.chooseStatus('Inactive')
     // Google's issuer is pre-filled, and an issuer is unique per tenant: leave it out.
     await form.issuer.fill('')
-    await form.create.click()
-    await expect(toast(page, 'Identity provider created successfully')).toBeVisible()
+    await form.clientId.fill('')
+    await form.update.click()
+    await expect(toast(page, 'Identity provider updated successfully')).toBeVisible()
     const found = await operator.api<{ rows: { identity_provider_id: string }[] }>('GET', `/api/v1/identity_providers?page=1&limit=10&name=${name}`)
     expect(await getIdp(operator, found.rows[0].identity_provider_id)).toMatchObject({ provider: 'google', provider_type: 'social', status: 'inactive' })
   })
 
   test('C-IDP-03 happy path: a GitHub provider takes its OAuth2 endpoints instead of an issuer, and has no token federation', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
+    await form.openNew(operator)
     const name = slug('qa-gh', 40)
     await form.name.fill(name)
     await form.displayName.fill('QA GitHub')
@@ -97,8 +96,8 @@ test.describe('create identity provider', () => {
     await expect(form.test).toHaveCount(0)
     await form.clientId.fill('gh-client')
     await form.secret.fill('gh-secret')
-    await form.create.click()
-    await expect(toast(page, 'Identity provider created successfully')).toBeVisible()
+    await form.update.click()
+    await expect(toast(page, 'Identity provider updated successfully')).toBeVisible()
     const found = await operator.api<{ rows: { identity_provider_id: string }[] }>('GET', `/api/v1/identity_providers?page=1&limit=10&name=${name}`)
     const saved = await getIdp(operator, found.rows[0].identity_provider_id)
     expect(saved).toMatchObject({ provider: 'github', provider_type: 'social', provider_client_id: 'gh-client' })
@@ -107,7 +106,7 @@ test.describe('create identity provider', () => {
 
   test('C-IDP-04 happy path: a SAML provider with SSO URL, entity id and certificate', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
+    await form.openNew(operator)
     const name = slug('qa-saml', 40)
     await form.name.fill(name)
     await form.displayName.fill('QA SAML')
@@ -117,8 +116,8 @@ test.describe('create identity provider', () => {
     await form.textbox(/^X.509 Certificate/).fill(SAML_CERT)
     await form.textbox('NameID Format').fill('urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress')
     await page.getByRole('switch', { name: 'Sign authentication requests' }).click()
-    await form.create.click()
-    await expect(toast(page, 'Identity provider created successfully')).toBeVisible()
+    await form.update.click()
+    await expect(toast(page, 'Identity provider updated successfully')).toBeVisible()
     const found = await operator.api<{ rows: { identity_provider_id: string }[] }>('GET', `/api/v1/identity_providers?page=1&limit=10&name=${name}`)
     const saved = await getIdp(operator, found.rows[0].identity_provider_id)
     expect(saved).toMatchObject({ provider: 'saml', provider_type: 'saml', status: 'active' })
@@ -132,7 +131,7 @@ test.describe('create identity provider', () => {
 
   test('C-IDP-27 a SAML provider with an Email Attribute is saved with it', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
+    await form.openNew(operator)
     const name = slug('qa-samlmail', 40)
     await form.name.fill(name)
     await form.displayName.fill('QA SAML mail')
@@ -141,36 +140,31 @@ test.describe('create identity provider', () => {
     await form.textbox(/^IdP Entity ID/).fill('https://idp.example.com/saml2/metadata')
     await form.textbox(/^X.509 Certificate/).fill(SAML_CERT)
     await form.textbox('Email Attribute').fill('mail')
-    await form.create.click()
-    await expect(toast(page, 'Identity provider created successfully')).toBeVisible()
+    await form.update.click()
+    await expect(toast(page, 'Identity provider updated successfully')).toBeVisible()
     const found = await operator.api<{ rows: { identity_provider_id: string }[] }>('GET', `/api/v1/identity_providers?page=1&limit=10&name=${name}`)
     expect(JSON.stringify((await getIdp(operator, found.rows[0].identity_provider_id)).config)).toContain('mail')
   })
 
-  test('C-IDP-05 required fields empty: each required field of an active Auth0 provider has its error, the summary counts them, no request', async ({ page }) => {
+  test('C-IDP-05 required fields empty: each required field of an active Auth0 provider has its error, the summary counts them, no request', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
-    await form.chooseProvider('Auth0')
-    await expectNoWrite(page, CREATE, () => form.create.click(), () => expect(form.summary).toBeVisible())
-    await expect(form.errorOf(form.name)).toBeVisible()
-    await expect(form.errorOf(form.displayName)).toBeVisible()
-    await expect(form.errorOf(form.issuer)).toBeVisible()
-    await expect(form.errorOf(form.clientId)).toBeVisible()
-    for (const control of [form.name, form.displayName, form.issuer, form.clientId]) await expect(control).toHaveAttribute('aria-invalid', 'true')
+    const id = await form.openNew(operator)
+    for (const control of [form.name, form.displayName, form.issuer, form.clientId]) await control.fill('')
+    await expectNoWrite(page, update(id), () => form.update.click(), () => expect(form.summary).toBeVisible())
+    for (const control of [form.name, form.displayName, form.issuer, form.clientId]) {
+      await expect(form.errorOf(control)).toBeVisible()
+      await expect(control).toHaveAttribute('aria-invalid', 'true')
+    }
     await expect(form.summary).toContainText(/\d+ fields? need/)
-    // The client secret is checked on submit, once the schema passes.
-    await form.fillAuth0(slug('qa-nosecret', 40), 'nosecret')
-    await form.secret.fill('')
-    await expectNoWrite(page, CREATE, () => form.create.click(), () => expect(form.errorOf(form.secret)).toBeVisible())
   })
 
-  test('C-IDP-06 required: an active SAML provider needs SSO URL, entity id and certificate; an active GitHub provider its endpoints', async ({ page }) => {
+  test('C-IDP-06 required: an active SAML provider needs SSO URL, entity id and certificate; an active GitHub provider its endpoints', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
+    const id = await form.openNew(operator)
     await form.name.fill(slug('qa-req', 40))
     await form.displayName.fill('QA required')
     await form.chooseProvider('SAML 2.0')
-    await expectNoWrite(page, CREATE, () => form.create.click(), () => expect(page.getByRole('alert').first()).toBeVisible())
+    await expectNoWrite(page, update(id), () => form.update.click(), () => expect(page.getByRole('alert').first()).toBeVisible())
     for (const label of [/^SSO URL/, /^IdP Entity ID/, /^X.509 Certificate/]) await expect(form.errorOf(form.textbox(label)), String(label)).toBeVisible()
     await form.chooseProvider('GitHub')
     await form.textbox(/^Authorization Endpoint/).fill('')
@@ -178,12 +172,12 @@ test.describe('create identity provider', () => {
     await form.textbox(/^UserInfo Endpoint/).fill('')
     await form.clientId.fill('x')
     await form.secret.fill('y')
-    await expectNoWrite(page, CREATE, () => form.create.click(), () => expect(form.errorOf(form.textbox(/^Token Endpoint/))).toBeVisible())
+    await expectNoWrite(page, update(id), () => form.update.click(), () => expect(form.errorOf(form.textbox(/^Token Endpoint/))).toBeVisible())
   })
 
-  test('C-IDP-07 the name field lower-cases what is typed; spaces and symbols are kept and reported', async ({ page }) => {
+  test('C-IDP-07 the name field lower-cases what is typed; spaces and symbols are kept and reported', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
+    await form.openNew(operator)
     const cases: [string, string][] = [
       ['Corporate Auth0', 'corporate auth0'],
       ['aws-cognito', 'aws-cognito'],
@@ -198,9 +192,9 @@ test.describe('create identity provider', () => {
     }
   })
 
-  test('C-IDP-08 invalid formats: name hyphens, https-only issuer, a Google issuer on another host, bad email domains and scopes; no request', async ({ page }) => {
+  test('C-IDP-08 invalid formats: name hyphens, https-only issuer, a Google issuer on another host, bad email domains and scopes; no request', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
+    const id = await form.openNew(operator)
     for (const bad of ['-ab', 'ab-']) {
       await form.name.fill(bad)
       await form.name.blur()
@@ -220,7 +214,7 @@ test.describe('create identity provider', () => {
       await form.issuer.fill(bad)
       await form.issuer.blur()
       await expect(form.errorOf(form.issuer), bad).toContainText(hint)
-      await expectNoWrite(page, CREATE, () => form.create.click(), () => expect(form.summary).toBeVisible())
+      await expectNoWrite(page, update(id), () => form.update.click(), () => expect(form.summary).toBeVisible())
     }
     // http is for local development only.
     await form.issuer.fill('http://localhost:9000')
@@ -233,7 +227,7 @@ test.describe('create identity provider', () => {
     await form.emailDomains.fill('')
     await form.scopes.fill('openid, bad scope!')
     await form.scopes.blur()
-    await expectNoWrite(page, CREATE, () => form.create.click(), () => expect(page.getByText(/Invalid scope/)).toBeVisible())
+    await expectNoWrite(page, update(id), () => form.update.click(), () => expect(page.getByText(/Invalid scope/)).toBeVisible())
     // A Google provider cannot point at another host.
     await form.scopes.fill('openid')
     await form.chooseProvider('Google')
@@ -242,22 +236,22 @@ test.describe('create identity provider', () => {
     await expect(form.errorOf(form.issuer)).toBeVisible()
   })
 
-  test('C-IDP-09 invalid SAML values: an http SSO URL and a certificate that is not PEM are refused on the field, no request', async ({ page }) => {
+  test('C-IDP-09 invalid SAML values: an http SSO URL and a certificate that is not PEM are refused on the field, no request', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
+    const id = await form.openNew(operator)
     await form.name.fill(slug('qa-samlbad', 40))
     await form.displayName.fill('QA bad SAML')
     await form.chooseProvider('SAML 2.0')
     await form.textbox(/^SSO URL/).fill('http://idp.example.com/sso')
     await form.textbox(/^IdP Entity ID/).fill('https://idp.example.com/meta')
     await form.textbox(/^X.509 Certificate/).fill('not a certificate')
-    await expectNoWrite(page, CREATE, () => form.create.click(), () => expect(form.errorOf(form.textbox(/^SSO URL/))).toBeVisible())
+    await expectNoWrite(page, update(id), () => form.update.click(), () => expect(form.errorOf(form.textbox(/^SSO URL/))).toBeVisible())
     await expect(form.errorOf(form.textbox(/^X.509 Certificate/))).toBeVisible()
   })
 
-  test('C-IDP-10 token federation needs an issuer and at least one audience; it is not offered for GitHub', async ({ page }) => {
+  test('C-IDP-10 token federation needs an issuer and at least one audience; it is not offered for GitHub', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
+    const id = await form.openNew(operator)
     await form.name.fill(slug('qa-fed', 40))
     await form.displayName.fill('QA federation')
     await form.chooseProvider('Auth0')
@@ -265,14 +259,14 @@ test.describe('create identity provider', () => {
     await form.clientId.fill('x')
     await form.secret.fill('y')
     await form.tokenFederation.click()
-    await expectNoWrite(page, CREATE, () => form.create.click(), () => expect(form.errorOf(form.audiences)).toBeVisible())
+    await expectNoWrite(page, update(id), () => form.update.click(), () => expect(form.errorOf(form.audiences)).toBeVisible())
     await form.chooseProvider('GitHub')
     await expect(form.tokenFederation).toHaveCount(0)
   })
 
-  test('C-IDP-11 boundaries: name 2/3/50/51 and display name 1/2/100/101 characters', async ({ page }) => {
+  test('C-IDP-11 boundaries: name 2/3/50/51 and display name 1/2/100/101 characters', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
+    await form.openNew(operator)
     const names: [string, boolean][] = [['ab', false], ['abc', true], ['a'.repeat(50), true], ['a'.repeat(51), false]]
     for (const [value, ok] of names) {
       await form.name.fill(value)
@@ -293,27 +287,27 @@ test.describe('create identity provider', () => {
     await operator.api('DELETE', `/api/v1/identity_providers/${short.id}`)
     const form = new IdpForm(page)
     const [name, display] = [nameOf(50), 'd'.repeat(100)]
-    await form.openCreate()
+    await form.openNew(operator)
     await form.name.fill(name)
     await form.displayName.fill(display)
     await form.chooseProvider('Auth0')
     await form.chooseStatus('Inactive')
-    await form.create.click()
-    await expect(toast(page, 'Identity provider created successfully')).toBeVisible()
+    await form.update.click()
+    await expect(toast(page, 'Identity provider updated successfully')).toBeVisible()
     const found = await operator.api<{ rows: { name: string; display_name: string }[] }>('GET', `/api/v1/identity_providers?page=1&limit=10&name=${name}`)
     expect(found.rows.find((r) => r.name === name)?.display_name).toBe(display)
   })
 
-  test('C-IDP-13 a 100 character multi-byte display name is accepted, as the form accepts it', async ({ page }) => {
+  test('C-IDP-13 a 100 character multi-byte display name is accepted, as the form accepts it', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
+    await form.openNew(operator)
     await form.name.fill(slug('qa-utf', 40))
     await form.displayName.fill('д'.repeat(100))
     await form.chooseProvider('Auth0')
     await form.chooseStatus('Inactive')
     await expect(form.errorOf(form.displayName)).toHaveCount(0)
-    await form.create.click()
-    await expect(toast(page, 'Identity provider created successfully')).toBeVisible()
+    await form.update.click()
+    await expect(toast(page, 'Identity provider updated successfully')).toBeVisible()
   })
 
   test('C-IDP-14 the server enforces the same rules (crafted requests)', async ({ operator }) => {
@@ -345,19 +339,6 @@ test.describe('create identity provider', () => {
     }
   })
 
-  test('C-IDP-15 duplicate name: refused on the Name field with a 409, nothing created', async ({ page, operator }) => {
-    const existing = await seedIdp(operator)
-    const form = new IdpForm(page)
-    await form.openCreate()
-    await form.fillAuth0(existing.name, 'dupe0001')
-    const res = await expectExactlyOneWrite(page, CREATE, () => form.create.click(), () => expect(form.errorOf(form.name)).toBeVisible())
-    expect(res.status()).toBe(409)
-    await expect(form.errorOf(form.name)).toContainText(/already|exist|taken/i)
-    await expect(page).toHaveURL(/\/providers\/identity\/create$/)
-    const found = await operator.api<{ rows: { name: string }[] }>('GET', `/api/v1/identity_providers?page=1&limit=10&name=${existing.name}`)
-    expect(found.rows.filter((r) => r.name === existing.name)).toHaveLength(1)
-  })
-
   test('C-IDP-16 the built-in provider\'s name is taken; the same issuer and client id twice are two providers; a display name is not unique', async ({ operator }) => {
     const system = await operator.raw('POST', '/api/v1/identity_providers', { name: 'maintainerd', display_name: 'Again', provider: 'maintainerd', provider_type: 'enterprise', status: 'inactive', config: {} })
     expect(system.status()).toBe(409)
@@ -368,13 +349,13 @@ test.describe('create identity provider', () => {
 
   test('C-IDP-24 "Allow registration" switched off on the form is saved as off', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
+    await form.openNew(operator)
     const name = slug('qa-noreg', 40)
     await form.fillAuth0(name, 'noreg001')
     await form.allowRegistration.click()
     await expect(form.allowRegistration).not.toBeChecked()
-    await form.create.click()
-    await expect(toast(page, 'Identity provider created successfully')).toBeVisible()
+    await form.update.click()
+    await expect(toast(page, 'Identity provider updated successfully')).toBeVisible()
     const found = await operator.api<{ rows: { identity_provider_id: string }[] }>('GET', `/api/v1/identity_providers?page=1&limit=10&name=${name}`)
     expect((await getIdp(operator, found.rows[0].identity_provider_id)).allow_registration).toBe(false)
   })
@@ -383,93 +364,29 @@ test.describe('create identity provider', () => {
     const existing = await seedIdp(operator)
     const issuer = (await getIdp(operator, existing.id)).issuer!
     const form = new IdpForm(page)
-    await form.openCreate()
+    const id = await form.openNew(operator)
     await form.fillAuth0(slug('qa-dupiss', 40), 'dupiss01')
     await form.issuer.fill(issuer)
-    const res = await expectExactlyOneWrite(page, CREATE, () => form.create.click(), () => expect(toast(page, /.+/)).toBeVisible())
+    const res = await expectExactlyOneWrite(page, update(id), () => form.update.click(), () => expect(toast(page, /.+/)).toBeVisible())
     expect(res.status()).toBe(409)
     await expect(form.errorOf(form.issuer)).toBeVisible()
   })
 
   test('C-IDP-26 a whitespace-only display name is refused by the form and by the server', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
+    const id = await form.openNew(operator)
     await form.name.fill(slug('qa-blank', 40))
     await form.displayName.fill('     ')
     await form.chooseProvider('Auth0')
     await form.chooseStatus('Inactive')
-    await expectNoWrite(page, CREATE, () => form.create.click(), () => expect(form.errorOf(form.displayName)).toBeVisible())
+    await expectNoWrite(page, update(id), () => form.update.click(), () => expect(form.errorOf(form.displayName)).toBeVisible())
     const res = await operator.raw('POST', '/api/v1/identity_providers', { name: slug('qa-blank2', 40), display_name: '     ', provider: 'auth0', provider_type: 'enterprise', status: 'inactive', config: {} })
     expect(res.status()).toBe(400)
   })
 
-  test('C-IDP-17 double submit: one POST, one provider', async ({ page, operator }) => {
-    const form = new IdpForm(page)
-    await form.openCreate()
-    const name = slug('qa-dbl', 40)
-    await form.fillAuth0(name, 'dbl00001')
-    await expectExactlyOneWrite(page, CREATE, () => rapidClick(form.create), () => expect(toast(page, 'Identity provider created successfully')).toBeVisible())
-    const found = await operator.api<{ rows: unknown[] }>('GET', `/api/v1/identity_providers?page=1&limit=10&name=${name}`)
-    expect(found.rows).toHaveLength(1)
-  })
-
-  test('C-IDP-18 server error: the message is shown, the form keeps its values, the button is usable again', async ({ page }) => {
-    await page.route('**/api/v1/identity_providers', (route) => (route.request().method() === 'POST' ? route.fulfill(SERVER_ERROR) : route.fallback()))
-    const form = new IdpForm(page)
-    await form.openCreate()
-    const name = slug('qa-500', 40)
-    await form.fillAuth0(name, 'err00001')
-    await form.create.click()
-    await expect(toast(page, SERVER_ERROR_TEXT)).toBeVisible()
-    await expect(toast(page, /created successfully/)).toHaveCount(0)
-    await expect(page).toHaveURL(/\/providers\/identity\/create$/)
-    await expect(form.name).toHaveValue(name)
-    await expect(form.issuer).toHaveValue('https://qa-err00001.auth0.com')
-    await expect(form.create).toBeEnabled()
-    await expectNoRawTranslationKeys(page, 'identity provider form after a 500')
-  })
-
-  test('C-IDP-19 refresh mid-form: the browser asks first, nothing is created', async ({ page, operator }) => {
-    const form = new IdpForm(page)
-    await form.openCreate()
-    const name = slug('qa-reload', 40)
-    await form.name.fill(name)
-    const prompted = page.waitForEvent('dialog').then(async (dialog) => {
-      expect(dialog.type()).toBe('beforeunload')
-      await dialog.accept()
-    })
-    await page.reload()
-    await prompted
-    await expect(form.name).toHaveValue('')
-    const found = await operator.api<{ rows: unknown[] }>('GET', `/api/v1/identity_providers?page=1&limit=10&name=${name}`)
-    expect(found.rows).toHaveLength(0)
-  })
-
-  test('C-IDP-20 back mid-form: "Discard changes?" keeps or drops the edit; back after create sends no second POST', async ({ page, operator }) => {
-    const form = new IdpForm(page)
-    await form.openCreate()
-    const name = slug('qa-back', 40)
-    await form.name.fill(name)
-    await form.cancel.click()
-    const dialog = page.getByRole('dialog', { name: 'Discard changes?' })
-    await dialog.getByRole('button', { name: 'Keep editing' }).click()
-    await expect(form.name).toHaveValue(name)
-    await page.getByRole('button', { name: 'Back to Identity Providers' }).click()
-    await dialog.getByRole('button', { name: 'Discard changes' }).click()
-    await expect(page).toHaveURL(/\/providers\/identity(\?|$)/)
-
-    await form.openCreate()
-    await form.fillAuth0(name, 'back0001')
-    await form.create.click()
-    await expect(toast(page, 'Identity provider created successfully')).toBeVisible()
-    await expectNoWrite(page, CREATE, () => page.goBack(), () => expect(page).toHaveURL(/\/providers\/identity\/create$/))
-    const found = await operator.api<{ rows: unknown[] }>('GET', `/api/v1/identity_providers?page=1&limit=10&name=${name}`)
-    expect(found.rows).toHaveLength(1)
-  })
-
   test('C-IDP-21 keyboard only: Tab through name, display name, provider, status and submit an inactive provider with Enter', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
+    await form.openNew(operator)
     const name = slug('qa-kbd', 40)
     await form.name.focus()
     await page.keyboard.type(name)
@@ -486,16 +403,16 @@ test.describe('create identity provider', () => {
     await expect(page.getByRole('option', { name: 'Inactive', exact: true })).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(form.status).toHaveText('Inactive')
-    await form.create.focus()
+    await form.update.focus()
     await page.keyboard.press('Enter')
-    await expect(toast(page, 'Identity provider created successfully')).toBeVisible()
+    await expect(toast(page, 'Identity provider updated successfully')).toBeVisible()
     const found = await operator.api<{ rows: { status: string }[] }>('GET', `/api/v1/identity_providers?page=1&limit=10&name=${name}`)
     expect(found.rows[0].status).toBe('inactive')
   })
 
-  test('C-IDP-22 keyboard only: choosing a status or a provider with the keys keeps focus on the select', async ({ page }) => {
+  test('C-IDP-22 keyboard only: choosing a status or a provider with the keys keeps focus on the select', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
+    await form.openNew(operator)
     await form.status.focus()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('option', { name: 'Active', exact: true })).toBeFocused()
@@ -506,20 +423,19 @@ test.describe('create identity provider', () => {
     await expect(form.status).toBeFocused()
   })
 
-  test('C-IDP-23 axe scan and raw-key check: the form for every provider kind, with errors', async ({ page }) => {
+  test('C-IDP-23 axe scan and raw-key check: the form for every provider kind, with errors', async ({ page, operator }) => {
     const form = new IdpForm(page)
-    await form.openCreate()
-    await expectAccessible(page, 'create form, Maintainerd', HEADER_KBD)
-    await expectNoRawTranslationKeys(page, 'create form, Maintainerd')
-    for (const provider of ['Auth0', 'GitHub', 'Microsoft Entra ID', 'SAML 2.0'] as const) {
+    await form.openNew(operator)
+    for (const provider of ['Maintainerd', 'Auth0', 'GitHub', 'Microsoft Entra ID', 'SAML 2.0'] as const) {
       await form.chooseProvider(provider)
-      await expectAccessible(page, `create form, ${provider}`, HEADER_KBD)
-      await expectNoRawTranslationKeys(page, `create form, ${provider}`)
+      await expectAccessible(page, `provider form, ${provider}`, HEADER_KBD)
+      await expectNoRawTranslationKeys(page, `provider form, ${provider}`)
     }
-    await form.create.click()
+    await form.name.fill('')
+    await form.update.click()
     await expect(form.summary).toBeVisible()
-    await expectAccessible(page, 'create form with errors', HEADER_KBD)
-    await expectNoRawTranslationKeys(page, 'create form with errors')
+    await expectAccessible(page, 'provider form with errors', HEADER_KBD)
+    await expectNoRawTranslationKeys(page, 'provider form with errors')
   })
 })
 

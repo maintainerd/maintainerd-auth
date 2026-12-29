@@ -1,15 +1,10 @@
 import { randomBytes } from 'node:crypto'
-import { expect, type Locator, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
 import type { Operator } from '../../../lib/qa/operator'
+import { showPermissionList } from '../apis/apis'
 
 // Page helpers owned by the console Permissions lane (docs/qa/README.md: an
 // area's helpers live in its folder, so lanes never edit shared files).
-
-/** The top bar's ⌘K hint fails colour contrast on every console page (UIX-215, case C-USR-75). */
-export const HEADER_KBD = { exclude: ['header kbd'], reason: 'UIX-215' }
-
-export const SERVER_ERROR = { status: 500, json: { success: false, error: 'Internal server error' } } as const
-export const SERVER_ERROR_TEXT = /Internal server error|went wrong|try again/i
 
 const hex = (n = 4) => randomBytes(n).toString('hex')
 
@@ -82,62 +77,10 @@ export async function findPermissions(operator: Operator, name: string): Promise
   return res.rows
 }
 
-/** The Add Permission dialog on /permissions. */
-export class PermissionDialog {
-  constructor(private readonly page: Page) {}
-
-  get dialog() { return this.page.getByRole('dialog', { name: 'Add Permission' }) }
-  get api() { return this.dialog.getByRole('combobox', { name: /^API/ }) }
-  get name() { return this.dialog.getByRole('textbox', { name: /Permission Name/ }) }
-  get description() { return this.dialog.getByRole('textbox', { name: /^Description/ }) }
-  get status() { return this.dialog.getByRole('combobox', { name: /^Status/ }) }
-  get create() { return this.dialog.getByRole('button', { name: /Create Permission|Saving/ }) }
-  get cancel() { return this.dialog.getByRole('button', { name: 'Cancel' }) }
-
-  /** The inline error under the field whose control is `field`. */
-  error(field: 'api' | 'name' | 'description'): Locator {
-    // `has` is matched inside each group, so the control is located from the page, not through the dialog.
-    const control =
-      field === 'api'
-        ? this.page.getByRole('combobox', { name: /^API/ })
-        : field === 'name'
-          ? this.page.getByRole('textbox', { name: /Permission Name/ })
-          : this.page.getByRole('textbox', { name: /^Description/ })
-    return this.dialog.getByRole('group').filter({ has: control }).getByRole('alert')
-  }
-
-  async open(): Promise<void> {
-    await this.page.goto('/permissions')
-    await this.page.getByRole('button', { name: 'New Permission' }).click()
-    await expect(this.dialog).toBeVisible()
-  }
-
-  async chooseApi(api: { displayName: string }): Promise<void> {
-    await this.api.click()
-    await this.page.getByPlaceholder(/Search/).last().fill(api.displayName)
-    // The list is searched on the server: pick once it has narrowed to the one match.
-    await expect(this.page.getByRole('option')).toHaveCount(1)
-    await this.page.getByRole('option', { name: new RegExp(api.displayName) }).click()
-  }
-
-  async fill(values: { name?: string; description?: string }): Promise<void> {
-    if (values.name !== undefined) await this.name.fill(values.name)
-    if (values.description !== undefined) await this.description.fill(values.description)
-  }
-
-  async chooseStatus(label: 'Active' | 'Inactive'): Promise<void> {
-    await this.status.click()
-    await this.page.getByRole('option', { name: label, exact: true }).click()
-    await expect(this.status).toHaveText(label)
-  }
-}
-
-/** The Permissions listing, narrowed to one permission by the search box. */
-export async function openListingFor(page: Page, name: string) {
-  await page.goto(`/permissions?search=${encodeURIComponent(name)}`)
-  const row = page.getByRole('row').filter({ hasText: name })
-  await expect(row).toHaveCount(1)
-  return row
+/** The page of an API, which holds its permissions: they live under their API only (UIX-376). */
+export async function openPermissionsOf(page: Page, api: { id: string }): Promise<void> {
+  await page.goto(`/apis/${api.id}`)
+  await showPermissionList(page)
 }
 
 type Raw = { id: string; name: string }
@@ -172,11 +115,4 @@ export async function foreignPermission(operator: Operator, tenantId: string, ap
     api_id: apiId,
   })
   return { id: created.permission_id, name }
-}
-
-/** Types `term` in the listing's search and waits for the list request that carries it, so a stale page is never asserted on. */
-export async function searchFor(page: Page, term: string): Promise<void> {
-  const answered = page.waitForResponse((r) => r.url().includes('/api/v1/permissions?') && r.url().includes(`=${encodeURIComponent(term)}`))
-  await page.getByRole('textbox', { name: /Search permissions/ }).fill(term)
-  await answered
 }

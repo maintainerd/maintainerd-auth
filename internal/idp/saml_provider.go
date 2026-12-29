@@ -360,6 +360,58 @@ func parseSAMLResponse(sp *crewsaml.ServiceProvider, samlResponse string, reques
 	return nil, err
 }
 
+// samlCurrentSPKey is the SP key pair (IDP-018): the deployment's active
+// token-signing key and a certificate for it. Publishing it in metadata lets an
+// IdP verify signed requests and encrypt assertions to us (crewjam decrypts
+// EncryptedAssertion with sp.Key). It rotates with the signing keys, as
+// Keycloak's realm key does. It is the current key of samlSPKeys: a new key signs
+// only after it has been published as the "next" key for samlSPKeyRollover. Both
+// are nil while the deployment has no such key.
+func samlCurrentSPKey() (*rsa.PrivateKey, *x509.Certificate, error) {
+	keys, current, err := samlSPKeys(time.Now())
+	if err != nil || keys == nil {
+		return nil, nil, err
+	}
+	return keys[current].key, keys[current].cert, nil
+}
+
+// samlDraftServiceProvider describes this service to an IdP that has not given
+// its own values yet: most ask for ours first (IDP-059). It has no IdP metadata
+// and trusts no certificate, so it only serves to print our metadata; no sign-in
+// is ever built from it.
+func samlDraftServiceProvider(spEntityID, acsURL, metadataURL string) (*crewsaml.ServiceProvider, error) {
+	parsedACS, err := url.Parse(acsURL)
+	if err != nil {
+		return nil, fmt.Errorf("invalid ACS URL: %w", err)
+	}
+	parsedMeta, err := url.Parse(metadataURL)
+	if err != nil {
+		return nil, fmt.Errorf("invalid metadata URL: %w", err)
+	}
+	spKey, spCert, err := samlCurrentSPKey()
+	if err != nil {
+		return nil, err
+	}
+	return &crewsaml.ServiceProvider{
+		EntityID:              spEntityID,
+		MetadataURL:           *parsedMeta,
+		AcsURL:                *parsedACS,
+		AuthnNameIDFormat:     crewsaml.PersistentNameIDFormat,
+		MetadataValidDuration: 24 * time.Hour,
+		Key:                   spKey,
+		Certificate:           spCert,
+	}, nil
+}
+
+// hasSAMLIdPValues reports whether anything of the IdP was filled in yet.
+func hasSAMLIdPValues(idp *IdentityProvider) bool {
+	var cfg SAMLProviderConfig
+	if len(idp.Config) == 0 || json.Unmarshal(idp.Config, &cfg) != nil {
+		return len(idp.Config) > 0
+	}
+	return cfg.EntityID != "" || cfg.SSOURL != "" || cfg.Certificate != ""
+}
+
 // buildSAMLServiceProvider constructs a crewjam/saml ServiceProvider from the
 // IdP config and our SP endpoint URLs.
 func buildSAMLServiceProvider(cfg *SAMLProviderConfig, spEntityID, acsURL, metadataURL, sloURL string) (*crewsaml.ServiceProvider, error) {
@@ -399,20 +451,9 @@ func buildSAMLServiceProvider(cfg *SAMLProviderConfig, spEntityID, acsURL, metad
 		nameIDFmt = crewsaml.NameIDFormat(cfg.NameIDFormat)
 	}
 
-	// The SP key pair (IDP-018): the deployment's active token-signing key and a
-	// certificate for it. Publishing it in metadata lets an IdP verify signed
-	// requests and encrypt assertions to us (crewjam decrypts EncryptedAssertion
-	// with sp.Key). It rotates with the signing keys, as Keycloak's realm key does.
-	// It is the current key of samlSPKeys: a new key signs only after it has been
-	// published as the "next" key for samlSPKeyRollover.
-	var spKey *rsa.PrivateKey
-	var spCert *x509.Certificate
-	spKeys, current, keyErr := samlSPKeys(time.Now())
-	if keyErr != nil {
-		return nil, keyErr
-	}
-	if spKeys != nil {
-		spKey, spCert = spKeys[current].key, spKeys[current].cert
+	spKey, spCert, err := samlCurrentSPKey()
+	if err != nil {
+		return nil, err
 	}
 
 	sp := &crewsaml.ServiceProvider{

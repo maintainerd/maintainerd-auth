@@ -10,6 +10,7 @@ import {
   activateBranding,
   restoreBranding,
   deleteBranding,
+  uploadBrandingImage,
 } from '@/services/api/branding'
 import type { BrandingRequest } from '@/services/api/branding/types'
 import type { Branding } from '@/services/api/branding/types'
@@ -109,4 +110,8 @@ export function useDeleteBranding() {
       queryClient.invalidateQueries({ queryKey: brandingKeys.list() })
     },
   })
+}
+
+export function useUploadBrandingImage() {
+  return useMutation({ mutationFn: uploadBrandingImage })
 }

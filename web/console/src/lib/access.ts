@@ -103,7 +103,6 @@ const RULES: Rule[] = [
   ...crud("/services", "service"),
   ...crud("/apis", "api"),
   ...crud("/policies", "policy"),
-  ["/permissions", { any: ["permission:read"] }],
   ...crud("/webhooks", "webhook-endpoint"),
   // Event routes have their own permissions (D10); event types are readable with either.
   ...crud("/event-routes", "event-route"),

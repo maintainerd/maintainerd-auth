@@ -15,6 +15,7 @@ import type {
   CreatePermissionRequest,
   UpdatePermissionRequest,
 } from '@/services/api/permissions/types'
+import { fetchAllPages, MAX_PAGE_SIZE } from '@/services/api/fetchAllPages'
 
 /**
  * Query key factory for permissions
@@ -47,23 +48,14 @@ export function usePermissions(params?: PermissionQueryParams, options?: { enabl
   })
 }
 
-/**
- * Hook to fetch permissions for the standard listing page.
- * The shared listing filter uses human labels for system/regular, while the
- * permission API expects an `is_system` boolean.
- */
-export function usePermissionsList(params: Record<string, unknown>) {
-  const { is_system, ...rest } = params
-  const queryParams: PermissionQueryParams = {
-    ...rest as PermissionQueryParams,
-  }
-
-  if (typeof is_system === 'string') {
-    if (is_system === 'system') queryParams.is_system = true
-    else if (is_system === 'regular') queryParams.is_system = false
-  }
-
-  return usePermissions(queryParams)
+/** Every permission of one API: its page groups, searches and filters them (UIX-383). */
+export function useAllApiPermissions(apiId: string) {
+  return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
+    queryKey: [...permissionKeys.lists(), 'all', apiId] as const,
+    queryFn: () => fetchAllPages((page) => fetchPermissions({ api_id: apiId, page, limit: MAX_PAGE_SIZE, sort_by: 'name', sort_order: 'asc' })),
+    enabled: !!apiId,
+  })
 }
 
 /**

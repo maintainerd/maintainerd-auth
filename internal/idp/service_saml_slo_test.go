@@ -612,6 +612,29 @@ func TestSAMLMetadataAdvertisesSingleLogout(t *testing.T) {
 	})
 }
 
+// Most IdPs ask for our address and entity ID before they show their own, so a
+// provider that is half set up already describes this side (IDP-059).
+func TestSAMLMetadataBeforeTheIdPValues(t *testing.T) {
+	withConfig := func(raw string) *sloTestFixture {
+		return newSLOTestFixture(t, func(f *sloTestFixture) { f.idp.Config = datatypes.JSON(raw) })
+	}
+
+	for name, raw := range map[string]string{"no config": "", "only options": `{"sign_authn_requests":false}`} {
+		t.Run(name, func(t *testing.T) {
+			f := withConfig(raw)
+			xmlBytes, err := f.svc.SAMLMetadata(context.Background(), sloTestProviderID)
+			require.NoError(t, err)
+			assert.Contains(t, string(xmlBytes), "/federation/saml/acs/"+sloTestProviderID)
+			assert.Contains(t, string(xmlBytes), "/federation/saml/metadata/"+sloTestProviderID)
+		})
+	}
+
+	t.Run("half of the values is still a mistake", func(t *testing.T) {
+		_, err := withConfig(`{"entity_id":"https://idp.test"}`).svc.SAMLMetadata(context.Background(), sloTestProviderID)
+		require.Error(t, err)
+	})
+}
+
 func TestSAMLLogoutHandlers(t *testing.T) {
 	t.Run("initiate redirects the browser to the IdP", func(t *testing.T) {
 		svc := &mockFederationService{}

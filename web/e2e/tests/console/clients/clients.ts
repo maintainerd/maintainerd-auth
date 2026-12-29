@@ -109,7 +109,93 @@ export async function clientCredentialsStatus(client: { identifier: string }, se
   }
 }
 
-/** The create/edit form at /clients/create and /clients/:id/edit. */
+/** The steps of a new application at /clients/create (UIX-389). Its edit page has every setting at once. */
+export class NewClient {
+  constructor(private readonly page: Page) {}
+
+  get cancel() { return this.page.getByRole('button', { name: 'Cancel' }) }
+  get next() { return this.page.getByRole('button', { name: 'Next', exact: true }) }
+  get back() { return this.page.getByRole('button', { name: 'Back', exact: true }) }
+  get create() { return this.page.getByRole('button', { name: /^(Create application|Saving…)$/ }) }
+  get displayName() { return this.page.getByRole('textbox', { name: /^Display Name\b/ }) }
+  get name() { return this.page.getByRole('textbox', { name: /^Name\b/ }) }
+  get domain() { return this.page.getByRole('textbox', { name: /^Domain\b/ }) }
+  get scopes() { return this.page.getByRole('textbox', { name: /^Allowed Scopes\b/ }) }
+  /** The one title at the top of the current step. */
+  title(name: string | RegExp) { return this.page.getByRole('heading', { name, level: 2 }) }
+  type(type: ClientType) { return this.page.getByRole('radio', { name: new RegExp(`^${NEW_TYPE_LABEL[type]}`) }) }
+  redirect(n = 1) { return this.page.getByRole('textbox', { name: `Address after sign-in ${n}` }) }
+  logout(n = 1) { return this.page.getByRole('textbox', { name: `Address after sign-out ${n}` }) }
+  origin(n = 1) { return this.page.getByRole('textbox', { name: `Allowed web origin ${n}` }) }
+  error(field: 'Name' | 'Display Name' | 'Domain') {
+    const box = field === 'Name' ? this.name : field === 'Display Name' ? this.displayName : this.domain
+    return this.page.getByRole('group').filter({ has: box }).getByRole('alert')
+  }
+
+  async open(): Promise<void> {
+    await this.page.goto('/clients/create')
+    await expect(this.title('What are you connecting?')).toBeVisible()
+  }
+
+  async chooseType(type: ClientType): Promise<void> {
+    await this.type(type).check({ force: true })
+    await expect(this.type(type)).toBeChecked()
+  }
+
+  /** From the start to the About step of `type`. */
+  async openAbout(type: ClientType = 'spa'): Promise<void> {
+    await this.open()
+    await this.chooseType(type)
+    await this.next.click()
+    await expect(this.displayName).toBeVisible()
+  }
+
+  async fillAbout(values: { name: string; displayName: string; domain?: string }): Promise<void> {
+    // The name follows the display name until it is typed, so it is filled last.
+    await this.displayName.fill(values.displayName)
+    await this.name.fill(values.name)
+    if (values.domain !== undefined) await this.domain.fill(values.domain)
+  }
+
+  /** From the start to the third step: Sign-in, or Access of a job. */
+  async openSignIn(values: { name: string; displayName: string; type?: ClientType; domain?: string }): Promise<void> {
+    await this.openAbout(values.type)
+    await this.fillAbout(values)
+    await this.next.click()
+    await expect(values.type === 'm2m' ? this.scopes : this.redirect()).toBeVisible()
+  }
+
+  /** From the start to the last step, with everything filled in. */
+  async openCheck(values: { name: string; displayName: string; type?: ClientType; domain?: string; redirect?: string; scopes?: string }): Promise<void> {
+    await this.openSignIn(values)
+    if (values.redirect) await this.redirect().fill(values.redirect)
+    if (values.scopes) await this.scopes.fill(values.scopes)
+    await this.toCheck()
+  }
+
+  async toCheck(): Promise<void> {
+    await this.next.click()
+    await expect(this.create).toBeEnabled()
+  }
+
+  /** Opens one of the advanced settings of the last step. */
+  async openSetting(name: RegExp): Promise<void> {
+    await this.page.getByRole('button', { name }).click()
+  }
+
+  /** The last screen, for which there is no toast: it would cover its buttons. */
+  get done() { return this.page.getByRole('button', { name: 'Connect another app' }) }
+  ready(displayName: string) { return this.title(`${displayName} is ready`) }
+}
+
+const NEW_TYPE_LABEL: Record<ClientType, string> = {
+  spa: 'Single page app',
+  traditional: 'Website with a server',
+  mobile: 'Mobile or desktop app',
+  m2m: 'Job or service',
+}
+
+/** The edit form at /clients/:id/edit. */
 export class ClientForm {
   constructor(private readonly page: Page) {}
 
@@ -119,7 +205,6 @@ export class ClientForm {
   get clientType() { return this.page.getByRole('combobox', { name: /^Client Type\b/ }) }
   get status() { return this.page.getByRole('combobox', { name: /^Status\b/ }) }
   get scopes() { return this.page.getByRole('textbox', { name: /^Allowed Scopes\b/ }) }
-  get create() { return this.page.getByRole('button', { name: 'Create Client' }) }
   get update() { return this.page.getByRole('button', { name: 'Update Client' }) }
   get cancel() { return this.page.getByRole('button', { name: 'Cancel' }) }
   get summary() { return this.page.getByRole('alert').filter({ hasText: /need attention|needs attention/ }) }
@@ -133,11 +218,6 @@ export class ClientForm {
   redirect(n = 1) { return this.page.getByRole('textbox', { name: `Redirect URIs ${n}` }) }
   logout(n = 1) { return this.page.getByRole('textbox', { name: `Allowed Logout URLs ${n}` }) }
   origin(n = 1) { return this.page.getByRole('textbox', { name: `Additional Web Origins ${n}` }) }
-
-  async openCreate(): Promise<void> {
-    await this.page.goto('/clients/create')
-    await expect(this.create).toBeEnabled()
-  }
 
   async openEdit(clientId: string): Promise<void> {
     await this.page.goto(`/clients/${clientId}/edit`)

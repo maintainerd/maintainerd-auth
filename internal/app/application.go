@@ -51,6 +51,7 @@ func (a *App) ServerApplication() *server.Application {
 		EmailTemplateService:              a.EmailTemplateService,
 		SMSTemplateService:                a.SMSTemplateService,
 		BrandingService:                   a.BrandingService,
+		BrandImageService:                 a.BrandImageService,
 		TenantSettingService:              a.TenantSettingService,
 		EmailConfigService:                a.EmailConfigService,
 		SMSConfigService:                  a.SMSConfigService,

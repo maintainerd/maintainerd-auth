@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Building2, Gauge, FileText, Wrench } from "lucide-react"
+import { Building2, Gauge, FileText, Wrench, TriangleAlert } from "lucide-react"
 import { useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { ConfirmationDialog } from "@/components/dialog"
@@ -126,6 +126,8 @@ export function TenantSettingsPage() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
+          icon={TriangleAlert}
+          tone="warning"
           title={t("tenantSettings.discardDialog.title")}
           description={t("tenantSettings.discardDialog.description")}
           confirmText={t("tenantSettings.discardDialog.confirm")}

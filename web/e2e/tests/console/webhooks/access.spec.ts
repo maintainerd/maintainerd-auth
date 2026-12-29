@@ -70,9 +70,10 @@ test.describe('webhooks listing', () => {
     await page.goto(`/webhooks/${hook.id}`)
     await expect(page.getByRole('heading', { name: hook.url })).toBeVisible()
     const panel = page.getByRole('tabpanel', { name: 'Overview' })
-    await expect(panel.getByText('Shown on the page')).toBeVisible()
-    await expect(panel.getByText(/4 attempts/)).toBeVisible()
-    await expect(panel.getByText(/25 seconds/)).toBeVisible()
+    await expect(page.getByText('Shown on the page')).toBeVisible()
+    await expect(panel.getByText('Tries again up to 4 times')).toBeVisible()
+    await expect(panel.getByText('25 seconds')).toBeVisible()
+    await expect(panel.getByText(/The signing secret is shown once when created/)).toBeVisible()
     expect(await page.evaluate(() => document.body.innerText)).not.toContain(hook.secret)
   })
 

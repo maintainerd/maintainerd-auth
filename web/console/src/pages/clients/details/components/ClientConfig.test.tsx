@@ -50,6 +50,6 @@ describe("ClientConfig", () => {
     expect(screen.getByText("Token Settings")).toBeInTheDocument()
     expect(screen.getByText("grant_types")).toBeInTheDocument()
     expect(screen.getByText("authorization_code, refresh_token")).toBeInTheDocument()
-    expect(screen.getByText("3600")).toBeInTheDocument()
+    expect(screen.getByText("1 hour (3600 seconds)")).toBeInTheDocument()
   })
 })

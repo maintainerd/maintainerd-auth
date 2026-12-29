@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { Edit, Trash2, MoreVertical, Shield, CalendarDays, Play, Pause } from "lucide-react"
+import { Edit, Trash2, MoreVertical, Shield, Play, Pause } from "lucide-react"
 import {
   Button,
   DropdownMenu,
@@ -11,7 +11,7 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
-import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
+import { DetailHead, StatusBadge, type DetailFact } from "@/components/details"
 import { useDeleteRole, useUpdateRoleStatus } from "@/hooks/useRoles"
 import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
@@ -70,22 +70,19 @@ export function RoleHeader({ role, roleId }: RoleHeaderProps) {
   const canDelete = mayDelete && !role.is_default
   const hasMenu = canActivate || canDeactivate || canDelete
 
-  const attributes: DetailAttribute[] = [
+  const attributes: DetailFact[] = [
     {
-      icon: Shield,
       label: t("roles.header.type"),
       value: role.is_system ? t("roles.header.systemRole") : t("roles.header.customRole"),
     },
     ...(role.is_default
-      ? [{ icon: Shield, label: t("roles.header.default"), value: t("roles.header.defaultValue") } satisfies DetailAttribute]
+      ? [{ label: t("roles.header.default"), value: t("roles.header.defaultValue") } satisfies DetailFact]
       : []),
     {
-      icon: CalendarDays,
       label: t("roles.header.created"),
       value: formatDateTime(role.created_at, "date"),
     },
     {
-      icon: CalendarDays,
       label: t("roles.header.lastUpdated"),
       value: formatDateTime(role.updated_at, "date"),
     },
@@ -93,12 +90,8 @@ export function RoleHeader({ role, roleId }: RoleHeaderProps) {
 
   return (
     <>
-      <DetailHeaderCard
-        leading={
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-            <Shield className="size-6" />
-          </div>
-        }
+      <DetailHead
+        icon={Shield}
         title={role.name}
         badge={<StatusBadge status={role.status} />}
         subtitle={role.description}
@@ -153,7 +146,6 @@ export function RoleHeader({ role, roleId }: RoleHeaderProps) {
                             description: t("roles.deactivateDialog.description"),
                           })
                         }
-                        className="text-destructive focus:text-destructive"
                       >
                         <Pause className="mr-2 size-4" />
                         {t("roles.actions.deactivate")}

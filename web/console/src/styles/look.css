@@ -1,0 +1,17 @@
+/* The v0.2.2 look of the console where it is a rule for the whole app (UIX-374).
+   Colours come from the brand theme; rules carry !important where the theme
+   layer of maintainerd-ui does. */
+
+/* The square behind an icon, in tables too, not only on cards. */
+.bg-muted.text-muted-foreground:has(> svg) {
+  background-color: var(--md-icon-container-bg, var(--tint)) !important;
+  color: var(--md-icon-container-text, var(--tint-foreground)) !important;
+}
+
+/* A table of six columns or more, such as the logs, keeps all of them in view. */
+[data-md-table-shell] table:has(> thead th:nth-child(6)) :is(th, td) {
+  padding-inline: 0.25rem;
+}
+[data-md-table-shell] table:has(> thead th:nth-child(6)) td > div {
+  padding-inline: 0.5rem;
+}

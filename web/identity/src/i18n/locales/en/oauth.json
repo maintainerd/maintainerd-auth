@@ -59,7 +59,8 @@
   "grants": {
     "loadFailed": "Failed to load connected applications.",
     "revoked": "Access revoked",
-    "empty": "No connected applications.",
+    "empty": "No connected apps",
+    "emptyHint": "Apps that you allow to use your account show up here.",
     "revokeLabel": "Revoke access for {client}"
   }
 }

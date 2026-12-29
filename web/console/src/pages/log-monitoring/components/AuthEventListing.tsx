@@ -1,6 +1,6 @@
-import { useCallback, useMemo } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useNavigate, useSearchParams } from "react-router-dom"
+import { useSearchParams } from "react-router-dom"
 import { Download } from "lucide-react"
 import {
   Button,
@@ -12,8 +12,9 @@ import { DropdownMenuContent } from "@/components/dropdown-menu"
 import type { SortingState } from "@tanstack/react-table"
 import { ResourceListing, type FilterGroup } from "@/components/data-table"
 import { authEventColumns } from "./AuthEventColumns"
+import { AuthEventPanel } from "./AuthEventPanel"
 import { useAuthEventsList, useExportAuthEvents } from "@/hooks/useAuthEvents"
-import type { AuthEventExportFilters } from "@/services/api/auth-events/types"
+import type { AuthEvent, AuthEventExportFilters } from "@/services/api/auth-events/types"
 import { useToast } from "@/hooks/useToast"
 
 // The server lists newest first and ignores any caller-chosen order (DAT-011).
@@ -47,7 +48,7 @@ function saveBlob(blob: Blob, filename: string) {
 
 export function AuthEventListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
+  const [opened, setOpened] = useState<AuthEvent | null>(null)
   const filterGroups: readonly FilterGroup[] = useMemo(
     () => [
       { key: "category", label: t("logMonitoring.list.filters.category"), options: ["AUTHN", "AUTHZ", "SESSION", "USER", "SYSTEM"] },
@@ -71,30 +72,33 @@ export function AuthEventListing({ tableInCard }: { tableInCard?: boolean } = {}
   }, [exportMutation, searchParams, showError, t])
 
   return (
-    <ResourceListing
-      tableInCard={tableInCard}
-      columns={authEventColumns}
-      defaultSort={DEFAULT_SORT}
-      searchFields={SEARCH_FIELDS}
-      searchPlaceholder={t("logMonitoring.list.searchPlaceholder")}
-      useData={useAuthEventsList}
-      filterGroups={filterGroups}
-      emptyTitle={t("logMonitoring.list.emptyTitle")}
-      emptyDescription={t("logMonitoring.list.emptyDescription")}
-      onRowClick={(event) => navigate(`/logs/${event.auth_event_id}`)}
-      extraActions={
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" data-md-export-button>
-              <Download className="h-4 w-4 mr-1" /> {t("logMonitoring.list.export")}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => void handleExport("csv")}>CSV</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => void handleExport("json")}>JSON</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      }
-    />
+    <>
+      <ResourceListing
+        tableInCard={tableInCard}
+        columns={authEventColumns}
+        defaultSort={DEFAULT_SORT}
+        searchFields={SEARCH_FIELDS}
+        searchPlaceholder={t("logMonitoring.list.searchPlaceholder")}
+        useData={useAuthEventsList}
+        filterGroups={filterGroups}
+        emptyTitle={t("logMonitoring.list.emptyTitle")}
+        emptyDescription={t("logMonitoring.list.emptyDescription")}
+        onRowClick={setOpened}
+        extraActions={
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" data-md-export-button>
+                <Download className="h-4 w-4 mr-1" /> {t("logMonitoring.list.export")}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => void handleExport("csv")}>CSV</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => void handleExport("json")}>JSON</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
+      />
+      {opened && <AuthEventPanel event={opened} onClose={() => setOpened(null)} />}
+    </>
   )
 }

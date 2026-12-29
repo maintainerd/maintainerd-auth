@@ -1,1 +1,1 @@
-export { default } from './ClientAddOrUpdateForm'
+export { default } from './ClientEditForm'

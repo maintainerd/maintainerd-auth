@@ -39,7 +39,6 @@ const tenant = {
         textPrimary: '#2e1065',
       },
       font: { family: 'Georgia, serif' },
-      gradient: 'linear-gradient(180deg, #f5f3ff 0%, #ddd6fe 100%)',
     },
   },
 } as unknown as TenantBootstrap
@@ -96,15 +95,11 @@ describe('AppBootstrap branding', () => {
       expect(style.getPropertyValue('--background')).toBe('#f5f3ff')
       expect(style.getPropertyValue('--card')).toBe('#ffffff')
       expect(style.getPropertyValue('--foreground')).toBe('#2e1065')
-      expect(style.getPropertyValue('--font-family')).toBe('Georgia, serif')
-      expect(style.getPropertyValue('--auth-page-background')).toBe(
-        'linear-gradient(180deg, #f5f3ff 0%, #ddd6fe 100%)',
-      )
+      expect(style.getPropertyValue('--md-font-family')).toBe('Georgia, serif')
     })
 
     unmount()
     expect(document.documentElement.style.getPropertyValue('--primary')).toBe('')
-    expect(document.documentElement.style.getPropertyValue('--auth-page-background')).toBe('')
   })
 
   it('boots once, passing the URL client_id, then reads the session', async () => {

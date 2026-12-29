@@ -61,8 +61,7 @@
     "namePattern": "Permission name must be lowercase colon-separated segments, e.g. users:read or users:read:own",
     "descriptionRequired": "Description is required",
     "descriptionMax": "Description must not exceed {max} characters",
-    "statusRequired": "Status is required",
-    "apiIdRequired": "API is required"
+    "statusRequired": "Status is required"
   },
   "userProfile": {
     "firstNameRequired": "First name is required",

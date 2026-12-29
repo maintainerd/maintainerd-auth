@@ -164,3 +164,8 @@ export function permissionBox(dialog: Locator, name: string) {
 
 /** A username that sorts first in the assign dialogs, which list the first 100 users by username. */
 export const FIRST_USERS_LABEL = 'aa-qa'
+
+/** The Permissions tab starts as a table of what the role can do; the list has the names, their API and the menu. */
+export async function showPermissionNames(page: Page): Promise<void> {
+  await page.getByRole('tabpanel', { name: 'Permissions' }).getByLabel('How to show the permissions').getByText('List', { exact: true }).click()
+}

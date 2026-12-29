@@ -86,52 +86,6 @@ describe("UserHeader", () => {
     )
   }
 
-  it("renders verified email, phone, completion marks, and tenant when present", () => {
-    setup({
-      is_email_verified: true,
-      phone: "12345",
-      is_phone_verified: true,
-      tenant: {
-        tenant_id: "t1",
-        name: "acme",
-        display_name: "Acme Inc",
-        description: "",
-        status: "active",
-        is_public: true,
-        is_system: false,
-        metadata: null,
-        created_at: "2024-01-01T00:00:00Z",
-        updated_at: "2024-01-01T00:00:00Z",
-      },
-    })
-    expect(screen.getByText("jdoe@example.com")).toBeInTheDocument()
-    expect(screen.getByText("12345")).toBeInTheDocument()
-    expect(screen.getByText("Acme Inc")).toBeInTheDocument()
-    expect(screen.getByText("acme")).toBeInTheDocument()
-    // Two "Verified" marks (email + phone) since both are verified.
-    expect(screen.getAllByText("Verified").length).toBe(2)
-  })
-
-  it("renders unverified marks, no-phone placeholder, and no tenant block", () => {
-    setup({ is_email_verified: false, phone: "", tenant: undefined })
-    expect(screen.getAllByText("Not verified").length).toBeGreaterThan(0)
-    // Phone falls back to the em-dash placeholder.
-    expect(screen.getByText("—")).toBeInTheDocument()
-    expect(screen.queryByText("Acme")).not.toBeInTheDocument()
-  })
-
-  it("uses initials from the fullname", () => {
-    setup({ fullname: "John Doe" })
-    expect(screen.getByText("JO")).toBeInTheDocument()
-  })
-
-  it("uses initials from the username when fullname is empty", () => {
-    setup({ fullname: "", username: "zoe" })
-    expect(screen.getByText("ZO")).toBeInTheDocument()
-    // Title also falls back to the username.
-    expect(screen.getByRole("heading", { name: "zoe" })).toBeInTheDocument()
-  })
-
   // UIX-216: the activation copy follows the user's current status.
   it.each([
     ["inactive", "Are you sure you want to activate this user? They will be able to sign in and access the system."],

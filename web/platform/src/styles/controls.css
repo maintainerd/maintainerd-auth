@@ -1,64 +1,9 @@
-/* Borders of inputs and outlined buttons (UIX-327). The package's default is
-   darker, for WCAG 1.4.11; the owner chose the lighter one. Whoever asks the
-   system for more contrast still gets the darker, over the tenant's theme too. */
-:root {
-  --input: #d1d8e2;
-}
-.dark {
-  --input: #3b4048;
-}
-@media (prefers-contrast: more) {
-  :root {
-    --input: #838b98 !important;
-    --md-input-border: #838b98 !important;
-    --md-textarea-border: #838b98 !important;
-    --md-date-picker-border: #838b98 !important;
-    --md-outline-button-border: #838b98 !important;
-  }
-}
-
-/* The label of a solid destructive button (UIX-328). maintainerd-ui 0.3.0 keeps
-   text-destructive buttons red with [class*="text-destructive"], which also
-   matches the text-destructive-foreground of the solid ones: red on red. Same
-   specificity as that rule and later, hover included. */
-:is(html[data-md-theme="active"], html[data-console-theme="active"]) [data-slot="button"][data-variant="destructive"],
-:is(html[data-md-theme="active"], html[data-console-theme="active"]) [data-slot="button"][data-variant="destructive"]:hover {
-  color: var(--md-button-destructive-text, var(--destructive-foreground)) !important;
-}
-
-/* An error or warning keeps its colour under a tenant theme (UIX-334). The theme
-   rule of maintainerd-ui gives every bordered alert the theme's plain alert
-   colours, so "wrong password" looked like a note. */
-:is(html[data-md-theme="active"], html[data-console-theme="active"]) [role="alert"].border.text-destructive {
-  color: var(--destructive-text, var(--destructive)) !important;
-  background-color: color-mix(in oklab, var(--destructive) 7%, var(--card)) !important;
-  border-color: color-mix(in oklab, var(--destructive) 35%, transparent) !important;
-}
-:is(html[data-md-theme="active"], html[data-console-theme="active"]) [role="alert"].border.bg-warning-subtle {
-  background-color: var(--warning-subtle) !important;
-  border-color: color-mix(in oklab, var(--warning) 30%, transparent) !important;
-}
-
-/* Where the keyboard is (UIX-370, WCAG 2.4.7). The package takes the outline off
-   tabs and tab panels and gives them nothing instead, so the focus was lost on
-   the way from the menu into a page. */
-[role="tab"]:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
-  border-radius: var(--radius);
-}
-[role="tabpanel"]:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 4px;
-  border-radius: var(--radius);
-}
+/* What both apps need besides the package's styles. Colours, shapes, pop-ups and
+   forms are in the package (UIX-387), so every maintainerd app has them. */
 #page-content:focus {
   outline: none;
 }
-/* The menu's ring follows the tenant's color like every other ring. */
-:root {
-  --sidebar-ring: var(--ring);
-}
-.dark {
-  --sidebar-ring: var(--ring);
+/* The star of a required field belongs to its label. */
+[data-slot="field-label"]:has(> .text-destructive) {
+  gap: 0;
 }

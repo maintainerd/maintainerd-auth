@@ -1,20 +1,17 @@
 import { API_CONFIG } from '@/services/api/config'
 
 /**
- * Resolves backend-relative branding logo paths to full public API URLs.
- * When the backend stores a logo via file upload, it returns a path like
- * `/public/branding/{uuid}/logo`. This must be prefixed with the public
- * base URL (stripped of /api/v1) to be usable in an <img> tag.
+ * Where to load a picture from. An uploaded one is stored as a path on the
+ * public API (`/public/branding/images/{uuid}`), so it stays right when the
+ * host changes; a link is used as it is.
  */
-export function resolveBrandingLogoUrl(logoUrl: string | null | undefined): string | null {
-  if (!logoUrl) return null
-  if (logoUrl.startsWith('/public/branding/')) {
-    const origin = API_CONFIG.PUBLIC_BASE_URL.replace('/api/v1', '').replace('/public-api/api/v1', '')
-    // In dev we use a proxy path, so just return the logoUrl as-is for relative paths
-    if (API_CONFIG.PUBLIC_BASE_URL.startsWith('/')) {
-      return logoUrl
-    }
-    return `${origin}${logoUrl}`
-  }
-  return logoUrl
+export function resolveBrandingLogoUrl(url: string | null | undefined): string | null {
+  if (!url) return null
+  return url.startsWith('/public/branding/') ? `${API_CONFIG.PUBLIC_BASE_URL}${url}` : url
+}
+
+/** A picture a theme keeps in its metadata, such as the logo for dark backgrounds. */
+export function brandImage(branding: { metadata?: Record<string, unknown> | null } | null | undefined, key: 'logo_dark_url' | 'user_card_image_url'): string {
+  const value = branding?.metadata?.[key]
+  return typeof value === 'string' ? value : ''
 }

@@ -90,9 +90,8 @@ describe('brandingSchema field rules', () => {
 
   it('defaults the editor state to a new theme', async () => {
     const parsed = await brandingSchema.validate(validBranding)
-    expect(parsed.logo_mode).toBe('url')
-    expect(parsed.logo_data).toBe('')
-    expect(parsed.tokens['colors.primary']).toMatch(/^#/)
+    expect(parsed.mode).toBe('light')
+    expect(parsed.theme['colors.primary']).toMatch(/^#/)
     expect(parsed.login_pages.login.title).toBeTruthy()
     expect(parsed.presentation.logoPlacement).toBeTruthy()
   })

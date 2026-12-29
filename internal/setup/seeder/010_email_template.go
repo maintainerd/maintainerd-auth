@@ -47,7 +47,7 @@ const accountDeletionEmailHTML = `<!DOCTYPE html>
 <h2>Your Account Is Scheduled for Deletion</h2>
 <p>Your account has been disabled and will be permanently deleted on <strong>{{.ScheduledFor}}</strong>.</p>
 <p>Changed your mind? Cancel the deletion before then to keep your account:</p>
-<p><a href="{{.CancelURL}}" style="display: inline-block; padding: 10px 20px; background: #2563eb; color: #ffffff; text-decoration: none; border-radius: 4px;">Keep my account</a></p>
+<p><a href="{{.CancelURL}}" style="display: inline-block; padding: 10px 20px; background: {{.BrandColor}}; color: {{.BrandTextColor}}; text-decoration: none; border-radius: 4px;">Keep my account</a></p>
 <p>If you did not ask to delete your account, use the link above and contact your administrator.</p>
 </body>
 </html>`

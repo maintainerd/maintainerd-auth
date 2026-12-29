@@ -1,19 +1,20 @@
-# Style And Theme Organization
+# Styles and themes
 
-The palette, base styles, runtime-branding rules and toast styles come from
-`@maintainerd/maintainerd-ui/styles.css`, imported by `src/index.css`. Do not
-copy them back into the app; change them in the package.
+The look comes from `@maintainerd/maintainerd-ui/styles.css`, imported by
+`src/index.css`: the palette, the base styles and the look of every component.
+Its default is the look of this app, the way Material UI has one. Do not copy it
+into the app; change it in the package.
 
-The branding rules are scoped under `html[data-md-theme="active"]` (the
-package's neutral attribute since 0.3.0; the old `data-console-theme` is
-deprecated and goes in 0.4.0). The console does not set
-`data-md-theme-variant`.
-`consoleTheme.ts` sets that attribute and the tenant's `--md-*` values at
-runtime. The toast container props (`toasterProps`, `useColorMode`) come from the
-package too.
+The font is `web/platform/src/styles/inter.css`, for both apps. `look.css` has
+the few rules only the console needs.
 
-When adding a themeable component, prefer a stable `data-md-*` or
-`data-console-*` attribute on the component over styling Tailwind utility
-classes directly. Add its rule to the package's `brand/*.css`, then add the
-token defaults in `themeTokens.ts`, map them in `consoleTheme.ts`, and wire
-backend seed defaults so new tenants receive the same configurable surface.
+Branding is this service's own, and only goes over that default:
+
+- `web/platform/src/theme/settings.ts` lists every value an organization can
+  change, with the `--md-*` variable it sets.
+- `web/platform/src/theme/theme.ts` reads a saved theme, which holds only what
+  was changed, and puts it on the page. Both apps use it.
+
+To make something else themeable: give it a `--md-*` variable in the package,
+then add it to `settings.ts` and name it in `i18n/locales/en/branding.json`
+(`themes.look`). No default goes into the database.

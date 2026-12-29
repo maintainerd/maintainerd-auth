@@ -3,7 +3,7 @@ import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useForm, Controller } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { Copy, KeyRound, ShieldAlert } from "lucide-react"
+import { Copy, KeyRound, ShieldAlert, TriangleAlert } from "lucide-react"
 import {
   Button,
   Card,
@@ -18,6 +18,7 @@ import { DetailsContainer } from "@/components/container"
 import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
+  FormPage,
   FormInputField,
   FormTextareaField,
   FormSelectField,
@@ -310,7 +311,7 @@ export default function WebhookAddOrUpdateForm() {
           }
         />
 
-        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={webhookId || "create"}>
+        <FormPage onSubmit={handleSubmit(onSubmit)} key={webhookId || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("webhooks.form.endpoint.title")}</CardTitle>
@@ -420,7 +421,7 @@ export default function WebhookAddOrUpdateForm() {
 
           {/* Actions */}
           <FormErrorSummary errors={errors} />
-          <div className="flex flex-wrap justify-end gap-3">
+          <div data-form-actions className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="outline" onClick={handleCancel} disabled={isLoading}>
               {t("common.actions.cancel")}
             </Button>
@@ -430,12 +431,14 @@ export default function WebhookAddOrUpdateForm() {
               submitText={submitButtonText}
             />
           </div>
-        </form>
+        </FormPage>
 
         <ConfirmationDialog
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
+          icon={TriangleAlert}
+          tone="warning"
           title={t("webhooks.form.discard.title")}
           description={t("webhooks.form.discard.description")}
           confirmText={t("webhooks.form.discard.confirm")}

@@ -45,15 +45,16 @@
   "details": {
     "backToApis": "Back to APIs",
     "notFoundTitle": "API not found",
-    "notFoundDescription": "The API you're looking for doesn't exist or may have been removed.",
-    "tabs": {
-      "permissions": "Permissions"
-    }
+    "notFoundDescription": "The API you're looking for doesn't exist or may have been removed."
+  },
+  "identity": {
+    "identifier": "Identifier",
+    "hint": "Apps ask for this value (the audience) when they want a token for this API.",
+    "service": "Belongs to",
+    "openService": "Open the service"
   },
   "header": {
     "apiName": "API Name",
-    "identifier": "Identifier",
-    "service": "Service",
     "created": "Created",
     "lastUpdated": "Last updated",
     "type": "Type",
@@ -65,7 +66,22 @@
   },
   "permissionsTab": {
     "title": "Permissions",
-    "description": "Permissions assigned to this API",
+    "description": "What this API can allow. Roles and applications are given these.",
+    "summary": "{count, plural, one {# thing} other {# things}} this API can allow, grouped by what they are about",
+    "searchPlaceholder": "Search permissions of this API",
+    "filterStatus": "Status",
+    "filterType": "Type",
+    "typeSystem": "System",
+    "typeRegular": "Your own",
+    "noMatches": "No permission matches",
+    "noMatchesHint": "Try another word, or clear the filters.",
+    "view": "How to show the permissions",
+    "groups": "Groups",
+    "list": "List",
+    "ownAccount": "own account",
+    "showing": "Showing {shown} of {total} groups",
+    "showAll": "Show all",
+    "editNamed": "Edit {name}",
     "add": "Add Permission",
     "edit": "Edit Permission",
     "delete": "Delete Permission",

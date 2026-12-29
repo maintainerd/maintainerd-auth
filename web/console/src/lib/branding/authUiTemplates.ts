@@ -19,6 +19,7 @@ export type LoginFormLogoPlacement = typeof LOGIN_FORM_LOGO_PLACEMENTS[number]["
 
 export const SPLIT_SHOWCASE_VISUAL_STYLES = [
   { value: "default", get label() { return i18n.t("branding.templateCatalog.visualStyles.default") } },
+  { value: "layered-shield", get label() { return i18n.t("branding.templateCatalog.visualStyles.layeredShield") } },
   { value: "identity-mesh", get label() { return i18n.t("branding.templateCatalog.visualStyles.identityMesh") } },
   { value: "access-grid", get label() { return i18n.t("branding.templateCatalog.visualStyles.accessGrid") } },
   { value: "security-radar", get label() { return i18n.t("branding.templateCatalog.visualStyles.securityRadar") } },
@@ -44,7 +45,7 @@ export const DEFAULT_AUTH_UI_TEMPLATE_PRESENTATION: AuthUiTemplatePresentation =
   // as a row inside the form. Kept in step with the backend seeder default.
   logoPlacement: "above-form",
   logoDetail: "Open-source Cloud Platform",
-  splitShowcaseVisualStyle: "default",
+  splitShowcaseVisualStyle: "layered-shield",
   splitShowcaseTitle: "Secure access for your workspace",
   splitShowcaseSubtitle: "Sign in with the protections, policies, and identity controls your team expects.",
   splitShowcaseImageUrl: "",

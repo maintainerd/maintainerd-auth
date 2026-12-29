@@ -1,22 +1,24 @@
-import { useEffect } from "react"
+import { brandDetail, brandLabel } from "@maintainerd/auth-platform/lib/brandNames"
+import { TriangleAlert } from "lucide-react"
+import { useEffect, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
-import { FormProvider, useForm } from "react-hook-form"
+import { FormProvider, useForm, type FieldErrors } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { yupResolver } from "@hookform/resolvers/yup"
 import {
   Button,
   Card,
   CardContent,
-  CardHeader,
-  Separator,
+  FormActions,
   Skeleton,
 } from "@maintainerd/maintainerd-ui"
-import { CardTitle } from "@/components/card/CardTitle"
+import { THEME_SETTINGS } from "@maintainerd/auth-platform/theme/settings"
+import { isThemeColor, themeMode, themeValues, toSavedTheme, savedThemeFromMetadata, withoutTheme } from "@maintainerd/auth-platform/theme/theme"
 import { DetailsContainer } from "@/components/container"
 import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
-  FormInputField,
+  FormPage,
   FormSubmitButton,
   applyServerErrors,
   FormErrorSummary,
@@ -26,7 +28,6 @@ import { brandingSchema, loginPageCopyDraft, type BrandingFormData } from "@/lib
 import { useBranding, useCreateBranding, useUpdateBranding } from "@/hooks/useBranding"
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
-import { invalidColorTokens, tokenLabel, tokensFromMetadata, metadataFromTokens } from "../themeTokens"
 import {
   authUiTemplatePresentationFromMetadata,
   authUiTemplatePresentationMetadata,
@@ -36,11 +37,15 @@ import {
 import {
   loginPageContentCollectionMetadata,
   loginPagePreviewsFromMetadata,
+  type LoginPagePreviewId,
 } from "@/lib/branding/loginPageContent"
+import { settingLabelKey } from "@/components/theme/settingLabel"
+import { brandImage } from "@/utils/branding"
 import { BRANDING_THEMES_LIST_URL } from "../brandingNavigation"
-import { BrandingLinkFields } from "./BrandingLinkFields"
-import { BrandingLogoFields } from "./BrandingLogoFields"
-import { BrandingThemeSections } from "./BrandingThemeSections"
+import { DEFAULT_CONSOLE_LOGO_LABEL } from "./BrandingNames"
+import { BrandingPreview, type PreviewedApp } from "./BrandingPreview"
+import { BrandingSettings } from "./BrandingSettings"
+import { LoginPageSettings } from "./LoginPageSettings"
 
 // Backend snake_case field keys → form field names.
 const BACKEND_FIELD_MAP: Record<string, keyof BrandingFormData> = {
@@ -59,6 +64,25 @@ const BACKEND_FIELD_MAP: Record<string, keyof BrandingFormData> = {
   privacy_policy_url: "privacy_policy_url",
   terms_of_service_url: "terms_of_service_url",
 }
+
+/** The section of the panel a field is in, so that a mistake opens it. */
+const SECTION_OF: Partial<Record<keyof BrandingFormData, string>> = {
+  name: "basic",
+  company_name: "basic",
+  logo_url: "images",
+  logo_dark_url: "images",
+  favicon_url: "images",
+  user_card_image_url: "images",
+  logo_label: "consoleApp",
+  logo_detail: "consoleApp",
+  identity_logo_label: "identityApp",
+  support_url: "links",
+  privacy_policy_url: "links",
+  terms_of_service_url: "links",
+  ui_template: "loginTemplate",
+}
+/** These show on the sign-in page; the others on the console. */
+const SIGN_IN_SECTIONS = new Set(["basic", "images", "identityApp", "links", "loginTemplate", "sign-in"])
 
 export default function BrandingForm() {
   const { t } = useTranslation()
@@ -104,8 +128,12 @@ export default function BrandingForm() {
     mode: "onTouched",
     reValidateMode: "onChange",
   })
+  const [openSection, setOpenSection] = useState<string | null>("basic")
+  const [previewedApp, setPreviewedApp] = useState<PreviewedApp>("sign-in")
+  // Which sign-in page the preview shows; a view choice, not a form value.
+  const [loginPageId, setLoginPageId] = useState<LoginPagePreviewId>("login")
   const {
-    register,
+    watch,
     handleSubmit,
     reset,
     setError,
@@ -129,10 +157,10 @@ export default function BrandingForm() {
         support_url: branding.support_url ?? "",
         privacy_policy_url: branding.privacy_policy_url ?? "",
         terms_of_service_url: branding.terms_of_service_url ?? "",
-        tokens: tokensFromMetadata(branding.metadata),
-        logo_mode: "url",
-        logo_data: "",
-        logo_content_type: "",
+        logo_dark_url: brandImage(branding, "logo_dark_url"),
+        user_card_image_url: brandImage(branding, "user_card_image_url"),
+        theme: themeValues(savedThemeFromMetadata(branding.metadata)),
+        mode: themeMode(savedThemeFromMetadata(branding.metadata)),
         login_pages: loginPageCopyDraft(branding.metadata),
         presentation: authUiTemplatePresentationFromMetadata(branding.metadata),
       })
@@ -145,9 +173,9 @@ export default function BrandingForm() {
 
   const onSubmit = async (data: BrandingFormData) => {
     // The setting may sit in a closed section, so the message names it.
-    const wrongColors = invalidColorTokens(data.tokens)
+    const wrongColors = THEME_SETTINGS.filter(({ id, kind }) => kind === "color" && !isThemeColor(data.theme[id] ?? ""))
     if (wrongColors.length > 0) {
-      showError(t("branding.themes.form.wrongColors", { settings: wrongColors.map(tokenLabel).join(", ") }))
+      showError(t("branding.themes.form.wrongColors", { settings: wrongColors.map(({ id }) => t(settingLabelKey(id))).join(", ") }))
       return
     }
     const selectedUiTemplate = getAuthUiTemplate(data.ui_template)
@@ -164,21 +192,22 @@ export default function BrandingForm() {
       show_logo_label: data.show_logo_label ?? true,
       identity_logo_label: (data.identity_logo_label ?? "").trim(),
       identity_show_logo_label: data.identity_show_logo_label ?? true,
-      logo_url: data.logo_mode === 'url' ? (data.logo_url ?? "").trim() : "",
+      logo_url: (data.logo_url ?? "").trim(),
       favicon_url: (data.favicon_url ?? "").trim(),
       support_url: (data.support_url ?? "").trim(),
       privacy_policy_url: (data.privacy_policy_url ?? "").trim(),
       terms_of_service_url: (data.terms_of_service_url ?? "").trim(),
       metadata: loginPageContentCollectionMetadata(
         authUiTemplatePresentationMetadata({
-          ...(branding?.metadata ?? {}),
-          ...metadataFromTokens(data.tokens),
+          ...withoutTheme(branding?.metadata),
+          // Only what was changed; the package has the rest (UIX-387).
+          ...toSavedTheme(data.theme, data.mode),
+          logo_dark_url: data.logo_dark_url.trim(),
+          user_card_image_url: data.user_card_image_url.trim(),
           auth_ui_template: selectedUiTemplate.id,
         }, data.presentation),
         loginPages,
       ),
-      logo_data: data.logo_mode === 'file' && data.logo_data ? data.logo_data : undefined,
-      logo_content_type: data.logo_mode === 'file' && data.logo_content_type ? data.logo_content_type : undefined,
     }
 
     try {
@@ -212,6 +241,23 @@ export default function BrandingForm() {
       showError(error)
     }
   }
+
+  // A field in a closed section cannot show what is wrong with it.
+  const onInvalid = (invalid: FieldErrors<BrandingFormData>) => {
+    const section = Object.keys(invalid).map((field) => SECTION_OF[field as keyof BrandingFormData]).find(Boolean)
+    if (section) setOpenSection(section)
+  }
+
+  const openSettings = (section: string | null) => {
+    setOpenSection(section)
+    if (section) setPreviewedApp(SIGN_IN_SECTIONS.has(section) ? "sign-in" : "console")
+  }
+
+  const values = watch()
+  const template = getAuthUiTemplate(values.ui_template)
+  const loginPages = loginPagePreviewsFromMetadata(branding?.metadata).map((page) => ({ ...page, ...values.login_pages[page.id] }))
+  const loginPage = loginPages.find((page) => page.id === loginPageId) ?? loginPages[0]
+  const logos = { logoUrl: values.logo_url, logoDarkUrl: values.logo_dark_url }
 
   const pageTitle = isCreating
     ? t("branding.themes.form.createTitle")
@@ -283,64 +329,51 @@ export default function BrandingForm() {
         />
 
         <FormProvider {...form}>
-          <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={brandingId || "create"}>
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">{t("branding.themes.form.basicTitle")}</CardTitle>
-                <p className="text-sm text-muted-foreground">{t("branding.themes.form.basicDescription")}</p>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid gap-4 md:grid-cols-2">
-                  <FormInputField
-                    label={t("branding.themes.form.name")}
-                    placeholder={t("branding.themes.form.namePlaceholder")}
-                    disabled={isLoading || !!branding?.is_system}
-                    description={branding?.is_system ? t("branding.themes.form.systemNameDescription") : undefined}
-                    required
-                    error={errors.name?.message}
-                    {...register("name")}
-                  />
-                  <FormInputField
-                    label={t("branding.themes.form.companyName")}
-                    placeholder={t("branding.themes.form.companyPlaceholder")}
+          <FormPage onSubmit={handleSubmit(onSubmit, onInvalid)} key={brandingId || "create"}>
+            <div className="grid items-start gap-5 lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
+              <BrandingSettings
+                isSystem={!!branding?.is_system}
+                disabled={isLoading}
+                open={openSection}
+                onOpen={openSettings}
+                loginTemplate={
+                  <LoginPageSettings
+                    pages={loginPages}
+                    selectedPage={loginPage}
+                    onSelectPage={setLoginPageId}
+                    selectedTemplate={template}
                     disabled={isLoading}
-                    error={errors.company_name?.message}
-                    {...register("company_name")}
                   />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">{t("branding.themes.form.assetsTitle")}</CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  {t("branding.themes.form.assetsDescription")}
-                </p>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <BrandingLogoFields disabled={isLoading} />
-                <Separator />
-                <BrandingLinkFields disabled={isLoading} />
-              </CardContent>
-            </Card>
-
-            <BrandingThemeSections savedMetadata={branding?.metadata} disabled={isLoading} />
+                }
+              />
+              <BrandingPreview
+                app={previewedApp}
+                onAppChange={setPreviewedApp}
+                theme={toSavedTheme(values.theme, values.mode)}
+                template={template}
+                page={loginPage}
+                presentation={{ ...values.presentation, logoDetail: brandDetail(values.presentation.logoDetail, values.company_name) }}
+                signInBrand={{ ...logos, logoLabel: brandLabel(values.identity_logo_label, values.company_name), showLogoLabel: values.identity_show_logo_label ?? true }}
+                consoleBrand={{ ...logos, logoLabel: brandLabel(values.logo_label, values.company_name, DEFAULT_CONSOLE_LOGO_LABEL), logoDetail: values.logo_detail, showLogoLabel: values.show_logo_label ?? true }}
+              />
+            </div>
 
             <FormErrorSummary errors={errors} />
-            <div className="flex flex-wrap justify-end gap-3">
+            <FormActions>
               <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isLoading}>
                 {t("common.actions.cancel")}
               </Button>
               <FormSubmitButton isSubmitting={isLoading} submitText={submitButtonText} />
-            </div>
-          </form>
+            </FormActions>
+          </FormPage>
         </FormProvider>
 
         <ConfirmationDialog
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
+          icon={TriangleAlert}
+          tone="warning"
           title={t("branding.templateForm.discard.title")}
           description={t("branding.templateForm.discard.description")}
           confirmText={t("branding.templateForm.discard.confirm")}

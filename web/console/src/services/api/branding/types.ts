@@ -3,8 +3,8 @@
  *
  * Branding records are per-tenant themes. Exactly one is active (the loaded
  * style). System records (seeded default / light / dark) can be
- * edited and activated but never deleted. Theme tokens (colors, font) live in
- * the freeform `metadata` JSON; only logo/favicon/support/legal URLs and
+ * edited and activated but never deleted. What a theme changed about the look
+ * lives in the freeform `metadata` JSON; only logo/favicon/support/legal URLs and
  * company name are dedicated fields.
  */
 
@@ -50,6 +50,9 @@ export interface BrandingRequest {
   privacy_policy_url: string
   terms_of_service_url: string
   metadata: Record<string, unknown>
-  logo_data?: string         // base64-encoded; mutually exclusive with logo_url
-  logo_content_type?: string // "image/png" | "image/jpeg" | "image/webp"
+}
+
+/** An uploaded picture: the address to save in a theme or an application. */
+export interface BrandingImage {
+  url: string
 }

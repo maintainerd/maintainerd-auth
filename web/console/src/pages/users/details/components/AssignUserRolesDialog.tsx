@@ -1,6 +1,6 @@
 import { useState, useEffect, type FormEvent } from "react"
 import { useTranslation } from "react-i18next"
-import { Plus, Search } from "lucide-react"
+import { Plus, Search, Shield } from "lucide-react"
 import {
   Button,
   Input,
@@ -8,15 +8,15 @@ import {
   Checkbox,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   ListSkeleton,
+  DialogHead,
+  PickCount,
 } from "@maintainerd/maintainerd-ui"
 import { useRoles } from "@/hooks/useRoles"
 import { useAssignUserRoles } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
+import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
 import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 
 interface AssignUserRolesDialogProps {
@@ -34,18 +34,22 @@ export function AssignUserRolesDialog({
 }: AssignUserRolesDialogProps) {
   const { t } = useTranslation()
   const [selectedRoles, setSelectedRoles] = useState<string[]>([])
-  const [searchQuery, setSearchQuery] = useState("")
+  // The search is sent to the server: filtering the first 100 roles in the
+  // browser made role 101 and later impossible to assign (UIX-225). The rows of
+  // the search before are filtered here until the answer is there.
+  const { searchInput, debouncedValue: searchQuery, handleSearchChange, handleKeyDown, setSearchValue } = useDebouncedSearch()
 
   const { showSuccess, showError } = useToast()
   const assignRolesMutation = useAssignUserRoles()
 
   // Fetch all roles — only while the dialog is open.
-  const { data: rolesData, isLoading: isLoadingRoles } = useRoles(
+  const { data: rolesData, isLoading: isLoadingRoles, isPlaceholderData } = useRoles(
     {
       page: 1,
       limit: 100,
       sort_by: 'name',
-      sort_order: 'asc'
+      sort_order: 'asc',
+      search: searchQuery || undefined,
     },
     { enabled: open }
   )
@@ -54,9 +58,9 @@ export function AssignUserRolesDialog({
   useEffect(() => {
     if (!open) {
       setSelectedRoles([])
-      setSearchQuery("")
+      setSearchValue("")
     }
-  }, [open])
+  }, [open, setSearchValue])
 
   const handleRoleToggle = (roleId: string) => {
     setSelectedRoles(prev =>
@@ -66,17 +70,14 @@ export function AssignUserRolesDialog({
     )
   }
 
+  // Select All acts on the rows the list shows, never on roles it hides (UIX-301).
   const handleSelectAll = () => {
-    const availableRoles = (rolesData?.rows ?? []).filter(
-      role => !existingRoleIds.includes(role.role_id)
+    const listedIds = filteredRoles.map(role => role.role_id)
+    setSelectedRoles(prev =>
+      listedIds.every(id => prev.includes(id))
+        ? prev.filter(id => !listedIds.includes(id))
+        : [...new Set([...prev, ...listedIds])]
     )
-    const availableRoleIds = availableRoles.map(r => r.role_id)
-    
-    if (selectedRoles.length === availableRoleIds.length) {
-      setSelectedRoles([])
-    } else {
-      setSelectedRoles(availableRoleIds)
-    }
   }
 
   const submitRoles = useSubmitOnce(async () => {
@@ -108,30 +109,28 @@ export function AssignUserRolesDialog({
   // Filter roles based on search query and exclude already assigned roles
   const filteredRoles = rolesData?.rows?.filter(role =>
     !existingRoleIds.includes(role.role_id) &&
-    (role.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (role.description ?? "").toLowerCase().includes(searchQuery.toLowerCase()))
+    (role.name.toLowerCase().includes(searchInput.trim().toLowerCase()) ||
+    (role.description ?? "").toLowerCase().includes(searchInput.trim().toLowerCase()))
   ) ?? []
 
-  const availableRolesCount = rolesData?.rows?.filter(
-    role => !existingRoleIds.includes(role.role_id)
-  ).length ?? 0
+  const allListedSelected = filteredRoles.length > 0 && filteredRoles.every(role => selectedRoles.includes(role.role_id))
+  const isSearching = isLoadingRoles || ((searchInput !== searchQuery || isPlaceholderData) && filteredRoles.length === 0)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("users.assignRolesDialog.title")}</DialogTitle>
-          <DialogDescription>
-            {t("users.assignRolesDialog.description")}
-          </DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={Shield}
+          title={t("users.assignRolesDialog.title")}
+          description={t("users.assignRolesDialog.description")}
+        />
 
-        <div className="space-y-4 py-4">
+        <div className="space-y-4 pb-1">
           {/* Search and Select All */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <Label>{t("users.assignRolesDialog.selectRoles")}</Label>
-              {availableRolesCount > 0 && (
+              {filteredRoles.length > 0 && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -139,7 +138,7 @@ export function AssignUserRolesDialog({
                   onClick={handleSelectAll}
                   className="h-7 text-xs"
                 >
-                  {selectedRoles.length === availableRolesCount
+                  {allListedSelected
                     ? t("users.assignRolesDialog.deselectAll")
                     : t("users.assignRolesDialog.selectAll")}
                 </Button>
@@ -151,33 +150,35 @@ export function AssignUserRolesDialog({
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder={t("users.assignRolesDialog.searchPlaceholder")}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                value={searchInput}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                onKeyDown={handleKeyDown}
                 className="pl-8"
               />
             </div>
           </div>
 
           {/* Roles List */}
-          <div className="border rounded-lg max-h-[400px] overflow-y-auto">
-            {isLoadingRoles && (
+          <div data-pick-list className="max-h-[400px] divide-y overflow-y-auto rounded-lg border">
+            {isSearching && (
               <ListSkeleton rows={3} label={t("users.assignRolesDialog.loading")} className="p-3" />
             )}
 
-            {!isLoadingRoles && filteredRoles.length === 0 && (
+            {!isSearching && filteredRoles.length === 0 && (
               <div className="text-center py-8 text-muted-foreground text-sm">
-                {searchQuery
+                {searchInput
                   ? t("users.assignRolesDialog.noMatches")
                   : t("users.assignRolesDialog.allAssigned")}
               </div>
             )}
 
-            {!isLoadingRoles && filteredRoles.length > 0 && (
+            {!isSearching && filteredRoles.length > 0 && (
               <div className="divide-y">
                 {filteredRoles.map((role) => (
                   <div
                     key={role.role_id}
-                    className="flex items-start gap-3 p-3 hover:bg-accent/50 transition-colors"
+                    data-pick-row
+                className="flex items-center gap-3 px-3.5 py-2.5"
                   >
                     <Checkbox
                       id={role.role_id}
@@ -190,7 +191,7 @@ export function AssignUserRolesDialog({
                       className="flex-1 cursor-pointer"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="font-medium">{role.name}</span>
+                        <span className="text-sm font-medium">{role.name}</span>
                         {role.is_system && (
                           <span className="text-xs px-1.5 py-0.5 rounded bg-secondary text-secondary-foreground">
                             {t("common.labels.system")}
@@ -212,14 +213,10 @@ export function AssignUserRolesDialog({
             )}
           </div>
 
-          {selectedRoles.length > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {t("users.assignRolesDialog.selected", { count: selectedRoles.length })}
-            </p>
-          )}
         </div>
 
         <DialogFooter>
+          {selectedRoles.length > 0 && <PickCount>{t("users.assignRolesDialog.selected", { count: selectedRoles.length })}</PickCount>}
           <form onSubmit={handleSubmit} className="contents">
             <Button
               type="button"

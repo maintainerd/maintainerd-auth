@@ -45,13 +45,23 @@
     "deleteDescription": "This action cannot be undone. This will permanently delete the registration flow and all associated data."
   },
   "config": {
-    "title": "Flow behaviour",
-    "description": "Applies to this flow only, and may tighten the tenant-wide policy but never loosen it",
+    "title": "What a new person goes through",
+    "description": "They open the link below and finish these steps.",
+    "steps": {
+      "yourApp": "your app",
+      "open": "Opens the link",
+      "openDetail": "For <anchor>{app}</anchor>, with its look",
+      "fill": "Fills in",
+      "fields": "Username, password, {fields}",
+      "roles": "Gets roles",
+      "rolesDetail": "The default role, plus the ones on the Roles tab",
+      "land": "Lands in {app}",
+      "landDetail": "Signed in and ready"
+    },
     "emailVerification": "Email verification",
     "required": "Required",
     "notRequired": "Not required",
-    "overrideNote": "This overrides the tenant-wide policy in <anchor>Security → Registration</anchor>.",
-    "requiredFields": "Required fields",
+    "overrideNote": "Email verification here overrides the tenant-wide policy in <anchor>Security → Registration</anchor>. A flow can be stricter than that policy, never looser.",
     "usernamePasswordOnly": "Username and password only",
     "fields": {
       "fullname": "Full name",

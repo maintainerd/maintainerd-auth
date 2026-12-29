@@ -10,16 +10,15 @@ import {
   Button,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   ListSkeleton,
+  DialogHead,
+  initials,
 } from '@maintainerd/maintainerd-ui'
 import { ListingItemCard, ListingItemIcon, ListingItemMeta } from '@/components/details'
 import { useToast } from '@/hooks/useToast'
@@ -51,7 +50,7 @@ function ViewField({ label, value }: { label: string; value?: string | null }) {
   const { t } = useTranslation()
   return (
     <div className="min-w-0 space-y-1 rounded-md px-3 py-2">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p className="truncate text-sm font-medium">{value || <span className="font-normal text-muted-foreground">{t('account.profiles.notSet')}</span>}</p>
     </div>
   )
@@ -138,12 +137,12 @@ export default function AccountProfilesPage() {
           >
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-4">
-                <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted ring-1 ring-border">
+                <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--md-icon-container-bg,var(--tint))]">
                   {defaultProfile.profile_url ? (
                     <img src={defaultProfile.profile_url} alt="" className="size-16 rounded-full object-cover" />
                   ) : (
-                    <span className="text-lg font-semibold text-muted-foreground">
-                      {profileName(defaultProfile).slice(0, 2).toUpperCase()}
+                    <span className="text-lg font-semibold text-[var(--md-icon-container-text,var(--tint-foreground))]">
+                      {initials(profileName(defaultProfile))}
                     </span>
                   )}
                 </div>
@@ -261,14 +260,13 @@ export default function AccountProfilesPage() {
 
       <Dialog open={pendingDelete !== null} onOpenChange={(open) => { if (!open) setPendingDelete(null) }}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('account.profiles.delete.title')}</DialogTitle>
-            <DialogDescription>
-              {pendingDelete
-                ? t('account.profiles.delete.description', { name: profileName(pendingDelete) })
-                : ''}
-            </DialogDescription>
-          </DialogHeader>
+          <DialogHead
+            icon={Trash2} tone="danger"
+            title={t('account.profiles.delete.title')}
+            description={pendingDelete
+            ? t('account.profiles.delete.description', { name: profileName(pendingDelete) })
+            : ''}
+          />
           <DialogFooter>
             <Button variant="ghost" onClick={() => setPendingDelete(null)}>{t('common.actions.cancel')}</Button>
             <Button

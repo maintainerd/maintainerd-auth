@@ -15,6 +15,7 @@ export function useTenant() {
     surface: data?.surface ?? null,
     identityUrl: data?.identityUrl ?? null,
     consoleUrl: data?.consoleUrl ?? null,
+    issuer: data?.issuer ?? null,
     consoleClient: data?.consoleClient ?? null,
     error: data?.error ?? null,
   }

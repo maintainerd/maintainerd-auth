@@ -16,7 +16,6 @@ import invitations from './invitations.json'
 import logMonitoring from './logMonitoring.json'
 import messaging from './messaging.json'
 import monitoring from './monitoring.json'
-import permissions from './permissions.json'
 import policies from './policies.json'
 import registrationFlows from './registrationFlows.json'
 import roles from './roles.json'
@@ -31,4 +30,4 @@ import validation from './validation.json'
 import webhooks from './webhooks.json'
 import workloadIdentity from './workloadIdentity.json'
 
-export const en = { apis, auditLog, authentication, branding, clients, common, components, dashboard, errors, eventRoutes, eventTypes, events, identityProviders, invitations, logMonitoring, messaging, monitoring, permissions, policies, registrationFlows, roles, security, services, setup, status, tenantSettings, tenants, users, validation, webhooks, workloadIdentity }
+export const en = { apis, auditLog, authentication, branding, clients, common, components, dashboard, errors, eventRoutes, eventTypes, events, identityProviders, invitations, logMonitoring, messaging, monitoring, policies, registrationFlows, roles, security, services, setup, status, tenantSettings, tenants, users, validation, webhooks, workloadIdentity }

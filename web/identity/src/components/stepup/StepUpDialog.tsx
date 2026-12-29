@@ -6,11 +6,9 @@ import {
   Label,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   cn,
+  DialogHead,
 } from "@maintainerd/maintainerd-ui"
 import { FormCodeField } from "@/components/inputs"
 import { MFA_METHOD_META as METHOD_META } from "@maintainerd/auth-platform/lib/mfaMethods"
@@ -132,15 +130,11 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <ShieldCheck className="size-5 text-muted-foreground" />
-            {title ?? t("components.stepUp.title")}
-          </DialogTitle>
-          <DialogDescription>
-            {description ?? t("components.stepUp.description")}
-          </DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={ShieldCheck}
+          title={title ?? t("components.stepUp.title")}
+          description={description ?? t("components.stepUp.description")}
+        />
 
         {challengeMutation.isPending ? (
           <p className="py-8 text-center text-sm text-muted-foreground">{t("components.stepUp.preparing")}</p>

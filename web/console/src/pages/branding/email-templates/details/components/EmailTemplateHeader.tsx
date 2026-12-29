@@ -2,7 +2,7 @@ import { formatRelative } from "@/lib/format"
 import { useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { Edit, MoreVertical, Play, Pause, Mail, Activity, CalendarDays } from "lucide-react"
+import { Edit, MoreVertical, Play, Pause, Mail } from "lucide-react"
 import {
   Button,
   DropdownMenu,
@@ -11,7 +11,7 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { ConfirmationDialog } from "@/components/dialog"
-import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
+import { DetailHead, StatusBadge, type DetailFact } from "@/components/details"
 import { useUpdateEmailTemplateStatus } from "@/hooks/useEmailTemplates"
 import { useToast } from "@/hooks/useToast"
 import { useCan } from "@/hooks/useAccess"
@@ -61,20 +61,15 @@ export function EmailTemplateHeader({ template, templateId }: EmailTemplateHeade
   const canEditStatus = mayUpdate && !template.isSystem
   const detailPath = `${location.pathname}${location.search}`
 
-  const attributes: DetailAttribute[] = [
-    { icon: Activity, label: t("branding.emailTemplates.details.subject"), value: template.subject },
-    { icon: CalendarDays, label: t("branding.templateDetails.created"), value: formatRelative(new Date(template.createdAt)) },
-    { icon: CalendarDays, label: t("branding.templateDetails.updated"), value: formatRelative(new Date(template.updatedAt)) },
+  const attributes: DetailFact[] = [
+    { label: t("branding.templateDetails.created"), value: formatRelative(new Date(template.createdAt)) },
+    { label: t("branding.templateDetails.updated"), value: formatRelative(new Date(template.updatedAt)) },
   ]
 
   return (
     <>
-      <DetailHeaderCard
-        leading={
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-            <Mail className="size-6" />
-          </div>
-        }
+      <DetailHead
+        icon={Mail}
         title={template.name}
         badge={<StatusBadge status={template.status} />}
         subtitle={template.subject}
@@ -128,7 +123,6 @@ export function EmailTemplateHeader({ template, templateId }: EmailTemplateHeade
                           t("branding.emailTemplates.status.deactivateDescription"),
                         )
                       }
-                      className="text-destructive focus:text-destructive"
                     >
                       <Pause className="mr-2 size-4" />
                       {t("branding.emailTemplates.actions.deactivate")}

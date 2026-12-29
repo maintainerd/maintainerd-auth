@@ -1,3 +1,4 @@
+import { Shield } from "lucide-react"
 import { useEffect, useState } from "react"
 import {
   Button,
@@ -5,10 +6,8 @@ import {
   Label,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHead,
 } from "@maintainerd/maintainerd-ui"
 import { FormSelectField } from "@/components/form"
 import { useInviteTenantMember, useUpdateTenantMemberRole } from "@/hooks/useTenantMembers"
@@ -58,10 +57,11 @@ export function UpdateMemberRoleDialog({
   return (
     <Dialog open={!!member} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t("tenants.members.changeRole.title")}</DialogTitle>
-          <DialogDescription>{member && memberName(member)}</DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={Shield}
+          title={t("tenants.members.changeRole.title")}
+          description={member && memberName(member)}
+        />
         <div className="space-y-2">
           <FormSelectField id="member-role" label={t("tenants.members.roleLabel")} options={roleOptions(t, true)} value={role} onValueChange={(v) => setRole(v as MemberRole)} required />
           <p className="text-xs text-muted-foreground">{t("tenants.members.roleHint")}</p>
@@ -118,10 +118,11 @@ export function InviteMemberDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t("tenants.members.invite.title")}</DialogTitle>
-          <DialogDescription>{t("tenants.members.invite.description")}</DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={Shield}
+          title={t("tenants.members.invite.title")}
+          description={t("tenants.members.invite.description")}
+        />
         <form
           id="invite-member-form"
           className="space-y-4"

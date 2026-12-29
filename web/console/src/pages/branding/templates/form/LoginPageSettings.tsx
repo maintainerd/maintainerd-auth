@@ -1,7 +1,6 @@
 import { Controller, useFormContext } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { FormInputField, FormSelectField, FormTextareaField } from "@/components/form"
-import { FormUrlField } from "@/components/inputs"
 import type { BrandingFormData } from "@/lib/validations"
 import {
   LOGIN_FORM_LOGO_PLACEMENTS,
@@ -18,9 +17,6 @@ import {
   type LoginPagePreview,
   type LoginPagePreviewId,
 } from "@/lib/branding/loginPageContent"
-
-// A sample URL: a value, not copy.
-const SHOWCASE_IMAGE_SAMPLE = "https://example.com/secure-access.jpg"
 
 /**
  * The login page settings of the branding form (UIX-016): the template, its
@@ -46,6 +42,10 @@ export function LoginPageSettings({
     selectedTemplate.previewVariant === "split-showcase" ||
     selectedTemplate.previewVariant === "stepper-flow" ||
     selectedTemplate.previewVariant === "editorial-cover"
+  const logoUrl = watch("logo_url")
+  // The layered shield carries no words. It is the Maintainerd logo, so a theme
+  // with a logo of its own shows the plain panel, words included.
+  const hasWords = presentation.splitShowcaseVisualStyle !== "layered-shield" || Boolean(logoUrl)
   const pageOptions = LOGIN_PAGE_PREVIEW_GROUPS.flatMap((group) =>
     pages
       .filter((page) => page.group === group)
@@ -69,7 +69,7 @@ export function LoginPageSettings({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4">
         <Controller
           name="ui_template"
           control={control}
@@ -95,7 +95,7 @@ export function LoginPageSettings({
           description={t("branding.themes.form.pagePreviewDescription")}
         />
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4">
         {!usesSplitArtwork && (
           <FormSelectField
             label={t("branding.themes.form.formLogo")}
@@ -106,19 +106,17 @@ export function LoginPageSettings({
             description={t("branding.themes.form.formLogoDescription")}
           />
         )}
-        {usesSplitArtwork && (
-          <FormSelectField
-            label={t("branding.themes.form.visualDesign")}
-            options={[...SPLIT_SHOWCASE_VISUAL_STYLES]}
-            value={presentation.splitShowcaseVisualStyle}
-            onValueChange={(value) => updatePresentation("splitShowcaseVisualStyle", value as SplitShowcaseVisualStyle)}
-            disabled={disabled}
-            description={t("branding.themes.form.visualDesignDescription")}
-          />
-        )}
+        <FormSelectField
+          label={t("branding.themes.form.visualDesign")}
+          options={[...SPLIT_SHOWCASE_VISUAL_STYLES]}
+          value={presentation.splitShowcaseVisualStyle}
+          onValueChange={(value) => updatePresentation("splitShowcaseVisualStyle", value as SplitShowcaseVisualStyle)}
+          disabled={disabled}
+          description={t(usesSplitArtwork ? "branding.themes.form.visualDesignDescription" : "branding.themes.form.visualDesignPhoneDescription")}
+        />
       </div>
-      {usesSplitArtwork && (
-        <div className="grid gap-4 md:grid-cols-2">
+      {usesSplitArtwork && hasWords && (
+        <div className="grid gap-4">
           <FormInputField
             label={t("branding.themes.form.visualPanelTitle")}
             value={presentation.splitShowcaseTitle}
@@ -134,17 +132,7 @@ export function LoginPageSettings({
           />
         </div>
       )}
-      {usesSplitArtwork && presentation.splitShowcaseVisualStyle === "image" && (
-        <FormUrlField
-          label={t("branding.themes.form.visualPanelImageUrl")}
-          value={presentation.splitShowcaseImageUrl}
-          onChange={(event) => updatePresentation("splitShowcaseImageUrl", event.target.value)}
-          disabled={disabled}
-          placeholder={SHOWCASE_IMAGE_SAMPLE}
-          description={t("branding.themes.form.visualPanelImageUrlDescription")}
-        />
-      )}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4">
         <FormInputField
           label={t("branding.themes.form.pageTitle")}
           value={selectedPage.title}

@@ -1,1 +1,1 @@
-export { default } from './IdentityProviderAddOrUpdateForm'
+export { default } from './IdentityProviderEditForm'

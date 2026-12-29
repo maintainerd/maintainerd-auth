@@ -9,11 +9,12 @@ import { PageHeader } from "@/components/layout"
 import { useRegistrationConfig } from "@/hooks/useRegistrationConfig"
 import type { LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
+import { StatusBadge } from "@/components/badges"
 
 function Attr({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <Icon className="size-3.5" />
         {label}
       </div>
@@ -56,15 +57,7 @@ export default function RegistrationViewPage({ standalone = true }: { standalone
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <h2 className="text-lg font-semibold tracking-tight">{t("security.registration.heading")}</h2>
-                    <Badge
-                      variant="secondary"
-                      className={data.self_registration_enabled
-                        ? "gap-1 border-success/30 bg-success-subtle text-success-text"
-                        : "gap-1"
-                      }
-                    >
-                      {data.self_registration_enabled ? t("security.registration.status.open") : t("security.registration.status.inviteOnly")}
-                    </Badge>
+                    <StatusBadge status={data.self_registration_enabled ? "enabled" : "disabled"} label={data.self_registration_enabled ? t("security.registration.status.open") : t("security.registration.status.inviteOnly")} />
                   </div>
                 </div>
               </div>

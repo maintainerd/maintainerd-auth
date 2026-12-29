@@ -1,6 +1,6 @@
-import { useState } from "react"
-import { useTranslation } from "react-i18next"
-import { Ban, CheckCircle2, ChevronDown, ChevronRight, FileText, KeyRound, Target } from "lucide-react"
+import { Fragment, useState } from "react"
+import { Trans, useTranslation } from "react-i18next"
+import { ChevronDown, ChevronRight, FileText, KeyRound, Shield, Target } from "lucide-react"
 import { Button } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
 import { EmptyState, StatusBadge } from "@/components/details"
@@ -59,6 +59,10 @@ export function PolicyStatementsTab({ documentVersion, statements }: PolicyState
             onToggle={() => toggleStatement(index)}
           />
         ))}
+        <p className="flex items-start gap-2.5 rounded-lg border bg-muted/40 px-4 py-3.5 text-sm text-muted-foreground">
+          <Shield className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span><Trans i18nKey="policies.statementsTab.elseRefused" components={{ strong: <strong className="font-semibold text-foreground" /> }} /></span>
+        </p>
       </div>
     </InformationCard>
   )
@@ -81,39 +85,31 @@ interface PolicyStatementItemProps {
 function PolicyStatementItem({ statement, index, isExpanded, onToggle }: PolicyStatementItemProps) {
   const { t } = useTranslation()
   const isAllow = statement.effect === "allow"
-  const EffectIcon = isAllow ? CheckCircle2 : Ban
+  const wildcards = countWildcards([...statement.action, ...statement.resource])
 
   return (
     <div data-md-listing-item className="rounded-lg border p-4">
       <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <div data-md-listing-icon className="flex size-10 shrink-0 items-center justify-center rounded-lg">
-            <EffectIcon className="size-5" />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold">{t("policies.statementsTab.statement", { number: String(index + 1).padStart(2, "0") })}</span>
-              <StatusBadge status={statement.effect} />
-              {statement.sid && <span className="font-mono text-xs text-muted-foreground">{statement.sid}</span>}
-              {!isAllow && (
-                <StatusBadge status="deny" label={t("policies.statementsTab.overridesAllows")} />
-              )}
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {t(isAllow ? "policies.statementsTab.summaryAllow" : "policies.statementsTab.summaryDeny", {
-                actions: statement.action.length,
-                resources: statement.resource.length,
-              })}
-            </p>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span>{t("policies.statementsTab.wildcardActions", { count: countWildcards(statement.action) })}</span>
-              <span>{t("policies.statementsTab.wildcardResources", { count: countWildcards(statement.resource) })}</span>
-            </div>
+        <div className="min-w-0">
+          <p className="text-base leading-[2.1]">
+            <StatusBadge status={statement.effect} className="mr-2 px-3 py-1 text-[13px]" />
+            <Trans
+              i18nKey={isAllow ? "policies.statementsTab.sentenceAllow" : "policies.statementsTab.sentenceDeny"}
+              components={{
+                actions: <TokenChips tokens={statement.action} everything={t("policies.statementsTab.everyAction")} />,
+                resources: <TokenChips tokens={statement.resource} everything={t("policies.statementsTab.everyResource")} />,
+              }}
+            />
+          </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4.5 gap-y-1 text-[13px] text-muted-foreground">
+            <span>{t("policies.statementsTab.statement", { number: String(index + 1).padStart(2, "0") })}</span>
+            {statement.sid && <span className="font-mono text-xs">{statement.sid}</span>}
+            {wildcards > 0 && <span>{t("policies.statementsTab.wildcards", { count: wildcards })}</span>}
+            {!isAllow && <span>{t("policies.statementsTab.overridesAllows")}</span>}
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <StatusBadge status="inactive" className="hidden sm:inline-flex" label={t("policies.statementsTab.patterns", { count: statement.action.length + statement.resource.length })} />
           <Button
             variant="ghost"
             size="sm"
@@ -155,6 +151,28 @@ function PolicyStatementItem({ statement, index, isExpanded, onToggle }: PolicyS
         </div>
       )}
     </div>
+  )
+}
+
+/** Patterns in a sentence before "and more": the rest is in the open statement. */
+const SHOWN_TOKENS = 6
+
+/** The actions or resources of a sentence: chips with commas for whoever hears it. */
+function TokenChips({ tokens, everything }: { tokens: string[]; everything: string }) {
+  const { t } = useTranslation()
+  const rest = tokens.length - SHOWN_TOKENS
+  return (
+    <>
+      {tokens.slice(0, SHOWN_TOKENS).map((token, index) => (
+        <Fragment key={`${token}-${index}`}>
+          {index > 0 && <span className="text-muted-foreground">, </span>}
+          <span className="rounded-md bg-[var(--md-icon-container-bg,var(--tint))] px-2 py-1 font-mono text-[13px] text-[var(--md-icon-container-text,var(--tint-foreground))] [overflow-wrap:anywhere]">
+            {token.trim() === "*" ? everything : token}
+          </span>
+        </Fragment>
+      ))}
+      {rest > 0 && <span className="text-muted-foreground"> {t("policies.statementsTab.more", { count: rest })}</span>}
+    </>
   )
 }
 

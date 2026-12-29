@@ -275,3 +275,9 @@ export async function removeClientRole(clientId: string, roleUuid: string): Prom
   )
   assertSuccess(response, 'components.services.failed.removeClientRole')
 }
+
+/** Sets the application's own logo; an empty address takes it away. */
+export async function setClientLogo(clientId: string, logoUri: string): Promise<ClientResponse> {
+  const response = await put<ApiResponse<ClientResponse>>(`${API_ENDPOINTS.CLIENT}/${clientId}/logo`, { logo_uri: logoUri })
+  return unwrap(response, 'components.services.failed.updateClient')
+}

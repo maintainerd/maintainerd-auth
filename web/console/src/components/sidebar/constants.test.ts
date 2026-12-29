@@ -1,22 +1,9 @@
 import { describe, expect, it } from "vitest"
 import i18n from "@/i18n"
 import { data, translateNavSections } from "./constants"
-import type { NavItem } from "./NavMain"
 
 const navSections = translateNavSections(data.navSections, i18n.t)
-
-function subItems(item: NavItem): NonNullable<NavItem["items"]> {
-  return Array.isArray(item.items) ? item.items : []
-}
-
-function allItemTitles() {
-  return navSections.flatMap((section) =>
-    section.items.flatMap((item) => {
-      const navItem = item as NavItem
-      return [navItem.title, ...subItems(navItem).map((subItem) => subItem.title)]
-    }),
-  )
-}
+const allItemTitles = () => navSections.flatMap((section) => section.items.map((item) => item.title))
 
 describe("sidebar navigation data", () => {
   it("keeps monitoring as one sidenav item with page-level tabs", () => {
@@ -25,9 +12,8 @@ describe("sidebar navigation data", () => {
 
     expect(monitoring).toMatchObject({
       title: "Monitoring",
-      route: "/monitoring",
+      href: "/monitoring",
     })
-    expect(monitoring && "items" in monitoring ? monitoring.items : undefined).toBeUndefined()
 
     const itemTitles = allItemTitles()
 
@@ -41,10 +27,9 @@ describe("sidebar navigation data", () => {
 
     expect(userManagement).toMatchObject({
       title: "User Management",
-      route: "/user-management",
-      activeRoutes: ["/users", "/roles", "/invites"],
+      href: "/user-management",
+      alsoActiveOn: ["/users", "/roles", "/invites"],
     })
-    expect(userManagement && "items" in userManagement ? userManagement.items : undefined).toBeUndefined()
 
     const itemTitles = allItemTitles()
 
@@ -59,10 +44,9 @@ describe("sidebar navigation data", () => {
 
     expect(authentication).toMatchObject({
       title: "Authentication",
-      route: "/authentication",
-      activeRoutes: ["/providers/identity", "/registration-flows"],
+      href: "/authentication",
+      alsoActiveOn: ["/providers/identity", "/registration-flows"],
     })
-    expect(authentication && "items" in authentication ? authentication.items : undefined).toBeUndefined()
 
     const itemTitles = allItemTitles()
 
@@ -76,10 +60,9 @@ describe("sidebar navigation data", () => {
 
     expect(applications).toMatchObject({
       title: "Applications",
-      route: "/applications",
-      activeRoutes: ["/clients", "/workload-identity"],
+      href: "/applications",
+      alsoActiveOn: ["/clients", "/workload-identity"],
     })
-    expect(applications && "items" in applications ? applications.items : undefined).toBeUndefined()
 
     const itemTitles = allItemTitles()
 
@@ -93,10 +76,9 @@ describe("sidebar navigation data", () => {
 
     expect(apisResources).toMatchObject({
       title: "APIs & Resources",
-      route: "/apis-resources",
-      activeRoutes: ["/services", "/apis", "/policies", "/permissions"],
+      href: "/apis-resources",
+      alsoActiveOn: ["/services", "/apis", "/policies"],
     })
-    expect(apisResources && "items" in apisResources ? apisResources.items : undefined).toBeUndefined()
 
     const itemTitles = allItemTitles()
 

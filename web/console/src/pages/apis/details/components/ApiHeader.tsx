@@ -1,16 +1,7 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import {
-  CalendarDays,
-  Edit,
-  KeyRound,
-  MoreVertical,
-  Play,
-  Server,
-  Trash2,
-  XCircle,
-} from "lucide-react"
+import { Edit, MoreVertical, Play, Server, Trash2, XCircle } from "lucide-react"
 import {
   Button,
   DropdownMenu,
@@ -20,12 +11,12 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
-import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
+import { DetailHead, StatusBadge, type DetailFact } from "@/components/details"
 import { SystemBadge } from "@/components/badges"
 import { useDeleteApi, useUpdateApiStatus } from "@/hooks/useApis"
 import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
-import { EMPTY_VALUE, formatDateTime } from "@/lib/format"
+import { formatDateTime } from "@/lib/format"
 import type { Api, ApiStatus } from "@/services/api/api/types"
 import { useStatusLabel } from "@/components/badges"
 
@@ -97,34 +88,20 @@ export function ApiHeader({ api, apiId }: ApiHeaderProps) {
     ? []
     : Object.values(STATUS_ACTIONS).filter((action) => action.status !== api.status)
 
-  const attributes: DetailAttribute[] = [
+  const attributes: DetailFact[] = [
     {
-      icon: Server,
       label: t("apis.header.apiName"),
       value: <span className="font-mono text-xs">{api.name}</span>,
     },
     {
-      icon: KeyRound,
-      label: t("apis.header.identifier"),
-      value: <span className="font-mono text-xs">{api.identifier}</span>,
-    },
-    {
-      icon: Server,
-      label: t("apis.header.service"),
-      value: api.service?.display_name ?? <span className="text-muted-foreground">{EMPTY_VALUE}</span>,
-    },
-    {
-      icon: CalendarDays,
       label: t("apis.header.created"),
       value: formatDateTime(api.created_at, "date"),
     },
     {
-      icon: CalendarDays,
       label: t("apis.header.lastUpdated"),
       value: formatDateTime(api.updated_at, "date"),
     },
     {
-      icon: Server,
       label: t("apis.header.type"),
       value: api.is_system ? t("apis.header.systemApi") : t("apis.header.customApi"),
     },
@@ -132,12 +109,8 @@ export function ApiHeader({ api, apiId }: ApiHeaderProps) {
 
   return (
     <>
-      <DetailHeaderCard
-        leading={
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-            <Server className="size-6" />
-          </div>
-        }
+      <DetailHead
+        icon={Server}
         title={api.display_name}
         badge={
           <div className="flex items-center gap-2">
@@ -179,11 +152,6 @@ export function ApiHeader({ api, apiId }: ApiHeaderProps) {
                       <DropdownMenuItem
                         key={action.status}
                         onClick={() => setStatusAction(action)}
-                        className={
-                          action.status !== "active"
-                            ? "text-destructive focus:text-destructive"
-                            : undefined
-                        }
                       >
                         <action.icon className="mr-2 size-4" />
                         {t(action.labelKey)}

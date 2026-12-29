@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react"
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
@@ -13,7 +14,7 @@ import {
 import { CardTitle } from '@/components/card/CardTitle'
 import { DetailsContainer } from '@/components/container'
 import { FormPageHeader } from '@/components/header'
-import { FormInputField, FormTextareaField, FormSubmitButton, applyServerErrors, FormErrorSummary } from '@/components/form'
+import { FormPage, FormInputField, FormTextareaField, FormSubmitButton, applyServerErrors, FormErrorSummary } from '@/components/form'
 import { FormSwitchSubContainer } from '@/components/inputs'
 import { useRegistrationConfig, useUpdateRegistrationConfig } from '@/hooks/useRegistrationConfig'
 import { useToast } from '@/hooks/useToast'
@@ -169,7 +170,7 @@ export default function RegistrationConfigPage() {
           description={t('security.registration.form.description')}
         />
 
-        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <FormPage onSubmit={handleSubmit(onSubmit)}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t('security.registration.form.settings.title')}</CardTitle>
@@ -236,18 +237,20 @@ export default function RegistrationConfigPage() {
           </Card>
 
           <FormErrorSummary errors={errors} />
-          <div className="flex flex-wrap justify-end gap-3">
+          <div data-form-actions className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
               {t('common.actions.cancel')}
             </Button>
             <FormSubmitButton isSubmitting={isBusy} submitText={t('security.common.saveChanges')} />
           </div>
-        </form>
+        </FormPage>
 
         <ConfirmationDialog
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
+          icon={TriangleAlert}
+          tone="warning"
           title={t('security.common.discard.title')}
           description={t('security.common.discard.description')}
           confirmText={t('security.common.discard.confirm')}

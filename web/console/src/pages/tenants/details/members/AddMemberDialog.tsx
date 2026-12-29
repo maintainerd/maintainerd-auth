@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { Search, Plus, User } from "lucide-react"
+import { Search, Plus, UserPlus } from "lucide-react"
 import {
   Button,
   Input,
@@ -7,11 +7,11 @@ import {
   Checkbox,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   ListSkeleton,
+  DialogHead,
+  InitialsAvatar,
+  PickCount,
 } from "@maintainerd/maintainerd-ui"
 import { FormSelectField } from "@/components/form"
 import { useAddTenantMember, useTenantMembers } from "@/hooks/useTenantMembers"
@@ -109,15 +109,14 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("tenants.members.add.title")}</DialogTitle>
-          <DialogDescription>
-            {t(ownUsers ? "tenants.members.add.descriptionOwn" : "tenants.members.add.description")}
-          </DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={UserPlus}
+          title={t("tenants.members.add.title")}
+          description={t(ownUsers ? "tenants.members.add.descriptionOwn" : "tenants.members.add.description")}
+        />
 
 
-        <div className="space-y-6 py-4">
+        <div className="space-y-6 pb-1">
           <div className="space-y-2">
             <FormSelectField
               id="role"
@@ -155,7 +154,7 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
             </div>
 
             {/* Users List */}
-            <div data-md-checkbox-sub-container className="border rounded-lg max-h-[300px] overflow-y-auto">
+            <div data-pick-list className="max-h-[300px] divide-y overflow-y-auto rounded-lg border">
               {isLoadingUsers && (
                 <ListSkeleton rows={3} label={t("tenants.members.add.loadingUsers")} className="p-3" />
               )}
@@ -173,9 +172,8 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
                     <div
                       key={user.user_id}
                       role="presentation"
-                      className={`flex items-start gap-3 p-3 hover:bg-accent/50 transition-colors cursor-pointer ${
-                        selectedUserId === user.user_id ? 'bg-accent' : ''
-                      }`}
+                      data-pick-row
+                      className="flex cursor-pointer items-center gap-3 px-3.5 py-2.5"
                       onClick={() => setSelectedUserId(user.user_id)}
                     >
                       <Checkbox
@@ -186,15 +184,15 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
                         }}
                         disabled={isLoading}
                       />
+                      <InitialsAvatar name={user.fullname || user.username} />
                       <label
                         htmlFor={user.user_id}
                         className="flex-1 cursor-pointer"
                       >
                         <div className="flex items-center gap-2 mb-1">
-                          <User className="h-4 w-4 text-muted-foreground" />
-                          <span className="font-medium">{user.fullname || user.username}</span>
+                          <span className="text-sm font-medium">{user.fullname || user.username}</span>
                         </div>
-                        <div className="text-sm text-muted-foreground">{user.email}</div>
+                        <div className="text-xs text-muted-foreground">{user.email}</div>
                         {user.username && user.username !== user.email && (
                           <div className="text-xs text-muted-foreground mt-0.5">
                             @{user.username}
@@ -207,15 +205,11 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
               )}
             </div>
 
-            {selectedUserId && (
-              <p className="text-sm text-muted-foreground">
-                {t("tenants.members.add.oneSelected")}
-              </p>
-            )}
           </div>
         </div>
 
         <DialogFooter>
+          {selectedUserId && <PickCount>{t("tenants.members.add.oneSelected")}</PickCount>}
           <Button
             type="button"
             variant="outline"

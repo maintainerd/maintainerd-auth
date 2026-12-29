@@ -82,7 +82,7 @@ describe("PasswordPoliciesFormPage", () => {
     usePasswordPoliciesMock.mockReturnValue({ data: savedPolicy, isLoading: false, isError: false })
     renderWithProviders(<PasswordPoliciesFormPage />)
 
-    expect(await screen.findByText("Preview")).toBeInTheDocument()
+    expect(await screen.findByText("Preview", { selector: "[data-slot=card-title]" })).toBeInTheDocument()
     expect(screen.getByText(/at least 20 characters/i)).toBeInTheDocument()
   })
 

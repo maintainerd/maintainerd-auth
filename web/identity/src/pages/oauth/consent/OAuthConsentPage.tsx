@@ -1,3 +1,4 @@
+import { appLogo } from '@/utils/branding'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { AlertCircle, X } from 'lucide-react'
@@ -59,7 +60,7 @@ export default function OAuthConsentPage() {
         [t('oauth.consent.termsOfService'), safe(challenge.tos_uri)],
       ] as Array<[string, string | undefined]>).filter((link): link is [string, string] => Boolean(link[1]))
     : []
-  const clientLogo = safe(challenge?.client_logo_url)
+  const clientLogo = appLogo(challenge?.client_logo_url)
 
   const switchAccount = async () => {
     try {

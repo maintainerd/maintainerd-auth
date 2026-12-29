@@ -54,18 +54,3 @@ export const permissionSchema = yup.object({
 })
 
 export type PermissionFormData = yup.InferType<typeof permissionSchema>
-
-/**
- * The same permission, created from somewhere that has no owning API in context
- * (the permissions listing). `api_id` is Required on the server's
- * PermissionCreateRequestDTO, so a standalone create form has to collect it or
- * it cannot submit at all.
- */
-export const permissionWithApiSchema = permissionSchema.shape({
-  // Required only, for the same reason as the other pickers in this app: the
-  // value comes from a select of real APIs, and yup's .uuid() rejects UUIDs the
-  // backend's plain is.UUID check accepts.
-  apiId: yup.string().required(lazyT('validation.permission.apiIdRequired')),
-})
-
-export type PermissionWithApiFormData = yup.InferType<typeof permissionWithApiSchema>

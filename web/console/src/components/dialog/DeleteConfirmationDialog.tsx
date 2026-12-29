@@ -3,15 +3,13 @@ import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   Button,
   Input,
   Label,
+  DialogHead,
 } from "@maintainerd/maintainerd-ui"
-import { TriangleAlert } from "lucide-react"
+import { Trash2 } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
 
 interface DeleteConfirmationDialogProps {
@@ -61,15 +59,11 @@ export function DeleteConfirmationDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[460px]">
-        <DialogHeader>
-          <div className="flex items-center gap-3">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-              <TriangleAlert className="size-5" />
-            </div>
-            <DialogTitle>{title}</DialogTitle>
-          </div>
-          <DialogDescription className="pt-1 text-left">{description}</DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={Trash2} tone="danger"
+          title={title}
+          description={description}
+        />
 
         {confirmationText && (
           <div className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">

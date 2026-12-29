@@ -1,1 +1,1 @@
-export { default } from "./TenantAddOrUpdateForm"
+export { default } from './TenantEditForm'

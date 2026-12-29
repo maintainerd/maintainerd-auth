@@ -121,8 +121,8 @@ describe("MembersSettings pagination", () => {
 
     renderWithProviders(<MembersSettings tenantId="t-1" />)
 
-    expect(screen.getByText(/1-1 of 1 results/)).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Go to next page" })).toBeDisabled()
+    expect(screen.getByText("1 result")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Go to next page" })).not.toBeInTheDocument()
   })
 })
 

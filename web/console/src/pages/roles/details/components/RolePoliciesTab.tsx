@@ -6,11 +6,9 @@ import {
   Button,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   ListSkeleton,
+  DialogHead,
 } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
 import { ConfirmationDialog } from "@/components/dialog"
@@ -122,10 +120,11 @@ export function RolePoliciesTab({ roleId, isSystem }: { roleId: string; isSystem
 
       <Dialog open={attachOpen} onOpenChange={setAttachOpen}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("roles.policiesTab.attachDialogTitle")}</DialogTitle>
-            <DialogDescription>{t("roles.policiesTab.attachDialogDescription")}</DialogDescription>
-          </DialogHeader>
+          <DialogHead
+            icon={FileText}
+            title={t("roles.policiesTab.attachDialogTitle")}
+            description={t("roles.policiesTab.attachDialogDescription")}
+          />
           <FormSelectField id="attach-policy" label={t("roles.policiesTab.policyLabel")} options={options} value={chosen} onValueChange={setChosen} placeholder={t("roles.policiesTab.policyPlaceholder")} required />
           <DialogFooter>
             <Button variant="outline" onClick={() => setAttachOpen(false)} disabled={attach.isPending}>{t("common.actions.cancel")}</Button>

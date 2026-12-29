@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { screen, waitFor, fireEvent } from "@testing-library/react"
+import { screen, waitFor, fireEvent, within } from "@testing-library/react"
 import { renderWithProviders } from "@/test/utils"
 import { RolePermissionsTab } from "./RolePermissionsTab"
 
@@ -11,7 +11,7 @@ const { useRolePermissionsMock, removePermissionMutateAsync, showSuccessMock, sh
 }))
 
 vi.mock("@/hooks/useRoles", () => ({
-  useRolePermissions: (...args: unknown[]) => useRolePermissionsMock(...args),
+  useAllRolePermissions: (...args: unknown[]) => useRolePermissionsMock(...args),
   useRemoveRolePermission: () => ({ mutateAsync: removePermissionMutateAsync, isPending: false }),
 }))
 
@@ -27,11 +27,11 @@ vi.mock("./AddRolePermissionsDialog", () => ({
 function makePermission(overrides: Record<string, unknown> = {}) {
   return {
     permission_id: "p1",
-    name: "users.read",
+    name: "users:read",
     description: "Read users",
     is_system: false,
     status: "active",
-    api: { display_name: "Users API" },
+    api: { api_id: "a1", display_name: "Users API" },
     created_at: "2024-01-01T00:00:00Z",
     ...overrides,
   }
@@ -39,7 +39,7 @@ function makePermission(overrides: Record<string, unknown> = {}) {
 
 function setData(overrides: Record<string, unknown> = {}) {
   useRolePermissionsMock.mockReturnValue({
-    data: { rows: [], total: 0, total_pages: 0 },
+    data: [],
     isLoading: false,
     isError: false,
     ...overrides,
@@ -53,13 +53,13 @@ describe("RolePermissionsTab", () => {
   })
 
   it("renders loading", () => {
-    setData({ isLoading: true })
+    setData({ data: undefined, isLoading: true })
     const { container } = renderWithProviders(<RolePermissionsTab roleId="r1" />)
     expect(container.querySelector(".animate-pulse")).toBeTruthy()
   })
 
   it("renders error", () => {
-    setData({ isError: true })
+    setData({ data: undefined, isError: true })
     renderWithProviders(<RolePermissionsTab roleId="r1" />)
     expect(screen.getByText("Failed to load permissions")).toBeInTheDocument()
   })
@@ -70,16 +70,32 @@ describe("RolePermissionsTab", () => {
   })
 
   it("renders permissions with name, description, and API info", () => {
-    setData({ data: { rows: [makePermission()], total: 1, total_pages: 1 } })
+    setData({ data: [makePermission()] })
     renderWithProviders(<RolePermissionsTab roleId="r1" />)
-    expect(screen.getByText("users.read")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "List" }))
+    expect(screen.getByText("users:read")).toBeInTheDocument()
     expect(screen.getByText("Read users")).toBeInTheDocument()
     expect(screen.getByText("API: Users API")).toBeInTheDocument()
   })
 
-  it("shows system badge for system permissions", () => {
-    setData({ data: { rows: [makePermission({ is_system: true })], total: 1, total_pages: 1 } })
+  it("shows what the role can do as a table of things and actions (UIX-380)", () => {
+    setData({ data: [
+      makePermission(),
+      makePermission({ permission_id: "p2", name: "users:delete" }),
+      makePermission({ permission_id: "p3", name: "client:secret:rotate" }),
+    ] })
     renderWithProviders(<RolePermissionsTab roleId="r1" />)
+
+    expect(screen.getByText("3 permissions in 1 API")).toBeInTheDocument()
+    const users = screen.getByRole("row", { name: /users:read/ })
+    expect(within(users).getAllByRole("img").map((mark) => mark.getAttribute("aria-label"))).toEqual(["users:read", "users:delete"])
+    expect(screen.getByRole("row", { name: /secret/i })).toHaveTextContent("Rotate")
+  })
+
+  it("shows system badge for system permissions", () => {
+    setData({ data: [makePermission({ is_system: true })] })
+    renderWithProviders(<RolePermissionsTab roleId="r1" />)
+    fireEvent.click(screen.getByRole("button", { name: "List" }))
     expect(screen.getByText("System")).toBeInTheDocument()
   })
 

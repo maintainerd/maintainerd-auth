@@ -1,3 +1,4 @@
+import { brandDetail, brandLabel } from '@maintainerd/auth-platform/lib/brandNames'
 import { CONTENT_ID, SkipLink } from '@maintainerd/auth-platform/components/SkipLink'
 import { useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -13,6 +14,7 @@ import { useTenant } from '@/hooks/useTenant'
 import { useRestoreFocusAfterDialog } from '@maintainerd/auth-platform/hooks/useRestoreFocusAfterDialog'
 import { BrandLockup } from '@/components/brand/BrandLockup'
 import { authUiTemplatePresentationFromMetadata } from '@/lib/branding/authUiTemplates'
+import { darkSurfaceLogoUrl } from '@/utils/branding'
 
 const navItems = [
   { href: '/account/profile', labelKey: 'components.accountLayout.nav.profile', icon: User },
@@ -78,10 +80,10 @@ export default function AccountLayout({
   })
 
   const companyName = currentTenant?.branding?.company_name || 'Maintainerd'
-  const logoLabel =
-    currentTenant?.branding?.identity_logo_label ||
-    currentTenant?.branding?.logo_label ||
-    companyName
+  const logoLabel = brandLabel(
+    currentTenant?.branding?.identity_logo_label || currentTenant?.branding?.logo_label,
+    companyName,
+  )
   const showLogoLabel =
     currentTenant?.branding?.identity_show_logo_label ??
     currentTenant?.branding?.show_logo_label ??
@@ -99,8 +101,9 @@ export default function AccountLayout({
               companyName={companyName}
               logoLabel={logoLabel}
               showLogoLabel={showLogoLabel}
+              logoUrl={darkSurfaceLogoUrl(currentTenant?.branding)}
               logoClassName="size-7"
-              logoDetail={presentation.logoDetail}
+              logoDetail={brandDetail(presentation.logoDetail, companyName)}
               topPanelLabel
             />
           </Link>
@@ -136,7 +139,7 @@ export default function AccountLayout({
             <p
               data-md-sidebar-section
               data-md-sidebar-section-label
-              className="mb-3 hidden items-center px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:flex"
+              className="mb-3 hidden items-center px-2 text-xs font-semibold text-muted-foreground md:flex"
             >
               {t('components.accountLayout.section')}
             </p>

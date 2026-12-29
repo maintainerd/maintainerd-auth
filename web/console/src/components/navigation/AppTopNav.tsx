@@ -1,17 +1,18 @@
+import { brandLabel } from "@maintainerd/auth-platform/lib/brandNames"
 import { useTranslation } from "react-i18next"
 import type { ParseKeys } from "i18next"
 import {
   Avatar,
   AvatarFallback,
   AvatarImage,
-  Button,
   DropdownMenu,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  TopBar,
+  TopBarButton,
   cn,
-  useSidebar,
 } from "@maintainerd/maintainerd-ui"
 import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { FeatureSearch } from "@/components/navigation/FeatureSearch"
@@ -19,7 +20,7 @@ import { CreateMenu } from "@/components/navigation/CreateMenu"
 import { useAuth } from "@/hooks/useAuth"
 import { useTenant } from "@/hooks/useTenant"
 import { useSignOut } from "@/hooks/useSignOut"
-import { resolveBrandingLogoUrl } from "@/utils/branding"
+import { brandImage, resolveBrandingLogoUrl } from "@/utils/branding"
 import { openIdentityAccount } from "@/lib/identityAccountUrl"
 import {
   BookOpen,
@@ -28,7 +29,6 @@ import {
   ExternalLink,
   HelpCircle,
   LogOut,
-  MenuIcon,
   MessageSquare,
   User,
 } from "lucide-react"
@@ -41,32 +41,6 @@ const resourceLinks: { titleKey: ParseKeys; icon: typeof BookOpen; href: string 
   { titleKey: "components.topNav.resources.community", icon: MessageSquare, href: `${REPO}/issues` },
 ]
 
-// shortcut: the package's SidebarTrigger hard-codes an English "Toggle Sidebar"
-// label; this is its markup with the translated one. Use the package's once a
-// release takes the label as a prop (UIX-210).
-function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<typeof Button>) {
-  const { t } = useTranslation()
-  const { toggleSidebar } = useSidebar()
-
-  return (
-    <Button
-      data-sidebar="trigger"
-      data-slot="sidebar-trigger"
-      variant="ghost"
-      size="icon"
-      className={cn("size-7", className)}
-      onClick={(event) => {
-        onClick?.(event)
-        toggleSidebar()
-      }}
-      {...props}
-    >
-      <MenuIcon />
-      <span className="sr-only">{t("components.sidebarPrimitive.toggle")}</span>
-    </Button>
-  )
-}
-
 export function AppTopNav() {
   const { t } = useTranslation()
   const { profile } = useAuth()
@@ -76,57 +50,38 @@ export function AppTopNav() {
 
   const displayName = profile?.display_name || profile?.email || t("components.topNav.defaultUser")
   const initials = displayName.slice(0, 2).toUpperCase()
-  const logoLabel = branding?.logo_label || branding?.company_name || "Maintainerd-Auth"
+  const logoLabel = brandLabel(branding?.logo_label, branding?.company_name, "Maintainerd-Auth")
   const logoDetail = branding?.logo_detail
   const showLogoLabel = branding?.show_logo_label ?? true
-  const logoSrc = resolveBrandingLogoUrl(branding?.logo_url) ?? "/logo.png"
+  const logoSrc = resolveBrandingLogoUrl(brandImage(branding, "logo_dark_url") || branding?.logo_url) ?? "/logo.png"
 
   return (
-    <header
-      data-console-top-panel
-      className="fixed inset-x-0 top-0 z-30 flex h-14 items-center border-b border-[#1e293b] bg-[#0f172a] px-4 text-white sm:px-6"
-    >
-      <div className="flex min-w-0 flex-1 items-center gap-3">
-        <SidebarTrigger
-          data-console-top-control
-          className="size-10 bg-white/5 text-[var(--md-top-control-text,#cbd5e1)] hover:bg-white/10 hover:text-white active:!bg-white/15 active:!text-white"
-        />
-        <img src={logoSrc} alt={logoLabel} className="h-7 w-auto shrink-0 max-[359px]:hidden" />
-        {showLogoLabel && (
-          <span className="hidden min-w-0 whitespace-nowrap lg:inline">
-            <div
-              data-console-top-logo-label
-              className={`font-semibold leading-none text-white ${logoDetail ? "text-sm" : "text-lg"}`}
-            >
-              {logoLabel}
-            </div>
-            {logoDetail && (
-              <div className="mt-1 truncate text-[11px] leading-none text-[var(--md-top-control-text,#cbd5e1)]/90">
-                {logoDetail}
-              </div>
-            )}
-          </span>
-        )}
-        <div className="flex min-w-0 items-center lg:ml-6">
-          {/* An icon on a phone. */}
-          <FeatureSearch className="w-10 md:w-72 lg:w-80" />
-        </div>
-      </div>
-
-      <div className="ml-3 flex shrink-0 items-center gap-1.5">
+    <TopBar
+      menuLabel={t("components.sidebarPrimitive.toggle")}
+      brand={
+        <>
+          <img src={logoSrc} alt={logoLabel} className="h-7 w-auto shrink-0 max-[359px]:hidden" />
+          {showLogoLabel && (
+            <span data-md-top-logo-label className="hidden min-w-0 whitespace-nowrap lg:block">
+              <span className={cn("block font-semibold leading-none", logoDetail ? "text-sm" : "text-lg")}>{logoLabel}</span>
+              {logoDetail && <span className="mt-1 block truncate text-[11px] leading-none opacity-80">{logoDetail}</span>}
+            </span>
+          )}
+        </>
+      }
+      // An icon on a phone.
+      search={<FeatureSearch className="w-10 md:w-72 lg:w-80" />}
+      actions={
+        <>
         <CreateMenu />
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button
-              data-console-top-control
-              variant="ghost"
-              size="icon"
+            <TopBarButton
               aria-label={t("components.topNav.helpResources")}
-              className="bg-white/5 text-[var(--md-top-control-text,#cbd5e1)] hover:bg-white/10 hover:text-white active:!bg-white/15 active:!text-white data-[state=open]:!bg-white/15 data-[state=open]:!text-white"
             >
               <HelpCircle className="size-5" />
-            </Button>
+            </TopBarButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-48" align="end">
             <DropdownMenuLabel className="font-normal text-muted-foreground">
@@ -146,11 +101,7 @@ export function AppTopNav() {
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button
-              data-console-top-profile-trigger
-              variant="ghost"
-              className="flex items-center gap-2 bg-white/5 px-2 text-white hover:bg-white/10 hover:text-white active:!bg-white/15 active:!text-white data-[state=open]:!bg-white/15 data-[state=open]:!text-white"
-            >
+            <TopBarButton variant="profile">
               <Avatar className="h-8 w-8 shrink-0">
                 <AvatarImage src={undefined} alt={displayName} />
                 <AvatarFallback className="bg-current/10 text-xs text-inherit">
@@ -158,8 +109,8 @@ export function AppTopNav() {
                 </AvatarFallback>
               </Avatar>
               <span className="hidden max-w-40 truncate text-sm font-medium lg:inline">{displayName}</span>
-              <ChevronDown className="hidden h-4 w-4 text-[var(--md-top-control-text,#cbd5e1)]/70 sm:block" />
-            </Button>
+              <ChevronDown className="hidden h-4 w-4 opacity-70 sm:block" />
+            </TopBarButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-56" align="end">
             <DropdownMenuLabel className="font-normal">
@@ -188,7 +139,8 @@ export function AppTopNav() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
-    </header>
+        </>
+      }
+    />
   )
 }

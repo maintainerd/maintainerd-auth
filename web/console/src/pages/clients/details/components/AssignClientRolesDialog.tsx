@@ -1,5 +1,5 @@
 import { useState, useEffect, type FormEvent } from "react"
-import { Plus, Search } from "lucide-react"
+import { Plus, Search, Shield } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import {
   Button,
@@ -8,11 +8,10 @@ import {
   Checkbox,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   ListSkeleton,
+  DialogHead,
+  PickCount,
 } from "@maintainerd/maintainerd-ui"
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
 import { useRoles } from "@/hooks/useRoles"
@@ -127,14 +126,13 @@ export function AssignClientRolesDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("clients.assignRoles.title")}</DialogTitle>
-          <DialogDescription>
-            {t("clients.assignRoles.description")}
-          </DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={Shield}
+          title={t("clients.assignRoles.title")}
+          description={t("clients.assignRoles.description")}
+        />
 
-        <div className="space-y-4 py-4">
+        <div className="space-y-4 pb-1">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <Label>{t("clients.assignRoles.selectRoles")}</Label>
@@ -166,7 +164,7 @@ export function AssignClientRolesDialog({
             </div>
           </div>
 
-          <div className="border rounded-lg max-h-[400px] overflow-y-auto">
+          <div data-pick-list className="max-h-[400px] divide-y overflow-y-auto rounded-lg border">
             {isLoadingRoles && (
               <ListSkeleton rows={3} label={t("clients.assignRoles.loading")} className="p-3" />
             )}
@@ -184,7 +182,8 @@ export function AssignClientRolesDialog({
                 {filteredRoles.map((role) => (
                   <div
                     key={role.role_id}
-                    className="flex items-start gap-3 p-3 hover:bg-accent/50 transition-colors"
+                    data-pick-row
+                className="flex items-center gap-3 px-3.5 py-2.5"
                   >
                     <Checkbox
                       id={role.role_id}
@@ -197,7 +196,7 @@ export function AssignClientRolesDialog({
                       className="flex-1 cursor-pointer"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="font-medium">{role.name}</span>
+                        <span className="text-sm font-medium">{role.name}</span>
                         {role.is_system && (
                           <span className="text-xs px-1.5 py-0.5 rounded bg-secondary text-secondary-foreground">
                             {t("common.labels.system")}
@@ -225,14 +224,10 @@ export function AssignClientRolesDialog({
             </p>
           )}
 
-          {selectedRoles.length > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {t("clients.assignRoles.selected", { count: selectedRoles.length })}
-            </p>
-          )}
         </div>
 
         <DialogFooter>
+          {selectedRoles.length > 0 && <PickCount>{t("clients.assignRoles.selected", { count: selectedRoles.length })}</PickCount>}
           <form onSubmit={handleSubmit} className="contents">
             <Button
               type="button"

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BrandingPublic } from '@/services/api/tenants/types'
 import LoginLayout from './LoginLayout'
@@ -36,6 +36,13 @@ function parentLockupForText(text: string, root: ParentNode = document.body): HT
   return lockup
 }
 
+/** Everything but the band that only a phone shows, which holds the brand a second time. */
+function withoutPhoneBand(): HTMLElement {
+  document.querySelector('[data-auth-band]')?.remove()
+  return screen.getByRole('main')
+}
+const formBrand = () => within(withoutPhoneBand())
+
 describe('LoginLayout', () => {
   beforeEach(() => {
     useTenantMock.mockReturnValue({ currentTenant: null })
@@ -61,11 +68,11 @@ describe('LoginLayout', () => {
       </LoginLayout>,
     )
 
-    const logo = screen.getByAltText('Acme ID')
-    const label = screen.getByText('Acme ID')
+    const logo = formBrand().getByAltText('Acme ID')
+    const label = formBrand().getByText('Acme ID')
     expect(logo.parentElement).toHaveClass('flex', 'items-center', 'gap-3')
     expect(logo.parentElement).toContainElement(label)
-    expect(screen.getByText('Identity access')).toBeInTheDocument()
+    expect(formBrand().getByText('Identity access')).toBeInTheDocument()
   })
 
   it('centers form-owned logo lockups for centered and cover templates', () => {
@@ -75,7 +82,7 @@ describe('LoginLayout', () => {
       </LoginLayout>,
     )
 
-    expect(parentLockupForText('Acme ID')).toHaveClass('justify-center')
+    expect(parentLockupForText('Acme ID', withoutPhoneBand())).toHaveClass('justify-center')
 
     rerender(
       <LoginLayout branding={{ ...branding, layout: 'full_page', metadata: { auth_ui_template: 'stepper-flow' } }}>
@@ -83,7 +90,7 @@ describe('LoginLayout', () => {
       </LoginLayout>,
     )
 
-    expect(parentLockupForText('Acme ID')).toHaveClass('justify-center')
+    expect(parentLockupForText('Acme ID', withoutPhoneBand())).toHaveClass('justify-center')
   })
 
   it('left-aligns brand-panel and editorial logo lockups like the template previews', () => {
@@ -112,7 +119,7 @@ describe('LoginLayout', () => {
       </LoginLayout>,
     )
 
-    const label = screen.getByText('Acme ID')
+    const label = formBrand().getByText('Acme ID')
     expect(label).toHaveClass('text-lg')
     expect(screen.queryByText('Identity access')).not.toBeInTheDocument()
   })
@@ -124,9 +131,30 @@ describe('LoginLayout', () => {
       </LoginLayout>,
     )
 
-    const label = screen.getByText('Maintainerd')
+    const label = formBrand().getByText('Maintainerd')
     expect(label).toHaveClass('text-sm')
-    expect(screen.getByText('Open-source Cloud Platform')).toBeInTheDocument()
+    expect(formBrand().getByText('Open-source Cloud Platform')).toBeInTheDocument()
+  })
+
+  it('shows the company name and no product line once a company has its own name', () => {
+    render(
+      <LoginLayout branding={{ ...branding, logo_label: 'Maintainerd', metadata: { login_form_logo_detail: 'Open-source Cloud Platform' } }}>
+        <span>Authentication form</span>
+      </LoginLayout>,
+    )
+
+    expect(formBrand().getByText('Acme')).toBeInTheDocument()
+    expect(screen.queryByText('Open-source Cloud Platform')).not.toBeInTheDocument()
+  })
+
+  it('shows the sign-in picture of the organization on the phone band', () => {
+    render(
+      <LoginLayout branding={{ ...branding, metadata: { split_showcase_visual_style: 'image', split_showcase_image_url: '/public/branding/images/p1' } }}>
+        <span>Authentication form</span>
+      </LoginLayout>,
+    )
+
+    expect(document.querySelector('[data-auth-band] img[src$="/public/branding/images/p1"]')).toBeInTheDocument()
   })
 
   it.each([

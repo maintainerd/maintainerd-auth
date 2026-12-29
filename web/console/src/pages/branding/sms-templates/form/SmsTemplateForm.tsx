@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useForm, useWatch, Controller } from "react-hook-form"
@@ -16,6 +17,7 @@ import { DetailsContainer } from "@/components/container"
 import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
+  FormPage,
   FormInputField,
   FormSelectField,
   FormTextareaField,
@@ -180,7 +182,7 @@ export default function SmsTemplateForm() {
           description={t("branding.smsTemplates.form.description")}
         />
 
-        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={templateId}>
+        <FormPage onSubmit={handleSubmit(onSubmit)} key={templateId}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("branding.templateForm.infoTitle")}</CardTitle>
@@ -244,18 +246,20 @@ export default function SmsTemplateForm() {
           />
 
           <FormErrorSummary errors={errors} />
-          <div className="flex flex-wrap justify-end gap-3">
+          <div data-form-actions className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
               {t("common.actions.cancel")}
             </Button>
             <FormSubmitButton isSubmitting={isBusy} submitText={t("branding.templateForm.submit")} />
           </div>
-        </form>
+        </FormPage>
 
         <ConfirmationDialog
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
+          icon={TriangleAlert}
+          tone="warning"
           title={t("branding.templateForm.discard.title")}
           description={t("branding.templateForm.discard.description")}
           confirmText={t("branding.templateForm.discard.confirm")}

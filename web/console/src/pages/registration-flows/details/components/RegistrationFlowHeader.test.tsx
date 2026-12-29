@@ -53,35 +53,6 @@ describe("RegistrationFlowHeader", () => {
     expect(screen.getByText("Active")).toBeInTheDocument()
   })
 
-  it("shows the client by display name, linked, with its identifier as secondary text", () => {
-    renderWithProviders(<RegistrationFlowHeader registrationFlow={makeFlow()} registrationFlowId="f1" />)
-
-    const link = screen.getByRole("link", { name: "Storefront" })
-    expect(link).toHaveAttribute("href", "/clients/3f1b0c8e-2f4a-4a9b-9c1d-8e7f6a5b4c3d")
-    expect(screen.getByText("storefront-abc123")).toBeInTheDocument()
-    // The raw UUID is no longer the client's visible label.
-    expect(screen.queryByText("3f1b0c8e-2f4a-4a9b-9c1d-8e7f6a5b4c3d")).not.toBeInTheDocument()
-  })
-
-  it("falls back to the client name when it has no display name", () => {
-    const flow = makeFlow()
-    renderWithProviders(
-      <RegistrationFlowHeader
-        registrationFlow={{ ...flow, client: { ...flow.client!, display_name: undefined } }}
-        registrationFlowId="f1"
-      />,
-    )
-    expect(screen.getByRole("link", { name: "storefront" })).toBeInTheDocument()
-  })
-
-  it("renders a dash when the flow has no client", () => {
-    renderWithProviders(
-      <RegistrationFlowHeader registrationFlow={makeFlow({ client: undefined })} registrationFlowId="f1" />,
-    )
-    expect(screen.getByText("—")).toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: /storefront/i })).not.toBeInTheDocument()
-  })
-
   it("marks a system flow and hides its destructive actions", () => {
     renderWithProviders(
       <RegistrationFlowHeader registrationFlow={makeFlow({ is_system: true })} registrationFlowId="f1" />,

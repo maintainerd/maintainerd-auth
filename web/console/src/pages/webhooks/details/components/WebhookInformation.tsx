@@ -1,84 +1,33 @@
-import { Activity, RefreshCw, ShieldCheck, Timer } from "lucide-react"
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { InformationCard } from "@/components/card/InformationCard"
-import { Badge } from "@maintainerd/maintainerd-ui"
+import { CopyableCode } from "@/components/inputs"
 import type { Webhook } from "@/services/api/webhooks/types"
 
-interface WebhookInformationProps {
-  webhook: Webhook
-}
-
-/** A small key/value row used inside the information card. */
-function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4">
-      <dt className="w-44 shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {label}
-      </dt>
-      <dd className="min-w-0 text-sm">{value}</dd>
-    </div>
-  )
-}
-
-export function WebhookInformation({ webhook }: WebhookInformationProps) {
+/** Where the events go, and what happens when nobody answers. */
+export function WebhookInformation({ webhook }: { webhook: Webhook }) {
   const { t } = useTranslation()
+  const rows: [string, ReactNode][] = [
+    [
+      t("webhooks.information.endpoint.eventSubscription"),
+      webhook.subscribe_all ? t("webhooks.information.endpoint.allEventTypes") : t("webhooks.information.endpoint.selectedEventTypes"),
+    ],
+    [t("webhooks.information.delivery.maxRetries"), t("webhooks.information.delivery.retries", { count: webhook.max_retries })],
+    [t("webhooks.information.delivery.requestTimeout"), t("webhooks.information.delivery.seconds", { count: webhook.timeout_seconds })],
+    [t("webhooks.information.signature.title"), t("webhooks.information.signature.body")],
+  ]
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]">
-      <InformationCard
-        title={t("webhooks.information.endpoint.title")}
-        icon={Activity}
-        description={t("webhooks.information.endpoint.description")}
-      >
-        <dl className="space-y-4">
-          <InfoRow
-            label={t("webhooks.information.endpoint.payloadUrl")}
-            value={<span className="break-all font-mono">{webhook.url}</span>}
-          />
-          <InfoRow
-            label={t("webhooks.information.endpoint.eventSubscription")}
-            value={
-              <Badge variant="secondary" className="font-normal">
-                {webhook.subscribe_all ? t("webhooks.information.endpoint.allEventTypes") : t("webhooks.information.endpoint.selectedEventTypes")}
-              </Badge>
-            }
-          />
-          <InfoRow
-            label={t("webhooks.information.endpoint.descriptionLabel")}
-            value={webhook.description || <span className="text-muted-foreground">{t("webhooks.information.endpoint.noDescription")}</span>}
-          />
-        </dl>
-      </InformationCard>
-
-      <div className="space-y-4">
-        <InformationCard
-          title={t("webhooks.information.delivery.title")}
-          icon={Timer}
-          description={t("webhooks.information.delivery.description")}
-        >
-          <dl className="space-y-4">
-            <InfoRow
-              label={t("webhooks.information.delivery.maxRetries")}
-              value={
-                <span className="inline-flex items-center gap-2">
-                  <RefreshCw className="size-3.5 text-muted-foreground" />
-                  {t("webhooks.information.delivery.attempts", { count: webhook.max_retries })}
-                </span>
-              }
-            />
-            <InfoRow label={t("webhooks.information.delivery.requestTimeout")} value={t("webhooks.information.delivery.seconds", { count: webhook.timeout_seconds })} />
-          </dl>
-        </InformationCard>
-
-        <InformationCard
-          title={t("webhooks.information.signature.title")}
-          icon={ShieldCheck}
-          description={t("webhooks.information.signature.description")}
-        >
-          <p className="text-sm text-muted-foreground">
-            {t("webhooks.information.signature.body")}
-          </p>
-        </InformationCard>
-      </div>
-    </div>
+    <InformationCard title={t("webhooks.information.endpoint.title")}>
+      <p className="mb-2 text-sm font-medium">{t("webhooks.information.endpoint.payloadUrl")}</p>
+      <CopyableCode variant="block" value={webhook.url} label={t("webhooks.information.endpoint.payloadUrl")} />
+      <dl className="mt-5 divide-y rounded-lg border">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex flex-col gap-0.5 px-4 py-3.5 text-sm sm:flex-row sm:gap-4">
+            <dt className="shrink-0 text-muted-foreground sm:w-52">{label}</dt>
+            <dd className="min-w-0 font-medium">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </InformationCard>
   )
 }

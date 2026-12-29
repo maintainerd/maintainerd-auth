@@ -77,7 +77,7 @@ describe("PolicyServicesTab", () => {
     expect(screen.getByText("Auth Service")).toBeInTheDocument()
     expect(screen.getByText("auth-service")).toBeInTheDocument()
     expect(screen.getByText("System")).toBeInTheDocument()
-    expect(screen.getByText("Rows per page")).toBeInTheDocument()
+    expect(screen.getByText(/^\d+ results?$/)).toBeInTheDocument()
   })
 
   it("navigates to the service with back-state when the row is clicked", async () => {

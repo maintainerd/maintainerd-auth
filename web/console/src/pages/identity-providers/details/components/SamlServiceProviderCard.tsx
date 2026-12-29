@@ -1,11 +1,12 @@
 import { Copy, Download, ExternalLink, Network, TriangleAlert } from "lucide-react"
 import { InformationCard } from "@/components/card"
 import { CopyableCode } from "@/components/inputs"
-import { Alert, AlertDescription, Badge, Button, Skeleton } from "@maintainerd/maintainerd-ui"
+import { Alert, AlertDescription, Button, Skeleton } from "@maintainerd/maintainerd-ui"
 import { useToast } from "@/hooks/useToast"
 import { useSamlServiceProviderMetadata } from "@/hooks/useIdentityProviders"
 import { useTranslation } from "react-i18next"
 import { EMPTY_VALUE } from "@/lib/format"
+import { StatusBadge } from "@/components/badges"
 
 interface SamlServiceProviderCardProps {
   /** The provider's `identifier` — the value the metadata route is keyed on. */
@@ -195,16 +196,8 @@ export function SamlServiceProviderCard({ identifier }: SamlServiceProviderCardP
               <div className="space-y-1.5">
                 <p className="text-sm font-medium text-muted-foreground">{t("identityProviders.saml.signatureRequirements")}</p>
                 <div className="flex flex-wrap gap-1.5">
-                  <Badge variant={data.wantAssertionsSigned ? "default" : "secondary"}>
-                    {data.wantAssertionsSigned
-                      ? t("identityProviders.saml.assertionsSigned")
-                      : t("identityProviders.saml.assertionsUnsigned")}
-                  </Badge>
-                  <Badge variant={data.authnRequestsSigned ? "default" : "secondary"}>
-                    {data.authnRequestsSigned
-                      ? t("identityProviders.saml.requestsSigned")
-                      : t("identityProviders.saml.requestsUnsigned")}
-                  </Badge>
+                  <StatusBadge status={data.wantAssertionsSigned ? "enabled" : "disabled"} label={data.wantAssertionsSigned ? t("identityProviders.saml.assertionsSigned") : t("identityProviders.saml.assertionsUnsigned")} />
+                  <StatusBadge status={data.authnRequestsSigned ? "enabled" : "disabled"} label={data.authnRequestsSigned ? t("identityProviders.saml.requestsSigned") : t("identityProviders.saml.requestsUnsigned")} />
                 </div>
               </div>
             </div>

@@ -52,6 +52,8 @@ export interface TenantBoot {
   identityUrl: string | null
   /** Per-tenant console origin. */
   consoleUrl: string | null
+  /** What an application sets up its OIDC library with. */
+  issuer: string | null
   /** Tenant's console OAuth client, used to start the login flow. */
   consoleClient: TenantBootstrapClient | null
   error: string | null
@@ -68,6 +70,7 @@ const NO_TENANT: TenantBoot = {
   surface: null,
   identityUrl: null,
   consoleUrl: null,
+  issuer: null,
   consoleClient: null,
   error: null,
   unknownHost: false,
@@ -120,6 +123,7 @@ async function resolveTenant(): Promise<TenantBoot> {
       surface: data.surface,
       identityUrl: data.identity_url,
       consoleUrl: data.console_url,
+      issuer: data.issuer || null,
       consoleClient: data.client ?? null,
     }
   } catch (error) {

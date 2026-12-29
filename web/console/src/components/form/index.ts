@@ -20,3 +20,7 @@ export { default as FormSubmitButton } from '@maintainerd/auth-platform/componen
 export { applyServerErrors, hintsFromFieldMap,  } from '@maintainerd/auth-platform/form/serverErrors'
 
 export { FormErrorSummary } from './FormErrorSummary'
+
+export { FormPage } from './FormPage'
+export { FormSection, FoldedFormSections } from './FormSection'
+export { WizardPage, WizardSummary } from './WizardPage'

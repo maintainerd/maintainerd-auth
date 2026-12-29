@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react"
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
@@ -13,7 +14,7 @@ import {
 import { CardTitle } from '@/components/card/CardTitle'
 import { DetailsContainer } from '@/components/container'
 import { FormPageHeader } from '@/components/header'
-import { FormInputField, FormSelectField, FormSubmitButton, applyServerErrors, FormErrorSummary } from '@/components/form'
+import { FormPage, FormInputField, FormSelectField, FormSubmitButton, applyServerErrors, FormErrorSummary } from '@/components/form'
 import { FormSwitchSubContainer } from '@/components/inputs'
 import { useSessionSettings, useUpdateSessionSettings } from '@/hooks/useSessionSettings'
 import { useToast } from '@/hooks/useToast'
@@ -176,7 +177,7 @@ export default function SessionManagementPage() {
           description={t('security.sessions.form.description')}
         />
 
-        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <FormPage onSubmit={handleSubmit(onSubmit)}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t('security.sessions.form.lifetimes.title')}</CardTitle>
@@ -222,31 +223,31 @@ export default function SessionManagementPage() {
               <CardTitle className="text-base">{t('security.sessions.form.cookies.title')}</CardTitle>
               <p className="text-sm text-muted-foreground">{t('security.sessions.form.cookies.description')}</p>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <FormSwitchSubContainer label={t('security.sessions.form.cookies.secure')} description={t('security.sessions.form.cookies.secureDescription')} checked={formValues.cookie_secure} onCheckedChange={(v) => handleUpdate({ cookie_secure: v })} error={errors.cookie_secure?.message} disabled={isBusy} />
                 <FormSwitchSubContainer label={t('security.sessions.form.cookies.httpOnly')} description={t('security.sessions.form.cookies.httpOnlyDescription')} checked={formValues.cookie_http_only} onCheckedChange={(v) => handleUpdate({ cookie_http_only: v })} disabled={isBusy} />
                 <FormSwitchSubContainer label={t('security.sessions.form.cookies.revoke')} description={t('security.sessions.form.cookies.revokeDescription')} checked={formValues.revoke_sessions_on_password_change} onCheckedChange={(v) => handleUpdate({ revoke_sessions_on_password_change: v })} disabled={isBusy} />
-                <div data-md-listing-nested className="rounded-md border p-4">
-                  <FormSelectField label={t('security.sessions.form.cookies.sameSite')} options={sameSiteOptions} value={formValues.cookie_same_site} onValueChange={(v) => handleUpdate({ cookie_same_site: v as SessionSettingsFormData['cookie_same_site'] })} error={errors.cookie_same_site?.message} disabled={isBusy} />
-                </div>
               </div>
+              <FormSelectField label={t('security.sessions.form.cookies.sameSite')} options={sameSiteOptions} value={formValues.cookie_same_site} onValueChange={(v) => handleUpdate({ cookie_same_site: v as SessionSettingsFormData['cookie_same_site'] })} error={errors.cookie_same_site?.message} disabled={isBusy} />
             </CardContent>
           </Card>
 
           <FormErrorSummary errors={errors} />
-          <div className="flex flex-wrap justify-end gap-3">
+          <div data-form-actions className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
               {t('common.actions.cancel')}
             </Button>
             <FormSubmitButton isSubmitting={isBusy} submitText={t('security.common.saveChanges')} />
           </div>
-        </form>
+        </FormPage>
 
         <ConfirmationDialog
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
+          icon={TriangleAlert}
+          tone="warning"
           title={t('security.common.discard.title')}
           description={t('security.common.discard.description')}
           confirmText={t('security.common.discard.confirm')}

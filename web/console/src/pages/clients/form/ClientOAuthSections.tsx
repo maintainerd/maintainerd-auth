@@ -1,10 +1,10 @@
 import { Trans, useTranslation } from "react-i18next"
 import { useFormContext } from "react-hook-form"
-import { Card, CardContent, CardHeader, Label } from "@maintainerd/maintainerd-ui"
-import { CardTitle } from "@/components/card/CardTitle"
+import { Label } from "@maintainerd/maintainerd-ui"
 import {
   FormInputField,
   FormCheckboxField,
+  FormSection,
   FormSelectField,
   FormTextareaField,
   type SelectOption,
@@ -13,6 +13,7 @@ import { FormScopeField, FormSwitchSubContainer, FormUrlField } from "@/componen
 import { useBrandings } from "@/hooks/useBranding"
 import { useServices } from "@/hooks/useServices"
 import type { ClientFormData } from "@/lib/validations"
+import { shortDuration } from "../clientConfig"
 import type { ClientType } from "@/services/api/clients/types"
 import { localizeOptions, type ClientTypeCapability } from "./clientTypeConfig"
 import {
@@ -35,11 +36,14 @@ export function ClientOAuthSections({
   clientType,
   isLoading,
   isSystemClient,
+  isShort = false,
 }: {
   capability: ClientTypeCapability
   clientType: ClientType
   isLoading: boolean
   isSystemClient: boolean
+  /** Leaves out what a step of the wizard already asked. */
+  isShort?: boolean
 }) {
   const { t } = useTranslation()
   const { watch, formState: { errors } } = useFormContext<ClientFormData>()
@@ -100,6 +104,8 @@ export function ClientOAuthSections({
     const selected = values[name]
     set(name, selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value])
   }
+  const hasOwnSecurity =
+    requiredAcr !== REQUIRED_ACR_INHERIT || idTokenAlg !== ID_TOKEN_ALG_INHERIT || !!sessionIdleTimeout || !!sessionAbsoluteTimeout
   const pkceForced = capability.pkce === "required"
   // Shown for private_key_jwt (which cannot authenticate without keys) and whenever
   // keys are already registered, so they stay visible and removable.
@@ -109,14 +115,7 @@ export function ClientOAuthSections({
   return (
     <>
       {/* OAuth Flow Configuration */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t("clients.form.oauth.title")}</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            {t("clients.form.oauth.description")}
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-6">
+      <FormSection title={t("clients.form.oauth.title")} summary={localizeOptions(capability.grantTypeOptions).filter(({ value }) => grantTypes.includes(value)).map(({ label }) => label).join(", ")} description={t("clients.form.oauth.description")} contentClassName="space-y-6">
           <div className="space-y-3">
             <div>
               <Label>{t("clients.form.oauth.grantTypes")}</Label>
@@ -172,17 +171,31 @@ export function ClientOAuthSections({
             required
           />
 
-          <FormScopeField
-            label={t("clients.form.oauth.scopes")}
-            placeholder={t("clients.form.oauth.scopesPlaceholder")}
-            value={allowedScopes}
-            onValueChange={(value) => set("allowedScopes", value)}
-            error={errors.allowedScopes?.message}
-            disabled={isSystemClient || isLoading}
-            description={t("clients.form.oauth.scopesDescription")}
-          />
+          {!(isShort && !capability.interactive) && (
+            <FormScopeField
+              label={t("clients.form.oauth.scopes")}
+              placeholder={t("clients.form.oauth.scopesPlaceholder")}
+              value={allowedScopes}
+              onValueChange={(value) => set("allowedScopes", value)}
+              error={errors.allowedScopes?.message}
+              disabled={isSystemClient || isLoading}
+              description={t("clients.form.oauth.scopesDescription")}
+            />
+          )}
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {!isShort && (
+            <FormSelectField
+              label={t("clients.form.oauth.branding")}
+              placeholder={t("clients.form.oauth.brandingPlaceholder")}
+              options={brandingOptions}
+              value={brandingId}
+              onValueChange={(value) => set("brandingId", value)}
+              disabled={isLoading}
+              description={t("clients.form.oauth.brandingDescription")}
+            />
+          )}
+
+          <div className="grid gap-4">
             <FormSwitchSubContainer
               id="requireConsent"
               label={t("clients.form.oauth.requireConsent")}
@@ -192,35 +205,27 @@ export function ClientOAuthSections({
               disabled={isSystemClient || isLoading}
             />
 
-            <div data-md-listing-nested className="rounded-md border p-4">
-              <FormSelectField
-                label={t("clients.form.oauth.branding")}
-                placeholder={t("clients.form.oauth.brandingPlaceholder")}
-                options={brandingOptions}
-                value={brandingId}
-                onValueChange={(value) => set("brandingId", value)}
+            {!isShort && (
+              <FormSwitchSubContainer
+                id="allow-registration"
+                label={t("clients.header.allowRegistration")}
+                description={t("clients.form.oauth.allowRegistrationDescription")}
+                checked={allowRegistration}
+                onCheckedChange={(checked) => set("allowRegistration", checked)}
                 disabled={isLoading}
-                description={t("clients.form.oauth.brandingDescription")}
               />
-            </div>
+            )}
 
-            <FormSwitchSubContainer
-              id="allow-registration"
-              label={t("clients.header.allowRegistration")}
-              description={t("clients.form.oauth.allowRegistrationDescription")}
-              checked={allowRegistration}
-              onCheckedChange={(checked) => set("allowRegistration", checked)}
-              disabled={isLoading}
-            />
-
-            <FormSwitchSubContainer
-              id="allow-magic-link"
-              label={t("clients.form.oauth.magicLink")}
-              description={t("clients.form.oauth.magicLinkDescription")}
-              checked={allowMagicLink}
-              onCheckedChange={(checked) => set("allowMagicLink", checked)}
-              disabled={isLoading}
-            />
+            {!isShort && (
+              <FormSwitchSubContainer
+                id="allow-magic-link"
+                label={t("clients.form.oauth.magicLink")}
+                description={t("clients.form.oauth.magicLinkDescription")}
+                checked={allowMagicLink}
+                onCheckedChange={(checked) => set("allowMagicLink", checked)}
+                disabled={isLoading}
+              />
+            )}
 
             {capability.pkce !== "none" && (
               <FormSwitchSubContainer
@@ -235,18 +240,10 @@ export function ClientOAuthSections({
               />
             )}
           </div>
-        </CardContent>
-      </Card>
+      </FormSection>
 
       {/* Token Configuration */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t("clients.form.tokens.title")}</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            {t("clients.form.tokens.description")}
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-6">
+      <FormSection title={t("clients.form.tokens.title")} summary={t("clients.wizard.summary.tokens", { access: shortDuration(accessTokenLifetime), refresh: shortDuration(refreshTokenLifetime) })} description={t("clients.form.tokens.description")} contentClassName="space-y-6">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <FormInputField
               label={t("clients.form.tokens.accessLifetime")}
@@ -271,20 +268,12 @@ export function ClientOAuthSections({
               description={t("clients.form.tokens.refreshLifetimeCurrent", { days: refreshTokenLifetime / 86400 })}
             />
           </div>
-        </CardContent>
-      </Card>
+      </FormSection>
 
       {/* Client Keys — required for private_key_jwt, which verifies the client
           assertion against these keys. */}
       {showClientKeysCard && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("clients.form.keys.title")}</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              <Trans i18nKey="clients.form.keys.description" components={{ strong: <strong /> }} />
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-6">
+        <FormSection title={t("clients.form.keys.title")} description={<Trans i18nKey="clients.form.keys.description" components={{ strong: <strong /> }} />} contentClassName="space-y-6">
             <FormUrlField
               label={t("clients.form.keys.jwksUrl")}
               placeholder={t("clients.form.keys.jwksUrlPlaceholder")}
@@ -306,20 +295,12 @@ export function ClientOAuthSections({
               error={errors.jwks?.message}
               disabled={isLoading || !!jwksUri.trim()}
             />
-          </CardContent>
-        </Card>
+        </FormSection>
       )}
 
       {/* Service identity — only an m2m client can act as a service principal. */}
       {clientType === "m2m" && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("clients.form.serviceIdentity.title")}</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              {t("clients.form.serviceIdentity.description")}
-            </p>
-          </CardHeader>
-          <CardContent>
+        <FormSection title={t("clients.form.serviceIdentity.title")} summary={serviceOptions.find(({ value }) => value === serviceId)?.label} description={t("clients.form.serviceIdentity.description")}>
             <FormSelectField
               label={t("clients.form.serviceIdentity.label")}
               placeholder={t("clients.form.serviceIdentity.none")}
@@ -329,20 +310,12 @@ export function ClientOAuthSections({
               disabled={isSystemClient || isLoading}
               description={t("clients.form.serviceIdentity.fieldDescription")}
             />
-          </CardContent>
-        </Card>
+        </FormSection>
       )}
 
       {/* Token binding & logout endpoints — first-class client settings, not
           config keys. */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t("clients.form.logout.title")}</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            {t("clients.form.logout.description")}
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-6">
+      <FormSection title={t("clients.form.logout.title")} summary={dpopRequired || backchannelLogoutUri || frontchannelLogoutUri ? t("clients.wizard.summary.on") : t("clients.wizard.summary.off")} description={t("clients.form.logout.description")} contentClassName="space-y-6">
           <FormSwitchSubContainer
             id="dpop-required"
             label={t("clients.form.logout.dpop")}
@@ -379,18 +352,10 @@ export function ClientOAuthSections({
             onChange={(e) => set("frontchannelLogoutUri", e.target.value)}
             disabled={isLoading}
           />
-        </CardContent>
-      </Card>
+      </FormSection>
 
       {/* Step-up & Session Security */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t("clients.configSections.stepUpSession.title")}</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            {t("clients.form.stepUp.description")}
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-6">
+      <FormSection title={t("clients.configSections.stepUpSession.title")} summary={hasOwnSecurity ? t("clients.wizard.summary.own") : t("clients.wizard.summary.sameAsTenant")} description={t("clients.form.stepUp.description")} contentClassName="space-y-6">
           <FormSelectField
             label={t("clients.form.stepUp.acr")}
             placeholder={t("clients.form.inheritTenantDefault")}
@@ -436,8 +401,7 @@ export function ClientOAuthSections({
               description={t("clients.form.stepUp.absoluteTimeoutDescription")}
             />
           </div>
-        </CardContent>
-      </Card>
+      </FormSection>
     </>
   )
 }

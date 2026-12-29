@@ -157,6 +157,8 @@ export interface TenantBootstrapData {
   surface: 'identity' | 'console'
   identity_url: string
   console_url: string
+  /** The `iss` of every token; an application sets up its library with it. */
+  issuer?: string
   password_config?: PasswordConfigPublic
   registration_config?: RegistrationConfigPublic
   branding?: BrandingPublic

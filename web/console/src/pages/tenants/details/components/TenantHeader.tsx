@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { Building2, CalendarDays, Edit, Fingerprint, Hash, MoreVertical, User, Trash2, Play, Pause, Ban } from "lucide-react"
+import { Building2, Edit, MoreVertical, Trash2, Play, Pause, Ban } from "lucide-react"
 import {
   Button,
   DropdownMenu,
@@ -14,7 +14,7 @@ import { useToast } from "@/hooks/useToast"
 import { useControlledMode } from "@/hooks/useSetup"
 import { useCan } from "@/hooks/useAccess"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
-import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
+import { DetailHead, StatusBadge, type DetailFact } from "@/components/details"
 import { EMPTY_VALUE, formatDateTime } from "@/lib/format"
 import { SystemBadge } from "@/components/badges"
 import type { TenantEntity, TenantStatus } from "@/services/api/tenants/types"
@@ -101,22 +101,18 @@ export function TenantHeader({ tenant, tenantId }: TenantHeaderProps) {
     ? []
     : (STATUS_ACTIONS[tenant.status] ?? [])
 
-  const attributes: DetailAttribute[] = [
-    { icon: Fingerprint, label: t("tenants.header.tenantId"), value: <span className="font-mono text-xs">{tenant.tenant_id}</span> },
-    { icon: Hash, label: t("tenants.header.name"), value: <span className="font-mono text-xs">{tenant.name}</span> },
-    { icon: User, label: t("tenants.header.description"), value: tenant.description || <span className="text-muted-foreground">{EMPTY_VALUE}</span> },
-    { icon: CalendarDays, label: t("tenants.header.created"), value: formatDateTime(tenant.created_at, "date") },
-    { icon: CalendarDays, label: t("tenants.header.lastUpdated"), value: formatDateTime(tenant.updated_at, "date") },
+  const attributes: DetailFact[] = [
+    { label: t("tenants.header.tenantId"), value: <span className="font-mono text-xs">{tenant.tenant_id}</span> },
+    { label: t("tenants.header.name"), value: <span className="font-mono text-xs">{tenant.name}</span> },
+    { label: t("tenants.header.description"), value: tenant.description || <span className="text-muted-foreground">{EMPTY_VALUE}</span> },
+    { label: t("tenants.header.created"), value: formatDateTime(tenant.created_at, "date") },
+    { label: t("tenants.header.lastUpdated"), value: formatDateTime(tenant.updated_at, "date") },
   ]
 
   return (
     <>
-      <DetailHeaderCard
-        leading={
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-            <Building2 className="size-6" />
-          </div>
-        }
+      <DetailHead
+        icon={Building2}
         title={tenant.display_name}
         badge={
           <div className="flex items-center gap-2">
@@ -159,7 +155,6 @@ export function TenantHeader({ tenant, tenantId }: TenantHeaderProps) {
                     <DropdownMenuItem
                       key={action.status}
                       onClick={() => setStatusAction(action)}
-                      className={action.status !== "active" ? "text-destructive focus:text-destructive" : undefined}
                     >
                       <action.icon className="mr-2 size-4" />
                       {t(action.labelKey)}

@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react"
 import { useEffect, useMemo } from "react"
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
@@ -15,6 +16,7 @@ import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
 import {
+  FormPage,
   FormInputField,
   FormSelectField,
   FormPasswordField,
@@ -233,7 +235,7 @@ export default function SMSConfigPage() {
           description={t("messaging.smsConfig.description")}
         />
 
-        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <FormPage onSubmit={handleSubmit(onSubmit)}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("messaging.smsConfig.credentialsTitle")}</CardTitle>
@@ -349,18 +351,20 @@ export default function SMSConfigPage() {
           </Card>
 
           <FormErrorSummary errors={errors} />
-          <div className="flex flex-wrap justify-end gap-3">
+          <div data-form-actions className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
               {t("common.actions.cancel")}
             </Button>
             <FormSubmitButton isSubmitting={isBusy} submitText={t("messaging.shared.saveChanges")} disabled={!isDirty} />
           </div>
-        </form>
+        </FormPage>
 
         <ConfirmationDialog
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
+          icon={TriangleAlert}
+          tone="warning"
           title={t("messaging.shared.discard.title")}
           description={t("messaging.shared.discard.description")}
           confirmText={t("messaging.shared.discard.confirm")}

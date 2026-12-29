@@ -35,8 +35,9 @@ describe("PolicyStatementsTab", () => {
     expect(screen.getByText("Allow")).toBeInTheDocument()
     expect(screen.getByText("Deny")).toBeInTheDocument()
     expect(screen.getByText("Overrides allows")).toBeInTheDocument()
-    expect(screen.getByText(/Grants 2 actions against 1 resource pattern/)).toBeInTheDocument()
-    expect(screen.getByText(/Blocks 1 action against 1 resource pattern/)).toBeInTheDocument()
+    // Each rule is a sentence with the patterns in it (UIX-383).
+    expect(screen.getByText("users:read")).toBeInTheDocument()
+    expect(screen.getByText(/everything else is refused/i)).toBeInTheDocument()
   })
 
   it("expands a statement to reveal its action and resource patterns", async () => {
@@ -48,8 +49,8 @@ describe("PolicyStatementsTab", () => {
     await u().click(screen.getByRole("button", { name: /expand statement/i }))
 
     expect(screen.getByText("Matched Patterns")).toBeInTheDocument()
-    expect(screen.getByText("users:read")).toBeInTheDocument()
-    expect(screen.getByText("users:*")).toBeInTheDocument()
+    expect(screen.getAllByText("users:read").length).toBeGreaterThan(1)
+    expect(screen.getAllByText("users:*").length).toBeGreaterThan(1)
     expect(screen.getByText("Global wildcard")).toBeInTheDocument()
     expect(screen.getByText("Wildcard")).toBeInTheDocument()
   })

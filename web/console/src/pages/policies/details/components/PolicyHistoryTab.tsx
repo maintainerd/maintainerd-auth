@@ -7,10 +7,9 @@ import {
   Button,
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
   FormSkeleton,
   ListSkeleton,
+  DialogHead,
 } from "@maintainerd/maintainerd-ui"
 import { usePolicyHistory, usePolicyHistoryVersion } from "@/hooks/usePolicies"
 import { formatDateTime } from "@/lib/format"
@@ -103,9 +102,10 @@ export function PolicyHistoryTab({ policyId }: PolicyHistoryTabProps) {
 
       <Dialog open={!!selected} onOpenChange={() => setSelected(null)}>
         <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{t("policies.historyTab.version", { number: selected?.version_number ?? "" })}</DialogTitle>
-          </DialogHeader>
+          <DialogHead
+            icon={History}
+            title={t("policies.historyTab.version", { number: selected?.version_number ?? "" })}
+          />
           {isVersionLoading && <FormSkeleton fields={3} label={t("policies.historyTab.loadingVersion")} />}
           {isVersionError && (
             <p className="py-6 text-center text-sm text-destructive">{t("policies.historyTab.versionFailed")}</p>

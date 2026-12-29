@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, TriangleAlert } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import AccountLayout from "@/components/layout/AccountLayout"
 import {
@@ -9,10 +9,8 @@ import {
   Skeleton,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHead,
 } from "@maintainerd/maintainerd-ui"
 
 export const MFA_HUB_ROUTE = "/account/mfa"
@@ -51,10 +49,11 @@ export function ConfirmRemoveDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={TriangleAlert} tone="danger"
+          title={title}
+          description={description}
+        />
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>{t("common.actions.cancel")}</Button>
           <Button variant="destructive" onClick={onConfirm} disabled={isLoading}>

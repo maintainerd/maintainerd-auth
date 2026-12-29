@@ -92,7 +92,7 @@ describe("ClientRoles", () => {
     expect(screen.getByText("Admin")).toBeInTheDocument()
     expect(screen.getByText("System")).toBeInTheDocument()
     expect(screen.getByText("Default")).toBeInTheDocument()
-    expect(screen.getByText("Rows per page")).toBeInTheDocument()
+    expect(screen.getByText(/^\d+ results?$/)).toBeInTheDocument()
   })
 
   it("renders a role without system/default badges", () => {

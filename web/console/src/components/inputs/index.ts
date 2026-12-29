@@ -2,7 +2,6 @@ export { FormEmailField } from "./FormEmailField"
 
 export { FormUrlField } from "./FormUrlField"
 
-export { FormFileUploadField } from "./FormFileUploadField"
 
 export { FormSlugField } from "./FormSlugField"
 
@@ -29,3 +28,4 @@ export type {  SearchableSelectOption } from "./FormSearchableSelectField"
 export { FormCheckboxSubContainer } from "./FormCheckboxSubContainer"
 
 export { CopyableCode } from "./CopyableCode"
+export { ImageUploadField } from "./ImageUploadField"

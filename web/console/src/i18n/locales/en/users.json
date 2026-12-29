@@ -59,6 +59,7 @@
     "notFoundTitle": "User not found",
     "notFoundDescription": "The user you're looking for doesn't exist or may have been removed.",
     "tabs": {
+      "overview": "Overview",
       "profiles": "Profiles",
       "roles": "Roles",
       "identities": "Identities",
@@ -161,7 +162,26 @@
     "dialogDescription": "This cancels the pending deletion and re-enables the account. The user can sign in again.",
     "cancelled": "Account deletion cancelled"
   },
+  "overview": {
+    "signsIn": "How {name} signs in",
+    "password": "Password",
+    "passwordDescription": "Email or username with a password",
+    "reset": "Reset",
+    "noSecondFactor": "No second step",
+    "noSecondFactorDescription": "A password alone is enough to sign in",
+    "signedInOn": "{count, plural, =0 {Not signed in anywhere} one {Signed in on # device} other {Signed in on # devices}}",
+    "signOutEverywhere": "Sign out everywhere",
+    "signOut": "Sign out",
+    "sessionDescription": "{address}, started {date}",
+    "unknownAddress": "Unknown address",
+    "showAll": "Show all {count}",
+    "openRoles": "Open Roles"
+  },
   "header": {
+    "cardLabel": "About this user",
+    "role": "Role",
+    "moreRoles": "+{count}",
+    "lastSignIn": "Last sign-in",
     "verified": "Verified",
     "notVerified": "Not verified",
     "email": "Email",
@@ -225,8 +245,8 @@
     "resetMethodDone": "{method} reset for this user",
     "methodsHeading": "Authentication methods",
     "methods": {
-      "totp": "TOTP",
-      "totpDescription": "Authenticator app — Google Authenticator, Authy, 1Password",
+      "totp": "Authenticator app",
+      "totpDescription": "Google Authenticator, Authy, 1Password",
       "sms": "SMS",
       "smsDescription": "One-time codes texted to a verified phone number",
       "emailOtp": "Email OTP",

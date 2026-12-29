@@ -4,13 +4,12 @@ import {
   Button,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   Input,
   Label,
   ListSkeleton,
+  DialogHead,
+  PickCount,
 } from "@maintainerd/maintainerd-ui"
 import { useAddClientIdentityProvider, useClients } from "@/hooks/useClients"
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
@@ -144,14 +143,13 @@ export function ConnectClientDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("identityProviders.clients.connect")}</DialogTitle>
-          <DialogDescription>
-            {t("identityProviders.connectClient.description", { provider: providerName })}
-          </DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={AppWindow}
+          title={t("identityProviders.clients.connect")}
+          description={t("identityProviders.connectClient.description", { provider: providerName })}
+        />
 
-        <div className="space-y-4 py-4">
+        <div className="space-y-4 pb-1">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <Label>{t("identityProviders.connectClient.selectLabel")}</Label>
@@ -174,7 +172,7 @@ export function ConnectClientDialog({
             </div>
           </div>
 
-          <div className="max-h-[400px] overflow-y-auto rounded-md border divide-y">
+          <div data-pick-list className="max-h-[400px] divide-y overflow-y-auto rounded-lg border">
             {isLoading ? (
               <ListSkeleton rows={3} label={t("identityProviders.connectClient.loading")} className="p-3" />
             ) : availableClients.length === 0 ? (
@@ -202,14 +200,10 @@ export function ConnectClientDialog({
             </p>
           )}
 
-          {selectedClientIds.length > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {t("identityProviders.connectClient.selected", { count: selectedClientIds.length })}
-            </p>
-          )}
         </div>
 
         <DialogFooter>
+          {selectedClientIds.length > 0 && <PickCount>{t("identityProviders.connectClient.selected", { count: selectedClientIds.length })}</PickCount>}
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
             {t("common.actions.cancel")}
           </Button>

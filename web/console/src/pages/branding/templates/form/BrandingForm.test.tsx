@@ -8,12 +8,12 @@ import {
   authUiTemplatePresentationMetadata,
 } from "@/lib/branding/authUiTemplates"
 import { loginPageContentCollectionMetadata, loginPagePreviewsFromMetadata } from "@/lib/branding/loginPageContent"
-import { DEFAULT_TOKENS, metadataFromTokens } from "../themeTokens"
 import { BRANDING_THEMES_LIST_URL } from "../brandingNavigation"
 import BrandingForm from "./BrandingForm"
 
-const { useBrandingMock, createMutateAsync, updateMutateAsync, navigateMock, showErrorMock } = vi.hoisted(() => ({
+const { useBrandingMock, uploadMutateAsync, createMutateAsync, updateMutateAsync, navigateMock, showErrorMock } = vi.hoisted(() => ({
   useBrandingMock: vi.fn(),
+  uploadMutateAsync: vi.fn(),
   createMutateAsync: vi.fn(),
   updateMutateAsync: vi.fn(),
   navigateMock: vi.fn(),
@@ -33,6 +33,7 @@ vi.mock("react-router-dom", async () => {
 vi.mock("@/hooks/useBranding", () => ({
   useBranding: (...args: unknown[]) => useBrandingMock(...args),
   useCreateBranding: () => ({ mutateAsync: createMutateAsync, isPending: false }),
+  useUploadBrandingImage: () => ({ mutateAsync: uploadMutateAsync, isPending: false }),
   useUpdateBranding: () => ({ mutateAsync: updateMutateAsync, isPending: false }),
 }))
 
@@ -45,6 +46,11 @@ vi.mock("@/hooks/useToast", () => ({
 }))
 
 const u = () => userEvent.setup({ pointerEventsCheck: 0 })
+/** Opens one part of the settings, unless it is open already. */
+const openPart = async (name: RegExp) => {
+  const part = screen.getByRole("button", { name })
+  if (part.getAttribute("aria-expanded") !== "true") await u().click(part)
+}
 
 const savedBranding = {
   branding_id: "b1",
@@ -75,19 +81,23 @@ describe("BrandingForm", () => {
     useBrandingMock.mockReturnValue({ data: undefined, isLoading: false })
   })
 
-  it("shows a link rule on its field and does not save", async () => {
+  it("opens the part with a wrong link, and does not save", async () => {
     renderWithProviders(<BrandingForm />)
+    await openPart(/^basic information/i)
     await u().type(screen.getByLabelText(/^name/i), "acme-light")
-    await u().type(screen.getByLabelText(/^favicon url/i), "ftp://acme.example.com/favicon.ico")
+    await openPart(/^links/i)
+    await u().type(screen.getByLabelText(/^support url/i), "ftp://acme.example.com")
+    await openPart(/^basic information/i)
     await u().click(screen.getByRole("button", { name: "Create Template" }))
 
-    expect(await screen.findByText("Favicon URL must start with http:// or https://")).toBeInTheDocument()
+    expect(await screen.findByText("Support URL must start with http:// or https://")).toBeVisible()
     expect(createMutateAsync).not.toHaveBeenCalled()
   })
 
   it("creates a theme with the default editor state", async () => {
     createMutateAsync.mockResolvedValueOnce({})
     renderWithProviders(<BrandingForm />)
+    await openPart(/^basic information/i)
     await u().type(screen.getByLabelText(/^name/i), "acme-light")
     await u().click(screen.getByRole("button", { name: "Create Template" }))
 
@@ -109,34 +119,35 @@ describe("BrandingForm", () => {
         terms_of_service_url: "",
         metadata: loginPageContentCollectionMetadata(
           authUiTemplatePresentationMetadata(
-            { ...metadataFromTokens(DEFAULT_TOKENS), auth_ui_template: "centered-card" },
+            { mode: "light", logo_dark_url: "", user_card_image_url: "", auth_ui_template: "centered-card" },
             authUiTemplatePresentationFromMetadata(undefined),
           ),
           loginPagePreviewsFromMetadata(undefined),
         ),
-        logo_data: undefined,
-        logo_content_type: undefined,
       }),
     )
     expect(navigateMock).toHaveBeenCalledWith(BRANDING_THEMES_LIST_URL)
   })
 
-  it("sends an uploaded logo instead of the logo URL", async () => {
+  it("uploads a logo and saves its address (UIX-386)", async () => {
+    uploadMutateAsync.mockResolvedValueOnce({ url: "/public/branding/images/p1" })
     createMutateAsync.mockResolvedValueOnce({})
     renderWithProviders(<BrandingForm />)
+    await openPart(/^basic information/i)
     await u().type(screen.getByLabelText(/^name/i), "acme-light")
-    await u().type(screen.getByLabelText(/^logo url/i), "https://acme.example.com/logo.svg")
-    await u().click(screen.getByRole("button", { name: "Upload" }))
-    const file = new File(["png"], "logo.png", { type: "image/png" })
-    fireEvent.change(screen.getByLabelText(/^logo file/i), { target: { files: [file] } })
-    expect(await screen.findByRole("img", { name: "Logo preview" })).toHaveAttribute("src", "data:image/png;base64,cG5n")
+    await openPart(/^images/i)
+    await u().click(screen.getAllByRole("button", { name: "Change" })[0])
+    const input = document.querySelector<HTMLInputElement>("input[type=file]")!
 
+    fireEvent.change(input, { target: { files: [new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" })] } })
+    expect(await screen.findByText("Use a PNG, JPG, WebP or GIF picture.")).toBeInTheDocument()
+    expect(uploadMutateAsync).not.toHaveBeenCalled()
+
+    const file = new File(["png"], "logo.png", { type: "image/png" })
+    fireEvent.change(input, { target: { files: [file] } })
+    await waitFor(() => expect(uploadMutateAsync).toHaveBeenCalledWith(file))
     await u().click(screen.getByRole("button", { name: "Create Template" }))
-    await waitFor(() =>
-      expect(createMutateAsync).toHaveBeenCalledWith(
-        expect.objectContaining({ logo_url: "", logo_data: "cG5n", logo_content_type: "image/png" }),
-      ),
-    )
+    await waitFor(() => expect(createMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ logo_url: "/public/branding/images/p1" })))
   })
 
   it("hydrates a saved theme and saves edited tokens and page copy", async () => {
@@ -146,13 +157,13 @@ describe("BrandingForm", () => {
     renderWithProviders(<BrandingForm />)
     expect(screen.getByLabelText(/^name/i)).toHaveValue("acme-light")
 
-    await u().click(screen.getByRole("button", { name: /app foundation/i }))
-    const primary = screen.getByRole("textbox", { name: "Primary value" })
+    await openPart(/^main colors/i)
+    const primary = screen.getByRole("textbox", { name: "Colors: Main color" })
     expect(primary).toHaveValue("#112233")
     await u().clear(primary)
     await u().type(primary, "#445566")
 
-    await u().click(screen.getByRole("button", { name: /login template/i }))
+    await openPart(/^login template/i)
     const title = screen.getByLabelText(/^page title/i)
     await u().clear(title)
     await u().type(title, "Welcome to Acme")
@@ -165,7 +176,8 @@ describe("BrandingForm", () => {
       name: "acme-light",
       logo_url: "https://acme.example.com/logo.svg",
       metadata: {
-        colors: expect.objectContaining({ primary: "#445566" }),
+        // Only what is different from the look of the package.
+        colors: { primary: "#445566" },
         login_page_content: expect.objectContaining({
           login: expect.objectContaining({ title: { en: "Welcome to Acme" } }),
         }),
@@ -185,8 +197,8 @@ describe("BrandingForm", () => {
     vi.mocked(useParams).mockReturnValue({ brandingId: "b1" })
     useBrandingMock.mockReturnValue({ data: savedBranding, isLoading: false })
     renderWithProviders(<BrandingForm />)
-    await u().click(screen.getByRole("button", { name: /app foundation/i }))
-    await u().type(screen.getByRole("textbox", { name: "Primary value" }), "f")
+    await openPart(/^main colors/i)
+    await u().type(screen.getByRole("textbox", { name: "Colors: Main color" }), "f")
     await u().click(screen.getByRole("button", { name: "Cancel" }))
 
     expect(await screen.findByText("Discard changes?")).toBeInTheDocument()

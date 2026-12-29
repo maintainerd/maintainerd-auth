@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { useNavigate, useParams, useLocation } from "react-router-dom"
 import { useForm, Controller, type Resolver } from "react-hook-form"
@@ -14,6 +15,7 @@ import { DetailsContainer } from "@/components/container"
 import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
+  FormPage,
   FormInputField,
   FormSelectField,
   FormSubmitButton,
@@ -300,7 +302,7 @@ export default function WorkloadIdentityAddOrUpdateForm() {
           description={pageDescription}
         />
 
-        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <FormPage onSubmit={handleSubmit(onSubmit)}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("workloadIdentity.form.basicInfo")}</CardTitle>
@@ -474,7 +476,7 @@ export default function WorkloadIdentityAddOrUpdateForm() {
             </CardContent>
           </Card>
 
-          <div className="flex flex-wrap justify-end gap-3">
+          <div data-form-actions className="flex flex-wrap justify-end gap-3">
             <Button
               type="button"
               variant="outline"
@@ -489,12 +491,14 @@ export default function WorkloadIdentityAddOrUpdateForm() {
               submittingText={isEditing ? t("workloadIdentity.form.saving") : t("workloadIdentity.form.creating")}
             />
           </div>
-        </form>
+        </FormPage>
       </div>
       <ConfirmationDialog
         open={isPromptOpen}
         onOpenChange={(open) => { if (!open) cancelLeave() }}
         onConfirm={confirmLeave}
+        icon={TriangleAlert}
+        tone="warning"
         title={t("workloadIdentity.form.discard.title")}
         description={t("workloadIdentity.form.discard.description")}
         confirmText={t("workloadIdentity.form.discard.confirm")}

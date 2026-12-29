@@ -66,7 +66,7 @@ describe("UserSessions", () => {
       isError: false,
     })
     renderWithProviders(<UserSessions userId="u1" />)
-    expect(screen.getByText("Firefox")).toBeInTheDocument()
+    expect(screen.getAllByText("Firefox").length).toBeGreaterThan(0)
     expect(screen.getByText("10.0.0.1")).toBeInTheDocument()
   })
 

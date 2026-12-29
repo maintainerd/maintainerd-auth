@@ -1,53 +1,67 @@
-import type { CSSProperties } from "react"
+import { LayeredShield, cn } from "@maintainerd/maintainerd-ui"
 import { useTranslation } from "react-i18next"
 import { resolveBrandingLogoUrl } from "@/utils/branding"
 import type { AuthUiTemplatePresentation, AuthUiTemplate, SplitShowcaseVisualStyle } from "@/lib/branding/authUiTemplates"
-import { withAlpha, type TopPanelPreviewBranding } from "./previewStyles"
+
+/** What the previews show of a theme's brand. */
+export type PreviewBrand = {
+  logoLabel: string
+  logoDetail?: string
+  showLogoLabel: boolean
+  logoUrl?: string | null
+  /** For the dark top bar and the picture; the logo itself when there is none. */
+  logoDarkUrl?: string | null
+}
+
+/** A colour of the theme, let through a little. */
+const withAlpha = (color: string, alpha: number) => `color-mix(in srgb, ${color} ${Math.round(alpha * 100)}%, transparent)`
 
 export function LoginVisualPanel({
   branding,
   template,
-  style,
   tokens,
   presentation,
-  visualStyle,
 }: {
-  branding: TopPanelPreviewBranding
+  branding: PreviewBrand
   template: AuthUiTemplate
-  style: CSSProperties
   tokens: Record<string, string>
   presentation: AuthUiTemplatePresentation
-  visualStyle: SplitShowcaseVisualStyle
 }) {
+  const visualStyle = presentation.splitShowcaseVisualStyle
   const { t } = useTranslation()
   const usesSplitArtwork =
     template.previewVariant === "split-showcase" ||
     template.previewVariant === "stepper-flow" ||
     template.previewVariant === "editorial-cover"
   const showVisualBrand = template.previewVariant === "split-showcase"
+  // The layered shield is the Maintainerd logo: a tenant with its own never gets it.
+  const artwork = !usesSplitArtwork || (visualStyle === "layered-shield" && branding.logoUrl) ? "default" : visualStyle
   const panelTitle = usesSplitArtwork ? presentation.splitShowcaseTitle : template.label
   const panelSubtitle = usesSplitArtwork ? presentation.splitShowcaseSubtitle : template.flowTreatment
 
   return (
-    <div className="relative flex h-full min-h-[280px] flex-col justify-between overflow-hidden p-8" style={style}>
+    <div className="relative flex h-full min-h-[280px] flex-col justify-between overflow-hidden p-8" style={{ backgroundColor: tokens["colors.authVisualPanelBackground"], color: tokens["colors.authVisualPanelText"] }}>
       <SplitShowcaseVisualDesign
-        styleId={usesSplitArtwork ? visualStyle : "default"}
-        imageUrl={presentation.splitShowcaseImageUrl}
+        styleId={artwork}
+        imageUrl={resolveBrandingLogoUrl(presentation.splitShowcaseImageUrl) ?? ""}
+        side={showVisualBrand ? "left" : "right"}
         tokens={tokens}
       />
       {showVisualBrand ? (
         <div className="relative">
-          <BrandPreviewLockup branding={branding} logoDetail={presentation.logoDetail} panel />
+          <BrandPreviewLockup branding={branding} logoDetail={presentation.logoDetail} onDark />
         </div>
       ) : (
         <div className="relative" />
       )}
-      <div className="relative max-w-sm space-y-3">
-        <p className="text-3xl font-semibold leading-tight">
-          {panelTitle}
-        </p>
-        <p className="text-sm opacity-80">{panelSubtitle}</p>
-      </div>
+      {artwork !== "layered-shield" && (
+        <div className="relative max-w-sm space-y-3">
+          <p className="text-3xl font-semibold leading-tight">
+            {panelTitle}
+          </p>
+          <p className="text-sm opacity-80">{panelSubtitle}</p>
+        </div>
+      )}
       <div className="relative flex flex-wrap gap-4 text-xs opacity-80">
         <span>{t("branding.themes.previews.login.support")}</span>
         <span>{t("branding.themes.previews.login.privacy")}</span>
@@ -60,16 +74,22 @@ export function LoginVisualPanel({
 function SplitShowcaseVisualDesign({
   styleId,
   imageUrl,
+  side,
   tokens,
 }: {
   styleId: SplitShowcaseVisualStyle
   imageUrl: string
+  side: "left" | "right"
   tokens: Record<string, string>
 }) {
   const light = tokens["colors.authDecorativeLight"]
   const dark = tokens["colors.authDecorativeDark"]
   const overlay = tokens["colors.authVisualPanelOverlay"]
   const text = tokens["colors.authVisualPanelText"]
+
+  if (styleId === "layered-shield") {
+    return <LayeredShield side={side} />
+  }
 
   if (styleId === "image") {
     return (
@@ -370,31 +390,21 @@ function SplitShowcaseVisualDesign({
   )
 }
 
-export function BrandPreviewLockup({
-  branding,
-  logoDetail,
-  panel,
-  centered,
-}: {
-  branding: TopPanelPreviewBranding
+export function BrandPreviewLockup({ branding, logoDetail, centered, onDark }: {
+  branding: PreviewBrand
   logoDetail?: string
-  panel?: boolean
   centered?: boolean
+  onDark?: boolean
 }) {
-  const logoSrc = resolveBrandingLogoUrl(branding.logoUrl) ?? "/logo.png"
-  const label = branding.logoLabel || "Maintainerd-Auth"
+  const logoSrc = resolveBrandingLogoUrl((onDark && branding.logoDarkUrl) || branding.logoUrl) ?? "/logo.png"
   const detail = logoDetail?.trim()
 
   return (
-    <div className={`flex items-center gap-3 ${centered ? "justify-center" : ""}`}>
-      <img
-        src={logoSrc}
-        alt={label}
-        className={`size-9 rounded-md object-contain ${panel ? "bg-white/15 p-1" : ""}`}
-      />
+    <div className={cn("flex items-center gap-3", centered && "justify-center")}>
+      <img src={logoSrc} alt="" className="h-9 w-auto max-w-40 object-contain" />
       {branding.showLogoLabel && (
         <div className="min-w-0">
-          <p className={`truncate font-semibold ${detail ? "text-sm" : "text-lg"}`}>{label}</p>
+          <p className={cn("truncate font-semibold", detail ? "text-sm" : "text-lg")}>{branding.logoLabel}</p>
           {detail && <p className="text-xs opacity-75">{detail}</p>}
         </div>
       )}

@@ -30,14 +30,356 @@
     "action": "Action",
     "outcome": "Outcome",
     "ipAddress": "IP Address",
-    "timestamp": "Timestamp",
     "backLabel": "Back to Audit Log",
     "notFoundTitle": "Audit entry not found",
     "notFoundDescription": "The audit log entry you're looking for doesn't exist or may have been removed.",
-    "detailsCard": "Details",
     "resourceType": "Resource Type",
     "resourceId": "Resource ID",
     "actor": "Actor",
-    "changesCard": "Changes"
+    "changesCard": "Changes",
+    "whenAndWhere": "{date} from {ip}",
+    "technical": "Technical details",
+    "technicalDescription": "For support or your own records",
+    "entryId": "Entry ID",
+    "showRaw": "Show the raw record",
+    "hideRaw": "Hide the raw record"
+  },
+  "changes": {
+    "field": "What",
+    "before": "Before",
+    "after": "After",
+    "same": "Same",
+    "empty": "Empty",
+    "yes": "Yes",
+    "no": "No",
+    "moreEmpty": "{count, plural, one {# more field is empty} other {# more fields are empty}}"
+  },
+  "names": {
+    "tried": "Tried to {what}",
+    "things": {
+      "account": "their account",
+      "api": "an API",
+      "branding": "a theme",
+      "client": "an application",
+      "client_uri": "an application address",
+      "consent": "a consent",
+      "device": "a trusted device",
+      "email_config": "the email settings",
+      "email_template": "an email template",
+      "erasure": "a data erasure",
+      "event_route": "an event route",
+      "federated_identity": "a linked identity",
+      "identity_provider": "an identity provider",
+      "invite": "an invitation",
+      "ip_restriction_rule": "an IP rule",
+      "permission": "a permission",
+      "policy": "a policy",
+      "profile": "a profile",
+      "registration_flow": "a sign-up flow",
+      "role": "a role",
+      "route": "something",
+      "security_setting": "the security settings",
+      "service": "a service",
+      "signing_key": "a signing key",
+      "sms_config": "the SMS settings",
+      "sms_template": "an SMS template",
+      "tenant": "a tenant",
+      "tenant_event_type": "an event type",
+      "tenant_member": "a tenant member",
+      "tenant_setting": "a setting",
+      "trusted_device": "a trusted device",
+      "user": "a user",
+      "user_setting": "their preferences",
+      "webhook_endpoint": "a webhook",
+      "workload_identity_federation": "a workload identity"
+    },
+    "verbs": {
+      "create": {
+        "done": "Created {thing}",
+        "base": "create {thing}"
+      },
+      "update": {
+        "done": "Changed {thing}",
+        "base": "change {thing}"
+      },
+      "delete": {
+        "done": "Deleted {thing}",
+        "base": "delete {thing}"
+      },
+      "set_status": {
+        "done": "Changed the status of {thing}",
+        "base": "change the status of {thing}"
+      },
+      "activate": {
+        "done": "Activated {thing}",
+        "base": "activate {thing}"
+      },
+      "revoke": {
+        "done": "Revoked {thing}",
+        "base": "revoke {thing}"
+      },
+      "send": {
+        "done": "Sent {thing}",
+        "base": "send {thing}"
+      },
+      "resend": {
+        "done": "Sent again {thing}",
+        "base": "send again {thing}"
+      },
+      "rotate": {
+        "done": "Rotated {thing}",
+        "base": "rotate {thing}"
+      },
+      "retire": {
+        "done": "Retired {thing}",
+        "base": "retire {thing}"
+      },
+      "withdraw": {
+        "done": "Withdrew {thing}",
+        "base": "withdraw {thing}"
+      },
+      "record": {
+        "done": "Recorded {thing}",
+        "base": "record {thing}"
+      },
+      "set_enabled": {
+        "done": "Switched {thing}",
+        "base": "switch {thing}"
+      },
+      "set_default": {
+        "done": "Chose the default for {thing}",
+        "base": "choose the default for {thing}"
+      },
+      "create_or_update": {
+        "done": "Saved {thing}",
+        "base": "save {thing}"
+      }
+    },
+    "actions": {
+      "account__change_password": {
+        "done": "Changed their password",
+        "base": "change their password"
+      },
+      "account__change_username": {
+        "done": "Changed their username",
+        "base": "change their username"
+      },
+      "account__initiate_email_change": {
+        "done": "Asked to change their email",
+        "base": "ask for an email change"
+      },
+      "account__revoke_all_sessions": {
+        "done": "Signed out everywhere",
+        "base": "sign out everywhere"
+      },
+      "account__revoke_other_sessions": {
+        "done": "Signed out their other devices",
+        "base": "sign out their other devices"
+      },
+      "account__revoke_session": {
+        "done": "Signed out a device",
+        "base": "sign out a device"
+      },
+      "account__send_phone_verification": {
+        "done": "Asked for a phone code",
+        "base": "ask for a phone code"
+      },
+      "account__verify_backup_code": {
+        "done": "Used a backup code",
+        "base": "use a backup code"
+      },
+      "account__verify_email_change": {
+        "done": "Confirmed a new email",
+        "base": "confirm a new email"
+      },
+      "account__verify_phone": {
+        "done": "Confirmed their phone",
+        "base": "confirm their phone"
+      },
+      "branding__restore_system": {
+        "done": "Restored a built-in theme",
+        "base": "restore a built-in theme"
+      },
+      "branding__set_logo": {
+        "done": "Changed a logo",
+        "base": "change a logo"
+      },
+      "client__add_api_permissions": {
+        "done": "Gave an application API permissions",
+        "base": "give an application API permissions"
+      },
+      "client__add_apis": {
+        "done": "Gave an application access to an API",
+        "base": "give an application access to an API"
+      },
+      "erasure__request_cancel": {
+        "done": "Cancelled a data erasure",
+        "base": "cancel a data erasure"
+      },
+      "erasure__request_create": {
+        "done": "Asked for a data erasure",
+        "base": "ask for a data erasure"
+      },
+      "http__delete": {
+        "done": "Deleted something",
+        "base": "delete something"
+      },
+      "http__patch": {
+        "done": "Changed a setting",
+        "base": "change a setting"
+      },
+      "http__post": {
+        "done": "Added something",
+        "base": "add something"
+      },
+      "http__put": {
+        "done": "Changed a setting",
+        "base": "change a setting"
+      },
+      "mfa__admin_reset": {
+        "done": "Reset the second step of a user",
+        "base": "reset the second step of a user"
+      },
+      "mfa__admin_reset_method": {
+        "done": "Reset one second step of a user",
+        "base": "reset one second step of a user"
+      },
+      "mfa__self_reset": {
+        "done": "Reset their own second step",
+        "base": "reset their own second step"
+      },
+      "registration_flow__assign_roles": {
+        "done": "Added roles to a sign-up flow",
+        "base": "add roles to a sign-up flow"
+      },
+      "registration_flow__remove_role": {
+        "done": "Took a role from a sign-up flow",
+        "base": "take a role from a sign-up flow"
+      },
+      "role__add_permissions": {
+        "done": "Gave a role permissions",
+        "base": "give a role permissions"
+      },
+      "role__attach_policy": {
+        "done": "Attached a policy to a role",
+        "base": "attach a policy to a role"
+      },
+      "role__detach_policy": {
+        "done": "Detached a policy from a role",
+        "base": "detach a policy from a role"
+      },
+      "role__remove_permission": {
+        "done": "Took a permission from a role",
+        "base": "take a permission from a role"
+      },
+      "service__assign_policy": {
+        "done": "Gave a service a policy",
+        "base": "give a service a policy"
+      },
+      "service__remove_policy": {
+        "done": "Took a policy from a service",
+        "base": "take a policy from a service"
+      },
+      "signing_key__mark_compromised": {
+        "done": "Marked a signing key as compromised",
+        "base": "mark a signing key as compromised"
+      },
+      "signing_key__scheduled_rotate": {
+        "done": "Rotated the signing key on schedule",
+        "base": "rotate the signing key on schedule"
+      },
+      "tenant__set_billing_status": {
+        "done": "Changed the billing status of a tenant",
+        "base": "change the billing status of a tenant"
+      },
+      "tenant_member__invite": {
+        "done": "Invited a tenant member",
+        "base": "invite a tenant member"
+      },
+      "tenant_setting__update_audit": {
+        "done": "Changed the audit settings",
+        "base": "change the audit settings"
+      },
+      "tenant_setting__update_maintenance": {
+        "done": "Changed the maintenance settings",
+        "base": "change the maintenance settings"
+      },
+      "tenant_setting__update_rate_limit": {
+        "done": "Changed the rate limits",
+        "base": "change the rate limits"
+      },
+      "user__assign_roles": {
+        "done": "Gave a user a role",
+        "base": "give a user a role"
+      },
+      "user__deletion_cancel": {
+        "done": "Cancelled an account deletion",
+        "base": "cancel an account deletion"
+      },
+      "user__force_password_change": {
+        "done": "Forced a password change",
+        "base": "force a password change"
+      },
+      "user__link_identity": {
+        "done": "Linked an identity to a user",
+        "base": "link an identity to a user"
+      },
+      "user__remove_role": {
+        "done": "Took a role from a user",
+        "base": "take a role from a user"
+      },
+      "user__revoke_all_sessions": {
+        "done": "Signed a user out everywhere",
+        "base": "sign a user out everywhere"
+      },
+      "user__revoke_session": {
+        "done": "Signed a user out of a device",
+        "base": "sign a user out of a device"
+      },
+      "user__set_password": {
+        "done": "Set the password of a user",
+        "base": "set the password of a user"
+      },
+      "user__unlink_identity": {
+        "done": "Unlinked an identity from a user",
+        "base": "unlink an identity from a user"
+      },
+      "user__unlock": {
+        "done": "Unlocked a user",
+        "base": "unlock a user"
+      },
+      "user__verify_email": {
+        "done": "Marked an email as verified",
+        "base": "mark an email as verified"
+      },
+      "user__verify_phone": {
+        "done": "Marked a phone as verified",
+        "base": "mark a phone as verified"
+      },
+      "webhook_endpoint__add_subscription": {
+        "done": "Subscribed a webhook to an event",
+        "base": "subscribe a webhook to an event"
+      },
+      "webhook_endpoint__remove_subscription": {
+        "done": "Unsubscribed a webhook from an event",
+        "base": "unsubscribe a webhook from an event"
+      },
+      "webhook_endpoint__replay": {
+        "done": "Sent a webhook event again",
+        "base": "send a webhook event again"
+      },
+      "webhook_endpoint__replay_all": {
+        "done": "Sent failed webhook events again",
+        "base": "send failed webhook events again"
+      },
+      "branding__upload_image": {
+        "done": "Uploaded a picture",
+        "base": "upload a picture"
+      },
+      "client__set_logo": {
+        "done": "Changed the logo of an application",
+        "base": "change the logo of an application"
+      }
+    }
   }
 }

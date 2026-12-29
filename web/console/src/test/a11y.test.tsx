@@ -83,7 +83,7 @@ vi.mock("@/services/api/mfa", () => ({
 const screens: [name: string, ui: ReactElement, route: string, path: string, ready: string][] = [
   ["dashboard", <DashboardPage />, "/", "/*", "heading"],
   ["role list", <RoleListing />, "/roles", "/roles", "table"],
-  ["tenant detail", <TenantDetailsPage />, "/tenants/t-1", "/tenants/:id", "tablist"],
+  ["tenant detail", <TenantDetailsPage />, "/tenants/t-1", "/tenants/:id", "heading"],
   ["role form", <RoleAddOrUpdateForm />, "/roles/create", "/roles/create", "textbox"],
   ["phone field", <FormPhoneFieldWithCountry label="Phone" />, "/users/create", "/users/create", "combobox"],
   ["user roles tab", <UserRoles userId="u1" />, "/users/u1", "/users/:id", "link"],

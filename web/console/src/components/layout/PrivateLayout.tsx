@@ -35,7 +35,7 @@ export function PrivateLayout({ fullWidth = false }: PrivateLayoutProps) {
       <SidebarProvider defaultOpen={window.innerWidth >= 1024} style={{ "--sidebar-width": "17rem" } as CSSProperties}>
         <SkipLink>{t("common.a11y.skipToContent")}</SkipLink>
         <AppTopNav />
-        <AppSidebar variant="sidebar" />
+        <AppSidebar />
         {/* Not the package's SidebarInset: that is a <main> around ours (UIX-341). */}
         <div data-slot="sidebar-inset" className="relative flex w-full min-w-0 flex-1 flex-col bg-background pt-14">
           <main

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { renderWithProviders } from "@/test/utils"
 import { AuditLogListing } from "./AuditLogListing"
@@ -62,7 +62,7 @@ describe("AuditLogListing", () => {
     useResourceTypesMock.mockReturnValue({ data: ["role", "route", "profile"] })
   })
 
-  it("renders audit entries with the shared listing pattern and opens details on row click", async () => {
+  it("renders audit entries with the shared listing pattern and opens an entry beside the list on row click", async () => {
     setAuditLog({ data: { rows: [makeAuditEntry({ uuid: "audit-9" })], total: 1 } })
     const u = user()
 
@@ -73,7 +73,9 @@ describe("AuditLogListing", () => {
     expect(screen.getByText("John Doe")).toBeInTheDocument()
 
     await u.click(screen.getByText("user.updated"))
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("/audit-log/audit-9"))
+    const panel = await screen.findByRole("dialog")
+    expect(within(panel).getByText(/John Doe/)).toBeInTheDocument()
+    expect(within(panel).getByRole("link")).toHaveAttribute("href", "/audit-log/audit-9")
   })
 
   it("passes filters and search params through the server listing hook", async () => {

@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { Mail, Send, Ban, MoreVertical, Workflow, CalendarClock, CalendarDays, CheckCircle2 } from "lucide-react"
+import { Mail, Send, Ban, MoreVertical } from "lucide-react"
 import {
   Button,
   DropdownMenu,
@@ -10,11 +10,12 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { ConfirmationDialog } from "@/components/dialog"
-import { DetailLayout, DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
+import { DetailLayout, DetailHead, StatusBadge, type DetailFact } from "@/components/details"
 import { useInvite, useResendInvite, useRevokeInvite } from "@/hooks/useInvites"
 import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
 import { formatDateTime } from "@/lib/format"
+import { FactCard } from "@/components/details/FactCard"
 
 export default function InviteDetailsPage() {
   const { t } = useTranslation()
@@ -48,16 +49,15 @@ export default function InviteDetailsPage() {
     }
   }
 
-  const attributes: DetailAttribute[] = invite
+  const attributes: DetailFact[] = invite
     ? [
         {
-          icon: Workflow,
           label: t("invitations.details.registrationFlow"),
           value: invite.registration_flow_name ?? (invite.registration_flow_id ? "—" : t("invitations.details.defaultRegistration")),
         },
-        { icon: CalendarDays, label: t("invitations.details.invited"), value: formatDateTime(invite.created_at, "date") },
-        { icon: CalendarClock, label: t("invitations.details.expires"), value: formatDateTime(invite.expires_at, "date") },
-        { icon: CheckCircle2, label: t("invitations.details.accepted"), value: formatDateTime(invite.used_at, "date") },
+        { label: t("invitations.details.invited"), value: formatDateTime(invite.created_at, "date") },
+        { label: t("invitations.details.expires"), value: formatDateTime(invite.expires_at, "date") },
+        { label: t("invitations.details.accepted"), value: formatDateTime(invite.used_at, "date") },
       ]
     : []
 
@@ -73,12 +73,8 @@ export default function InviteDetailsPage() {
     >
       {invite && (
         <>
-          <DetailHeaderCard
-            leading={
-              <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                <Mail className="size-6" />
-              </div>
-            }
+          <DetailHead
+            icon={Mail}
             title={invite.invited_email}
             badge={<StatusBadge status={invite.status} />}
             subtitle={
@@ -86,7 +82,6 @@ export default function InviteDetailsPage() {
                 ? t("invitations.details.subtitleFlow", { flow: invite.registration_flow_name })
                 : t("invitations.details.subtitleDefault")
             }
-            attributes={attributes}
             actions={
               canResend ? (
                 <>
@@ -112,7 +107,6 @@ export default function InviteDetailsPage() {
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem
                           onClick={() => setShowRevoke(true)}
-                          className="text-destructive focus:text-destructive"
                         >
                           <Ban className="mr-2 size-4" />
                           {t("invitations.actions.revoke")}
@@ -125,10 +119,13 @@ export default function InviteDetailsPage() {
             }
           />
 
+          <FactCard facts={attributes} />
+
           <ConfirmationDialog
             open={showRevoke}
             onOpenChange={setShowRevoke}
             onConfirm={revoke}
+            icon={Ban}
             title={t("invitations.revokeDialog.title")}
             description={t("invitations.revokeDialog.description", { email: invite.invited_email })}
             confirmText={t("invitations.revokeDialog.confirm")}

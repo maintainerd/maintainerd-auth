@@ -74,7 +74,7 @@ export function DetailHeaderCard({
 function DetailAttributeItem({ icon: Icon, label, value }: DetailAttribute) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <Icon className="size-3.5" />
         {label}
       </div>

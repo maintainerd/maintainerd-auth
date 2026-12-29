@@ -191,6 +191,8 @@ export const clientSchema = yup.object({
     // 253 and a host pattern, matching the column and clientDomainPattern.
     .test(maxChars(253, lazyT('validation.client.domainMax', { max: 253 })))
     .matches(DOMAIN_PATTERN, lazyT('validation.client.domainPattern')),
+  // An uploaded picture or an address; the server checks it (UIX-386).
+  logoUri: yup.string().defined(),
   status: yup
     .string()
     .required(lazyT('validation.client.statusRequired'))

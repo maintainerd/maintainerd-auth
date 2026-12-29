@@ -34,13 +34,14 @@ const ServiceDetailsPage = lazy(() => import('@/pages/services/details'))
 const ServiceAddOrUpdateForm = lazy(() => import('@/pages/services/form'))
 const ApiDetailsPage = lazy(() => import('@/pages/apis/details'))
 const ApiAddOrUpdateForm = lazy(() => import('@/pages/apis/form'))
-const PermissionsPage = lazy(() => import('@/pages/permissions/PermissionsPage'))
 const RoleDetailsPage = lazy(() => import('@/pages/roles/details'))
 const RoleAddOrUpdateForm = lazy(() => import('@/pages/roles/form'))
 const IdentityProviderDetailsPage = lazy(() => import('@/pages/identity-providers/details'))
-const IdentityProviderAddOrUpdateForm = lazy(() => import('@/pages/identity-providers/form'))
+const IdentityProviderEditForm = lazy(() => import('@/pages/identity-providers/form'))
+const NewProviderPage = lazy(() => import('@/pages/identity-providers/new'))
 const ClientDetailsPage = lazy(() => import('@/pages/clients/details'))
-const ClientAddOrUpdateForm = lazy(() => import('@/pages/clients/form'))
+const ClientEditForm = lazy(() => import('@/pages/clients/form'))
+const NewClientPage = lazy(() => import('@/pages/clients/new'))
 const EventsAndWebhooksPage = lazy(() => import('@/pages/events/EventsAndWebhooksPage'))
 const WebhookDetailsPage = lazy(() => import('@/pages/webhooks/details'))
 const WebhookAddOrUpdateForm = lazy(() => import('@/pages/webhooks/form'))
@@ -60,7 +61,8 @@ const TenantSettingsPage = lazy(() => import('@/pages/tenant-settings/TenantSett
 const SecurityPage = lazy(() => import('@/pages/security/SecurityPage'))
 const TenantsPage = lazy(() => import('@/pages/tenants'))
 const TenantDetailsPage = lazy(() => import('@/pages/tenants/details'))
-const TenantAddOrUpdateForm = lazy(() => import('@/pages/tenants/form'))
+const TenantEditForm = lazy(() => import('@/pages/tenants/form'))
+const NewTenantPage = lazy(() => import('@/pages/tenants/new'))
 const RegistrationFlowDetailsPage = lazy(() => import('@/pages/registration-flows/details'))
 const RegistrationFlowAddOrUpdateForm = lazy(() => import('@/pages/registration-flows/form'))
 const MonitoringPage = lazy(() => import('@/pages/monitoring/MonitoringPage'))
@@ -137,9 +139,9 @@ export const routes: RouteObject[] = [
             { path: 'security/threat/configure', element: <ThreatDetectionFormPage /> },
             { path: 'settings', element: <TenantSettingsPage /> },
             { path: 'tenants', element: <TenantsPage /> },
-            { path: 'tenants/create', element: <TenantAddOrUpdateForm /> },
+            { path: 'tenants/create', element: <NewTenantPage /> },
             { path: 'tenants/:id', element: <TenantDetailsPage /> },
-            { path: 'tenants/:id/edit', element: <TenantAddOrUpdateForm /> },
+            { path: 'tenants/:id/edit', element: <TenantEditForm /> },
             { path: 'user-management', element: <UserManagementPage /> },
             { path: 'users', element: <UserManagementPage defaultTab="users" /> },
             { path: 'users/create', element: <UserAddOrUpdateForm /> },
@@ -164,15 +166,15 @@ export const routes: RouteObject[] = [
             { path: 'apis/create', element: <ApiAddOrUpdateForm /> },
             { path: 'apis/:apiId', element: <ApiDetailsPage /> },
             { path: 'apis/:apiId/edit', element: <ApiAddOrUpdateForm /> },
-            { path: 'permissions', element: <PermissionsPage /> },
+            { path: 'permissions', element: <Navigate to="../apis" replace /> },
             { path: 'providers/identity', element: <AuthenticationPage defaultTab="identity-providers" /> },
-            { path: 'providers/identity/create', element: <IdentityProviderAddOrUpdateForm /> },
+            { path: 'providers/identity/create', element: <NewProviderPage /> },
             { path: 'providers/identity/:providerId', element: <IdentityProviderDetailsPage /> },
-            { path: 'providers/identity/:providerId/edit', element: <IdentityProviderAddOrUpdateForm /> },
+            { path: 'providers/identity/:providerId/edit', element: <IdentityProviderEditForm /> },
             { path: 'clients', element: <ApplicationsPage defaultTab="clients" /> },
-            { path: 'clients/create', element: <ClientAddOrUpdateForm /> },
+            { path: 'clients/create', element: <NewClientPage /> },
             { path: 'clients/:clientId', element: <ClientDetailsPage /> },
-            { path: 'clients/:clientId/edit', element: <ClientAddOrUpdateForm /> },
+            { path: 'clients/:clientId/edit', element: <ClientEditForm /> },
             { path: 'webhooks', element: <Navigate to="../events" replace /> },
             { path: 'webhooks/create', element: <WebhookAddOrUpdateForm /> },
             { path: 'webhooks/:webhookId', element: <WebhookDetailsPage /> },

@@ -111,8 +111,10 @@ describe("AssignUserRolesDialog", () => {
 
     // No match.
     await u.clear(search)
-    await u.type(search, "zzz")
+    await u.type(search, "zzz{Enter}")
     expect(screen.getByText("No roles found matching your search")).toBeInTheDocument()
+    // The server is asked: the role may be past the first 100 (UIX-225).
+    expect(useRolesMock).toHaveBeenLastCalledWith(expect.objectContaining({ search: "zzz" }), { enabled: true })
 
     // Matching the role with a null description by its name still works.
     await u.clear(search)

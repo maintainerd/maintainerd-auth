@@ -1,4 +1,6 @@
-import { useEffect, type ReactNode } from 'react'
+import { brandDetail, brandLabel } from '@maintainerd/auth-platform/lib/brandNames'
+import { LayeredShield } from '@maintainerd/maintainerd-ui'
+import type { ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { BrandLockup } from '@/components/brand/BrandLockup'
@@ -12,7 +14,7 @@ import {
   type SplitVisualStyle,
 } from '@/lib/branding/authUiTemplates'
 import type { BrandingLayout, BrandingPublic } from '@/services/api/tenants/types'
-import { resolveBrandingLogoUrl } from '@/utils/branding'
+import { darkSurfaceLogoUrl, resolveBrandingLogoUrl } from '@/utils/branding'
 
 type Props = {
   children: ReactNode
@@ -41,10 +43,14 @@ type LayoutProps = {
   logoLabel: string
   showLogoLabel: boolean
   logoUrl?: string
+  /** For the top band and the picture panel, which are dark. */
+  darkLogoUrl?: string
   logoDetail: string
   legalLinks: FooterProps['legalLinks']
   presentation: AuthTemplatePresentation
 }
+
+type Brand = Omit<LayoutProps, 'children'>
 
 function resolvedLayout(layout: BrandingPublic['layout'] | undefined): BrandingLayout {
   return layout === 'full_page' || layout === 'split' ? layout : 'centered'
@@ -137,8 +143,43 @@ function LoginFormPanel({
   )
 }
 
-function SplitVisualDesign({ visualStyle, imageUrl }: { visualStyle: SplitVisualStyle; imageUrl: string }) {
-  const image = safeAuthTemplateImageUrl(imageUrl)
+/** The layered shield is the Maintainerd logo, so a tenant with a logo of its own never gets it. */
+function artworkFor(presentation: AuthTemplatePresentation, logoUrl?: string): SplitVisualStyle {
+  const style = presentation.splitShowcaseVisualStyle
+  return style === 'layered-shield' && logoUrl ? 'default' : style
+}
+
+const pictureOf = (presentation: AuthTemplatePresentation) =>
+  presentation.splitShowcaseVisualStyle === 'image' ? resolveBrandingLogoUrl(safeAuthTemplateImageUrl(presentation.splitShowcaseImageUrl)) : null
+
+const hasPhoneBand = ({ presentation, logoUrl }: Brand) =>
+  artworkFor(presentation, logoUrl) === 'layered-shield' || Boolean(pictureOf(presentation))
+
+/** The strip above the form on a phone, where the picture panel has no room: the shield or the organization's picture. */
+function PhoneBand(brand: Brand) {
+  if (!hasPhoneBand(brand)) return null
+  const picture = pictureOf(brand.presentation)
+  return (
+    <div data-auth-band className="relative z-10 h-[200px] shrink-0 overflow-hidden px-6 py-5.5 text-white md:hidden">
+      {picture ? (
+        <>
+          <img src={picture} alt="" className="absolute inset-0 size-full object-cover" />
+          <div className="absolute inset-0 bg-ink/40" />
+        </>
+      ) : (
+        <LayeredShield side="band" />
+      )}
+      <div className="relative">
+        <BrandMark {...brand} logoUrl={brand.darkLogoUrl} />
+      </div>
+    </div>
+  )
+}
+
+function SplitVisualDesign({ visualStyle, imageUrl, side }: { visualStyle: SplitVisualStyle; imageUrl: string; side: 'left' | 'right' }) {
+  const image = resolveBrandingLogoUrl(safeAuthTemplateImageUrl(imageUrl))
+
+  if (visualStyle === 'layered-shield') return <LayeredShield side={side} />
 
   if (visualStyle === 'image') {
     return (
@@ -363,43 +404,34 @@ function SplitVisualDesign({ visualStyle, imageUrl }: { visualStyle: SplitVisual
   )
 }
 
-function VisualPanel({
-  companyName,
-  logoLabel,
-  showLogoLabel,
-  logoUrl,
-  legalLinks,
-  presentation,
-  showBrand,
-  visibleFrom = 'lg',
-}: Omit<LayoutProps, 'children' | 'logoDetail'> & { showBrand: boolean; visibleFrom?: 'md' | 'lg' }) {
+function VisualPanel({ showBrand, visibleFrom = 'lg', side = 'right', ...brand }: Brand & { showBrand: boolean; visibleFrom?: 'md' | 'lg'; side?: 'left' | 'right' }) {
+  const { companyName, legalLinks, logoUrl, presentation } = brand
+  const visualStyle = artworkFor(presentation, logoUrl)
+  const hasShield = visualStyle === 'layered-shield'
   return (
     <section
       data-testid="split-brand-panel"
-      className={`auth-split-brand-panel relative hidden min-h-[280px] overflow-hidden p-8 ${visibleFrom === 'md' ? 'md:flex' : 'lg:flex'} flex-col justify-between`}
+      className={`auth-split-brand-panel relative hidden min-h-[280px] overflow-hidden p-8 ${visibleFrom === 'md' ? 'md:flex' : 'lg:flex'} flex-col justify-between ${hasShield ? 'text-white!' : ''}`}
     >
       <SplitVisualDesign
-        visualStyle={presentation.splitShowcaseVisualStyle}
+        visualStyle={visualStyle}
         imageUrl={presentation.splitShowcaseImageUrl}
+        side={side}
       />
       {showBrand ? (
         <div className="relative">
-          <BrandMark
-            companyName={companyName}
-            logoLabel={logoLabel}
-            showLogoLabel={showLogoLabel}
-            logoUrl={logoUrl}
-            logoDetail={presentation.logoDetail}
-            panel
-          />
+          <BrandMark {...brand} logoUrl={brand.darkLogoUrl} panel={!hasShield && !brand.darkLogoUrl} />
         </div>
       ) : (
         <div className="relative" />
       )}
-      <div className="relative max-w-sm space-y-3">
-        <p className="text-3xl font-semibold leading-tight">{presentation.splitShowcaseTitle}</p>
-        <p className="text-sm opacity-80">{presentation.splitShowcaseSubtitle}</p>
-      </div>
+      {/* The shield is drawn to stand alone, without words over it. */}
+      {!hasShield && (
+        <div className="relative max-w-sm space-y-3">
+          <p className="text-3xl font-semibold leading-tight">{presentation.splitShowcaseTitle}</p>
+          <p className="text-sm opacity-80">{presentation.splitShowcaseSubtitle}</p>
+        </div>
+      )}
       <div className="relative">
         <Footer companyName={companyName} legalLinks={legalLinks} panel />
       </div>
@@ -412,7 +444,7 @@ function Footer({ companyName, legalLinks, panel = false }: FooterProps) {
   if (legalLinks.length === 0 && !companyName) return null
 
   return (
-    <div className={panel ? 'flex flex-col items-center gap-3 text-center text-current/75' : 'text-muted-foreground flex flex-col items-center gap-3 text-center'}>
+    <div data-auth-footer className={panel ? 'flex flex-col items-center gap-3 text-center text-current/75' : 'text-muted-foreground flex flex-col items-center gap-3 text-center'}>
       {legalLinks.length > 0 && (
         <div className="flex flex-wrap justify-center gap-5 text-sm">
           {legalLinks.map((link) => (
@@ -437,59 +469,39 @@ function Footer({ companyName, legalLinks, panel = false }: FooterProps) {
   )
 }
 
-function CenteredLayout({
-  children,
-  companyName,
-  logoLabel,
-  showLogoLabel,
-  logoUrl,
-  legalLinks,
-  presentation,
-}: LayoutProps) {
-  const logoPlacement = presentation.logoPlacement
+function CenteredLayout({ children, ...brand }: LayoutProps) {
   return (
     <main
       data-auth-identity-shell
       data-auth-ui-template="centered-card"
       data-layout="centered"
+      data-auth-phone-band={hasPhoneBand(brand) ? '' : undefined}
       className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden px-4 py-12"
     >
+      <PhoneBand {...brand} />
       <div className="auth-page-background pointer-events-none absolute inset-0" />
       <div className="relative z-10 w-full max-w-md">
-        <LoginFormPanel
-          companyName={companyName}
-          logoLabel={logoLabel}
-          showLogoLabel={showLogoLabel}
-          logoUrl={logoUrl}
-          logoDetail={presentation.logoDetail}
-          logoPlacement={logoPlacement}
-        >
+        <LoginFormPanel {...brand} logoPlacement={brand.presentation.logoPlacement}>
           {children}
         </LoginFormPanel>
         <div className="mt-8">
-          <Footer companyName={companyName} legalLinks={legalLinks} />
+          <Footer companyName={brand.companyName} legalLinks={brand.legalLinks} />
         </div>
       </div>
     </main>
   )
 }
 
-function FullPageLayout({
-  children,
-  companyName,
-  logoLabel,
-  showLogoLabel,
-  logoUrl,
-  legalLinks,
-  presentation,
-}: LayoutProps) {
+function FullPageLayout({ children, ...brand }: LayoutProps) {
   return (
     <main
       data-auth-identity-shell
       data-auth-ui-template="stepper-flow"
       data-layout="full_page"
+      data-auth-phone-band={hasPhoneBand(brand) ? '' : undefined}
       className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden p-6 md:p-10"
     >
+      <PhoneBand {...brand} />
       <div className="auth-page-background pointer-events-none absolute inset-0" />
       <div
         data-auth-identity-card
@@ -497,59 +509,28 @@ function FullPageLayout({
       >
         <section className="flex min-h-[440px] items-center justify-center p-6 md:p-8">
           <div className="w-full max-w-sm">
-            <LoginFormPanel
-              companyName={companyName}
-              logoLabel={logoLabel}
-              showLogoLabel={showLogoLabel}
-              logoUrl={logoUrl}
-              logoDetail={presentation.logoDetail}
-              logoPlacement="inside-form"
-              embedded
-            >
+            <LoginFormPanel {...brand} logoPlacement="inside-form" embedded>
               {children}
             </LoginFormPanel>
           </div>
         </section>
-        <VisualPanel
-          companyName={companyName}
-          logoLabel={logoLabel}
-          showLogoLabel={showLogoLabel}
-          logoUrl={logoUrl}
-          legalLinks={legalLinks}
-          presentation={presentation}
-          showBrand={false}
-          visibleFrom="md"
-        />
+        <VisualPanel {...brand} showBrand={false} visibleFrom="md" />
       </div>
     </main>
   )
 }
 
-function SplitShowcaseLayout({
-  children,
-  companyName,
-  logoLabel,
-  showLogoLabel,
-  logoUrl,
-  legalLinks,
-  presentation,
-}: LayoutProps) {
+function SplitShowcaseLayout({ children, ...brand }: LayoutProps) {
   return (
     <main
       data-auth-identity-shell
       data-auth-ui-template="split-showcase"
       data-layout="split"
+      data-auth-phone-band={hasPhoneBand(brand) ? '' : undefined}
       className="auth-form-panel grid min-h-svh lg:grid-cols-[0.95fr_1.05fr]"
     >
-      <VisualPanel
-        companyName={companyName}
-        logoLabel={logoLabel}
-        showLogoLabel={showLogoLabel}
-        logoUrl={logoUrl}
-        legalLinks={legalLinks}
-        presentation={presentation}
-        showBrand
-      />
+      <PhoneBand {...brand} />
+      <VisualPanel {...brand} showBrand side="left" />
 
       <section
         data-auth-identity-card
@@ -557,27 +538,13 @@ function SplitShowcaseLayout({
       >
         <div className="w-full max-w-md">
           <div className="mb-8 lg:hidden">
-            <BrandMark
-              companyName={companyName}
-              logoLabel={logoLabel}
-              showLogoLabel={showLogoLabel}
-              logoUrl={logoUrl}
-              logoDetail={presentation.logoDetail}
-              centered
-            />
+            <BrandMark {...brand} centered />
           </div>
-          <LoginFormPanel
-            companyName={companyName}
-            logoLabel={logoLabel}
-            showLogoLabel={showLogoLabel}
-            logoUrl={logoUrl}
-            logoDetail={presentation.logoDetail}
-            logoPlacement="none"
-          >
+          <LoginFormPanel {...brand} logoPlacement="none">
             {children}
           </LoginFormPanel>
           <div className="mt-8 lg:hidden">
-            <Footer companyName={companyName} legalLinks={legalLinks} />
+            <Footer companyName={brand.companyName} legalLinks={brand.legalLinks} />
           </div>
         </div>
       </section>
@@ -585,60 +552,33 @@ function SplitShowcaseLayout({
   )
 }
 
-function EditorialCoverLayout({
-  children,
-  companyName,
-  logoLabel,
-  showLogoLabel,
-  logoUrl,
-  legalLinks,
-  presentation,
-}: LayoutProps) {
+function EditorialCoverLayout({ children, ...brand }: LayoutProps) {
   return (
     <main
       data-auth-identity-shell
       data-auth-ui-template="editorial-cover"
       data-layout="split"
+      data-auth-phone-band={hasPhoneBand(brand) ? '' : undefined}
       className="auth-form-panel grid min-h-svh lg:grid-cols-[1.05fr_0.95fr]"
     >
+      <PhoneBand {...brand} />
       <section
         data-auth-identity-card
         className="auth-form-panel flex min-h-svh flex-col p-6"
       >
         <div className="shrink-0">
-          <BrandMark
-            companyName={companyName}
-            logoLabel={logoLabel}
-            showLogoLabel={showLogoLabel}
-            logoUrl={logoUrl}
-            logoDetail={presentation.logoDetail}
-          />
+          <BrandMark {...brand} />
         </div>
         <div className="flex flex-1 items-center justify-center py-6">
-          <LoginFormPanel
-            companyName={companyName}
-            logoLabel={logoLabel}
-            showLogoLabel={showLogoLabel}
-            logoUrl={logoUrl}
-            logoDetail={presentation.logoDetail}
-            logoPlacement="none"
-          >
+          <LoginFormPanel {...brand} logoPlacement="none">
             {children}
           </LoginFormPanel>
         </div>
         <div className="shrink-0">
-          <Footer companyName={companyName} legalLinks={legalLinks} />
+          <Footer companyName={brand.companyName} legalLinks={brand.legalLinks} />
         </div>
       </section>
-      <VisualPanel
-        companyName={companyName}
-        logoLabel={logoLabel}
-        showLogoLabel={showLogoLabel}
-        logoUrl={logoUrl}
-        legalLinks={legalLinks}
-        presentation={presentation}
-        showBrand={false}
-      />
+      <VisualPanel {...brand} showBrand={false} />
     </main>
   )
 }
@@ -648,10 +588,10 @@ const LoginLayout = ({ children, branding }: Props) => {
   const { currentTenant } = useTenant()
   const resolvedBranding = branding === undefined ? currentTenant?.branding : branding
   const companyName = resolvedBranding?.company_name || 'Maintainerd'
-  const logoLabel =
-    resolvedBranding?.identity_logo_label ||
-    resolvedBranding?.logo_label ||
-    companyName
+  const logoLabel = brandLabel(
+    resolvedBranding?.identity_logo_label || resolvedBranding?.logo_label,
+    companyName,
+  )
   const showLogoLabel =
     resolvedBranding?.identity_show_logo_label ??
     resolvedBranding?.show_logo_label ??
@@ -666,14 +606,8 @@ const LoginLayout = ({ children, branding }: Props) => {
     resolvedBranding?.terms_of_service_url && { label: t('components.loginLayout.terms'), href: resolvedBranding.terms_of_service_url },
   ].filter(Boolean) as FooterProps['legalLinks']
 
-  useEffect(() => {
-    if (resolvedBranding?.favicon_url) {
-      const link = document.querySelector<HTMLLinkElement>("link[rel*='icon']")
-      if (link) link.href = resolvedBranding.favicon_url
-    }
-  }, [resolvedBranding?.favicon_url])
-
-  const layoutProps = { children, companyName, logoLabel, showLogoLabel, logoUrl, logoDetail: presentation.logoDetail, legalLinks, presentation }
+  const darkLogoUrl = darkSurfaceLogoUrl(resolvedBranding) ?? undefined
+  const layoutProps = { children, companyName, logoLabel, showLogoLabel, logoUrl, darkLogoUrl, logoDetail: brandDetail(presentation.logoDetail, companyName), legalLinks, presentation }
   if (templateId === 'stepper-flow') return <FullPageLayout {...layoutProps} />
   if (templateId === 'editorial-cover') return <EditorialCoverLayout {...layoutProps} />
   if (templateId === 'split-showcase') return <SplitShowcaseLayout {...layoutProps} />

@@ -1,16 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import {
-  Archive,
-  CalendarDays,
-  Edit,
-  MoreVertical,
-  Pause,
-  Play,
-  Server,
-  Trash2,
-  XCircle,
-} from "lucide-react"
+import { Archive, Edit, MoreVertical, Pause, Play, Server, Trash2, XCircle } from "lucide-react"
 import {
   Button,
   DropdownMenu,
@@ -20,7 +10,7 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
-import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
+import { DetailHead, StatusBadge, type DetailFact } from "@/components/details"
 import { SystemBadge } from "@/components/badges"
 import { useDeleteService, useUpdateServiceStatus } from "@/hooks/useServices"
 import { useCan } from "@/hooks/useAccess"
@@ -115,29 +105,24 @@ export function ServiceHeader({ service, serviceId }: ServiceHeaderProps) {
     ? []
     : Object.values(STATUS_ACTIONS).filter((action) => action.status !== service.status)
 
-  const attributes: DetailAttribute[] = [
+  const attributes: DetailFact[] = [
     {
-      icon: Server,
       label: t("services.header.serviceName"),
       value: <span className="font-mono text-xs">{service.name}</span>,
     },
     {
-      icon: Server,
       label: t("services.columns.version"),
       value: <span className="font-mono text-xs">{service.version}</span>,
     },
     {
-      icon: CalendarDays,
       label: t("services.columns.created"),
       value: formatDateTime(service.created_at, "date"),
     },
     {
-      icon: CalendarDays,
       label: t("services.header.lastUpdated"),
       value: formatDateTime(service.updated_at, "date"),
     },
     {
-      icon: Server,
       label: t("services.header.type"),
       value: service.is_system ? t("services.header.systemService") : t("services.header.customService"),
     },
@@ -145,12 +130,8 @@ export function ServiceHeader({ service, serviceId }: ServiceHeaderProps) {
 
   return (
     <>
-      <DetailHeaderCard
-        leading={
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-            <Server className="size-6" />
-          </div>
-        }
+      <DetailHead
+        icon={Server}
         title={service.display_name}
         badge={
           <div className="flex items-center gap-2">
@@ -192,11 +173,6 @@ export function ServiceHeader({ service, serviceId }: ServiceHeaderProps) {
                       <DropdownMenuItem
                         key={action.status}
                         onClick={() => setStatusAction(action)}
-                        className={
-                          action.status !== "active"
-                            ? "text-destructive focus:text-destructive"
-                            : undefined
-                        }
                       >
                         <action.icon className="mr-2 size-4" />
                         {t(action.labelKey)}

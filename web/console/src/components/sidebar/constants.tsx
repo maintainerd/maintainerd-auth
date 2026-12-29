@@ -11,34 +11,19 @@ import {
 	TrendingUp,
 	Mail,
 	Building2,
-	type LucideIcon,
 } from "lucide-react"
-import type { ComponentType } from "react"
 import type { TFunction } from "i18next"
-import type { NavSection } from "./NavMain"
-
-// Sidenav icons: lucide, wrapped so the active item renders a bolder stroke and
-// inactive items a thinner one (mirroring the active/inactive weight used for the
-// nav text). Icons inherit the nav item's text color.
-const li =
-	(IconCmp: LucideIcon): ComponentType<{ className?: string; active?: boolean }> =>
-	({ className, active }) =>
-		<IconCmp className={className} strokeWidth={active ? 2.25 : 1.5} />
+import type { SideNavSection } from "@maintainerd/maintainerd-ui"
 
 export const data = {
-  user: {
-    name: "shadcn",
-    email: "m@example.com",
-    avatar: "/avatars/shadcn.jpg",
-  },
   navSections: [
     {
       labelKey: "components.nav.sections.overview" as const,
       items: [
         {
           titleKey: "components.nav.items.dashboard" as const,
-          route: "/dashboard",
-          icon: li(LayoutDashboard),
+          href: "/dashboard",
+          icon: LayoutDashboard,
         },
       ],
     },
@@ -47,15 +32,15 @@ export const data = {
       items: [
         {
           titleKey: "components.nav.items.userManagement" as const,
-          route: "/user-management",
-          icon: li(Users),
-          activeRoutes: ["/users", "/roles", "/invites"],
+          href: "/user-management",
+          icon: Users,
+          alsoActiveOn: ["/users", "/roles", "/invites"],
         },
         {
           titleKey: "components.nav.items.authentication" as const,
-          route: "/authentication",
-          icon: li(KeyRound),
-          activeRoutes: ["/providers/identity", "/registration-flows"],
+          href: "/authentication",
+          icon: KeyRound,
+          alsoActiveOn: ["/providers/identity", "/registration-flows"],
         },
       ],
     },
@@ -64,15 +49,15 @@ export const data = {
       items: [
         {
           titleKey: "components.nav.items.applications" as const,
-          route: "/applications",
-          icon: li(Layers),
-          activeRoutes: ["/clients", "/workload-identity"],
+          href: "/applications",
+          icon: Layers,
+          alsoActiveOn: ["/clients", "/workload-identity"],
         },
         {
           titleKey: "components.nav.items.apisResources" as const,
-          route: "/apis-resources",
-          icon: li(Server),
-          activeRoutes: ["/services", "/apis", "/policies", "/permissions"],
+          href: "/apis-resources",
+          icon: Server,
+          alsoActiveOn: ["/services", "/apis", "/policies"],
         },
       ],
     },
@@ -81,8 +66,8 @@ export const data = {
       items: [
         {
           titleKey: "components.nav.items.security" as const,
-          route: "/security",
-          icon: li(Shield),
+          href: "/security",
+          icon: Shield,
         },
       ],
     },
@@ -91,13 +76,13 @@ export const data = {
       items: [
         {
           titleKey: "components.nav.items.branding" as const,
-          route: "/branding",
-          icon: li(Palette),
+          href: "/branding",
+          icon: Palette,
         },
         {
           titleKey: "components.nav.items.messaging" as const,
-          route: "/messaging",
-          icon: li(Mail),
+          href: "/messaging",
+          icon: Mail,
         },
       ],
     },
@@ -106,13 +91,13 @@ export const data = {
       items: [
         {
           titleKey: "components.nav.items.eventsWebhooks" as const,
-          route: "/events",
-          icon: li(Webhook),
+          href: "/events",
+          icon: Webhook,
         },
         {
           titleKey: "components.nav.items.monitoring" as const,
-          route: "/monitoring",
-          icon: li(TrendingUp),
+          href: "/monitoring",
+          icon: TrendingUp,
         },
       ],
     },
@@ -121,13 +106,13 @@ export const data = {
       items: [
         {
           titleKey: "components.nav.items.tenants" as const,
-          route: "/tenants",
-          icon: li(Building2),
+          href: "/tenants",
+          icon: Building2,
         },
         {
           titleKey: "components.nav.items.settings" as const,
-          route: "/settings",
-          icon: li(Settings),
+          href: "/settings",
+          icon: Settings,
         },
       ],
     },
@@ -135,7 +120,7 @@ export const data = {
 }
 
 /** The sections with their labels in the current language; constants keep keys. */
-export function translateNavSections(sections: typeof data.navSections, t: TFunction): NavSection[] {
+export function translateNavSections(sections: typeof data.navSections, t: TFunction): SideNavSection[] {
   return sections.map(({ labelKey, items }) => ({
     label: t(labelKey),
     items: items.map(({ titleKey, ...item }) => ({ ...item, title: t(titleKey) })),

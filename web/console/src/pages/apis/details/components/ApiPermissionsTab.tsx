@@ -1,14 +1,16 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Key, Plus, Edit, Trash2 } from "lucide-react"
-import { Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
+import { Key, Plus, Edit, LayoutGrid, List, Trash2 } from "lucide-react"
+import { Button, Input, ListSkeleton, SegmentedControl } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
-import { SystemBadge } from "@/components/badges"
+import { SystemBadge, useStatusLabel } from "@/components/badges"
 import { EmptyState, StatusBadge } from "@/components/details"
 import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem } from "@/components/data-table"
 import { PermissionFormDialog } from "./PermissionFormDialog"
-import { useApiPermissions } from "../hooks/useApiPermissions"
-import { useDeletePermission } from "@/hooks/usePermissions"
+import { ApiPermissionGroups } from "./ApiPermissionGroups"
+import { FilterPopover } from "@/components/data-table/FilterPopover"
+import type { FilterGroup, ListingFilters } from "@/components/data-table/useServerDataTable"
+import { useAllApiPermissions, useDeletePermission } from "@/hooks/usePermissions"
 import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { type PaginationState } from "@tanstack/react-table"
@@ -24,11 +26,31 @@ export function ApiPermissionsTab({ apiId }: ApiPermissionsTabProps) {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingPermission, setEditingPermission] = useState<PermissionEntity | null>(null)
 
-  const { data, isLoading, isError } = useApiPermissions({
-    apiId,
-    limit: pagination.pageSize,
-    page: pagination.pageIndex + 1,
-  })
+  const [view, setView] = useState<"groups" | "list">("groups")
+  const [search, setSearch] = useState("")
+  const [filters, setFilters] = useState<ListingFilters>({})
+  const { data: permissions, isLoading, isError } = useAllApiPermissions(apiId)
+
+  const statusLabel = useStatusLabel()
+  const filterGroups = useMemo<readonly FilterGroup[]>(() => [
+    { key: "status", label: t("apis.permissionsTab.filterStatus"), options: ["active", "inactive"], optionLabel: statusLabel },
+    {
+      key: "type",
+      label: t("apis.permissionsTab.filterType"),
+      options: ["system", "regular"],
+      optionLabel: (option) => t(option === "system" ? "apis.permissionsTab.typeSystem" : "apis.permissionsTab.typeRegular"),
+    },
+  ], [t, statusLabel])
+
+  const matches = useMemo(() => {
+    const words = search.trim().toLowerCase()
+    return (permissions ?? []).filter((permission) =>
+      (!words || `${permission.name} ${permission.description}`.toLowerCase().includes(words))
+      && (!filters.status?.length || filters.status.includes(permission.status))
+      && (!filters.type?.length || filters.type.includes(permission.is_system ? "system" : "regular")))
+  }, [permissions, search, filters])
+  const pageRows = matches.slice(pagination.pageIndex * pagination.pageSize, (pagination.pageIndex + 1) * pagination.pageSize)
+  const toFirstPage = () => setPagination((current) => ({ ...current, pageIndex: 0 }))
 
   const deletePermissionMutation = useDeletePermission()
   const { showSuccess, showError } = useToast()
@@ -40,7 +62,7 @@ export function ApiPermissionsTab({ apiId }: ApiPermissionsTabProps) {
   const table = usePaginationTable({
     pagination,
     onPaginationChange: setPagination,
-    pageCount: data?.total_pages ?? 0,
+    pageCount: Math.ceil(matches.length / pagination.pageSize),
   })
 
   const removePermission = async (permissionId: string) => {
@@ -56,15 +78,29 @@ export function ApiPermissionsTab({ apiId }: ApiPermissionsTabProps) {
     <>
       <InformationCard
         title={t("apis.permissionsTab.title")}
-        description={t("apis.permissionsTab.description")}
-        icon={Key}
+        description={permissions?.length
+          ? t("apis.permissionsTab.summary", { count: permissions.length })
+          : t("apis.permissionsTab.description")}
         action={
-          mayCreate ? (
-            <Button size="sm" className="gap-2" onClick={() => { setEditingPermission(null); setIsDialogOpen(true) }}>
-              <Plus className="h-4 w-4" />
-              {t("apis.permissionsTab.add")}
-            </Button>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-2.5">
+            {Boolean(permissions?.length) && (
+              <SegmentedControl
+                label={t("apis.permissionsTab.view")}
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: "groups", label: t("apis.permissionsTab.groups"), icon: LayoutGrid },
+                  { value: "list", label: t("apis.permissionsTab.list"), icon: List },
+                ]}
+              />
+            )}
+            {mayCreate && (
+              <Button size="sm" className="h-9 gap-2" onClick={() => { setEditingPermission(null); setIsDialogOpen(true) }}>
+                <Plus className="h-4 w-4" />
+                {t("apis.permissionsTab.add")}
+              </Button>
+            )}
+          </div>
         }
       >
         <div className="space-y-4">
@@ -74,7 +110,32 @@ export function ApiPermissionsTab({ apiId }: ApiPermissionsTabProps) {
             <p className="py-8 text-center text-sm text-destructive">{t("apis.permissionsTab.loadError")}</p>
           )}
 
-          {data && data.rows.length === 0 && (
+          {Boolean(permissions?.length) && (
+            <div className="flex items-center gap-2.5">
+              <Input
+                type="search"
+                value={search}
+                onChange={(event) => { setSearch(event.target.value); toFirstPage() }}
+                placeholder={t("apis.permissionsTab.searchPlaceholder")}
+                aria-label={t("apis.permissionsTab.searchPlaceholder")}
+                className="min-w-0 bg-background sm:max-w-80"
+              />
+              <FilterPopover groups={filterGroups} filters={filters} onFiltersChange={(next) => { setFilters(next); toFirstPage() }} />
+            </div>
+          )}
+
+          {Boolean(permissions?.length) && matches.length === 0 && (
+            <EmptyState icon={Key} title={t("apis.permissionsTab.noMatches")} description={t("apis.permissionsTab.noMatchesHint")} />
+          )}
+
+          {view === "groups" && matches.length > 0 && (
+            <ApiPermissionGroups
+              permissions={matches}
+              onEdit={mayUpdate ? (permission) => { setEditingPermission(permission); setIsDialogOpen(true) } : undefined}
+            />
+          )}
+
+          {permissions?.length === 0 && (
             <EmptyState
               icon={Key}
               title={t("apis.permissionsTab.emptyTitle")}
@@ -82,9 +143,9 @@ export function ApiPermissionsTab({ apiId }: ApiPermissionsTabProps) {
             />
           )}
 
-          {data && data.rows.length > 0 && (
+          {view === "list" && pageRows.length > 0 && (
             <div className="space-y-3">
-              {data.rows.map((permission) => {
+              {pageRows.map((permission) => {
                 const actions: RowActionItem[] = []
 
                 if (mayUpdate && !permission.is_system) {
@@ -143,9 +204,9 @@ export function ApiPermissionsTab({ apiId }: ApiPermissionsTabProps) {
             </div>
           )}
 
-          {data && data.total > 0 && (
+          {view === "list" && matches.length > 0 && (
             <div className="border-t pt-4">
-              <DataTablePagination table={table} rowCount={data.total} />
+              <DataTablePagination table={table} rowCount={matches.length} />
             </div>
           )}
         </div>

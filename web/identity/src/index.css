@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@maintainerd/maintainerd-ui/styles.css";
+@import "../../platform/src/styles/inter.css";
 @import "../../platform/src/styles/controls.css";
 
 /* Tailwind skips node_modules when it looks for class names; the workspace
@@ -8,38 +9,76 @@
 @source "../../node_modules/@maintainerd/maintainerd-ui/dist";
 @source "../../platform/src";
 
-/* Identity only: the tenant typeface (utils/branding.ts sets --font-family). */
-@layer base {
-  body {
-    font-family: var(--font-family, Inter, ui-sans-serif, system-ui, sans-serif);
+.auth-page-background {
+  background: var(--md-auth-page-bg, var(--background));
+}
+
+/* A phone (UIX-375): the layered shield as a band on top and the form under it,
+   without a card and starting at the left, whichever layout the tenant chose. */
+@media (max-width: 47.99rem) {
+  [data-auth-phone-band] {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    padding: 0;
+  }
+  [data-auth-phone-band] > :not([data-auth-band], .auth-page-background) {
+    width: 100%;
+    max-width: 30rem;
+    min-height: 0;
+    margin-inline: auto;
+    padding: 2rem 1.5rem;
+  }
+  [data-auth-phone-band] :is([data-auth-lockup], div:has(> [data-auth-lockup]:only-child)):not([data-auth-band] *) {
+    display: none;
+  }
+  /* One step above the same rule of the package. */
+  html:root:root [data-auth-phone-band] [data-auth-identity-card] {
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  [data-auth-phone-band] :is([data-auth-identity-card] [data-auth-identity-card], .relative > div > [data-auth-identity-card], [data-auth-identity-card] section) {
+    min-height: 0;
+    padding: 0;
+  }
+  [data-auth-phone-band] [data-auth-identity-card] .text-center:not(button, a, input) {
+    text-align: left;
+  }
+  [data-auth-phone-band] [data-auth-identity-card] .flex-col.items-center:not([data-auth-footer]) {
+    align-items: stretch;
+  }
+  [data-auth-phone-band] [data-auth-identity-card] .flex-col.items-center > :is(.rounded-full, svg) {
+    align-self: flex-start;
+  }
+  [data-auth-phone-band] [data-auth-identity-card] .justify-center:has(> .rounded-full) {
+    justify-content: flex-start;
+  }
+  [data-auth-phone-band] [data-auth-identity-card] .mx-auto {
+    margin-left: 0;
+  }
+  [data-auth-phone-band] [data-auth-identity-card] h1 {
+    font-size: 1.75rem;
+    line-height: 1.25;
   }
 }
 
-.auth-page-background {
-  background: var(
-    --auth-page-background,
-    linear-gradient(180deg, #f7f9fc 0%, #eef2f8 55%, #e4ebf6 100%)
-  );
-}
-
 .auth-full-page-panel {
-  color: var(--auth-form-panel-foreground, var(--card-foreground));
-  background: var(
-    --auth-form-panel-background,
-    color-mix(in srgb, var(--branding-top-panel-background, var(--card)) 96%, transparent)
-  );
-  box-shadow: var(--auth-form-panel-shadow, var(--elevation-lg));
+  color: var(--md-auth-form-text, var(--card-foreground));
+  background: var(--md-auth-form-bg, var(--card));
+  box-shadow: var(--md-auth-form-shadow, var(--elevation-lg));
 }
 
 .auth-form-panel {
-  color: var(--auth-form-panel-foreground, var(--card-foreground));
-  background: var(--auth-form-panel-background, var(--card));
-  border-color: var(--auth-form-panel-border, var(--border));
+  color: var(--md-auth-form-text, var(--card-foreground));
+  background: var(--md-auth-form-bg, var(--card));
+  border-color: var(--md-auth-form-border, var(--border));
 }
 
 .auth-split-brand-panel {
-  color: var(--auth-visual-panel-foreground, var(--branding-side-panel-foreground, var(--primary-foreground)));
-  background: var(--auth-visual-panel-background, var(--branding-side-panel-background, var(--primary)));
+  color: var(--auth-visual-panel-foreground, var(--primary-foreground));
+  background: var(--auth-visual-panel-background, var(--primary));
 }
 
 .auth-split-decoration-light {
@@ -283,12 +322,12 @@
 
 .auth-account-shell {
   color: var(--foreground);
-  background: var(--auth-page-background, var(--background));
+  background: var(--md-auth-page-bg, var(--background));
 }
 
 .auth-account-header {
-  color: var(--auth-visual-panel-foreground, var(--branding-side-panel-foreground, var(--primary-foreground)));
-  background: var(--auth-visual-panel-background, var(--branding-side-panel-background, var(--primary)));
+  color: var(--auth-visual-panel-foreground, var(--primary-foreground));
+  background: var(--auth-visual-panel-background, var(--primary));
   border-color: color-mix(in srgb, currentColor 16%, transparent);
 }
 
@@ -333,43 +372,13 @@
 }
 
 .auth-progress-panel {
-  background: var(--auth-progress-panel-background, var(--muted));
-  border-color: var(--auth-form-panel-border, var(--border));
+  background: var(--auth-progress-panel-background, var(--card));
+  border-color: var(--md-auth-form-border, var(--border));
 }
 
 .auth-security-panel {
-  background: var(--auth-security-panel-background, var(--muted));
-  border-color: var(--auth-form-panel-border, var(--border));
-}
-
-/* Identity's own panels read its --auth-* variables, so they stay here rather
-   than in the package's brand layer (UIX-210). */
-html[data-md-theme="active"] .auth-page-background {
-  background: var(--md-auth-page-bg, var(--auth-page-background, var(--background))) !important;
-}
-
-html[data-md-theme="active"] .auth-form-panel,
-html[data-md-theme="active"] .auth-full-page-panel {
-  background-color: var(--md-auth-form-bg, var(--auth-form-panel-background, var(--card))) !important;
-  border-color: var(--md-auth-form-border, var(--auth-form-panel-border, var(--border))) !important;
-  color: var(--md-auth-form-text, var(--auth-form-panel-foreground, var(--foreground))) !important;
-}
-
-html[data-md-theme="active"] .auth-split-brand-panel {
-  background: var(--auth-visual-panel-background, var(--md-side-panel-bg, var(--sidebar))) !important;
-  color: var(--auth-visual-panel-foreground, var(--sidebar-foreground)) !important;
-}
-
-html[data-md-theme="active"] .auth-progress-panel {
-  background-color: var(--auth-progress-panel-background, var(--md-card-bg, var(--muted))) !important;
-  border-color: var(--md-auth-form-border, var(--border)) !important;
-  color: var(--md-listing-meta-text, var(--muted-foreground)) !important;
-}
-
-html[data-md-theme="active"] .auth-security-panel {
-  background-color: var(--auth-security-panel-background, var(--md-card-bg, var(--muted))) !important;
-  border-color: var(--md-auth-form-border, var(--border)) !important;
-  color: var(--md-card-text, var(--foreground)) !important;
+  background: var(--auth-security-panel-background, var(--card));
+  border-color: var(--md-auth-form-border, var(--border));
 }
 
 input:-webkit-autofill,

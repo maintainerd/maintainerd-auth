@@ -109,6 +109,7 @@
       }
     },
     "details": {
+      "sampleNote": "Shown with sample values. The real ones are filled in when it is sent.",
       "notFoundTitle": "Email template not found",
       "notFoundDescription": "The email template you're looking for doesn't exist or may have been removed.",
       "subject": "Subject",
@@ -244,8 +245,11 @@
         "description": "The selected hosted-auth layout shell."
       },
       "theme": {
-        "title": "Theme tokens",
-        "description": "The colors and typography applied by this template.",
+        "changedTitle": "Changed in this theme",
+        "changedDescription": "Everything else has the default look and follows it.",
+        "unchanged": "Nothing was changed. This theme has the default look.",
+        "title": "All colors",
+        "description": "The colors of the app with this theme.",
         "fontFamily": "Font family"
       },
       "assets": {
@@ -257,13 +261,14 @@
         "showLogoLabel": "Show logo label (console)",
         "identityLogoLabel": "Logo label (identity)",
         "identityShowLogoLabel": "Show logo label (identity)",
-        "logoUrl": "Logo URL",
-        "faviconUrl": "Favicon URL",
+        "logoUrl": "Logo",
+        "faviconUrl": "Browser tab icon",
         "supportUrl": "Support URL",
         "privacyPolicyUrl": "Privacy policy URL",
         "termsOfServiceUrl": "Terms of service URL",
         "yes": "Yes",
-        "no": "No"
+        "no": "No",
+        "uploaded": "Uploaded picture"
       },
       "clients": {
         "title": "Clients using this branding",
@@ -273,10 +278,14 @@
         "fallback": "Clients without an explicit branding template fall back to the tenant's active branding.",
         "deleteNoticeEmpty": "Deleting this branding template will return any using clients to the tenant's active branding fallback.",
         "deleteNotice": "Deleting this branding template will return these clients to the tenant's active branding fallback."
+      },
+      "look": {
+        "title": "How it looks",
+        "description": "The sign-in page and the console with this theme"
       }
     },
     "form": {
-      "wrongColors": "These settings are not colours: {settings}",
+      "wrongColors": "These settings are not colors: {settings}",
       "editTitle": "Edit Branding Template",
       "loadingDescription": "Update the branding theme and its values",
       "createTitle": "Create Branding Template",
@@ -289,485 +298,266 @@
       "createDescription": "Create a new branding theme. It won't be active until you set it as the active template.",
       "editDescription": "Update this branding theme. Setting it as active is a separate action.",
       "systemWarning": "This is a system template. You can edit its values, but it can't be deleted.",
-      "logoFileType": "Only PNG, JPEG, or WebP images are allowed.",
-      "logoFileSize": "File must be 256 KB or smaller.",
       "pagePreviewOption": "{group} - {page}",
       "loginTemplate": "Login template",
       "loginTemplateDescription": "Saved as configuration for the hosted login experience.",
       "pagePreview": "Page preview",
-      "pagePreviewDescription": "Choose which hosted-auth page state is shown below.",
+      "pagePreviewDescription": "Choose which sign-in page the preview shows.",
       "formLogo": "Form logo",
       "formLogoDescription": "Place the brand logo inside the form or above it.",
       "visualDesign": "Visual design",
       "visualDesignDescription": "Choose the treatment for the visual panel.",
+      "visualDesignPhoneDescription": "Layered shield shows a band above the form on a phone. The other designs need a layout with a picture panel.",
       "visualPanelTitle": "Visual panel title",
       "visualPanelSubtitle": "Visual panel supporting text",
-      "visualPanelImageUrl": "Visual panel image URL",
-      "visualPanelImageUrlDescription": "Used as the visual panel background. Overlay and text colors still come from the theme.",
       "pageTitle": "Page title",
       "pageSubtitle": "Supporting text",
-      "basicTitle": "Basic Information",
-      "basicDescription": "The template name and company.",
       "name": "Name",
       "namePlaceholder": "e.g., acme-light",
       "systemNameDescription": "System theme names are fixed so restore can always find the seeded default.",
       "companyName": "Company name",
       "companyPlaceholder": "Acme Inc.",
-      "assetsTitle": "Brand assets & links",
-      "assetsDescription": "Logo, labels, and the URLs surfaced across the auth experience.",
-      "logo": "Logo",
-      "logoDescription": "Shared logo image used by both the console and identity surfaces.",
-      "logoModeUpload": "Upload",
-      "logoUrl": "Logo URL",
-      "logoFile": "Logo file",
-      "logoFileHint": "PNG, JPEG, or WebP — max 256 KB.",
-      "logoPreview": "Logo preview",
-      "consoleTitle": "Console app",
-      "consoleDescription": "Shown in the admin console top panel and sign-in page.",
       "logoLabel": "Logo label",
       "showLabel": "Show label",
       "logoDetail": "Logo detail",
       "logoDetailPlaceholder": "Optional short text below the logo label",
       "consoleLogoLabelDescription": "Shown beside the logo in the console top panel.",
       "consoleLogoDetailDescription": "Shown under the logo label in the console top panel. Leave blank to enlarge the label.",
-      "identityTitle": "Identity app",
-      "identityDescription": "Shown on the public login and account pages. Public-facing — keep internal names out of it.",
       "identityLogoLabelDescription": "Falls back to the console logo label when blank.",
       "identityLogoDetailDescription": "Shown under the logo label on hosted auth pages. Leave blank to enlarge the label.",
-      "linksTitle": "Links",
-      "linksDescription": "Favicon and legal URLs surfaced across the auth experience.",
-      "faviconUrl": "Favicon URL",
       "supportUrl": "Support URL",
       "privacyPolicyUrl": "Privacy policy URL",
-      "termsOfServiceUrl": "Terms of service URL"
-    },
-    "editor": {
-      "notAColor": "Use a colour such as #2563eb, rgb(37 99 235) or navy.",
-      "settingsCount": "{count, plural, one {# setting} other {# settings}}",
-      "colorPicker": "{label} color picker",
-      "value": "{label} value"
+      "termsOfServiceUrl": "Terms of service URL",
+      "companyDescription": "Takes the place of the Maintainerd name in the texts people see."
     },
     "previews": {
-      "buttons": {
-        "hover": "{label} hover"
-      },
-      "table": {
-        "name": "Name",
-        "status": "Status",
-        "updated": "Updated",
-        "row1Name": "Console SPA",
-        "row2Name": "Identity API",
-        "active": "Active",
-        "pending": "Pending",
-        "today": "Today",
-        "yesterday": "Yesterday"
-      },
-      "listing": {
-        "title": "Admin role",
-        "description": "Full access for trusted administrators.",
-        "added": "Added today",
-        "tenant": "System tenant",
-        "note": "Meta lines like dates and attributes stay plain text — they are not sub-containers."
-      },
-      "iconContainers": {
-        "roleTitle": "Role assignment",
-        "roleDescription": "Used in user details role rows",
-        "userTitle": "User record",
-        "userDescription": "Used in identities and members lists",
-        "mfaTitle": "MFA method",
-        "mfaDescription": "Used in security setup options"
-      },
-      "subContainer": {
-        "note": "Metadata rows, key/value pairs, and nested surfaces inside a listing card."
-      },
-      "optionCard": {
-        "shortcutsTitle": "IAM Shortcuts",
-        "shortcutsDescription": "Common control-plane workflows",
-        "securityTitle": "Security Posture",
-        "securityDescription": "Configure authentication policy",
-        "note": "Clickable option rows — quick actions, shortcuts, and navigation links."
-      },
-      "card": {
-        "title": "Security policy",
-        "description": "Password and session requirements"
-      },
-      "alert": {
-        "title": "This is a system client.",
-        "description": "Some settings may be restricted and cannot be modified.",
-        "note": "Inline notice banners on form pages and detail views."
-      },
-      "switch": {
-        "enabled": "Enabled",
-        "disabled": "Disabled"
-      },
-      "switchBox": {
-        "title": "Allow registration",
-        "description": "Allow clients using this provider to create new accounts.",
-        "note": "Bordered box around switch fields — allow registration, token federation, and JIT provisioning."
-      },
-      "checkboxList": {
-        "admin": "Full access for trusted administrators.",
-        "editor": "Manage content and publishing.",
-        "viewer": "Read-only access.",
-        "note": "Bordered box around checkbox option lists — roles and permissions pickers."
-      },
-      "inputs": {
-        "text": "Text",
-        "search": "Search",
-        "searchValue": "Search users…",
-        "email": "Email",
-        "password": "Password",
-        "number": "Number",
-        "phone": "Phone",
-        "select": "Select",
-        "systemTenant": "System tenant",
-        "acmeTenant": "Acme tenant",
-        "disabledOption": "Disabled option",
-        "datePicker": "Date picker",
-        "disabled": "Disabled",
-        "lockedValue": "Locked value",
-        "validationError": "Validation error",
-        "validationErrorDescription": "Use the same invalid border and field error treatment.",
-        "validationErrorMessage": "Enter a valid domain.",
-        "phoneWithCountry": "Phone with country",
-        "scopePicker": "Scope picker",
-        "browse": "Browse",
-        "textarea": "Textarea",
-        "textareaValue": "Users created through this registration flow inherit the selected roles.",
-        "textareaHover": "Textarea hover",
-        "textareaHoverValue": "Policies applied when users accept an invitation.",
-        "textareaNote": "Multi-line inputs keep their own radius and surface.",
-        "fileUpload": "File upload",
-        "fileUploadPrompt": "Drop your image here, or click to browse",
-        "fileUploadHint": "PNG, JPG, GIF up to 5MB",
-        "chooseFile": "Choose File"
-      },
       "login": {
-        "shell": "{layout} hosted-auth shell",
-        "fullscreen": "Fullscreen",
-        "exitFullscreen": "Exit fullscreen preview",
         "support": "Support",
         "privacy": "Privacy",
         "terms": "Terms"
-      },
-      "palette": {
-        "primary": "Primary",
-        "secondary": "Secondary",
-        "accent": "Accent",
-        "app": "App",
-        "top": "Top",
-        "side": "Side",
-        "card": "Card",
-        "border": "Border",
-        "consoleTagline": "Tenant administration console"
-      },
-      "topPanel": {
-        "tenant": "System",
-        "search": "Search features",
-        "create": "Create",
-        "user": "User"
-      },
-      "sidePanel": {
-        "overview": "Overview",
-        "dashboard": "Dashboard",
-        "identityAccess": "Identity & Access",
-        "userManagement": "User Management",
-        "users": "Users",
-        "roles": "Roles",
-        "authentication": "Authentication",
-        "brandingSection": "Branding",
-        "branding": "Branding",
-        "security": "Security"
       }
     },
-    "tokenFields": {
-      "background": "{component} background",
-      "hoverColor": "{component} hover color",
-      "borderColor": "{component} border color",
-      "borderThickness": "{component} border thickness",
-      "borderRadius": "{component} border radius",
-      "textColor": "{component} text color",
-      "size": "{component} size",
-      "dotColor": "{component} dot color",
-      "uncheckedBackground": "{component} unchecked background",
-      "thumbColor": "{component} thumb background"
-    },
-    "tokenComponents": {
-      "alert": "Alert",
-      "textarea": "Textarea",
-      "switch": "Switch",
-      "switchSubContainer": "Switch box",
-      "checkboxSubContainer": "Checkbox list",
-      "iconContainer": "Icon container",
-      "topPanelControl": "Icon control",
-      "topPanelDropdownTrigger": "Tenant dropdown trigger",
-      "topPanelSearchTrigger": "Search trigger",
-      "topPanelProfileTrigger": "Profile trigger",
-      "topPanelCreateButton": "Create button",
-      "sidePanelSectionLabel": "Section label",
-      "sidePanelItem": "Parent item",
-      "sidePanelItemActive": "Active parent item",
-      "sidePanelSubItem": "Sub-item",
-      "sidePanelSubItemActive": "Active sub-item",
-      "primaryButton": "Primary button",
-      "secondaryButton": "Secondary button",
-      "outlineButton": "Outline button",
-      "destructiveButton": "Destructive button",
-      "ghostButton": "Ghost button",
-      "card": "Card",
-      "listingItem": "Listing item",
-      "listingSubContainer": "Sub-container",
-      "optionCard": "Option card",
-      "input": "Input and select",
-      "datePicker": "Date picker",
-      "tableContainer": "Table container",
-      "tableHeader": "Table header",
-      "tableRow": "Table row",
-      "tableCell": "Table cell",
-      "positiveBadges": "Positive",
-      "inProgressBadges": "In Progress",
-      "neutralBadges": "Neutral",
-      "negativeBadges": "Negative"
-    },
-    "tokenLabels": {
-      "colors": {
-        "primary": "Primary",
-        "secondary": "Secondary",
-        "accent": "Accent",
-        "appBackground": "App background",
-        "textPrimary": "Primary text",
-        "textMuted": "Muted text",
-        "border": "Border",
-        "authPageBackground": "Page background",
-        "authFormPanelBackground": "Form panel background",
-        "authFormPanelBorder": "Form panel border",
-        "authFormPanelText": "Form panel text",
-        "authVisualPanelBackground": "Visual panel background",
-        "authVisualPanelText": "Visual panel text",
-        "authVisualPanelOverlay": "Visual panel overlay",
-        "authDecorativeLight": "Decorative light shape",
-        "authDecorativeDark": "Decorative dark shape",
-        "authProgressPanelBackground": "Progress panel background",
-        "authSecurityPanelBackground": "Security panel background",
-        "topPanelBackground": "Top panel background",
-        "topPanelBorder": "Top panel border",
-        "topPanelText": "Top panel text",
-        "sidePanelBackground": "Side panel background",
-        "sidePanelBorder": "Side panel border",
-        "sidePanelSectionText": "Section label text",
-        "sidePanelItemIcon": "Item icon",
-        "sidePanelItemIconHover": "Item icon hover",
-        "sidePanelItemActiveIcon": "Active item icon",
-        "sidePanelItemHoverText": "Hover item text",
-        "sidePanelChevron": "Chevron",
-        "cardBackground": "Card background"
+    "panel": {
+      "brand": "Brand and sign-in page",
+      "colors": "Look of the app",
+      "startFrom": "Start from",
+      "light": "Light",
+      "dark": "Dark",
+      "basic": {
+        "title": "Basic information",
+        "description": "Name of the theme and of the company"
       },
-      "font": {
-        "family": "Font family"
+      "images": {
+        "title": "Images",
+        "description": "Logo, tab icon and pictures"
       },
-      "effects": {
-        "authFormPanelShadow": "Form panel shadow"
-      }
-    },
-    "sections": {
-      "appFoundation": {
-        "title": "App foundation",
-        "description": "Global palette, text, borders, and typography used as the fallback when component tokens are not set."
+      "consoleApp": {
+        "title": "Console app",
+        "description": "The name beside the logo in this console"
+      },
+      "identityApp": {
+        "title": "Identity app",
+        "description": "The name on the sign-in and account pages. Everyone can see it."
+      },
+      "links": {
+        "title": "Links",
+        "description": "Support, privacy and terms"
       },
       "loginTemplate": {
         "title": "Login template",
-        "description": "Hosted-auth layout surfaces that change between centered, split, full-page, modal, guided, and security templates."
-      },
-      "topPanel": {
-        "title": "Top panel",
-        "description": "Top navigation surface plus hamburger, tenant dropdown, and profile controls."
-      },
-      "sidePanel": {
-        "title": "Side panel",
-        "description": "Side navigation surface, labels, parent rows, active rows, and sub-items."
-      },
-      "buttons": {
-        "title": "Buttons",
-        "description": "Action buttons across the console — primary, secondary, outline, destructive, and ghost."
-      },
-      "card": {
-        "title": "Card",
-        "description": "Card surface defaults used by form panels, details, and repeated content, plus the listing cards, sub-containers (metadata rows), option cards, and alert banners used across the console."
-      },
-      "iconContainers": {
-        "title": "Icon containers",
-        "description": "Small icon wells used beside resources in listing rows, role tabs, detail headers, empty states, and setup panels."
-      },
-      "table": {
-        "title": "Table",
-        "description": "Table containers, headers, rows, hover states, and cells."
-      },
-      "inputs": {
-        "title": "Inputs and selects",
-        "description": "Text inputs, textareas, ordinary dropdown/select triggers, date pickers, toggle switches, and the switch boxes that wrap them outside the top panel."
-      },
-      "badges": {
-        "title": "Badges",
-        "description": "Badge styling shared by every badge in each tone group — positive, in progress, neutral, and negative. Status, system, and default badges all follow these styles."
+        "description": "Layout, picture panel and texts"
       }
     },
-    "groups": {
-      "buttons": {
-        "primaryButton": {
-          "label": "Primary",
-          "title": "Primary button",
-          "description": "Primary actions, including the Create button in the top nav."
-        },
-        "secondaryButton": {
-          "label": "Secondary",
-          "title": "Secondary button",
-          "description": "Secondary action buttons."
-        },
-        "outlineButton": {
-          "label": "Outline",
-          "title": "Outline button",
-          "description": "Bordered surface buttons used for secondary commands — Edit, Cancel, listing actions, filters, and detail-page header buttons."
-        },
-        "destructiveButton": {
-          "label": "Destructive",
-          "title": "Destructive button",
-          "description": "Danger and destructive action buttons."
-        },
-        "ghostButton": {
-          "label": "Ghost",
-          "title": "Ghost button",
-          "description": "No background by default with a subtle hover tint — back links, icon row actions, and quiet text buttons."
-        }
+    "images": {
+      "note": "Leave one empty and the Maintainerd picture is used until you add yours. An application's own logo is set on the application.",
+      "logo": {
+        "label": "Logo",
+        "description": "Sign-in page, top bar and emails"
       },
-      "badges": {
-        "positive": {
-          "label": "Positive",
-          "title": "Positive badges",
-          "description": "Active, enabled, verified, and accepted states."
-        },
-        "inProgress": {
-          "label": "In progress",
-          "title": "In-progress badges",
-          "description": "Pending, draft, configuring, and maintenance states."
-        },
-        "neutral": {
-          "label": "Neutral",
-          "title": "Neutral badges",
-          "description": "Inactive, disabled, archived, and expired states."
-        },
-        "negative": {
-          "label": "Negative",
-          "title": "Negative badges",
-          "description": "Suspended, blocked, revoked, quarantined, and deprecated states."
-        }
+      "logoDark": {
+        "label": "Logo on dark backgrounds",
+        "description": "Used when the page behind it is dark"
       },
-      "card": {
+      "favicon": {
+        "label": "Browser tab icon",
+        "description": "A small square"
+      },
+      "signInPicture": {
+        "label": "Sign-in picture",
+        "description": "Beside the form, and the band on a phone"
+      },
+      "userCard": {
+        "label": "User card picture",
+        "description": "Top of the card on a user page"
+      }
+    },
+    "preview": {
+      "title": "Preview",
+      "app": "What to show",
+      "signIn": "Sign-in page",
+      "console": "Console",
+      "device": "Size",
+      "desktop": "Desktop",
+      "phone": "Phone",
+      "note": "Changes show here right away. Nothing is saved until you press the button below.",
+      "signInLabel": "The sign-in page with this theme",
+      "consoleLabel": "The console with this theme"
+    },
+    "look": {
+      "sections": {
+        "colors": {
+          "title": "Main colors and font",
+          "description": "Everything else follows these"
+        },
+        "top-panel": {
+          "title": "Top bar",
+          "description": "The bar over the whole width"
+        },
+        "side-panel": {
+          "title": "Side menu",
+          "description": "The menu, its items and the chosen one"
+        },
+        "buttons": {
+          "title": "Buttons",
+          "description": "Main, second, outlined, delete and plain"
+        },
         "card": {
-          "label": "Card",
-          "title": "Card",
-          "description": "Card surface defaults used by form panels, details, and repeated content."
+          "title": "Cards",
+          "description": "Cards, boxes in them, notices"
         },
-        "listingCard": {
-          "label": "Listing card",
-          "title": "Listing card",
-          "description": "Card-like list items used inside detail tabs such as roles, identities, MFA, sessions, activity, and trusted devices."
+        "icon-containers": {
+          "title": "Icons",
+          "description": "The square behind an icon"
         },
-        "subContainer": {
-          "label": "Sub-container",
-          "title": "Sub-container",
-          "description": "Boxed content inside a listing card — metadata rows, key/value pairs, and nested surfaces. Every sub-container shares this one config."
+        "table": {
+          "title": "Tables",
+          "description": "Frame, header, rows and cells"
         },
-        "optionCard": {
-          "label": "Option card",
-          "title": "Option card",
-          "description": "Clickable option rows used for shortcuts and navigation — quick actions, security links, and integration options."
-        },
-        "alert": {
-          "label": "Alert",
-          "title": "Alert",
-          "description": "Inline notice banners on forms and pages — system warnings, status notices, and rotation messages."
-        }
-      },
-      "inputs": {
         "inputs": {
-          "label": "Inputs & selects",
-          "title": "Inputs and selects",
-          "description": "Text inputs, ordinary dropdown/select triggers, and date pickers outside the top panel."
+          "title": "Forms",
+          "description": "Inputs, drop-downs, switches"
         },
-        "textarea": {
-          "label": "Textarea",
-          "title": "Textarea",
-          "description": "Multi-line text inputs with their own radius and surface."
+        "badges": {
+          "title": "Badges",
+          "description": "The small labels that say how something is"
         },
-        "switch": {
-          "label": "Switch",
-          "title": "Switch",
-          "description": "Toggle control styling."
-        },
-        "switchSubContainer": {
-          "label": "Switch box",
-          "title": "Switch box",
-          "description": "The bordered box that wraps a switch field — allow registration, token federation, and JIT provisioning."
-        },
-        "checkboxSubContainer": {
-          "label": "Checkbox list",
-          "title": "Checkbox list",
-          "description": "The bordered box that wraps a checkbox option list — roles and permissions pickers."
+        "sign-in": {
+          "title": "Sign-in page",
+          "description": "The form and the panel beside it"
         }
       },
-      "topPanel": {
-        "colors": {
-          "label": "Colors",
-          "title": "Colors",
-          "description": "Top panel surface, border and text."
-        },
-        "topPanelControl": {
-          "label": "Icon control",
-          "title": "Icon control",
-          "description": "Sidebar toggle, help, and other icon-only buttons."
-        },
-        "topPanelDropdownTrigger": {
-          "label": "Tenant dropdown",
-          "title": "Tenant dropdown",
-          "description": "The tenant switcher trigger."
-        },
-        "topPanelSearchTrigger": {
-          "label": "Search",
-          "title": "Search",
-          "description": "Feature search trigger beside the tenant dropdown."
-        },
-        "topPanelProfileTrigger": {
-          "label": "Profile",
-          "title": "Profile trigger",
-          "description": "User avatar and name dropdown trigger."
-        },
-        "topPanelCreateButton": {
-          "label": "Create",
-          "title": "Create button",
-          "description": "The primary create/resource button."
-        }
+      "groups": {
+        "topPanelControl": "Icon buttons",
+        "topPanelDropdownTrigger": "Drop-down",
+        "topPanelSearchTrigger": "Search box",
+        "topPanelProfileTrigger": "Account button",
+        "topPanelCreateButton": "Create button",
+        "sidePanelSectionLabel": "Section name",
+        "sidePanelItem": "Item",
+        "sidePanelItemActive": "Chosen item",
+        "sidePanelSubItem": "Sub-item",
+        "sidePanelSubItemActive": "Chosen sub-item",
+        "primaryButton": "Main button",
+        "secondaryButton": "Second button",
+        "outlineButton": "Outlined button",
+        "destructiveButton": "Delete button",
+        "ghostButton": "Plain button",
+        "card": "Card",
+        "listingItem": "List card",
+        "listingSubContainer": "Box in a card",
+        "optionCard": "Option card",
+        "alert": "Notice",
+        "iconContainer": "Icon",
+        "tableContainer": "Table",
+        "tableHeader": "Header",
+        "tableRow": "Row",
+        "tableCell": "Cell",
+        "input": "Input and drop-down",
+        "textarea": "Text area",
+        "datePicker": "Date picker",
+        "switch": "Switch",
+        "switchSubContainer": "Box around a switch",
+        "checkboxSubContainer": "List of checkboxes",
+        "positive": "Good",
+        "in-progress": "Waiting",
+        "neutral": "Off",
+        "negative": "Bad",
+        "colors": "Colors",
+        "font": "Font",
+        "form": "Form",
+        "picture": "Picture panel"
       },
-      "sidePanel": {
-        "colors": {
-          "label": "Colors",
-          "title": "Colors",
-          "description": "Side panel surface, border, and decorative tokens."
-        },
-        "sidePanelSectionLabel": {
-          "label": "Section label",
-          "title": "Section label",
-          "description": "Category headings in the side navigation."
-        },
-        "parentItem": {
-          "label": "Parent items",
-          "title": "Parent items",
-          "description": "Top-level navigation rows and their active state."
-        },
-        "subItem": {
-          "label": "Sub-items",
-          "title": "Sub-items",
-          "description": "Nested rows under a parent item and their active state."
-        }
+      "colors": {
+        "primary": "Main color",
+        "secondary": "Second button",
+        "accent": "Under the mouse",
+        "appBackground": "Page",
+        "cardBackground": "Cards",
+        "textPrimary": "Text",
+        "textMuted": "Quiet text",
+        "border": "Lines",
+        "topPanelBackground": "Background",
+        "topPanelBorder": "Border",
+        "topPanelText": "Text",
+        "sidePanelBackground": "Background",
+        "sidePanelBorder": "Border",
+        "sidePanelSectionText": "Section names",
+        "sidePanelItemIcon": "Icons",
+        "sidePanelItemIconHover": "Icon under the mouse",
+        "sidePanelItemActiveIcon": "Icon of the chosen item",
+        "sidePanelItemHoverText": "Text under the mouse",
+        "sidePanelChevron": "Arrows",
+        "authPageBackground": "Page",
+        "authFormPanelBackground": "Form",
+        "authFormPanelBorder": "Form border",
+        "authFormPanelText": "Form text",
+        "authProgressPanelBackground": "Progress panel",
+        "authSecurityPanelBackground": "Security panel",
+        "authVisualPanelBackground": "Background",
+        "authVisualPanelText": "Text",
+        "authVisualPanelOverlay": "Shade over the picture",
+        "authDecorativeLight": "Light shapes",
+        "authDecorativeDark": "Dark shapes"
+      },
+      "fields": {
+        "background": "Background",
+        "hoverColor": "Under the mouse",
+        "borderColor": "Border",
+        "borderThickness": "Border width",
+        "borderRadius": "Corners",
+        "textColor": "Text",
+        "size": "Size",
+        "dotColor": "Dot",
+        "uncheckedBackground": "Background when off",
+        "thumbColor": "Knob"
+      },
+      "font": "Font family",
+      "shadow": "Form shadow",
+      "editor": {
+        "reset": "Back to the default",
+        "pick": "Pick a color",
+        "wrongColor": "Use a color such as #2563eb, rgb(37 99 235) or navy.",
+        "small": "Small",
+        "medium": "Medium",
+        "large": "Large",
+        "changed": "{count, plural, =0 {Default} one {# changed} other {# changed}}"
+      },
+      "preview": {
+        "dashboard": "Dashboard",
+        "section": "Access",
+        "people": "People",
+        "settings": "Settings",
+        "subtitle": "Everyone who can sign in",
+        "add": "Add person",
+        "export": "Export",
+        "search": "Search by name",
+        "name": "Name",
+        "status": "Status",
+        "active": "Active",
+        "pending": "Pending",
+        "blocked": "Blocked",
+        "notify": "Tell me about new people",
+        "remove": "Delete"
       }
     }
   },
@@ -778,6 +568,7 @@
     },
     "visualStyles": {
       "default": "Default",
+      "layeredShield": "Layered shield",
       "identityMesh": "Identity mesh",
       "accessGrid": "Access grid",
       "securityRadar": "Security radar",

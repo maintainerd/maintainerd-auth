@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 import { useForm, type Resolver } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from "yup"
-import { AlertTriangle } from "lucide-react"
+import { AlertTriangle, TriangleAlert } from "lucide-react"
 import {
   Button,
   Card,
@@ -17,7 +17,7 @@ import {
 import { CardTitle } from "@/components/card/CardTitle"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
-import { FormSelectField, FormSubmitButton, type SelectOption, applyServerErrors, FormErrorSummary } from "@/components/form"
+import { FormPage, FormSelectField, FormSubmitButton, type SelectOption, applyServerErrors, FormErrorSummary } from "@/components/form"
 import { FormEmailField } from "@/components/inputs"
 import { useSendInvite } from "@/hooks/useInvites"
 import { useRegistrationFlows } from "@/hooks/useRegistrationFlows"
@@ -128,7 +128,7 @@ export default function InviteForm() {
           </Alert>
         )}
 
-        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <FormPage onSubmit={handleSubmit(onSubmit)}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("invitations.form.cardTitle")}</CardTitle>
@@ -169,7 +169,7 @@ export default function InviteForm() {
           </Card>
 
           <FormErrorSummary errors={errors} />
-          <div className="flex flex-wrap justify-end gap-3">
+          <div data-form-actions className="flex flex-wrap justify-end gap-3">
             <Button
               type="button"
               variant="outline"
@@ -180,12 +180,14 @@ export default function InviteForm() {
             </Button>
             <FormSubmitButton isSubmitting={isLoading} submitText={t("invitations.form.submit")} />
           </div>
-        </form>
+        </FormPage>
 
         <ConfirmationDialog
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
+          icon={TriangleAlert}
+          tone="warning"
           title={t("invitations.discardDialog.title")}
           description={t("invitations.discardDialog.description")}
           confirmText={t("invitations.discardDialog.confirm")}

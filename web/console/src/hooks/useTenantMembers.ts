@@ -77,6 +77,20 @@ export function useInviteTenantMember(tenantId: string) {
   })
 }
 
+/** Gives a tenant that was just created its first owner: an invitation, or someone with an account. */
+export function useSetFirstOwner() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ tenantId, email, userId }: { tenantId: string; email?: string; userId?: string }) => {
+      if (email) await inviteTenantMember(tenantId, email, 'owner')
+      else if (userId) await addTenantMember(tenantId, userId, 'owner')
+    },
+    onSuccess: (_, { tenantId }) => {
+      queryClient.invalidateQueries({ queryKey: ['tenant-members', tenantId] })
+    },
+  })
+}
+
 /**
  * What the signed-in caller may do with this tenant's members, mirroring the
  * backend (TEN-003, MTN-007, UIX-257, UIX-269). Every write needs tenant:update.

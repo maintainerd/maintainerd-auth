@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react"
 import { useEffect } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useForm, Controller } from "react-hook-form"
@@ -14,6 +15,7 @@ import { DetailsContainer } from "@/components/container"
 import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
+  FormPage,
   FormInputField,
   FormTextareaField,
   FormSelectField,
@@ -219,7 +221,7 @@ export default function ServiceAddOrUpdateForm() {
           warningMessage={t("services.form.systemWarning")}
         />
 
-        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={serviceId || "create"}>
+        <FormPage onSubmit={handleSubmit(onSubmit)} key={serviceId || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("services.form.basicInfo.title")}</CardTitle>
@@ -295,7 +297,7 @@ export default function ServiceAddOrUpdateForm() {
           </Card>
 
           <FormErrorSummary errors={errors} />
-          <div className="flex flex-wrap justify-end gap-3">
+          <div data-form-actions className="flex flex-wrap justify-end gap-3">
             <Button
               type="button"
               variant="outline"
@@ -310,12 +312,14 @@ export default function ServiceAddOrUpdateForm() {
               disabled={existingService?.is_system && isEditing}
             />
           </div>
-        </form>
+        </FormPage>
 
         <ConfirmationDialog
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
+          icon={TriangleAlert}
+          tone="warning"
           title={t("services.form.discard.title")}
           description={t("services.form.discard.description")}
           confirmText={t("services.form.discard.confirm")}

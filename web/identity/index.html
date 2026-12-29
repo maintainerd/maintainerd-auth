@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-md-theme-variant="derived">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
@@ -10,8 +10,9 @@
          never re-creates it. The spinner waits a moment, so a quick step shows
          none. -->
     <style>
-      html:not([data-md-theme]){background:var(--page-bg,#f6f7f9)}
-      #splash{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:var(--md-auth-page-bg,var(--page-bg,#f6f7f9))}
+      html:not([data-theme-ready]){background:var(--page-bg,#f6f7f9)}
+      #splash{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:var(--page-bg,#f6f7f9)}
+      [data-theme-ready] #splash{background:var(--md-auth-page-bg,var(--background))}
       #splash[hidden]{display:none}
       #splash::after{content:"";width:28px;height:28px;box-sizing:border-box;border:3px solid rgba(100,116,139,.25);border-top-color:#64748b;border-radius:50%;opacity:0;animation:splash-in .2s .5s forwards,splash-spin .8s linear infinite}
       @keyframes splash-in{to{opacity:1}}

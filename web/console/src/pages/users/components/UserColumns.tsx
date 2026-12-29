@@ -1,21 +1,11 @@
 import type { ColumnDef } from "@tanstack/react-table"
-import { Avatar, AvatarFallback } from "@maintainerd/maintainerd-ui"
+import { InitialsAvatar } from "@maintainerd/maintainerd-ui"
 import { UserActions } from "./UserActions"
 import { DataTableColumnHeader } from "@/components/data-table"
 import { StatusBadge } from "@/components/details/StatusBadge"
 import type { User } from "@/services/api/users/types"
 import i18n from "@/i18n"
 import { formatDateTime, formatRelative } from "@/lib/format"
-
-// Two-letter avatar fallback: initials of the first two whitespace-separated
-// parts, or the first two characters of a single token (e.g. "jdoe" → "JD").
-const initials = (value: string) => {
-  const v = value.trim()
-  if (!v) return "?"
-  const parts = v.split(/\s+/)
-  const letters = parts.length > 1 ? parts.slice(0, 2).map((p) => p[0]).join("") : v.slice(0, 2)
-  return letters.toUpperCase() || "?"
-}
 
 export const userColumns: ColumnDef<User>[] = [
   {
@@ -26,11 +16,7 @@ export const userColumns: ColumnDef<User>[] = [
       const user = row.original
       return (
         <div className="flex items-center gap-3 px-3 py-1">
-          <Avatar className="size-9">
-            <AvatarFallback className="bg-muted text-xs font-medium text-muted-foreground">
-              {initials(user.username)}
-            </AvatarFallback>
-          </Avatar>
+          <InitialsAvatar name={user.username} className="size-9" />
           <div className="min-w-0">
             <p className="font-medium">{user.username}</p>
             {user.email && user.email !== user.username && (

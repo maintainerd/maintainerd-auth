@@ -5,13 +5,12 @@ import {
   Button,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   Input,
   Label,
   ListSkeleton,
+  DialogHead,
+  PickCount,
 } from "@maintainerd/maintainerd-ui"
 import { PROVIDER_LABELS } from "@/components/provider-config"
 import { SelectableOptionRow } from "@/components/inputs"
@@ -131,14 +130,13 @@ export function ConnectProviderDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("clients.connectProvider.title")}</DialogTitle>
-          <DialogDescription>
-            {t("clients.connectProvider.description")}
-          </DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={Building2}
+          title={t("clients.connectProvider.title")}
+          description={t("clients.connectProvider.description")}
+        />
 
-        <div className="space-y-4 py-4">
+        <div className="space-y-4 pb-1">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <Label>{t("clients.connectProvider.selectLabel")}</Label>
@@ -161,7 +159,7 @@ export function ConnectProviderDialog({
             </div>
           </div>
 
-          <div className="max-h-[400px] overflow-y-auto rounded-md border divide-y">
+          <div data-pick-list className="max-h-[400px] divide-y overflow-y-auto rounded-lg border">
             {isLoading ? (
               <ListSkeleton rows={3} label={t("clients.connectProvider.loading")} className="p-3" />
             ) : availableProviders.length === 0 ? (
@@ -189,14 +187,10 @@ export function ConnectProviderDialog({
             </p>
           )}
 
-          {selectedProviderIds.length > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {t("clients.connectProvider.selected", { count: selectedProviderIds.length })}
-            </p>
-          )}
         </div>
 
         <DialogFooter>
+          {selectedProviderIds.length > 0 && <PickCount>{t("clients.connectProvider.selected", { count: selectedProviderIds.length })}</PickCount>}
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
             {t("common.actions.cancel")}
           </Button>

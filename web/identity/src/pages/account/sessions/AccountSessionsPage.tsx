@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { Globe, Monitor, Smartphone, Trash2 } from 'lucide-react'
+import { Globe, Monitor, Smartphone, Trash2, LogOut } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
 import AccountLayout from '@/components/layout/AccountLayout'
@@ -12,11 +12,9 @@ import {
   Button,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   ListSkeleton,
+  DialogHead,
 } from '@maintainerd/maintainerd-ui'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
@@ -237,10 +235,11 @@ export default function AccountSessionsPage() {
           say so, not a header button with no room for one. */}
       <Dialog open={confirmingAll} onOpenChange={(open) => { if (!open) setConfirmingAll(false) }}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('account.sessions.revokeAll.confirmTitle')}</DialogTitle>
-            <DialogDescription>{t('account.sessions.revokeAll.confirmDescription')}</DialogDescription>
-          </DialogHeader>
+          <DialogHead
+            icon={LogOut} tone="danger"
+            title={t('account.sessions.revokeAll.confirmTitle')}
+            description={t('account.sessions.revokeAll.confirmDescription')}
+          />
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmingAll(false)}>{t('common.actions.cancel')}</Button>
             <Button

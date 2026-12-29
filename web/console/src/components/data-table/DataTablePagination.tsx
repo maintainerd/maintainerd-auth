@@ -28,6 +28,13 @@ export function DataTablePagination<TData>({
   // Use rowCount if provided (server-side pagination), otherwise use table's row count (client-side)
   const totalRows = rowCount ?? table.getFilteredRowModel().rows.length
 
+  // Everything fits on one page: say how many there are, without buttons that do nothing (UIX-382).
+  if (!totalIsEstimate && totalRows <= Math.min(...pageSizeOptions) && table.getState().pagination.pageIndex === 0) {
+    return totalRows > 0
+      ? <p className="px-1 text-sm text-muted-foreground">{t("components.dataTable.resultCount", { count: totalRows })}</p>
+      : null
+  }
+
   return (
     <div className="flex flex-col gap-4 px-2 sm:flex-row sm:items-center sm:justify-between">
       {/* Left side - Rows per page and results info */}

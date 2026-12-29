@@ -20,12 +20,12 @@ import {
   Webhook,
 } from "lucide-react"
 import {
-  Button,
   DropdownMenu,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  TopBarButton,
 } from "@maintainerd/maintainerd-ui"
 import { DropdownMenuContent } from "@/components/dropdown-menu"
 
@@ -81,12 +81,11 @@ export function CreateMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        {/* The menu trigger would replace the slot name the theme's Create button rule looks for. */}
-        <Button data-slot="button" data-console-top-create-button>
+        <TopBarButton variant="create">
           <Plus className="h-4 w-4" />
           <span className="sr-only sm:not-sr-only">{t("components.createMenu.create")}</span>
           <ChevronDown className="hidden h-4 w-4 opacity-80 sm:block" />
-        </Button>
+        </TopBarButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-[75vh] w-56 overflow-y-auto">
         {groups.map((group, i) => (

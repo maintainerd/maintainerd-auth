@@ -30,7 +30,7 @@ export function BrandLockup({
   const resolvedLabelClassName = labelClassName ?? (detail ? 'text-sm' : 'text-lg')
 
   return (
-    <div className={`flex items-center gap-3 ${centered ? 'justify-center' : ''}`}>
+    <div data-auth-lockup className={`flex items-center gap-3 ${centered ? 'justify-center' : ''}`}>
       {logoUrl ? (
         <img
           src={logoUrl}

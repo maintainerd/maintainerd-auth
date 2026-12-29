@@ -109,10 +109,10 @@
     "acr1": "Password / single factor (ACR 1)",
     "acr2": "Step-up — MFA (ACR 2)",
     "required": "Required",
-    "secondsDays": "{value}s · {count, plural, one {# day} other {# days}}",
-    "secondsHours": "{value}s · {count, plural, one {# hour} other {# hours}}",
-    "secondsMinutes": "{value}s · {count} min",
-    "seconds": "{value}s",
+    "secondsDays": "{count, plural, one {# day} other {# days}} ({value} seconds)",
+    "secondsHours": "{count, plural, one {# hour} other {# hours}} ({value} seconds)",
+    "secondsMinutes": "{count, plural, one {# minute} other {# minutes}} ({value} seconds)",
+    "seconds": "{value} seconds",
     "security": {
       "title": "Security & Sessions",
       "description": "Authentication assurance and session-lifetime overrides. Unset values inherit the tenant security policy."
@@ -147,9 +147,50 @@
     "description": "Standard OAuth, OIDC, token, URI, CORS, and client security settings.",
     "loadError": "Failed to load configuration",
     "emptyTitle": "No configuration",
-    "emptyDescription": "This client has no standard OAuth, token, URI, CORS, or security configuration stored yet."
+    "emptyDescription": "This client has no standard OAuth, token, URI, CORS, or security configuration stored yet.",
+    "names": {
+      "access_token_lifetime": "Access token lifetime",
+      "access_token_ttl": "Access token lifetime",
+      "allowed_logout_urls": "Allowed sign-out addresses",
+      "allowed_origins": "Allowed origins",
+      "allowed_scopes": "Allowed scopes",
+      "claim_mappers": "Claim mappers",
+      "client_authentication_methods": "How the app proves itself",
+      "client_secret_expires_at": "Secret expires",
+      "consent_required": "Ask the user for consent",
+      "cors_allowed_origins": "Allowed web origins",
+      "cors_enabled": "Calls from a browser (CORS)",
+      "default_scopes": "Default scopes",
+      "grant_types": "Grant types",
+      "id_token_lifetime": "ID token lifetime",
+      "id_token_signed_response_alg": "ID token signature",
+      "jwks": "Public keys (JWKS)",
+      "jwks_uri": "Address of the public keys",
+      "login_uri": "Sign-in address",
+      "logout_uri": "Sign-out address",
+      "multi_resource_refresh_token": "One refresh token for several APIs",
+      "mtls_bound_cert_thumbprint": "Certificate fingerprint (mTLS)",
+      "pkce_required": "Require PKCE",
+      "require_pkce": "Require PKCE",
+      "redirect_uris": "Addresses after sign-in",
+      "refresh_token_lifetime": "Refresh token lifetime",
+      "refresh_token_rotation": "Renew the refresh token at every use",
+      "refresh_token_ttl": "Refresh token lifetime",
+      "require_consent": "Ask the user for consent",
+      "required_acr": "Required sign-in strength",
+      "response_types": "Response types",
+      "scope_claim_mappings": "Claims for each scope",
+      "session_absolute_timeout": "Session ends after",
+      "session_idle_timeout": "Session ends when idle for",
+      "token_endpoint_auth_method": "How the app proves itself"
+    }
   },
   "credentials": {
+    "paste": {
+      "title": "Paste into your app",
+      "copied": "Settings copied to clipboard",
+      "copy": "Copy all lines"
+    },
     "confidential": "Confidential client",
     "public": "Public client",
     "rotated": "Client secret rotated successfully",
@@ -325,6 +366,12 @@
     "submit": "Connect"
   },
   "clientTypes": {
+    "hints": {
+      "spa": "Runs in the browser. No secret.",
+      "traditional": "Runs on a server and keeps a secret.",
+      "mobile": "Phone or tablet app. No secret.",
+      "m2m": "A job or service, no person signs in."
+    },
     "grants": {
       "authorizationCode": "Authorization Code",
       "refreshToken": "Refresh Token",
@@ -352,13 +399,7 @@
     }
   },
   "credentialsPanel": {
-    "title": "Client created",
-    "description": "Store these credentials now — the secret cannot be retrieved again.",
-    "cardTitle": "Client credentials",
-    "onlyOnce": "This is the only time the client secret is shown. If you lose it you must rotate the secret, which invalidates the old one.",
-    "clientSecret": "Client secret",
-    "uriSaveError": "The client was created, but its URIs were not saved: {error}. Edit the client to add them.",
-    "done": "I have stored these credentials"
+    "onlyOnce": "This is the only time the client secret is shown. If you lose it you must rotate the secret, which invalidates the old one."
   },
   "form": {
     "uriItemLabel": "{label} {index}",
@@ -366,17 +407,13 @@
     "statusActive": "Active",
     "statusInactive": "Inactive",
     "errors": {
-      "noTenant": "Tenant information not available",
-      "urisNotSaved": "Client created, but its URIs were not saved: {reason}"
+      "noTenant": "Tenant information not available"
     },
-    "created": "Client created successfully",
     "updated": "Client updated successfully",
-    "createTitle": "Create Client",
     "editTitle": "Edit Client",
     "editNamedTitle": "Edit {name}",
     "update": "Update Client",
     "saving": "Saving…",
-    "createDescription": "Configure a new OAuth client for your application",
     "editDescription": "Update client configuration and settings",
     "notFoundDescription": "The client you're trying to edit doesn't exist or may have been removed.",
     "systemWarning": "This is a system client. Some settings may be restricted and cannot be modified.",
@@ -390,7 +427,6 @@
     "displayNameLabel": "Display Name",
     "displayNamePlaceholder": "e.g., Medlexer Public",
     "displayNameDescription": "This will be the display name shown to users",
-    "clientTypePlaceholder": "Select client type",
     "clientTypeDescription": "Determines the OAuth flow, credentials, and URIs below",
     "statusLabel": "Status",
     "statusPlaceholder": "Select status",
@@ -510,6 +546,101 @@
       "idleTimeoutDescription": "Sliding window of inactivity before the session expires.",
       "absoluteTimeout": "Session Absolute Timeout (seconds)",
       "absoluteTimeoutDescription": "Hard cap on total session lifetime regardless of activity."
+    },
+    "logo": {
+      "label": "Logo",
+      "description": "Shown in the applications list, when people give it access and in their connected apps"
+    }
+  },
+  "wizard": {
+    "title": "New application",
+    "create": "Create application",
+    "advancedProblem": "Check the advanced settings.",
+    "steps": {
+      "type": "Type",
+      "about": "About",
+      "signIn": "Sign-in",
+      "access": "Access",
+      "check": "Check"
+    },
+    "types": {
+      "spa": {
+        "title": "Single page app",
+        "description": "Runs in the browser, like React or Vue. No secret."
+      },
+      "traditional": {
+        "title": "Website with a server",
+        "description": "Renders its pages on a server and keeps a secret."
+      },
+      "mobile": {
+        "title": "Mobile or desktop app",
+        "description": "Phone, tablet or desktop app. No secret."
+      },
+      "m2m": {
+        "title": "Job or service",
+        "description": "Talks to an API by itself, no person signs in."
+      }
+    },
+    "type": {
+      "title": "What are you connecting?",
+      "description": "This decides how it signs in and which settings it needs."
+    },
+    "about": {
+      "title": "Tell people what it is",
+      "description": "Your users see the name and logo when they sign in to it.",
+      "descriptionJob": "The name and logo help your team find it in the list.",
+      "nameDescription": "Filled in for you. Used in links and logs.",
+      "look": "Look of its sign-in page"
+    },
+    "signIn": {
+      "title": "Where do people come back to?",
+      "description": "After signing in, people are only ever sent to these addresses.",
+      "redirect": "Address after sign-in",
+      "redirectDescription": "The full address, such as https://app.example.com/callback",
+      "logout": "Address after sign-out",
+      "logoutDescription": "Optional. Where people land when they sign out.",
+      "origin": "Allowed web origin",
+      "originDescription": "Optional. The address after sign-in is allowed already.",
+      "add": "Add another",
+      "registration": "People can create their own account",
+      "registrationDescription": "Turn off if you want to invite everyone yourself.",
+      "magicLink": "Sign in with a link by email",
+      "magicLinkDescription": "No password needed. Anyone with access to the mailbox can sign in."
+    },
+    "access": {
+      "title": "What may it ask for?",
+      "description": "It gets no more than these permissions, whatever it asks."
+    },
+    "check": {
+      "title": "Check and create",
+      "description": "We picked the safe settings for a {type}. Most apps never need to change them.",
+      "type": "Type",
+      "name": "Name",
+      "registration": "Registration",
+      "registrationOn": "People can create their own account",
+      "registrationOff": "Only people who are invited or added",
+      "magicLink": "Sign in with a link by email",
+      "noRedirect": "Not set. Nobody can sign in until you add one.",
+      "advanced": "Advanced settings",
+      "advancedDescription": "Recommended values are filled in"
+    },
+    "summary": {
+      "tokens": "Access {access}, refresh {refresh}",
+      "on": "On",
+      "off": "Off",
+      "own": "Own settings",
+      "sameAsTenant": "Same as the tenant",
+      "metadata": "{count, plural, =0 {None} one {# entry} other {# entries}}"
+    },
+    "done": {
+      "title": "{name} is ready",
+      "description": "Paste this into your app, then try to sign in.",
+      "descriptionSecret": "Paste this into your app now. The secret is shown only this one time.",
+      "seeSignIn": "See its sign-in page",
+      "open": "Open {name}",
+      "again": "Connect another app",
+      "urisNotSaved": "The application was created, but its addresses were not saved: {reason}. Add them on its edit page.",
+      "logoNotSaved": "The application was created, but its logo was not saved: {reason}. Add it on its edit page."
     }
   }
 }

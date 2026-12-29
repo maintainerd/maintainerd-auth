@@ -45,6 +45,11 @@ export interface RowActionItem {
  * item list, with the confirm/delete dialog flow handled here — so each listing
  * only declares its actions instead of re-implementing the menu + dialogs.
  */
+/** Only what cannot be undone is red in a menu; what asks a plain question first is not (UIX-381). */
+function isFinal(item: RowActionItem) {
+  return Boolean(item.destructive && (!item.confirm || item.confirm.destructive))
+}
+
 export function RowActions({
   items,
   variant = "row",
@@ -103,7 +108,7 @@ export function RowActions({
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <span className="block">
-                      <DropdownMenuItem disabled className={item.destructive ? "text-destructive" : undefined}>
+                      <DropdownMenuItem disabled className={isFinal(item) ? "text-destructive" : undefined}>
                         <item.icon className="mr-2 h-4 w-4" />
                         {item.label}
                         <span className="sr-only">{item.disabledHint}</span>
@@ -115,7 +120,7 @@ export function RowActions({
               ) : (
                 <DropdownMenuItem
                   onClick={() => handleSelect(item)}
-                  className={item.destructive ? "text-destructive" : undefined}
+                  className={isFinal(item) ? "text-destructive" : undefined}
                 >
                   <item.icon className="mr-2 h-4 w-4" />
                   {item.label}
@@ -146,6 +151,7 @@ export function RowActions({
             title={activeConfirm.confirm.title}
             description={activeConfirm.confirm.description}
             confirmText={activeConfirm.confirm.confirmText}
+            icon={activeConfirm.icon}
             variant={activeConfirm.destructive ? "destructive" : "default"}
             isLoading={isSubmitting}
           />

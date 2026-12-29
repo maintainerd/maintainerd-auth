@@ -1,3 +1,4 @@
+import { Globe } from "lucide-react"
 /**
  * IP Rule Dialog Component
  */
@@ -10,11 +11,9 @@ import * as yup from 'yup'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   Button,
+  DialogHead,
 } from '@maintainerd/maintainerd-ui'
 import { FormInputField } from '@maintainerd/auth-platform/components/form/FormInputField'
 import { FormSelectField } from '@maintainerd/auth-platform/components/form/FormSelectField'
@@ -91,12 +90,11 @@ export function IpRuleDialog({ open, onOpenChange, onSubmit, rule, isLoading }: 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
-        <DialogHeader>
-          <DialogTitle>{rule ? t('security.ipRestrictions.dialog.editTitle') : t('security.ipRestrictions.dialog.addTitle')}</DialogTitle>
-          <DialogDescription>
-            {rule ? t('security.ipRestrictions.dialog.editDescription') : t('security.ipRestrictions.dialog.addDescription')}
-          </DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={Globe}
+          title={rule ? t('security.ipRestrictions.dialog.editTitle') : t('security.ipRestrictions.dialog.addTitle')}
+          description={rule ? t('security.ipRestrictions.dialog.editDescription') : t('security.ipRestrictions.dialog.addDescription')}
+        />
 
         <form noValidate onSubmit={handleFormSubmitWithStopPropagation} className="space-y-4">
           <FormInputField

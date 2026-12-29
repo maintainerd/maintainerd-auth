@@ -148,16 +148,12 @@
     "openMetadata": "Open service provider metadata"
   },
   "form": {
-    "createTitle": "Create Identity Provider",
     "editTitle": "Edit Identity Provider",
-    "createDescription": "Configure a new identity provider to handle user authentication for your application.",
     "editDescription": "Update the identity provider configuration and settings.",
     "systemWarning": "This is the built-in system provider. It authenticates locally and cannot be edited.",
     "notFoundTitle": "Identity provider not found",
-    "created": "Identity provider created successfully",
     "updated": "Identity provider updated successfully",
     "saving": "Saving…",
-    "create": "Create Provider",
     "update": "Update Provider",
     "basicInfo": {
       "title": "Basic Information",
@@ -189,7 +185,6 @@
     "errors": {
       "noTenant": "Tenant information not available",
       "clientSecretRequired": "Client secret is required when creating an active external provider",
-      "connectionIncomplete": "Please complete the required connection fields.",
       "configIncomplete": "Please complete the required provider configuration fields."
     },
     "test": {
@@ -206,6 +201,77 @@
       "description": "You have unsaved changes. If you leave now, they will be lost.",
       "confirm": "Discard changes",
       "cancel": "Keep editing"
+    }
+  },
+  "wizard": {
+    "title": "New identity provider",
+    "steps": {
+      "provider": "Provider",
+      "connect": "Connect",
+      "use": "Who can use it",
+      "test": "Test"
+    },
+    "provider": {
+      "title": "Who should check your users?",
+      "description": "Pick the service where their account already is.",
+      "samlHint": "Okta, Ping and others",
+      "maintainerd": "Another Maintainerd"
+    },
+    "connect": {
+      "secretDescription": "Stored encrypted. Nobody can read it back.",
+      "title": "Connect {provider}",
+      "description": "Two things to do: give {provider} our address, and give us the keys from {provider}.",
+      "descriptionSaml": "Two things to do: give your provider our values, and give us theirs.",
+      "address": "Add this address in {provider} as an authorized redirect URI",
+      "addressLabel": "Redirect address",
+      "open": "Open {provider}",
+      "docs": "How to do this",
+      "keys": "Copy the keys that {provider} shows you",
+      "samlOurs": "Give these values to your provider",
+      "samlTheirs": "Copy the values of your provider",
+      "more": "More settings",
+      "names": "Name",
+      "issuer": "Issuer",
+      "tokens": "Tokens of this provider",
+      "tokensOff": "Off",
+      "tokensOn": "On",
+      "switchedOff": "Saved as inactive for now, so nobody sees a {provider} button until you turn it on."
+    },
+    "use": {
+      "title": "Who can use it?",
+      "description": "Choose the apps that show the “Continue with {provider}” button.",
+      "apps": "Applications",
+      "noApps": "There is no application that people sign in to yet. You can connect one later.",
+      "jit": "Create the account at the first sign-in",
+      "jitDescription": "People from {provider} get an account here by themselves.",
+      "registration": "People can register with {provider}",
+      "registrationDescription": "The rules of the tenant still apply."
+    },
+    "test": {
+      "title": "Test it, then turn it on",
+      "description": "We check the connection with the values you gave.",
+      "cannotTest": "{provider} has no address we can check from here. Turn it on, then sign in with your own account once.",
+      "running": "Checking {provider}…",
+      "again": "Check again",
+      "passed": "Passed",
+      "failed": "Failed",
+      "turnOn": "Turn on",
+      "failedHint": "You can go back and correct the values. Leave now and it stays in the list, switched off.",
+      "own": "You can sign in with your own {provider} account",
+      "ownHint": "After you turn it on"
+    },
+    "checks": {
+      "discovery": "{provider} answers at its address",
+      "settings": "Its sign-in settings can be read",
+      "keys": "Its signing keys can be read"
+    },
+    "done": {
+      "title": "{provider} is on",
+      "description": "{count, plural, =0 {No application shows its button yet.} one {# application shows its button from now on.} other {# applications show its button from now on.}}",
+      "trySignIn": "Try it on the sign-in page",
+      "open": "Open {name}",
+      "again": "Add another provider",
+      "notLinked": "{name} was not connected: {reason}"
     }
   }
 }

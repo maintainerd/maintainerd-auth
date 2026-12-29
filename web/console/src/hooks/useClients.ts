@@ -9,6 +9,7 @@ import {
   fetchClientById,
   createClient,
   updateClient,
+  setClientLogo,
   deleteClient,
   addClientIdentityProvider,
   removeClientIdentityProvider,
@@ -376,6 +377,18 @@ export function useRemoveClientRole(clientId: string) {
     mutationFn: (roleUuid: string) => removeClientRole(clientId, roleUuid),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: clientKeys.roles(clientId) })
+    },
+  })
+}
+
+/** Hook to set or take away the application's own logo. */
+export function useSetClientLogo() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ clientId, logoUri }: { clientId: string; logoUri: string }) => setClientLogo(clientId, logoUri),
+    onSuccess: (_, { clientId }) => {
+      queryClient.invalidateQueries({ queryKey: clientKeys.detail(clientId) })
+      queryClient.invalidateQueries({ queryKey: clientKeys.lists() })
     },
   })
 }

@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Badge, Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
+import { Badge, Button, ListSkeleton, initials } from "@maintainerd/maintainerd-ui"
 import { User, Calendar, Mail, Globe, Clock, Languages, Check, Plus, type LucideIcon } from "lucide-react"
 import { genderOptions } from "@/lib/constants/dropdownOptions"
 import { formatDateTime } from "@/lib/format"
@@ -110,8 +110,6 @@ export function UserProfiles({ userId }: UserProfilesProps) {
   const legalName = (p: UserProfile) =>
     [p.first_name, p.middle_name, p.last_name].filter(Boolean).join(" ").trim()
   const profileName = (p: UserProfile) => p.display_name?.trim() || legalName(p) || t("users.profiles.unnamed")
-  const initials = (name: string) =>
-    name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("")
 
   return (
     <>

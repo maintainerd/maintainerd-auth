@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Check, Copy, Download, EyeOff, RefreshCw } from "lucide-react"
+import { Check, Copy, Download, EyeOff, RefreshCw, Key } from "lucide-react"
 import {
   Button,
   Card,
@@ -9,10 +9,8 @@ import {
   CardTitle,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHead,
 } from "@maintainerd/maintainerd-ui"
 import { ListingItemIcon } from "@/components/details"
 import { useRegenerateBackupCodes } from "@/hooks/useMfa"
@@ -59,12 +57,11 @@ export function BackupCodesDialog({ codes, onClose }: { codes: string[]; onClose
   return (
     <Dialog open={codes.length > 0} onOpenChange={(open) => { if (!open) close() }}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t("mfa.totp.codesTitle")}</DialogTitle>
-          <DialogDescription>
-            {t("mfa.totp.codesDescription")}
-          </DialogDescription>
-        </DialogHeader>
+        <DialogHead
+          icon={Key}
+          title={t("mfa.totp.codesTitle")}
+          description={t("mfa.totp.codesDescription")}
+        />
         {!revealed ? (
           <div className="flex flex-col items-center gap-4 py-6">
             <EyeOff className="size-12 text-muted-foreground" />

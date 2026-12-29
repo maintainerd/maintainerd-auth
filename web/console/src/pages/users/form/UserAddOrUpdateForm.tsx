@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 import { useForm, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from "yup"
-import { Plus } from "lucide-react"
+import { Plus, TriangleAlert } from "lucide-react"
 import {
   Button,
   Card,
@@ -17,6 +17,7 @@ import { DetailsContainer } from "@/components/container"
 import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
+  FormPage,
   FormInputField,
   FormSelectField,
   FormSubmitButton,
@@ -248,7 +249,7 @@ export default function UserAddOrUpdateForm() {
           }
         />
 
-        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={userId || 'create'}>
+        <FormPage onSubmit={handleSubmit(onSubmit)} key={userId || 'create'}>
           {/* Account */}
           <Card>
             <CardHeader>
@@ -371,7 +372,7 @@ export default function UserAddOrUpdateForm() {
 
           {/* Form Actions */}
           <FormErrorSummary errors={errors} />
-          <div className="flex flex-wrap justify-end gap-3">
+          <div data-form-actions className="flex flex-wrap justify-end gap-3">
             <Button
               type="button"
               variant="outline"
@@ -382,12 +383,14 @@ export default function UserAddOrUpdateForm() {
             </Button>
             <FormSubmitButton isSubmitting={isLoading} submitText={submitButtonText} />
           </div>
-        </form>
+        </FormPage>
 
         <ConfirmationDialog
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
+          icon={TriangleAlert}
+          tone="warning"
           title={t("users.discardDialog.title")}
           description={t("users.discardDialog.description")}
           confirmText={t("users.discardDialog.confirm")}

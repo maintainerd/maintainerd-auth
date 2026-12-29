@@ -1,17 +1,12 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { FileText, ShieldAlert, ShieldCheck } from "lucide-react"
-import { Badge } from "@maintainerd/maintainerd-ui"
 import i18n from "@/i18n"
 import { EMPTY_VALUE, formatDateTime, formatRelative } from "@/lib/format"
 import { DataTableColumnHeader } from "@/components/data-table"
 import type { AuditLogEntry } from "@/services/api/audit-log/types"
+import { OutcomeBadge } from "@/components/badges"
+import { auditActionName } from "../actionName"
 import { formatAuditActor } from "../formatActor"
-
-const outcomeVariant: Record<string, "default" | "destructive" | "secondary" | "outline"> = {
-  success: "default",
-  failure: "destructive",
-  partial: "secondary",
-}
 
 function renderOutcomeIcon(outcome: string) {
   if (outcome === "success") return <ShieldCheck className="size-5 text-success-text" />
@@ -27,14 +22,14 @@ export const auditLogColumns: ColumnDef<AuditLogEntry>[] = [
     cell: ({ row }) => {
       const entry = row.original
       return (
-        <div className="flex max-w-md items-center gap-3 px-3 py-1">
+        <div className="flex max-w-80 items-center gap-3 px-3 py-1">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
             {renderOutcomeIcon(entry.outcome)}
           </div>
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="truncate text-sm font-medium">{entry.action}</span>
+            <span className="truncate text-sm font-medium">{auditActionName(entry)}</span>
             <span className="truncate text-xs text-muted-foreground">
-              {entry.resource_type.replace(/_/g, " ")}
+              <span className="font-mono">{entry.action}</span>{` · ${entry.resource_type.replace(/_/g, " ")}`}
             </span>
           </div>
         </div>
@@ -47,12 +42,7 @@ export const auditLogColumns: ColumnDef<AuditLogEntry>[] = [
     header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("auditLog.columns.outcome")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
-        <Badge
-          variant={outcomeVariant[row.original.outcome] ?? "outline"}
-          className="text-xs font-normal capitalize"
-        >
-          {row.original.outcome}
-        </Badge>
+        <OutcomeBadge value={row.original.outcome} />
       </div>
     ),
   },

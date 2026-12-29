@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/layout"
 import { useMfaConfig } from "@/hooks/useMfaConfig"
 import type { LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
+import { StatusBadge } from "@/components/badges"
 
 const METHODS = ["totp", "webauthn", "sms", "email_otp", "recovery_code"] as const
 const MODES = ["disabled", "optional", "enforced"] as const
@@ -19,7 +20,7 @@ const isMode = (value: string): value is (typeof MODES)[number] => (MODES as rea
 function Attr({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <Icon className="size-3.5" />
         {label}
       </div>
@@ -66,18 +67,7 @@ export default function MfaViewPage({ standalone = true }: { standalone?: boolea
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <h2 className="text-lg font-semibold tracking-tight">{t("security.mfa.heading")}</h2>
-                    <Badge
-                      variant="secondary"
-                      className={
-                        data.mode === "enforced"
-                          ? "gap-1 border-success/30 bg-success-subtle text-success-text"
-                          : data.mode === "optional"
-                            ? "gap-1 border-warning/30 bg-warning-subtle text-warning-text"
-                            : "gap-1"
-                      }
-                    >
-                      {modeLabel(data.mode)}
-                    </Badge>
+                    <StatusBadge status={data.mode === "enforced" ? "enabled" : data.mode === "optional" ? "pending" : "disabled"} label={modeLabel(data.mode)} />
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {(data.allowed_methods ?? []).map((m) => (

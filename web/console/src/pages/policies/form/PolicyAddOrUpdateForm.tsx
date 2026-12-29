@@ -3,7 +3,7 @@ import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { useForm, Controller, useFieldArray } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { Plus } from "lucide-react"
+import { Plus, TriangleAlert } from "lucide-react"
 import {
   Button,
   Card,
@@ -16,6 +16,7 @@ import { DetailsContainer } from "@/components/container"
 import { RecordUnavailable } from "@/components/details"
 import { FormPageHeader } from "@/components/header"
 import {
+  FormPage,
   FormInputField,
   FormTextareaField,
   FormSelectField,
@@ -254,7 +255,7 @@ export default function PolicyAddOrUpdateForm() {
           warningMessage={t("policies.form.systemWarning")}
         />
 
-        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={policyId || "create"}>
+        <FormPage onSubmit={handleSubmit(onSubmit)} key={policyId || "create"}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("policies.form.basicInfo")}</CardTitle>
@@ -355,7 +356,7 @@ export default function PolicyAddOrUpdateForm() {
           </Card>
 
           <FormErrorSummary errors={errors} />
-          <div className="flex flex-wrap justify-end gap-3">
+          <div data-form-actions className="flex flex-wrap justify-end gap-3">
             <Button
               type="button"
               variant="outline"
@@ -391,12 +392,14 @@ export default function PolicyAddOrUpdateForm() {
             </Card>
           )}
 
-        </form>
+        </FormPage>
 
         <ConfirmationDialog
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
+          icon={TriangleAlert}
+          tone="warning"
           title={t("policies.discardDialog.title")}
           description={t("policies.discardDialog.description")}
           confirmText={t("policies.discardDialog.confirm")}

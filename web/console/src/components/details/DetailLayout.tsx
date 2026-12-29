@@ -13,6 +13,8 @@ interface DetailLayoutProps {
   error?: unknown
   notFoundTitle?: string
   notFoundDescription?: string
+  /** Buttons at the right of the back link, once the entity has loaded. */
+  actions?: ReactNode
   /** Rendered only once the entity has loaded successfully. */
   children: ReactNode
 }
@@ -30,21 +32,25 @@ export function DetailLayout({
   error,
   notFoundTitle,
   notFoundDescription,
+  actions,
   children,
 }: DetailLayoutProps) {
   return (
     <DetailsContainer>
       <div className="flex flex-col gap-4">
-        <Button
-          data-md-back-button
-          variant="ghost"
-          size="sm"
-          onClick={onBack}
-          className="-ml-2 w-fit gap-2 text-muted-foreground"
-        >
-          <ArrowLeft className="size-4" />
-          {backLabel}
-        </Button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button
+            data-md-back-button
+            variant="ghost"
+            size="sm"
+            onClick={onBack}
+            className="-ml-2 w-fit gap-2 text-muted-foreground"
+          >
+            <ArrowLeft className="size-4" />
+            {backLabel}
+          </Button>
+          {!isLoading && !isError && actions}
+        </div>
 
         {isLoading ? (
           <DetailSkeleton />

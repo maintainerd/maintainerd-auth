@@ -1,9 +1,10 @@
 import { Link, useParams, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { ShieldCheck, ShieldAlert, MapPin, Clock, Activity, FileText } from "lucide-react"
-import { Badge } from "@maintainerd/maintainerd-ui"
-import { DetailLayout, type DetailAttribute } from "@/components/details"
-import { DetailHeaderCard } from "@/components/details"
+import { FileText, LogIn } from "lucide-react"
+import { OutcomeBadge } from "@/components/badges"
+import { authEventName } from "../eventName"
+import { DetailLayout, type DetailFact } from "@/components/details"
+import { DetailHead } from "@/components/details"
 import { InformationCard } from "@/components/card/InformationCard"
 import { useAuthEvent } from "@/hooks/useAuthEvents"
 import { formatDateTime } from "@/lib/format"
@@ -12,7 +13,7 @@ import type { AuthEventPerson } from "@/services/api/auth-events/types"
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4">
-      <dt className="w-44 shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <dt className="w-44 shrink-0 text-xs font-medium text-muted-foreground">
         {label}
       </dt>
       <dd className="min-w-0 text-sm">{value}</dd>
@@ -36,12 +37,12 @@ export default function AuthEventDetailsPage() {
 
   const { data: event, isLoading, isError, error } = useAuthEvent(eventId || "")
 
-  const attributes: DetailAttribute[] = [
-    { icon: Activity, label: t("logMonitoring.details.category"), value: event?.category ?? "" },
-    { icon: event?.severity === "CRITICAL" ? ShieldAlert : ShieldCheck, label: t("logMonitoring.details.severity"), value: event?.severity ?? "" },
-    { icon: ShieldCheck, label: t("logMonitoring.details.result"), value: event?.result ?? "" },
-    { icon: MapPin, label: t("logMonitoring.details.ipAddress"), value: event?.ip_address ?? "" },
-    { icon: Clock, label: t("logMonitoring.details.timestamp"), value: event ? formatDateTime(event.created_at, "dateTimeSeconds") : "" },
+  const attributes: DetailFact[] = [
+    { label: t("logMonitoring.details.category"), value: event?.category ?? "" },
+    { label: t("logMonitoring.details.severity"), value: event?.severity ?? "" },
+    { label: t("logMonitoring.details.result"), value: event?.result ?? "" },
+    { label: t("logMonitoring.details.ipAddress"), value: event?.ip_address ?? "" },
+    { label: t("logMonitoring.details.timestamp"), value: event ? formatDateTime(event.created_at, "dateTimeSeconds") : "" },
   ]
 
   return (
@@ -56,10 +57,11 @@ export default function AuthEventDetailsPage() {
     >
       {event && (
         <>
-          <DetailHeaderCard
-            title={event.event_type}
-            badge={<Badge variant={event.result === "success" ? "default" : "destructive"} className="font-normal">{event.result}</Badge>}
-            subtitle={event.description ?? undefined}
+          <DetailHead
+            icon={LogIn}
+            title={authEventName(event.event_type)}
+            badge={<OutcomeBadge value={event.result} />}
+            subtitle={<><span className="font-mono text-xs">{event.event_type}</span>{event.description && ` · ${event.description}`}</>}
             attributes={attributes}
           />
 

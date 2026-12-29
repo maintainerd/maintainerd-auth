@@ -1,7 +1,7 @@
 /**
  * Branding Form Validation Schema
  * Yup validation schema for branding template forms. The editor state below the
- * fields (theme tokens, logo upload, login page copy and template presentation)
+ * fields (theme values, login page copy and template presentation)
  * is a fixed key/value set the controls cannot make invalid, so it is carried
  * with defaults and no rules.
  */
@@ -19,7 +19,8 @@ import {
   type LoginPageCopy,
   type LoginPagePreviewId,
 } from "@/lib/branding/loginPageContent"
-import { DEFAULT_TOKENS } from "@/pages/branding/templates/themeTokens"
+import { type ThemeMode } from "@maintainerd/auth-platform/theme/settings"
+import { themeValues, type ThemeValues } from "@maintainerd/auth-platform/theme/theme"
 import { minChars, maxChars } from './stringLength'
 
 /** The editable title and subtitle of each login page. */
@@ -37,6 +38,18 @@ const optionalUrl = (maxKey: ParseKeys, protocolKey: ParseKeys) =>
     .trim()
     .test(maxChars(2048, lazyT(maxKey, { max: 2048 })))
     .matches(/^https?:\/\//, {
+      excludeEmptyString: true,
+      message: lazyT(protocolKey),
+    })
+    .default('')
+
+/** An address on the web, or a picture that was uploaded here. */
+const optionalImage = (maxKey: ParseKeys, protocolKey: ParseKeys) =>
+  yup
+    .string()
+    .trim()
+    .test(maxChars(2048, lazyT(maxKey, { max: 2048 })))
+    .matches(/^(https?:\/\/|\/public\/branding\/)/, {
       excludeEmptyString: true,
       message: lazyT(protocolKey),
     })
@@ -85,18 +98,17 @@ export const brandingSchema = yup.object({
   identity_show_logo_label: yup
     .boolean()
     .default(true),
-  logo_url: optionalUrl('validation.branding.logoUrlMax', 'validation.branding.logoUrlProtocol'),
-  favicon_url: optionalUrl('validation.branding.faviconUrlMax', 'validation.branding.faviconUrlProtocol'),
+  logo_url: optionalImage('validation.branding.logoUrlMax', 'validation.branding.logoUrlProtocol'),
+  logo_dark_url: optionalImage('validation.branding.logoUrlMax', 'validation.branding.logoUrlProtocol'),
+  user_card_image_url: optionalImage('validation.branding.logoUrlMax', 'validation.branding.logoUrlProtocol'),
+  favicon_url: optionalImage('validation.branding.faviconUrlMax', 'validation.branding.faviconUrlProtocol'),
   support_url: optionalUrl('validation.branding.supportUrlMax', 'validation.branding.supportUrlProtocol'),
   privacy_policy_url: optionalUrl('validation.branding.privacyPolicyUrlMax', 'validation.branding.privacyPolicyUrlProtocol'),
   terms_of_service_url: optionalUrl('validation.branding.termsOfServiceUrlMax', 'validation.branding.termsOfServiceUrlProtocol'),
 
-  // Editor state, saved into metadata and the logo upload.
-  tokens: yup.mixed<Record<string, string>>().default(() => ({ ...DEFAULT_TOKENS })),
-  logo_mode: yup.mixed<'url' | 'file'>().default('url'),
-  // The uploaded logo as base64, and its media type; empty until a file is chosen.
-  logo_data: yup.string().default(''),
-  logo_content_type: yup.string().default(''),
+  // Editor state, saved into metadata.
+  theme: yup.mixed<ThemeValues>().default(() => themeValues(null)),
+  mode: yup.mixed<ThemeMode>().default('light'),
   login_pages: yup.mixed<LoginPageCopyDraft>().default(() => loginPageCopyDraft(undefined)),
   presentation: yup.mixed<AuthUiTemplatePresentation>().default(() => authUiTemplatePresentationFromMetadata(undefined)),
 })

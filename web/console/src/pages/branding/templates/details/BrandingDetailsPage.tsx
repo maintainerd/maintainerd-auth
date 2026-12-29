@@ -213,7 +213,7 @@ function LookSection({ branding }: { branding: Branding }) {
 const settingOf = (id: string) => SETTINGS.find((setting) => setting.id === id)!
 
 /** Settings such as "Background" that only say something with the part they belong to. */
-const BELONGS_TO_PART = /^components\.|Panel/
+const belongsToPart = (id: string) => id.startsWith("components.") || id.includes("Panel")
 
 function SettingSwatch({ id, value }: { id: string; value: string }) {
   const { t } = useTranslation()
@@ -222,7 +222,7 @@ function SettingSwatch({ id, value }: { id: string; value: string }) {
     <div className="flex items-center gap-3">
       {kind === "color" && <span className="size-10 shrink-0 rounded-lg border" style={{ backgroundColor: value }} aria-hidden />}
       <div className="min-w-0">
-        <p className="truncate text-sm font-medium">{BELONGS_TO_PART.test(id) ? `${t(part)}: ${t(settingLabelKey(id))}` : t(settingLabelKey(id))}</p>
+        <p className="truncate text-sm font-medium">{belongsToPart(id) ? `${t(part)}: ${t(settingLabelKey(id))}` : t(settingLabelKey(id))}</p>
         <p className="truncate font-mono text-xs text-muted-foreground">{value}</p>
       </div>
     </div>

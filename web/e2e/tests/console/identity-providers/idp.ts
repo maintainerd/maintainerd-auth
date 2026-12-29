@@ -127,7 +127,7 @@ export class NewIdp {
   get secret() { return this.page.getByRole('textbox', { name: /Client Secret/ }) }
   get issuer() { return this.page.getByRole('textbox', { name: /^Issuer URL/ }) }
   title(name: string | RegExp) { return this.page.getByRole('heading', { name, level: 2 }) }
-  provider(label: ProviderLabel | 'Another Maintainerd') { return this.page.getByRole('radio', { name: new RegExp(`^${label.replace(/[()]/g, '\\$&')}`) }) }
+  provider(label: ProviderLabel | 'Another Maintainerd') { return this.page.getByRole('radio', { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }) }
   app(name: string) { return this.page.getByRole('group', { name: 'Applications' }).getByRole('checkbox', { name: new RegExp(name) }) }
   errorOf(control: Locator) { return this.page.getByRole('group').filter({ has: control }).getByRole('alert') }
 

@@ -417,3 +417,40 @@ func TestToWebhookEndpointServiceDataResult(t *testing.T) {
 		assert.True(t, result.SubscribeAll)
 	})
 }
+
+// An endpoint that is switched on again starts with a clean failure count, or
+// its next failed delivery would switch it straight off again.
+func TestWebhookEndpointService_OnlySwitchingOnClearsTheFailures(t *testing.T) {
+	tests := []struct {
+		name, from, to string
+		cleared        bool
+	}{
+		{"switched on", shared.StatusInactive, shared.StatusActive, true},
+		{"on and stays on", shared.StatusActive, shared.StatusActive, false},
+		{"switched off", shared.StatusActive, shared.StatusInactive, false},
+		{"off and stays off", shared.StatusInactive, shared.StatusInactive, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var cleared []int64
+			ep := newWebhookEndpoint(1)
+			svc := newWebhookEndpointSvc(&mockWebhookEndpointRepo{
+				findByUUIDAndTenantFn: func(uuid.UUID, int64) (*WebhookEndpoint, error) { return ep, nil },
+				updateByUUIDFn:        func(_ any, data any) (*WebhookEndpoint, error) { return data.(*WebhookEndpoint), nil },
+				resetFailuresFn:       func(id int64) error { cleared = append(cleared, id); return nil },
+			})
+			var want []int64
+			if tt.cleared {
+				want = []int64{ep.WebhookEndpointID, ep.WebhookEndpointID}
+			}
+
+			ep.Status = tt.from
+			_, err := svc.UpdateStatus(context.Background(), 1, ep.WebhookEndpointUUID, tt.to)
+			require.NoError(t, err)
+			ep.Status = tt.from
+			_, err = svc.Update(context.Background(), 1, ep.WebhookEndpointUUID, "https://example.com/hook", false, true, nil, nil, "", tt.to)
+			require.NoError(t, err)
+			assert.Equal(t, want, cleared)
+		})
+	}
+}

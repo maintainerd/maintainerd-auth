@@ -171,7 +171,9 @@ export function AddClientApiPermissionsDialog({
                 <div className="text-center py-8 text-muted-foreground text-sm">
                   {permissionSearchQuery
                     ? t("clients.addApi.noPermissionMatch")
-                    : t("clients.addPermissions.allAdded")}
+                    : permissionsData?.rows.length
+                      ? t("clients.addPermissions.allAdded")
+                      : t("clients.addPermissions.noneYet")}
                 </div>
               )}
 

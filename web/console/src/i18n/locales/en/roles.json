@@ -79,6 +79,7 @@
     "loadingPermissions": "Loading permissions…",
     "noMatches": "No permissions found matching your search",
     "allAdded": "All permissions for this API have already been added to the role",
+    "noneYet": "This API has no permissions yet. Add them on the page of the API.",
     "morePermissions": "Showing the first {shown} of {total} permissions. Refine your search to narrow the list.",
     "selected": "{count, plural, one {# permission selected} other {# permissions selected}}"
   },

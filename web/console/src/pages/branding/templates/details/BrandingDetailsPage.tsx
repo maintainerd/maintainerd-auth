@@ -179,7 +179,7 @@ function LookSection({ branding }: { branding: Branding }) {
         <p className="text-sm text-muted-foreground">{t("branding.themes.details.look.description")}</p>
       </CardHeader>
       <CardContent className="space-y-5">
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <figure className="space-y-2">
             <SignInPreview
               theme={theme}

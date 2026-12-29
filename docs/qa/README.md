@@ -1253,6 +1253,7 @@ Scope: The Themes grid, the template form (create, edit, logo upload), the detai
 | C-BRD-46 | G | Server error | A real 4xx on delete (template deleted elsewhere) is shown to the user | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
 | C-BRD-47 | J | Reload with the delete dialog open closes it and writes nothing | Back after deleting sends no second DELETE | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
 | C-BRD-48 | K, L | Axe scan and raw-key check | The delete dialog and the header menu | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-49 | L | The details page of a theme on a phone (UIX-390) | As wide as the screen, with both pictures in it | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
 | C-BRD-60 | A, F | Activate from the card | The dialog says what happens; Cancel writes nothing; the toast, the badges and the API follow | [activate.spec.ts](../../web/e2e/tests/console/branding/activate.spec.ts) | ✅ |
 | C-BRD-61 | A | Activate from the details header | The active template offers no second activation | [activate.spec.ts](../../web/e2e/tests/console/branding/activate.spec.ts) | ✅ |
 | C-BRD-62 | A | The hosted login shows the active theme | Its identity label and details appear on the sign-in page; the previous theme returns with it | [activate.spec.ts](../../web/e2e/tests/console/branding/activate.spec.ts) | ✅ |

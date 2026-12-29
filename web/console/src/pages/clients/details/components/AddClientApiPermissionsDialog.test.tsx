@@ -63,6 +63,12 @@ describe("AddClientApiPermissionsDialog", () => {
     expect(screen.getByText("All permissions for this API have already been added to the client")).toBeInTheDocument()
   })
 
+  it("says so when the API has no permissions at all", () => {
+    usePermissionsMock.mockReturnValue({ data: { rows: [], total: 0 }, isLoading: false })
+    renderWithProviders(<AddClientApiPermissionsDialog {...props} />)
+    expect(screen.getByText(/This API has no permissions yet/)).toBeInTheDocument()
+  })
+
   it("says no permission matches when a search finds nothing", async () => {
     usePermissionsMock.mockReturnValue({ data: { rows: [], total: 0 }, isLoading: false })
     renderWithProviders(<AddClientApiPermissionsDialog {...props} />)

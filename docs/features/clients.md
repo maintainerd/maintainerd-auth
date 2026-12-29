@@ -120,6 +120,7 @@ Managed, `ClientRoute` — all require `JWTAuthMiddleware` + `UserContextMiddlew
 | DELETE | `/clients/{uuid}` | `client:delete` (step-up) |
 | POST | `/clients/{uuid}/rotate-secret` | `client:secret:rotate` (step-up) |
 | GET | `/clients/{uuid}/config` | `client:config:read` |
+| PUT | `/clients/{uuid}/logo` | `client:update` |
 | GET/POST/PUT/DELETE | `/clients/{uuid}/uris[...]` | `client:uri:{read,create,update,delete}` |
 | GET/POST/PUT/DELETE | `/clients/{uuid}/identity_providers[...]` | `client:identity_provider:{read,create,update,delete}` |
 | GET/POST/DELETE | `/clients/{uuid}/apis[...]` | `client:api:{read,create,delete}` |

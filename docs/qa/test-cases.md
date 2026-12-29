@@ -8,8 +8,69 @@ grows: a case that is here is run again for every later release, and the
 
 | First passed in | Scenarios | Report |
 |---|---|---|
+| [v0.2.2](#first-passed-in-v022) | 33 | [Test report](../releases/v0.2.2/test-report.md) |
 | [v0.2.1](#first-passed-in-v021) | 180 | [Test report](../releases/v0.2.1/test-report.md) |
-| [Not tested yet](#not-tested-yet) | 21 | |
+| [Not tested yet](#not-tested-yet) | 6 | |
+
+## First passed in v0.2.2
+
+### Somebody leaves the company
+
+| # | Scenario | Expected |
+|---|---|---|
+| OFF-01 | **A colleague uses the app in every way**<br>Maya signs in to Pinelog in the browser, connects a device with a code, and approves a sign-in from an email; the backend passes her tokens on and acts for her; ask introspection about every token | All tokens are valid |
+| OFF-02 | **Suspend her in the console**<br>Users, Maya, Suspend User, confirm | The dialog says what happens; the user is shown as suspended |
+| OFF-03 | **Her tokens stop at once**<br>Ask introspection about every token she had, however she got it | All refused, also those of the device, the email approval and the backend |
+| OFF-04 | **Nothing can be renewed or traded**<br>Use every refresh token; exchange every access token, for itself and on her behalf | Every request answers invalid_grant |
+| OFF-05 | **Sign-ins that were under way**<br>A device and an email request that she approved before the suspension ask for their token now | Both refused |
+| OFF-06 | **The app is told**<br>The app has a back-channel logout address | It gets a logout message |
+| OFF-07 | **Her open browser**<br>Reload the account page that is still open, then sign in again | Signed out; the new sign-in is refused with the reason |
+| OFF-08 | **The backend's own token still works**<br>Ask introspection about the token the backend got for itself | Valid: no person is behind it |
+| OFF-09 | **She comes back**<br>Activate her in the console; she signs in again | The new sign-in works; the refresh tokens and the browser token of before stay closed |
+| OFF-10 | **Deactivate instead of suspend**<br>The same with Omar and Deactivate User | As for the suspension: tokens refused, nothing renewed, the app is told |
+| OFF-11 | **Delete the account**<br>The same with Lena and Delete User | Tokens refused, nothing renewed or traded |
+| OFF-12 | **The app is told about a deleted account**<br>As before; the app has a back-channel logout address | It gets a logout message |
+| OFF-13 | **A sign-in code of a deleted account**<br>The app redeems a code that it got just before the deletion | Refused with invalid_grant, not a server error |
+| OFF-14 | **Somebody who signed up by himself**<br>Ivan opens the app, chooses Sign up, creates his account and works as Maya did; then suspend him | All tokens valid while he works, also those the backend uses on his behalf; all refused afterwards |
+| OFF-15 | **Signing out closes the tokens of that sign-in**<br>Nina, who stays, signs out in her browser; the backend tries to trade the token of that sign-in | Token refused and not traded; the device that she connected goes on working |
+
+### The look of the company (branding)
+
+| # | Scenario | Expected |
+|---|---|---|
+| BRN-01 | **A theme with the own name, color and pictures**<br>Create "harbor": company name, main color, logo, dark logo and tab icon as uploads; watch the preview | The preview follows while typing; nothing changes for visitors until the theme is active |
+| BRN-02 | **Switch the theme on**<br>Set "harbor" as active and open the sign-in page as a visitor | Name, logo, tab icon and color of the company; the name Maintainerd is nowhere |
+| BRN-03 | **Emails look like the company**<br>Ask for a new password as noah and read the email | Logo and color of the company in the email, for everyone to load; the link works |
+| BRN-04 | **A theme holds only what it changes**<br>Look at what is stored; put the color back to the default in the form | Only the changed value is stored; after putting it back nothing is |
+| BRN-05 | **Pictures that are refused**<br>A text file named .png, a file over 2 MB and an SVG | Each is refused with the reason |
+| BRN-06 | **Back to the default look**<br>Switch the built-in light theme on again | The sign-in page has the default name and logo again |
+
+### Step by step
+
+| # | Scenario | Expected |
+|---|---|---|
+| STP-01 | **A new application with its own logo**<br>Website with a server: go back and forth, then create it with a logo; open it from the last screen | What was typed stays when going back; the page of the application shows the values to paste and the logo; the consent page shows the logo |
+| STP-02 | **Leave in the middle**<br>Type a name in the steps of a new application, then leave with "Back to Clients" | A question first; "keep editing" keeps the text; nothing is saved |
+| STP-03 | **A new sign-in provider**<br>GitLab: the address to give to it, keys, the app that may use it, test, turn on | It is off until the last step; then its button is on the sign-in page of the chosen app only, and "Try it" opens that page |
+| STP-04 | **A new company with its owner**<br>Name it initech and invite its first owner by email; a bad address first | The bad address is refused; the company is made once and its owner gets the invitation |
+
+### Pages that show what they are for
+
+| # | Scenario | Expected |
+|---|---|---|
+| PGE-01 | **The page of a user**<br>Open maya | Who it is, roles, sessions and the last events at a glance, each with a way to its details |
+| PGE-02 | **What a role can do**<br>Open "editor" as a table and as a list | Both name the same permission |
+| PGE-03 | **Permissions belong to their API**<br>Look for Permissions in the menu and open the old address | Not in the menu; the old address leads to the APIs, where they are managed |
+| PGE-04 | **What a change changed**<br>Change the description of a role and open the entry of the change | Who, when, and the value before and after, in words |
+| PGE-05 | **The page of an application**<br>Open Pinelog | Every tab opens; the credentials have the values to paste into the app |
+
+### Look of every page
+
+| # | Scenario | Expected |
+|---|---|---|
+| LOK-21 | **Every tab of every record, desktop**<br>Open 44 tabs of 12 kinds of records at 1440 × 900 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
+| LOK-22 | **Every tab of every record, tablet**<br>Open 44 tabs of 12 kinds of records at 820 × 1180 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
+| LOK-23 | **Every tab of every record, phone**<br>Open 44 tabs of 12 kinds of records at 390 × 844 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
 
 ## First passed in v0.2.1
 
@@ -116,9 +177,9 @@ grows: a case that is here is run again for every later release, and the
 
 | # | Scenario | Expected |
 |---|---|---|
-| APP-01 | **App with nothing filled in**<br>Press Create Client on the empty form | The missing fields are named |
-| APP-02 | **Single-page app: address without https**<br>Use http:// as return address, then correct it | Refused on the field; saved once corrected |
-| APP-03 | **Machine client: the secret is shown once**<br>Create a machine client and keep its secret | The secret is shown once, with a warning; it is not shown on the page of the app |
+| APP-01 | **App with nothing filled in**<br>Go on to the step About and press Next with nothing filled in | The missing fields are named; the step does not go on |
+| APP-02 | **Single-page app: address without https**<br>Use http:// as the address after sign-in, then correct it | Refused on the field; saved once corrected; the last screen has the settings to paste, without a secret |
+| APP-03 | **Machine client: the secret is shown once**<br>Create a job or service and keep its secret | The secret is shown once, with a warning; it is not shown on the page of the app |
 | APP-04 | **Token for a machine client**<br>Give the client the API and permission; ask for a token with the right and with a wrong secret | The right secret gets a token with the scope, the wrong one is refused |
 
 ### Sign up
@@ -184,7 +245,7 @@ grows: a case that is here is run again for every later release, and the
 
 | # | Scenario | Expected |
 |---|---|---|
-| TEN-01 | **Create a second company**<br>Name with capitals first, then "globex" | The bad name is refused, the good one saved as pending |
+| TEN-01 | **Create a second company**<br>Name with capitals first, then "globex"; choose its owner later | The bad name is refused, the good one saved as pending |
 | TEN-02 | **Invite its owner, who accepts**<br>Invite olga from the page of the company; she accepts | The company becomes active; she reaches its own console |
 | TEN-03 | **A company sees only its own data**<br>Open users, roles, apps and the list of companies as the owner of Globex | Nothing of Acme is shown; the list of companies is closed |
 | TEN-04 | **Ids of another company**<br>As the owner of Globex, call the addresses of a user, a role, an app and an API of Acme | Each one answers 404 or 403 and nothing changes |
@@ -200,9 +261,9 @@ grows: a case that is here is run again for every later release, and the
 
 | # | Scenario | Expected |
 |---|---|---|
-| UPG-01 | **Upgrade with data**<br>Set up v0.2.0 in the browser, add people, phone numbers, an app and an own email text, then start v0.2.1 on the same database | The migrations run once; apart from the changes they are made for, every table holds the same rows as before |
-| UPG-02 | **Sign in after the upgrade**<br>Sign in to v0.2.1 with the account and the authenticator app from v0.2.0, open people, apps and messaging | Same password, same second factor, same data |
-| UPG-03 | **Go back, or update step by step**<br>Start v0.2.0 on the database that v0.2.1 changed and sign in | The previous version keeps working next to the new one |
+| UPG-01 | **Upgrade with data**<br>A company with users, apps, themes and logs made with v0.2.1; stop it, start v0.2.2 | It starts by itself, the migrations run, and only what they change is different |
+| UPG-02 | **Sign in after the upgrade**<br>Sign in with the password and authenticator app from before; open the lists; open the app | Everything is there |
+| UPG-03 | **Go back, or update step by step**<br>Start v0.2.1 on the database that v0.2.2 changed | It starts, and people sign in |
 
 ### Webhooks
 
@@ -293,7 +354,7 @@ grows: a case that is here is run again for every later release, and the
 
 | # | Scenario | Expected |
 |---|---|---|
-| IDP-01 | **Provider with a bad address or without a secret**<br>Not https, a private address, no secret | Each is refused |
+| IDP-01 | **Provider with a bad address or without a secret**<br>Not https, not an address, no secret; then a private address up to the test | The first three are refused at the step; for the private address the test says that it does not answer, and it stays off |
 
 ### Odd situations
 
@@ -352,26 +413,26 @@ grows: a case that is here is run again for every later release, and the
 
 | # | Scenario | Expected |
 |---|---|---|
-| LOK-01 | **Console, light theme, desktop**<br>Open all 74 pages at 1440 × 900 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
+| LOK-01 | **Console, light theme, desktop**<br>Open all 75 pages at 1440 × 900 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
 | LOK-11 | **Login app, light theme, desktop**<br>Open 8 public and 20 account pages at 1440 × 900 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
-| LOK-02 | **Console, light theme, tablet**<br>Open all 74 pages at 820 × 1180 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
+| LOK-02 | **Console, light theme, tablet**<br>Open all 75 pages at 820 × 1180 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
 | LOK-12 | **Login app, light theme, tablet**<br>Open 8 public and 20 account pages at 820 × 1180 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
-| LOK-03 | **Console, light theme, phone**<br>Open all 74 pages at 390 × 844 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
+| LOK-03 | **Console, light theme, phone**<br>Open all 75 pages at 390 × 844 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
 | LOK-13 | **Login app, light theme, phone**<br>Open 8 public and 20 account pages at 390 × 844 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
-| LOK-04 | **Console, dark theme, desktop**<br>Open all 74 pages at 1440 × 900 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
+| LOK-04 | **Console, dark theme, desktop**<br>Open all 75 pages at 1440 × 900 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
 | LOK-14 | **Login app, dark theme, desktop**<br>Open 8 public and 20 account pages at 1440 × 900 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
-| LOK-05 | **Console, dark theme, tablet**<br>Open all 74 pages at 820 × 1180 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
+| LOK-05 | **Console, dark theme, tablet**<br>Open all 75 pages at 820 × 1180 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
 | LOK-15 | **Login app, dark theme, tablet**<br>Open 8 public and 20 account pages at 820 × 1180 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
-| LOK-06 | **Console, dark theme, phone**<br>Open all 74 pages at 390 × 844 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
+| LOK-06 | **Console, dark theme, phone**<br>Open all 75 pages at 390 × 844 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
 | LOK-16 | **Login app, dark theme, phone**<br>Open 8 public and 20 account pages at 390 × 844 pixels; check each with axe and measure it | No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen |
 
 ### Accessibility: zoom
 
 | # | Scenario | Expected |
 |---|---|---|
-| ZOM-01 | **Console at 200 %**<br>Open all 74 pages at 200 % zoom | Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10) |
+| ZOM-01 | **Console at 200 %**<br>Open all 75 pages at 200 % zoom | Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10) |
 | ZOM-02 | **Login app at 200 %**<br>Open all 20 pages at 200 % zoom | Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10) |
-| ZOM-03 | **Console at 400 %**<br>Open all 74 pages at 400 % zoom | Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10) |
+| ZOM-03 | **Console at 400 %**<br>Open all 75 pages at 400 % zoom | Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10) |
 | ZOM-04 | **Login app at 400 %**<br>Open all 20 pages at 400 % zoom | Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10) |
 
 ### Accessibility: keyboard
@@ -415,23 +476,3 @@ grows: a case that is here is run again for every later release, and the
 | EXT-04 | **A person who uses a screen reader**<br>Sign in and manage people with NVDA, JAWS or VoiceOver | Everything can be found, understood and done |
 | EXT-05 | **Physical phones and other browsers**<br>Use both apps on an iPhone and an Android phone, in Safari and in Firefox | They look and work as in Chrome on a computer |
 | EXT-06 | **A security test by an independent company**<br>Have the release tested by an outside auditor | A public report |
-
-### Somebody leaves the company
-
-| # | Scenario | Expected |
-|---|---|---|
-| OFF-01 | **A colleague uses the app in every way**<br>Maya signs in to Pinelog in the browser, connects a device with a code, and approves a sign-in from an email; the backend passes her tokens on and acts for her; ask introspection about every token | All tokens are valid |
-| OFF-02 | **Suspend her in the console**<br>Users, Maya, Suspend User, confirm | The dialog says what happens; the user is shown as suspended |
-| OFF-03 | **Her tokens stop at once**<br>Ask introspection about every token she had, however she got it | All refused, also those of the device, the email approval and the backend |
-| OFF-04 | **Nothing can be renewed or traded**<br>Use every refresh token; exchange every access token, for itself and on her behalf | Every request answers invalid_grant |
-| OFF-05 | **Sign-ins that were under way**<br>A device and an email request that she approved before the suspension ask for their token now | Both refused |
-| OFF-06 | **The app is told**<br>The app has a back-channel logout address | It gets a logout message |
-| OFF-07 | **Her open browser**<br>Reload the account page that is still open, then sign in again | Signed out; the new sign-in is refused with the reason |
-| OFF-08 | **The backend's own token still works**<br>Ask introspection about the token the backend got for itself | Valid: no person is behind it |
-| OFF-09 | **She comes back**<br>Activate her in the console; she signs in again | The new sign-in works; the refresh tokens and the browser token of before stay closed |
-| OFF-10 | **Deactivate instead of suspend**<br>The same with Omar and Deactivate User | As for the suspension: tokens refused, nothing renewed, the app is told |
-| OFF-11 | **Delete the account**<br>The same with Lena and Delete User | Tokens refused, nothing renewed or traded |
-| OFF-12 | **The app is told about a deleted account**<br>As before; the app has a back-channel logout address | It gets a logout message |
-| OFF-13 | **A sign-in code of a deleted account**<br>The app redeems a code that it got just before the deletion | Refused with invalid_grant, not a server error |
-| OFF-14 | **Somebody who signed up by himself**<br>Ivan opens the app, chooses Sign up, creates his account and works as Maya did; then suspend him | All tokens valid while he works, also those the backend uses on his behalf; all refused afterwards |
-| OFF-15 | **Signing out closes the tokens of that sign-in**<br>Nina, who stays, signs out in her browser; the backend tries to trade the token of that sign-in | Token refused and not traded; the device that she connected goes on working |

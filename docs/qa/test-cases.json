@@ -371,23 +371,23 @@
   "id": "APP-01",
   "area": "Apps (clients)",
   "title": "App with nothing filled in",
-  "steps": "Press Create Client on the empty form",
-  "expected": "The missing fields are named",
+  "steps": "Go on to the step About and press Next with nothing filled in",
+  "expected": "The missing fields are named; the step does not go on",
   "passedIn": "v0.2.1"
  },
  {
   "id": "APP-02",
   "area": "Apps (clients)",
   "title": "Single-page app: address without https",
-  "steps": "Use http:// as return address, then correct it",
-  "expected": "Refused on the field; saved once corrected",
+  "steps": "Use http:// as the address after sign-in, then correct it",
+  "expected": "Refused on the field; saved once corrected; the last screen has the settings to paste, without a secret",
   "passedIn": "v0.2.1"
  },
  {
   "id": "APP-03",
   "area": "Apps (clients)",
   "title": "Machine client: the secret is shown once",
-  "steps": "Create a machine client and keep its secret",
+  "steps": "Create a job or service and keep its secret",
   "expected": "The secret is shown once, with a warning; it is not shown on the page of the app",
   "passedIn": "v0.2.1"
  },
@@ -659,7 +659,7 @@
   "id": "TEN-01",
   "area": "Companies (tenants)",
   "title": "Create a second company",
-  "steps": "Name with capitals first, then \"globex\"",
+  "steps": "Name with capitals first, then \"globex\"; choose its owner later",
   "expected": "The bad name is refused, the good one saved as pending",
   "passedIn": "v0.2.1"
  },
@@ -707,24 +707,24 @@
   "id": "UPG-01",
   "area": "Upgrade from the previous release",
   "title": "Upgrade with data",
-  "steps": "Set up v0.2.0 in the browser, add people, phone numbers, an app and an own email text, then start v0.2.1 on the same database",
-  "expected": "The migrations run once; apart from the changes they are made for, every table holds the same rows as before",
+  "steps": "A company with users, apps, themes and logs made with v0.2.1; stop it, start v0.2.2",
+  "expected": "It starts by itself, the migrations run, and only what they change is different",
   "passedIn": "v0.2.1"
  },
  {
   "id": "UPG-02",
   "area": "Upgrade from the previous release",
   "title": "Sign in after the upgrade",
-  "steps": "Sign in to v0.2.1 with the account and the authenticator app from v0.2.0, open people, apps and messaging",
-  "expected": "Same password, same second factor, same data",
+  "steps": "Sign in with the password and authenticator app from before; open the lists; open the app",
+  "expected": "Everything is there",
   "passedIn": "v0.2.1"
  },
  {
   "id": "UPG-03",
   "area": "Upgrade from the previous release",
   "title": "Go back, or update step by step",
-  "steps": "Start v0.2.0 on the database that v0.2.1 changed and sign in",
-  "expected": "The previous version keeps working next to the new one",
+  "steps": "Start v0.2.1 on the database that v0.2.2 changed",
+  "expected": "It starts, and people sign in",
   "passedIn": "v0.2.1"
  },
  {
@@ -1013,8 +1013,8 @@
   "id": "IDP-01",
   "area": "Another company as sign-in provider",
   "title": "Provider with a bad address or without a secret",
-  "steps": "Not https, a private address, no secret",
-  "expected": "Each is refused",
+  "steps": "Not https, not an address, no secret; then a private address up to the test",
+  "expected": "The first three are refused at the step; for the private address the test says that it does not answer, and it stays off",
   "passedIn": "v0.2.1"
  },
  {
@@ -1285,7 +1285,7 @@
   "id": "LOK-01",
   "area": "Look of every page",
   "title": "Console, light theme, desktop",
-  "steps": "Open all 74 pages at 1440 × 900 pixels; check each with axe and measure it",
+  "steps": "Open all 75 pages at 1440 × 900 pixels; check each with axe and measure it",
   "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
   "passedIn": "v0.2.1"
  },
@@ -1301,7 +1301,7 @@
   "id": "LOK-02",
   "area": "Look of every page",
   "title": "Console, light theme, tablet",
-  "steps": "Open all 74 pages at 820 × 1180 pixels; check each with axe and measure it",
+  "steps": "Open all 75 pages at 820 × 1180 pixels; check each with axe and measure it",
   "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
   "passedIn": "v0.2.1"
  },
@@ -1317,7 +1317,7 @@
   "id": "LOK-03",
   "area": "Look of every page",
   "title": "Console, light theme, phone",
-  "steps": "Open all 74 pages at 390 × 844 pixels; check each with axe and measure it",
+  "steps": "Open all 75 pages at 390 × 844 pixels; check each with axe and measure it",
   "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
   "passedIn": "v0.2.1"
  },
@@ -1333,7 +1333,7 @@
   "id": "LOK-04",
   "area": "Look of every page",
   "title": "Console, dark theme, desktop",
-  "steps": "Open all 74 pages at 1440 × 900 pixels; check each with axe and measure it",
+  "steps": "Open all 75 pages at 1440 × 900 pixels; check each with axe and measure it",
   "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
   "passedIn": "v0.2.1"
  },
@@ -1349,7 +1349,7 @@
   "id": "LOK-05",
   "area": "Look of every page",
   "title": "Console, dark theme, tablet",
-  "steps": "Open all 74 pages at 820 × 1180 pixels; check each with axe and measure it",
+  "steps": "Open all 75 pages at 820 × 1180 pixels; check each with axe and measure it",
   "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
   "passedIn": "v0.2.1"
  },
@@ -1365,7 +1365,7 @@
   "id": "LOK-06",
   "area": "Look of every page",
   "title": "Console, dark theme, phone",
-  "steps": "Open all 74 pages at 390 × 844 pixels; check each with axe and measure it",
+  "steps": "Open all 75 pages at 390 × 844 pixels; check each with axe and measure it",
   "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
   "passedIn": "v0.2.1"
  },
@@ -1381,7 +1381,7 @@
   "id": "ZOM-01",
   "area": "Accessibility: zoom",
   "title": "Console at 200 %",
-  "steps": "Open all 74 pages at 200 % zoom",
+  "steps": "Open all 75 pages at 200 % zoom",
   "expected": "Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10)",
   "passedIn": "v0.2.1"
  },
@@ -1397,7 +1397,7 @@
   "id": "ZOM-03",
   "area": "Accessibility: zoom",
   "title": "Console at 400 %",
-  "steps": "Open all 74 pages at 400 % zoom",
+  "steps": "Open all 75 pages at 400 % zoom",
   "expected": "Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10)",
   "passedIn": "v0.2.1"
  },
@@ -1486,104 +1486,263 @@
   "area": "Somebody leaves the company",
   "title": "A colleague uses the app in every way",
   "steps": "Maya signs in to Pinelog in the browser, connects a device with a code, and approves a sign-in from an email; the backend passes her tokens on and acts for her; ask introspection about every token",
-  "expected": "All tokens are valid"
+  "expected": "All tokens are valid",
+  "passedIn": "v0.2.2"
  },
  {
   "id": "OFF-02",
   "area": "Somebody leaves the company",
   "title": "Suspend her in the console",
   "steps": "Users, Maya, Suspend User, confirm",
-  "expected": "The dialog says what happens; the user is shown as suspended"
+  "expected": "The dialog says what happens; the user is shown as suspended",
+  "passedIn": "v0.2.2"
  },
  {
   "id": "OFF-03",
   "area": "Somebody leaves the company",
   "title": "Her tokens stop at once",
   "steps": "Ask introspection about every token she had, however she got it",
-  "expected": "All refused, also those of the device, the email approval and the backend"
+  "expected": "All refused, also those of the device, the email approval and the backend",
+  "passedIn": "v0.2.2"
  },
  {
   "id": "OFF-04",
   "area": "Somebody leaves the company",
   "title": "Nothing can be renewed or traded",
   "steps": "Use every refresh token; exchange every access token, for itself and on her behalf",
-  "expected": "Every request answers invalid_grant"
+  "expected": "Every request answers invalid_grant",
+  "passedIn": "v0.2.2"
  },
  {
   "id": "OFF-05",
   "area": "Somebody leaves the company",
   "title": "Sign-ins that were under way",
   "steps": "A device and an email request that she approved before the suspension ask for their token now",
-  "expected": "Both refused"
+  "expected": "Both refused",
+  "passedIn": "v0.2.2"
  },
  {
   "id": "OFF-06",
   "area": "Somebody leaves the company",
   "title": "The app is told",
   "steps": "The app has a back-channel logout address",
-  "expected": "It gets a logout message"
+  "expected": "It gets a logout message",
+  "passedIn": "v0.2.2"
  },
  {
   "id": "OFF-07",
   "area": "Somebody leaves the company",
   "title": "Her open browser",
   "steps": "Reload the account page that is still open, then sign in again",
-  "expected": "Signed out; the new sign-in is refused with the reason"
+  "expected": "Signed out; the new sign-in is refused with the reason",
+  "passedIn": "v0.2.2"
  },
  {
   "id": "OFF-08",
   "area": "Somebody leaves the company",
   "title": "The backend's own token still works",
   "steps": "Ask introspection about the token the backend got for itself",
-  "expected": "Valid: no person is behind it"
+  "expected": "Valid: no person is behind it",
+  "passedIn": "v0.2.2"
  },
  {
   "id": "OFF-09",
   "area": "Somebody leaves the company",
   "title": "She comes back",
   "steps": "Activate her in the console; she signs in again",
-  "expected": "The new sign-in works; the refresh tokens and the browser token of before stay closed"
+  "expected": "The new sign-in works; the refresh tokens and the browser token of before stay closed",
+  "passedIn": "v0.2.2"
  },
  {
   "id": "OFF-10",
   "area": "Somebody leaves the company",
   "title": "Deactivate instead of suspend",
   "steps": "The same with Omar and Deactivate User",
-  "expected": "As for the suspension: tokens refused, nothing renewed, the app is told"
+  "expected": "As for the suspension: tokens refused, nothing renewed, the app is told",
+  "passedIn": "v0.2.2"
  },
  {
   "id": "OFF-11",
   "area": "Somebody leaves the company",
   "title": "Delete the account",
   "steps": "The same with Lena and Delete User",
-  "expected": "Tokens refused, nothing renewed or traded"
+  "expected": "Tokens refused, nothing renewed or traded",
+  "passedIn": "v0.2.2"
  },
  {
   "id": "OFF-12",
   "area": "Somebody leaves the company",
   "title": "The app is told about a deleted account",
   "steps": "As before; the app has a back-channel logout address",
-  "expected": "It gets a logout message"
+  "expected": "It gets a logout message",
+  "passedIn": "v0.2.2"
  },
  {
   "id": "OFF-13",
   "area": "Somebody leaves the company",
   "title": "A sign-in code of a deleted account",
   "steps": "The app redeems a code that it got just before the deletion",
-  "expected": "Refused with invalid_grant, not a server error"
+  "expected": "Refused with invalid_grant, not a server error",
+  "passedIn": "v0.2.2"
  },
  {
   "id": "OFF-14",
   "area": "Somebody leaves the company",
   "title": "Somebody who signed up by himself",
   "steps": "Ivan opens the app, chooses Sign up, creates his account and works as Maya did; then suspend him",
-  "expected": "All tokens valid while he works, also those the backend uses on his behalf; all refused afterwards"
+  "expected": "All tokens valid while he works, also those the backend uses on his behalf; all refused afterwards",
+  "passedIn": "v0.2.2"
  },
  {
   "id": "OFF-15",
   "area": "Somebody leaves the company",
   "title": "Signing out closes the tokens of that sign-in",
   "steps": "Nina, who stays, signs out in her browser; the backend tries to trade the token of that sign-in",
-  "expected": "Token refused and not traded; the device that she connected goes on working"
+  "expected": "Token refused and not traded; the device that she connected goes on working",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "BRN-01",
+  "area": "The look of the company (branding)",
+  "title": "A theme with the own name, color and pictures",
+  "steps": "Create \"harbor\": company name, main color, logo, dark logo and tab icon as uploads; watch the preview",
+  "expected": "The preview follows while typing; nothing changes for visitors until the theme is active",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "BRN-02",
+  "area": "The look of the company (branding)",
+  "title": "Switch the theme on",
+  "steps": "Set \"harbor\" as active and open the sign-in page as a visitor",
+  "expected": "Name, logo, tab icon and color of the company; the name Maintainerd is nowhere",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "BRN-03",
+  "area": "The look of the company (branding)",
+  "title": "Emails look like the company",
+  "steps": "Ask for a new password as noah and read the email",
+  "expected": "Logo and color of the company in the email, for everyone to load; the link works",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "BRN-04",
+  "area": "The look of the company (branding)",
+  "title": "A theme holds only what it changes",
+  "steps": "Look at what is stored; put the color back to the default in the form",
+  "expected": "Only the changed value is stored; after putting it back nothing is",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "BRN-05",
+  "area": "The look of the company (branding)",
+  "title": "Pictures that are refused",
+  "steps": "A text file named .png, a file over 2 MB and an SVG",
+  "expected": "Each is refused with the reason",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "BRN-06",
+  "area": "The look of the company (branding)",
+  "title": "Back to the default look",
+  "steps": "Switch the built-in light theme on again",
+  "expected": "The sign-in page has the default name and logo again",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "STP-01",
+  "area": "Step by step",
+  "title": "A new application with its own logo",
+  "steps": "Website with a server: go back and forth, then create it with a logo; open it from the last screen",
+  "expected": "What was typed stays when going back; the page of the application shows the values to paste and the logo; the consent page shows the logo",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "STP-02",
+  "area": "Step by step",
+  "title": "Leave in the middle",
+  "steps": "Type a name in the steps of a new application, then leave with \"Back to Clients\"",
+  "expected": "A question first; \"keep editing\" keeps the text; nothing is saved",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "STP-03",
+  "area": "Step by step",
+  "title": "A new sign-in provider",
+  "steps": "GitLab: the address to give to it, keys, the app that may use it, test, turn on",
+  "expected": "It is off until the last step; then its button is on the sign-in page of the chosen app only, and \"Try it\" opens that page",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "STP-04",
+  "area": "Step by step",
+  "title": "A new company with its owner",
+  "steps": "Name it initech and invite its first owner by email; a bad address first",
+  "expected": "The bad address is refused; the company is made once and its owner gets the invitation",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "PGE-01",
+  "area": "Pages that show what they are for",
+  "title": "The page of a user",
+  "steps": "Open maya",
+  "expected": "Who it is, roles, sessions and the last events at a glance, each with a way to its details",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "PGE-02",
+  "area": "Pages that show what they are for",
+  "title": "What a role can do",
+  "steps": "Open \"editor\" as a table and as a list",
+  "expected": "Both name the same permission",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "PGE-03",
+  "area": "Pages that show what they are for",
+  "title": "Permissions belong to their API",
+  "steps": "Look for Permissions in the menu and open the old address",
+  "expected": "Not in the menu; the old address leads to the APIs, where they are managed",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "PGE-04",
+  "area": "Pages that show what they are for",
+  "title": "What a change changed",
+  "steps": "Change the description of a role and open the entry of the change",
+  "expected": "Who, when, and the value before and after, in words",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "PGE-05",
+  "area": "Pages that show what they are for",
+  "title": "The page of an application",
+  "steps": "Open Pinelog",
+  "expected": "Every tab opens; the credentials have the values to paste into the app",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "LOK-21",
+  "area": "Look of every page",
+  "title": "Every tab of every record, desktop",
+  "steps": "Open 44 tabs of 12 kinds of records at 1440 × 900 pixels; check each with axe and measure it",
+  "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "LOK-22",
+  "area": "Look of every page",
+  "title": "Every tab of every record, tablet",
+  "steps": "Open 44 tabs of 12 kinds of records at 820 × 1180 pixels; check each with axe and measure it",
+  "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
+  "passedIn": "v0.2.2"
+ },
+ {
+  "id": "LOK-23",
+  "area": "Look of every page",
+  "title": "Every tab of every record, phone",
+  "steps": "Open 44 tabs of 12 kinds of records at 390 × 844 pixels; check each with axe and measure it",
+  "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
+  "passedIn": "v0.2.2"
  }
 ]

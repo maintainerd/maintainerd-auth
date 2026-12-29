@@ -233,15 +233,33 @@
   },
   "APP-01": {
    "status": "passed",
-   "seen": "Client name is required"
+   "seen": "Client name is required",
+   "as": {
+    "area": "Apps (clients)",
+    "title": "App with nothing filled in",
+    "steps": "Press Create Client on the empty form",
+    "expected": "The missing fields are named"
+   }
   },
   "APP-02": {
    "status": "passed",
-   "seen": "Origins only, such as https://your-app.com (no path)"
+   "seen": "Origins only, such as https://your-app.com (no path)",
+   "as": {
+    "area": "Apps (clients)",
+    "title": "Single-page app: address without https",
+    "steps": "Use http:// as return address, then correct it",
+    "expected": "Refused on the field; saved once corrected"
+   }
   },
   "APP-03": {
    "status": "passed",
-   "seen": "Store these credentials now — the secret cannot be retrieved again."
+   "seen": "Store these credentials now — the secret cannot be retrieved again.",
+   "as": {
+    "area": "Apps (clients)",
+    "title": "Machine client: the secret is shown once",
+    "steps": "Create a machine client and keep its secret",
+    "expected": "The secret is shown once, with a warning; it is not shown on the page of the app"
+   }
   },
   "APP-04": {
    "status": "passed",
@@ -377,7 +395,13 @@
   },
   "TEN-01": {
    "status": "passed",
-   "seen": "Tenant name must start and end with a letter or number, and can only contain lowercase letters, numbers, and hyphens"
+   "seen": "Tenant name must start and end with a letter or number, and can only contain lowercase letters, numbers, and hyphens",
+   "as": {
+    "area": "Companies (tenants)",
+    "title": "Create a second company",
+    "steps": "Name with capitals first, then \"globex\"",
+    "expected": "The bad name is refused, the good one saved as pending"
+   }
   },
   "TEN-02": {
    "status": "passed",
@@ -401,15 +425,33 @@
   },
   "UPG-01": {
    "status": "passed",
-   "seen": "Migrations 084 to 086 applied. All tables unchanged except the list of migrations and the phone numbers, which are now written in one form; a number that two accounts share and the own email text were left alone"
+   "seen": "Migrations 084 to 086 applied. All tables unchanged except the list of migrations and the phone numbers, which are now written in one form; a number that two accounts share and the own email text were left alone",
+   "as": {
+    "area": "Upgrade from the previous release",
+    "title": "Upgrade with data",
+    "steps": "Set up v0.2.0 in the browser, add people, phone numbers, an app and an own email text, then start v0.2.1 on the same database",
+    "expected": "The migrations run once; apart from the changes they are made for, every table holds the same rows as before"
+   }
   },
   "UPG-02": {
    "status": "passed",
-   "seen": "Signed in; the lists show the data from before"
+   "seen": "Signed in; the lists show the data from before",
+   "as": {
+    "area": "Upgrade from the previous release",
+    "title": "Sign in after the upgrade",
+    "steps": "Sign in to v0.2.1 with the account and the authenticator app from v0.2.0, open people, apps and messaging",
+    "expected": "Same password, same second factor, same data"
+   }
   },
   "UPG-03": {
    "status": "passed",
-   "seen": "v0.2.0 names the three migrations it does not know, starts, and the same account signs in and opens the lists"
+   "seen": "v0.2.0 names the three migrations it does not know, starts, and the same account signs in and opens the lists",
+   "as": {
+    "area": "Upgrade from the previous release",
+    "title": "Go back, or update step by step",
+    "steps": "Start v0.2.0 on the database that v0.2.1 changed and sign in",
+    "expected": "The previous version keeps working next to the new one"
+   }
   },
   "EXT-01": {
    "status": "not tested",
@@ -557,7 +599,13 @@
   },
   "IDP-01": {
    "status": "passed",
-   "seen": "Issuer must be a valid https:// URL | 1 field needs attentio / Client secret is required when creating an active external p / Issuer must be a valid https:// URL | 1 field needs attentio"
+   "seen": "Issuer must be a valid https:// URL | 1 field needs attentio / Client secret is required when creating an active external p / Issuer must be a valid https:// URL | 1 field needs attentio",
+   "as": {
+    "area": "Another company as sign-in provider",
+    "title": "Provider with a bad address or without a secret",
+    "steps": "Not https, a private address, no secret",
+    "expected": "Each is refused"
+   }
   },
   "ODD-01": {
    "status": "passed",
@@ -693,7 +741,13 @@
   },
   "LOK-01": {
    "status": "passed",
-   "seen": "74 pages"
+   "seen": "74 pages",
+   "as": {
+    "area": "Look of every page",
+    "title": "Console, light theme, desktop",
+    "steps": "Open all 74 pages at 1440 × 900 pixels; check each with axe and measure it",
+    "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen"
+   }
   },
   "LOK-11": {
    "status": "passed",
@@ -701,7 +755,13 @@
   },
   "LOK-02": {
    "status": "passed",
-   "seen": "74 pages"
+   "seen": "74 pages",
+   "as": {
+    "area": "Look of every page",
+    "title": "Console, light theme, tablet",
+    "steps": "Open all 74 pages at 820 × 1180 pixels; check each with axe and measure it",
+    "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen"
+   }
   },
   "LOK-12": {
    "status": "passed",
@@ -709,7 +769,13 @@
   },
   "LOK-03": {
    "status": "passed",
-   "seen": "74 pages"
+   "seen": "74 pages",
+   "as": {
+    "area": "Look of every page",
+    "title": "Console, light theme, phone",
+    "steps": "Open all 74 pages at 390 × 844 pixels; check each with axe and measure it",
+    "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen"
+   }
   },
   "LOK-13": {
    "status": "passed",
@@ -717,7 +783,13 @@
   },
   "LOK-04": {
    "status": "passed",
-   "seen": "74 pages"
+   "seen": "74 pages",
+   "as": {
+    "area": "Look of every page",
+    "title": "Console, dark theme, desktop",
+    "steps": "Open all 74 pages at 1440 × 900 pixels; check each with axe and measure it",
+    "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen"
+   }
   },
   "LOK-14": {
    "status": "passed",
@@ -725,7 +797,13 @@
   },
   "LOK-05": {
    "status": "passed",
-   "seen": "74 pages"
+   "seen": "74 pages",
+   "as": {
+    "area": "Look of every page",
+    "title": "Console, dark theme, tablet",
+    "steps": "Open all 74 pages at 820 × 1180 pixels; check each with axe and measure it",
+    "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen"
+   }
   },
   "LOK-15": {
    "status": "passed",
@@ -733,7 +811,13 @@
   },
   "LOK-06": {
    "status": "passed",
-   "seen": "74 pages"
+   "seen": "74 pages",
+   "as": {
+    "area": "Look of every page",
+    "title": "Console, dark theme, phone",
+    "steps": "Open all 74 pages at 390 × 844 pixels; check each with axe and measure it",
+    "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen"
+   }
   },
   "LOK-16": {
    "status": "passed",
@@ -741,7 +825,13 @@
   },
   "ZOM-01": {
    "status": "passed",
-   "seen": "74 pages"
+   "seen": "74 pages",
+   "as": {
+    "area": "Accessibility: zoom",
+    "title": "Console at 200 %",
+    "steps": "Open all 74 pages at 200 % zoom",
+    "expected": "Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10)"
+   }
   },
   "ZOM-02": {
    "status": "passed",
@@ -749,7 +839,13 @@
   },
   "ZOM-03": {
    "status": "passed",
-   "seen": "74 pages"
+   "seen": "74 pages",
+   "as": {
+    "area": "Accessibility: zoom",
+    "title": "Console at 400 %",
+    "steps": "Open all 74 pages at 400 % zoom",
+    "expected": "Nothing is wider than the screen, no button is out of reach (WCAG 1.4.10)"
+   }
   },
   "ZOM-04": {
    "status": "passed",

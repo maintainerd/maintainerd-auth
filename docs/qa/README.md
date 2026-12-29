@@ -16,6 +16,7 @@ Every case is recorded, and every run's report is committed.
 | This file | The case taxonomy, the per-area checklists, the harness and the report format |
 | [reports/](reports/) | One folder per run: `summary.md`, `summary.json`, the Playwright HTML report |
 | [Somebody leaves the company](reports/2026-12-29-offboarding/log.md) | The test by hand of closing an account, before and after OAU-052 |
+| [Hands-on test of v0.2.2](reports/2026-12-29-v0.2.2/log.md) | What was tested by hand before v0.2.2, what it found, and the scripts |
 | [Hands-on test of 2026-12-27](reports/2026-12-27-hands-on/log.md) | The running record of the test by hand before v0.2.1: every bug, its fix and proof, and what is still to test |
 | [`web/e2e`](../../web/e2e/README.md) | The Playwright suite and the harness (`lib/qa`) |
 | [Backlog](../planning/backlog/README.md) | Where a case that finds a bug files its ticket |

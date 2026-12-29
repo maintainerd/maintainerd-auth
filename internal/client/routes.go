@@ -51,6 +51,9 @@ func ClientRoute(
 		r.With(middleware.PermissionMiddleware([]string{"client:update"}), middleware.RequireStepUp).
 			Put("/{client_uuid}/status", ClientHandler.SetStatus)
 
+		r.With(middleware.PermissionMiddleware([]string{"client:update"}), middleware.RequireStepUp).
+			Put("/{client_uuid}/logo", ClientHandler.SetLogo)
+
 		r.With(middleware.PermissionMiddleware([]string{"client:delete"}), middleware.RequireStepUp).
 			Delete("/{client_uuid}", ClientHandler.Delete)
 

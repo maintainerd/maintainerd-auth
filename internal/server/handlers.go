@@ -52,6 +52,7 @@ type handlers struct {
 	emailTemplate       *branding.EmailTemplateHandler
 	smsTemplate         *branding.SMSTemplateHandler
 	branding            *branding.BrandingHandler
+	brandImage          *branding.BrandImageHandler
 	tenantSetting       *tenant.TenantSettingHandler
 	emailConfig         *notifier.EmailConfigHandler
 	smsConfig           *notifier.SMSConfigHandler
@@ -115,6 +116,7 @@ func initHandlers(application *Application) *handlers {
 		emailTemplate:       branding.NewEmailTemplateHandler(application.EmailTemplateService),
 		smsTemplate:         branding.NewSMSTemplateHandler(application.SMSTemplateService),
 		branding:            branding.NewBrandingHandler(application.BrandingService, application.Cache),
+		brandImage:          branding.NewBrandImageHandler(application.BrandImageService),
 		tenantSetting:       tenant.NewTenantSettingHandler(application.TenantSettingService, application.AuthEventService),
 		emailConfig:         notifier.NewEmailConfigHandler(application.EmailConfigService),
 		smsConfig:           notifier.NewSMSConfigHandler(application.SMSConfigService),

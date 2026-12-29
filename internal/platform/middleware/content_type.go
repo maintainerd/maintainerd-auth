@@ -13,7 +13,7 @@ import (
 //
 // Excluded paths:
 //   - /oauth/* endpoints that use application/x-www-form-urlencoded per RFC 6749
-//   - multipart uploads (profile pictures), which must carry their own boundary
+//   - multipart uploads (profile and brand pictures), which must carry their own boundary
 //
 // GET/HEAD/DELETE/OPTIONS are not checked since they carry no body.
 func EnforceJSONContentType(next http.Handler) http.Handler {
@@ -74,5 +74,9 @@ func isMultipartPath(path string) bool {
 	// POST /profiles/{profile_uuid}/picture — the avatar upload. The suffix
 	// check tolerates the /api/v1 route prefix and any future admin nesting
 	// (/users/{uuid}/profiles/{uuid}/picture) under the same rule.
-	return strings.HasSuffix(path, "/picture") && strings.Contains(path, "/profiles/")
+	if strings.HasSuffix(path, "/picture") && strings.Contains(path, "/profiles/") {
+		return true
+	}
+	// POST /branding/images: logos and other pictures of a theme.
+	return strings.HasSuffix(path, "/branding/images")
 }

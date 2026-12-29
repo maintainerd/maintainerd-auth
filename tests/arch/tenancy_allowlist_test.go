@@ -55,6 +55,7 @@ var repositoryUnscopedAllowList = []unscoped{
 	{"internal/authn/repository_user_session.go: userSessionRepository.RevokeAllExceptUUID", byOwnerKey},
 	{"internal/authn/repository_user_session.go: userSessionRepository.RevokeByUUID", byOwnerKey},
 	{"internal/authn/repository_user_session.go: userSessionRepository.Touch", byOwnerKey},
+	{"internal/branding/repository_brand_image.go: brandImageRepository.FindByUUID", "a public picture: the sign-in page and emails show it to people of no tenant"},
 	{"internal/branding/repository_branding.go: brandingRepository.FindPublicByID", byOwnerKey},
 	{"internal/branding/repository_branding.go: brandingRepository.FindSystemDefault", rootOnly},
 	{"internal/branding/repository_email_template.go: emailTemplateRepository.FindByName", rootOnly},

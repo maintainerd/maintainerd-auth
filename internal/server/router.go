@@ -107,7 +107,7 @@ func buildInternalRouter(h *handlers, application *Application) http.Handler {
 			secpolicy.IPRestrictionRuleRoute(api, h.ipRestrictionRule, userProvider, application.Cache, tenantRateLimit)
 			branding.EmailTemplateRoute(api, h.emailTemplate, userProvider, application.Cache, tenantRateLimit)
 			branding.SMSTemplateRoute(api, h.smsTemplate, userProvider, application.Cache, tenantRateLimit)
-			branding.BrandingRoute(api, h.branding, userProvider, application.Cache, tenantRateLimit)
+			branding.BrandingRoute(api, h.branding, h.brandImage, userProvider, application.Cache, tenantRateLimit)
 			tenant.TenantSettingRoute(api, h.tenantSetting, userProvider, application.Cache, tenantRateLimit)
 			notifier.EmailConfigRoute(api, h.emailConfig, userProvider, application.Cache, tenantRateLimit)
 			notifier.SMSConfigRoute(api, h.smsConfig, userProvider, application.Cache, tenantRateLimit)
@@ -368,7 +368,7 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 			authn.SMSLoginPublicRoute(sms, h.smsLogin)
 		})
 		// Public branding (colors + logo, non-sensitive, no auth)
-		branding.BrandingPublicRoute(api, h.branding)
+		branding.BrandingPublicRoute(api, h.branding, h.brandImage)
 	})
 
 	return r

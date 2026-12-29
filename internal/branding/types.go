@@ -181,3 +181,9 @@ type SMSTemplateFilterDTO struct {
 	// Pagination and sorting
 	PaginationRequestDTO
 }
+
+// BrandImageDTO answers an upload with the address to save in a theme or an
+// application.
+type BrandImageDTO struct {
+	URL string `json:"url"`
+}

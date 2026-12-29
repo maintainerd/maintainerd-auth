@@ -10,6 +10,7 @@ import (
 func BrandingRoute(
 	r chi.Router,
 	brandingHandler *BrandingHandler,
+	imageHandler *BrandImageHandler,
 	userService middleware.UserContextProvider,
 	appCache *cache.Cache,
 	rateLimitMiddleware ...middleware.Middleware,
@@ -23,6 +24,9 @@ func BrandingRoute(
 			Get("/", brandingHandler.List)
 		r.With(middleware.PermissionMiddleware([]string{"branding:create"}), middleware.RequireStepUp).
 			Post("/", brandingHandler.Create)
+		// For a theme or for the logo of an application.
+		r.With(middleware.PermissionMiddleware([]string{"branding:create", "branding:update", "client:create", "client:update"}), middleware.RequireStepUp).
+			Post("/images", imageHandler.Upload)
 		r.With(middleware.PermissionMiddleware([]string{"branding:update"}), middleware.RequireStepUp).
 			Put("/{branding_uuid}", brandingHandler.Update)
 		r.With(middleware.PermissionMiddleware([]string{"branding:update"}), middleware.RequireStepUp).
@@ -34,14 +38,15 @@ func BrandingRoute(
 	})
 }
 
-// BrandingPublicRoute registers the unauthenticated logo endpoint. Mounted on
+// BrandingPublicRoute registers the unauthenticated picture endpoints. Mounted on
 // the public router (port 8081).
 //
 // There is no GET /public/branding: it selected a tenant by its internal,
 // sequential id, so counting from 1 listed every tenant's branding (MTN-016).
 // Frontends get branding by public identifier from the tenant bootstrap
 // (GET /tenant?domain=<host>) and GET /tenant/{name}.
-func BrandingPublicRoute(r chi.Router, brandingHandler *BrandingHandler) {
+func BrandingPublicRoute(r chi.Router, brandingHandler *BrandingHandler, imageHandler *BrandImageHandler) {
+	r.Get("/public/branding/images/{image_id}", imageHandler.Serve)
 	r.Get("/public/branding/{branding_id}/logo", brandingHandler.ServeLogo)
 }
 

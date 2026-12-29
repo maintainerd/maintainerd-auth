@@ -95,6 +95,7 @@ func enumChecks() map[string][]string {
 		"chk_user_otps_channel":             {"sms", "email", "sms_login", "email_change", "phone_verify"}, // mfa, authn, user
 		"chk_profiles_gender":               {shared.GenderMale, shared.GenderFemale, shared.GenderOther, shared.GenderPreferNotToSay},
 		"chk_profile_pictures_type":         {"image/png", "image/jpeg", "image/webp", "image/gif"},
+		"chk_brand_images_type":             {"image/png", "image/jpeg", "image/webp", "image/gif"},
 		"chk_webauthn_challenges_operation": {"registration", "authentication"},
 		"chk_user_consents_type":            {"terms_of_service", "privacy_policy", "data_processing"},
 		"chk_user_sessions_revoked_reason":  sessionReasons,

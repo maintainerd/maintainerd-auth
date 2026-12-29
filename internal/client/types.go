@@ -341,6 +341,11 @@ type IdentityProviderResponseDTO struct {
 // stale cache — the toggle could land on the opposite of what the operator
 // picked while still reporting success, silently enabling or disabling an
 // OAuth client.
+type ClientSetLogoRequestDTO struct {
+	// LogoURI is an uploaded picture or an http(s) address; empty takes the logo away.
+	LogoURI string `json:"logo_uri"`
+}
+
 type ClientSetStatusRequestDTO struct {
 	Status string `json:"status"`
 }

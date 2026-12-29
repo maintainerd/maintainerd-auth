@@ -1,6 +1,10 @@
 package user
 
-import "time"
+import (
+	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/picture"
+)
 
 // ProfilePictureRecord is an uploaded avatar.
 //
@@ -23,8 +27,4 @@ func (ProfilePictureRecord) TableName() string {
 }
 
 // ProfilePicture is a decoded, validated avatar ready to store or serve.
-type ProfilePicture struct {
-	Data        []byte
-	ContentType string
-	ETag        string
-}
+type ProfilePicture = picture.Picture

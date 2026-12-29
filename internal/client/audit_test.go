@@ -132,6 +132,41 @@ func TestClientService_RecordsAudit(t *testing.T) {
 		assert.Empty(t, rows.entries)
 	})
 
+	t.Run("set_logo records the logo before and after, and empty takes it away", func(t *testing.T) {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		saved := clientWithIDP(tenantID)
+		old := "https://example.com/old.png"
+		saved.LogoURI = &old
+		clientRepo := &mockClientRepo{findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return saved, nil }}
+		svc, rows := withAudit(t, newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
+			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
+			&mockAPIReader{}, actorReader(tenantID), nil, nil))
+		res, err := svc.SetLogo(context.Background(), cUUID, tenantID, "", actorUUID)
+		require.NoError(t, err)
+		assert.Nil(t, saved.LogoURI)
+		assert.Empty(t, res.LogoURI)
+		require.Len(t, rows.entries, 1)
+		assert.Equal(t, "set_logo", rows.entries[0].Action)
+		assert.JSONEq(t, `{"before":{"logo_uri":"https://example.com/old.png"},"after":{"logo_uri":null}}`, rows.entries[0].Changes)
+	})
+
+	t.Run("set_logo refuses the application of the platform itself", func(t *testing.T) {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		system := clientWithIDP(tenantID)
+		system.IsSystem = true
+		clientRepo := &mockClientRepo{findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return system, nil }}
+		svc, rows := withAudit(t, newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
+			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
+			&mockAPIReader{}, actorReader(tenantID), nil, nil))
+		_, err := svc.SetLogo(context.Background(), cUUID, tenantID, "https://example.com/logo.png", actorUUID)
+		require.Error(t, err)
+		assert.Empty(t, rows.entries)
+	})
+
 	t.Run("create_uri names the URI just written", func(t *testing.T) {
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()

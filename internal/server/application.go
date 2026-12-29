@@ -100,6 +100,7 @@ type Application struct {
 	EmailTemplateService         branding.EmailTemplateService
 	SMSTemplateService           branding.SMSTemplateService
 	BrandingService              branding.BrandingService
+	BrandImageService            branding.BrandImageService
 	TenantSettingService         tenant.TenantSettingService
 	EmailConfigService           notifier.EmailConfigService
 	SMSConfigService             notifier.SMSConfigService

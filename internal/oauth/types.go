@@ -330,6 +330,7 @@ type OAuthConsentGrantResponseDTO struct {
 	ConsentGrantUUID string   `json:"consent_grant_id"`
 	ClientName       string   `json:"client_name"`
 	ClientUUID       string   `json:"client_id"`
+	ClientLogoURL    string   `json:"client_logo_url,omitempty"`
 	Scopes           []string `json:"scopes"`
 	GrantedAt        string   `json:"granted_at"`
 	UpdatedAt        string   `json:"updated_at"`

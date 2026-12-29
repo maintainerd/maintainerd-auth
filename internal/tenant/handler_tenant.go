@@ -14,6 +14,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -253,6 +254,7 @@ func (h *TenantHandler) getBootstrap(w http.ResponseWriter, r *http.Request, dom
 		Surface:     surface,
 		IdentityURL: shared.FrontendURL(shared.FrontendSurfaceIdentity, tenant.Name, tenant.IsSystem, ""),
 		ConsoleURL:  shared.FrontendURL(shared.FrontendSurfaceConsole, tenant.Name, tenant.IsSystem, ""),
+		Issuer:      jwt.TokenIssuer(""),
 		Branding:    h.publicBranding(r.Context(), tenant.TenantID, r.URL.Query().Get("client_id")),
 		Connections: []TenantBootstrapConnectionDTO{},
 	}

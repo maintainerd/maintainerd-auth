@@ -70,6 +70,7 @@ type svcs struct {
 	emailTemplateService         branding.EmailTemplateService
 	smsTemplateService           branding.SMSTemplateService
 	brandingService              branding.BrandingService
+	brandImageService            branding.BrandImageService
 	tenantSettingService         tenant.TenantSettingService
 	emailConfigService           notifier.EmailConfigService
 	smsConfigService             notifier.SMSConfigService
@@ -226,6 +227,10 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		return nil, fmt.Errorf("init services: %w", err)
 	}
 	brandingSvc, err := branding.NewBrandingService(r.brandingRepo, auditRecorder)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	brandImageSvc, err := branding.NewBrandImageService(branding.NewBrandImageRepository(db), auditRecorder)
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
@@ -761,6 +766,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		emailTemplateService:     emailTemplateSvc,
 		smsTemplateService:       smsTemplateSvc,
 		brandingService:          brandingSvc,
+		brandImageService:        brandImageSvc,
 		tenantSettingService:     tenantSettingSvc,
 		emailConfigService:       emailConfigSvc,
 		smsConfigService:         smsConfigSvc,

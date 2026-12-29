@@ -118,6 +118,9 @@ var migrations = []migrationEntry{
 	{"084_add_sms_config_region", migration.AddSMSConfigRegion},
 	{"085_link_ciba_notification_email", migration.LinkCIBANotificationEmail},
 	{"086_one_form_for_phone_numbers", migration.OneFormForPhoneNumbers},
+	{"087_create_brand_images_table", migration.CreateBrandImagesTable},
+	{"088_brand_colour_in_emails", migration.BrandColourInEmails},
+	{"089_themes_hold_only_changes", migration.ThemesHoldOnlyChanges},
 }
 
 // RunMigrations bootstraps the schema_migrations tracking table, acquires a

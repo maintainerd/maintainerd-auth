@@ -1,100 +1,19 @@
 package user
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/base64"
-	"fmt"
-	"image"
 	"net/url"
 	"strings"
-
-	// Registered for their decoders only: DecodeConfig below establishes what an
-	// upload actually IS, rather than believing its Content-Type or extension.
-	_ "image/gif"
-	_ "image/jpeg"
-	_ "image/png"
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
-	"golang.org/x/image/webp"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/picture"
 )
 
-// MaxProfilePictureBytes caps an uploaded avatar at 2 MiB. Mirrored by
-// chk_profile_pictures_size, so the limit holds for writers that never touch
-// this service.
-const MaxProfilePictureBytes = 2 << 20
-
-// maxPictureDimension bounds the declared canvas. A header can claim an
-// enormous image in very few bytes; nothing needs to render one this large.
-const maxPictureDimension = 8192
-
-// allowedPictureTypes are the raster formats an avatar may be stored as.
-//
-// SVG is deliberately absent. It is an XML document that can carry <script> and
-// external references, so serving one from this origin would be stored XSS
-// against everyone who views that avatar — and unlike the raster formats there
-// is no decode step that can establish it is "just an image".
-var allowedPictureTypes = map[string]string{
-	"png":  "image/png",
-	"jpeg": "image/jpeg",
-	"webp": "image/webp",
-	"gif":  "image/gif",
-}
-
-// DecodeProfilePicture validates an uploaded avatar and reports its real type.
-//
-// The type is established by DECODING the bytes, never from the multipart
-// Content-Type or the filename: both are attacker-chosen, and the value is
-// echoed back on the serve path, so trusting either would let an uploader pick
-// how a browser interprets their bytes.
-func DecodeProfilePicture(data []byte) (*ProfilePicture, error) {
-	if len(data) == 0 {
-		return nil, apperror.NewValidation("the uploaded file is empty")
-	}
-	if len(data) > MaxProfilePictureBytes {
-		return nil, apperror.NewValidation(fmt.Sprintf(
-			"the image is larger than the %d MiB limit", MaxProfilePictureBytes>>20))
-	}
-
-	// DecodeConfig reads the header only, so a decompression bomb is refused on
-	// its declared dimensions rather than by being expanded first.
-	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		// WebP is not in the standard library's registry; try it explicitly
-		// before concluding the bytes are not an image.
-		if wcfg, werr := webp.DecodeConfig(bytes.NewReader(data)); werr == nil {
-			cfg, format = wcfg, "webp"
-		} else {
-			return nil, apperror.NewValidation("the file is not a readable PNG, JPEG, WebP or GIF image")
-		}
-	}
-
-	contentType, ok := allowedPictureTypes[format]
-	if !ok {
-		return nil, apperror.NewValidation(fmt.Sprintf(
-			"%s images are not supported; use PNG, JPEG, WebP or GIF", format))
-	}
-	if cfg.Width <= 0 || cfg.Height <= 0 {
-		return nil, apperror.NewValidation("the image has no dimensions")
-	}
-	if cfg.Width > maxPictureDimension || cfg.Height > maxPictureDimension {
-		return nil, apperror.NewValidation(fmt.Sprintf(
-			"the image is larger than %dx%d pixels", maxPictureDimension, maxPictureDimension))
-	}
-
-	// A content hash, so the serve endpoint can answer a repeat view with 304
-	// instead of re-reading the image. Content-derived rather than a timestamp
-	// means re-uploading the same file does not invalidate a cached copy.
-	sum := sha256.Sum256(data)
-	return &ProfilePicture{
-		Data:        data,
-		ContentType: contentType,
-		ETag:        base64.RawURLEncoding.EncodeToString(sum[:16]),
-	}, nil
-}
+// MaxProfilePictureBytes caps an uploaded avatar, as chk_profile_pictures_size
+// does for writers that never touch this service.
+const MaxProfilePictureBytes = picture.MaxBytes
 
 // ValidateProfileURL bounds an externally hosted avatar URL.
 //
@@ -130,7 +49,7 @@ func ValidateProfileURL(raw string) (string, error) {
 // an upload sets it to this service's serve path. When object storage arrives,
 // this method writes there and sets the returned URL instead; the profile
 // model, the API response and every client are untouched.
-func (s *profileService) SetProfilePicture(ctx context.Context, profileUUID uuid.UUID, userID int64, picture *ProfilePicture) (string, error) {
+func (s *profileService) SetProfilePicture(ctx context.Context, profileUUID uuid.UUID, userID int64, image *ProfilePicture) (string, error) {
 	profile, err := s.requireOwnedProfile(ctx, profileUUID, userID)
 	if err != nil {
 		return "", err
@@ -144,9 +63,9 @@ func (s *profileService) SetProfilePicture(ctx context.Context, profileUUID uuid
 		tx := database.Conn(txCtx, s.db)
 		if err := s.profilePictureRepo.Upsert(txCtx, &ProfilePictureRecord{
 			ProfileID:   profile.ProfileID,
-			Data:        picture.Data,
-			ContentType: picture.ContentType,
-			ETag:        picture.ETag,
+			Data:        image.Data,
+			ContentType: image.ContentType,
+			ETag:        image.ETag,
 		}); err != nil {
 			return err
 		}

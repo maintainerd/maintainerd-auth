@@ -171,6 +171,8 @@ type ClientService interface {
 	// hash valid for the specified grace period (gracePeriodHours=0 revokes immediately).
 	// Returns the new plaintext secret once — it cannot be retrieved again.
 	RotateSecret(ctx context.Context, clientUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, gracePeriodHours int) (string, error)
+	// SetLogo sets the application's own logo; an empty address takes it away.
+	SetLogo(ctx context.Context, clientUUID uuid.UUID, tenantID int64, logoURI string, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error)
 	SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, status string, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error)
 	DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error)
 	CreateURI(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, uri string, uriType string, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error)
@@ -1019,6 +1021,56 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		Description: ptr.Ptr(clientMutationDescription("Client updated", updatedClient.Name, actor)),
 	})
 	return result, nil
+}
+
+func (s *clientService) SetLogo(ctx context.Context, clientUUID uuid.UUID, tenantID int64, logoURI string, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
+	ctx, span := tracer.Start(ctx, "client.setLogo")
+	defer span.End()
+	span.SetAttributes(attribute.String("client.uuid", clientUUID.String()), attribute.Int64("tenant.id", tenantID))
+
+	var updated *Client
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		client, err := s.clientRepo.FindByUUIDAndTenantIDForUpdate(txCtx, clientUUID, tenantID)
+		if err != nil || client == nil {
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("auth client not found"))
+		}
+		actor, err := s.actors.FindActor(txCtx, actorUserUUID)
+		if err != nil || actor == nil {
+			return apperror.OnMiss(err, apperror.NewNotFoundWithReason("actor user not found"))
+		}
+		if err := validateActorTenant(txCtx, actor, &Tenant{TenantID: tenantID}); err != nil {
+			return err
+		}
+		if client.IsSystem {
+			return apperror.NewValidation("system auth client cannot be updated")
+		}
+
+		previous := client.LogoURI
+		client.LogoURI = ptr.PtrOrNil(logoURI)
+		if _, err := s.clientRepo.CreateOrUpdate(txCtx, client); err != nil {
+			return err
+		}
+		updated = client
+
+		if s.eventService != nil {
+			if _, err := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
+				event.EventTypeClientUpdated, 1, tenantID,
+			).SetActor(&actor.UserID).SetSubject(&client.ClientUUID, "client").SetChangedFields("logo_uri")); err != nil {
+				return err
+			}
+		}
+		s.record(txCtx, tenantID, "set_logo", "client", clientUUID, auditlog.Change{
+			Before: map[string]any{"logo_uri": previous}, After: map[string]any{"logo_uri": client.LogoURI},
+		})
+		return nil
+	})
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "set client logo failed")
+		return nil, err
+	}
+	span.SetStatus(codes.Ok, "")
+	return ToClientServiceDataResult(updated), nil
 }
 
 func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, status string, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {

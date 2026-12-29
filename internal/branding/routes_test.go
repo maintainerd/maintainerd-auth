@@ -11,7 +11,7 @@ import (
 
 func TestBrandingRoute_ProtectedRoutesRequireAuth(t *testing.T) {
 	router := chi.NewRouter()
-	BrandingRoute(router, NewBrandingHandler(&mockBrandingService{}), nil, nil)
+	BrandingRoute(router, NewBrandingHandler(&mockBrandingService{}), NewBrandImageHandler(nil), nil, nil)
 
 	for _, tc := range []struct {
 		method string
@@ -19,6 +19,7 @@ func TestBrandingRoute_ProtectedRoutesRequireAuth(t *testing.T) {
 	}{
 		{http.MethodGet, "/branding/"},
 		{http.MethodPut, "/branding/"},
+		{http.MethodPost, "/branding/images"},
 		{http.MethodPatch, "/branding/00000000-0000-0000-0000-000000000099/restore"},
 	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {

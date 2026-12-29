@@ -2,7 +2,6 @@ package user
 
 import (
 	"errors"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/picture"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
@@ -19,15 +19,7 @@ import (
 // users; it is the marker for "may see an avatar that is not mine".
 const userReadPermission = "user:read"
 
-// uploadFormField is the multipart field an avatar arrives in.
-const uploadFormField = "file"
-
 // UploadPicture stores an uploaded avatar on the caller's own profile.
-//
-// The body is bounded by MaxBytesReader BEFORE anything reads it, so an
-// oversized upload is refused as it arrives. Checking the size only after
-// reading would still require buffering the whole thing first, which is the
-// cheap way to exhaust memory on a service with a million users.
 func (h *ProfileHandler) UploadPicture(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
 	if auth == nil || auth.User == nil {
@@ -40,54 +32,13 @@ func (h *ProfileHandler) UploadPicture(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// +1 KiB of headroom for the multipart envelope, so a file exactly at the
-	// limit is not rejected for its boundary and headers.
-	r.Body = http.MaxBytesReader(w, r.Body, MaxProfilePictureBytes+1024)
-	if err := r.ParseMultipartForm(MaxProfilePictureBytes + 1024); err != nil { // #nosec G120 -- bounded by MaxBytesReader above
-		// Distinguish "too big" from "not a multipart body at all". Reporting
-		// every parse failure as 413 sent operators hunting for an oversized
-		// image when the real fault was a client that had labelled the request
-		// application/json and so never included a multipart boundary — a
-		// misdiagnosis that costs far more than the branch.
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			resp.Error(w, http.StatusRequestEntityTooLarge,
-				"The image is larger than the "+strconv.Itoa(MaxProfilePictureBytes>>20)+" MiB limit")
-			return
-		}
-		resp.Error(w, http.StatusBadRequest,
-			"The upload could not be read as a multipart form. Send the image as multipart/form-data in the \""+uploadFormField+"\" field.")
+	// Bounds the body before it is read, and decodes it: neither the size nor the
+	// type is taken from what the client says.
+	image, ok := picture.FromRequest(w, r)
+	if !ok {
 		return
 	}
-	defer func() {
-		// ParseMultipartForm spills to temp files above its memory budget; without
-		// this they survive the request.
-		if r.MultipartForm != nil {
-			_ = r.MultipartForm.RemoveAll()
-		}
-	}()
-
-	file, _, err := r.FormFile(uploadFormField)
-	if err != nil {
-		resp.Error(w, http.StatusBadRequest, "No file was uploaded in the \""+uploadFormField+"\" field")
-		return
-	}
-	defer func() { _ = file.Close() }()
-
-	data, err := io.ReadAll(io.LimitReader(file, MaxProfilePictureBytes+1))
-	if err != nil {
-		resp.Error(w, http.StatusBadRequest, "The uploaded file could not be read")
-		return
-	}
-
-	// Decoding establishes the type. The multipart Content-Type and the filename
-	// are both attacker-chosen and deliberately ignored.
-	picture, err := DecodeProfilePicture(data)
-	if err != nil {
-		resp.HandleServiceError(w, r, "Failed to upload profile picture", err)
-		return
-	}
-	pictureURL, err := h.profileService.SetProfilePicture(r.Context(), profileUUID, auth.User.UserID, picture)
+	pictureURL, err := h.profileService.SetProfilePicture(r.Context(), profileUUID, auth.User.UserID, image)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to upload profile picture", err)
 		return

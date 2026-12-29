@@ -59,14 +59,17 @@ func (s *oauthConsentService) ListGrants(ctx context.Context, userID int64) ([]O
 		scopes := []string(g.Scopes)
 		clientName := ""
 		clientUUID := ""
+		clientLogo := ""
 		if g.Client != nil {
 			clientName = g.Client.DisplayName
 			clientUUID = g.Client.ClientUUID.String()
+			clientLogo = ptr.Deref(g.Client.LogoURI)
 		}
 		result[i] = OAuthConsentGrantResponseDTO{
 			ConsentGrantUUID: g.OAuthConsentGrantUUID.String(),
 			ClientName:       clientName,
 			ClientUUID:       clientUUID,
+			ClientLogoURL:    clientLogo,
 			Scopes:           scopes,
 			GrantedAt:        g.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
 			UpdatedAt:        g.UpdatedAt.UTC().Format("2006-01-02T15:04:05Z"),

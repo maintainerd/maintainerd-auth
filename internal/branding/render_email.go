@@ -27,7 +27,9 @@ func RenderEmail(ctx context.Context, templates EmailTemplateFinder, name string
 	if t == nil {
 		return nil, fmt.Errorf("find email template %q: %w", name, email.ErrTemplateNotFound)
 	}
-	rendered, err := email.Render(email.StoredTemplate{Subject: t.Subject, BodyHTML: t.BodyHTML, BodyPlain: t.BodyPlain}, data)
+	rendered, err := email.Render(
+		email.StoredTemplate{Subject: t.Subject, BodyHTML: t.BodyHTML, BodyPlain: t.BodyPlain},
+		email.BrandFrom(ctx, templates, tenantID), data)
 	if err != nil {
 		return nil, fmt.Errorf("render email template %q: %w", name, err)
 	}

@@ -34,6 +34,9 @@ var laterParameters = map[string][]string{
 	"user:ciba:notification": {"ApproveURL"},
 }
 
+// brandParameters are in every email: the look of the active theme (UIX-388).
+var brandParameters = []string{"LogoURL", "CompanyName", "BrandColor", "BrandTextColor"}
+
 var documentedParameter = regexp.MustCompile(`\{\{\s*\.(\w+)\s*\}\}`)
 
 // templatePart is one stored text of a template and the request field it came in.
@@ -56,6 +59,11 @@ func checkTemplateParameters(name string, parametersDoc *string, parts ...templa
 	}
 	for _, p := range laterParameters[name] {
 		sample[p] = "sample" + p
+	}
+	if !strings.HasPrefix(name, "sms:") {
+		for _, p := range brandParameters {
+			sample[p] = "sample" + p
+		}
 	}
 	for _, part := range parts {
 		if strings.TrimSpace(part.text) == "" {

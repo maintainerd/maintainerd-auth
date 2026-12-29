@@ -17,6 +17,7 @@ func newOAuthConsentSvc(repo *mockOAuthConsentGrantRepo) OAuthConsentService {
 
 func TestOAuthConsentService_ListGrants(t *testing.T) {
 	ctx := context.Background()
+	logo := "https://example.com/logo.png"
 
 	t.Run("returns mapped grants", func(t *testing.T) {
 		grantUUID := uuid.New()
@@ -37,6 +38,7 @@ func TestOAuthConsentService_ListGrants(t *testing.T) {
 						Client: &Client{
 							ClientUUID:  clientUUID,
 							DisplayName: "Test App",
+							LogoURI:     &logo,
 						},
 					},
 				}, nil
@@ -49,6 +51,7 @@ func TestOAuthConsentService_ListGrants(t *testing.T) {
 		assert.Equal(t, grantUUID.String(), grants[0].ConsentGrantUUID)
 		assert.Equal(t, "Test App", grants[0].ClientName)
 		assert.Equal(t, clientUUID.String(), grants[0].ClientUUID)
+		assert.Equal(t, logo, grants[0].ClientLogoURL)
 		assert.Equal(t, []string{"openid", "profile", "email"}, grants[0].Scopes)
 	})
 

@@ -9,13 +9,13 @@ const MagicLinkEmailHTML = `<!DOCTYPE html>
     <div style="font-size: 15px; line-height: 1.6; margin-bottom: 20px;">
       Click the button below to sign in. If you didn't request this, you can safely ignore this email.
     </div>
-    <a href="{{.MagicLinkURL}}" style="display: inline-block; margin-top: 20px; padding: 12px 20px; background: #007bff; color: #fff; text-decoration: none; border-radius: 4px;">Sign In</a>
+    <a href="{{.MagicLinkURL}}" style="display: inline-block; margin-top: 20px; padding: 12px 20px; background: {{.BrandColor}}; color: {{.BrandTextColor}}; text-decoration: none; border-radius: 4px;">Sign In</a>
     <div style="font-size: 13px; color: #666; margin-top: 30px; line-height: 1.4;">
       This link will expire in 15 minutes for security reasons. If your link has expired, you can request a new one from the sign-in page.
     </div>
     <div style="font-size: 13px; color: #666; margin-top: 15px; line-height: 1.4;">
       If the button doesn't work, you can copy and paste this link into your browser:<br>
-      <a href="{{.MagicLinkURL}}" style="color: #007bff; word-break: break-all;">{{.MagicLinkURL}}</a>
+      <a href="{{.MagicLinkURL}}" style="color: {{.BrandColor}}; word-break: break-all;">{{.MagicLinkURL}}</a>
     </div>
   </div>
 </body>

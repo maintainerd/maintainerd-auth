@@ -69,9 +69,9 @@ function themeDefaults(values: ThemeValues, mode: ThemeMode): ThemeValues {
   const resolve = (value: Default): string => {
     if (typeof value !== "string") return byMode(value, mode)
     if (value in out) return out[value]
-    if (value in FOLLOWING) return resolve(FOLLOWING[value])
     return madeFromPrimary(value, out[PRIMARY], mode) ?? value
   }
+  // One that follows another one that follows stands after it (theme.test.ts).
   for (const [id, value] of Object.entries(FOLLOWING)) out[id] = resolve(value)
   return out
 }

@@ -19,7 +19,7 @@ These three have the most settings, and nearly all of them have a right answer a
 - **Identity provider**: provider, keys, who can use it, test. It is saved switched off after the first step, because its redirect address holds an id the server makes. Nobody sees its button until the last step.
 - **Tenant**: name, then the first owner: invited by email, someone who has an account, or decided later.
 - The edit pages keep every setting on one page.
-- A second click on the last button never saves twice, and the last screen has no message that covers its buttons.
+- A second click on the last button never saves twice, and no message covers it: messages are at the bottom left now, as in Material UI, away from the buttons that save or go on.
 
 Changing a saved provider to one without an issuer, such as GitHub, no longer blocks the save with an error nobody could see.
 

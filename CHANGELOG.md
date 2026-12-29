@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Themes hold only what they change** (UIX-387). Updating takes the values nobody changed out of saved themes, so they get the new look and later ones. Colours that someone chose stay.
+- **Messages** appear at the bottom left, so they no longer cover the button that saves (UIX-389)
 - **Permissions** are managed on the page of their API (UIX-376). The old address leads there
 
 - **Packages**: `golang.org/x/crypto` 0.62.0 and i18next 27.2.16, whose fixes keep a value from adding a placeholder to a translated text; the test tools are up to date

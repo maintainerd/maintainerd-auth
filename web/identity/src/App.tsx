@@ -24,7 +24,8 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
-      <ToastContainer {...toasterProps} theme={colorMode} />
+      {/* At the left: at the right a message covers the button that saves or goes on (UIX-389). */}
+      <ToastContainer {...toasterProps} position="bottom-left" theme={colorMode} />
     </QueryClientProvider>
   )
 }

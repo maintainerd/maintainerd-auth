@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { holdSplash, rememberPageBackground } from "./splash"
+import { holdSplash, markThemeReady, rememberPageBackground } from "./splash"
 
 const settle = () => Promise.resolve()
 const splash = () => document.getElementById("splash")!
@@ -43,6 +43,17 @@ describe("the loading screen (UIX-332)", () => {
     document.documentElement.style.setProperty("--md-auth-page-bg", "url(https://x.test/a.png)")
     rememberPageBackground()
     expect(localStorage.getItem("m9d_page_bg")).toBeNull()
+  })
+
+  it("remembers the page colour of the apps when a theme has none for the sign-in page", () => {
+    document.documentElement.style.setProperty("--background", "#f6f8fb")
+    rememberPageBackground()
+    expect(localStorage.getItem("m9d_page_bg")).toBe("#f6f8fb")
+  })
+
+  it("takes the colour of the theme once it is known", () => {
+    markThemeReady()
+    expect(document.documentElement).toHaveAttribute("data-theme-ready")
   })
 
   it("carries on when storage is off or the page has no loading screen", async () => {

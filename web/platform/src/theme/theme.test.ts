@@ -119,6 +119,26 @@ describe("a saved theme", () => {
 })
 
 describe("themeVariables", () => {
+  it("has a value for every setting, never the name of the setting it follows", () => {
+    for (const mode of ["light", "dark"] as const) {
+      const values = themeValues({ mode })
+      expect(Object.values(values).filter((value) => value in values)).toEqual([])
+    }
+  })
+
+  it("takes a blank value for no value", () => {
+    expect(themeValues({ colors: { primary: "  " } })).toEqual(themeValues(null))
+    expect(changedSettings({ ...themeValues(null), "colors.primary": " " }, "light")).not.toContain("colors.primary")
+  })
+
+  it("makes what follows from a short hex colour, and leaves one it cannot mix as it is", () => {
+    const long = (values: Record<string, string>) => Object.values(values).map((value) => (value === "#f80" ? "#ff8800" : value))
+    expect(long(themeValues({ colors: { primary: "#f80" } }))).toEqual(long(themeValues({ colors: { primary: "#ff8800" } })))
+    const named = themeValues({ colors: { primary: "teal" } })
+    expect(Object.values(named).filter((value) => value === "teal").length).toBeGreaterThan(1)
+    expect(themeValues({ mode: "dark", colors: { primary: "teal" } })["colors.primary"]).toBe("teal")
+  })
+
   it("picks a readable text for the main colour", () => {
     expect(themeVariables({ colors: { primary: "#ffee00" } })["--primary-foreground"]).toBe("#0f172a")
     expect(themeVariables({ colors: { primary: "#123456" } })["--primary-foreground"]).toBe("#ffffff")
@@ -129,6 +149,21 @@ describe("themeVariables", () => {
     expect(variables["--md-status-blocked-dot"]).toBe("#ff0000")
     expect(variables["--md-status-revoked-dot"]).toBe("#ff0000")
     expect(variables["--md-switch-width"]).toBe("2.375rem")
+  })
+
+  it("sets the measures of a badge and of a button, and nothing for a size it does not know", () => {
+    const variables = themeVariables({ components: { badges: { negative: { size: "lg" } }, primaryButton: { size: "sm" }, input: { size: "huge" } } })
+    expect(variables["--md-status-blocked-padding-x"]).toBe("0.75rem")
+    expect(variables["--md-status-blocked-dot-size"]).toBe("0.5rem")
+    expect(Object.entries(variables).filter(([name]) => name.endsWith("-height")).map(([, value]) => value)).toEqual(["2.25rem"])
+    expect(Object.keys(variables).some((name) => name.includes("input"))).toBe(false)
+  })
+
+  it("gives the edge of inputs and the colour of deleting to everything that shares them", () => {
+    const variables = themeVariables({ components: { input: { borderColor: "#c0c8d4" }, destructiveButton: { background: "#b42318" }, card: { background: "12px" } } })
+    expect(variables["--input"]).toBe("#c0c8d4")
+    expect(variables["--destructive"]).toBe("#b42318")
+    expect(Object.values(variables)).not.toContain("12px")
   })
 
   it("leaves out what could load a file or end the rule", () => {
@@ -157,7 +192,7 @@ describe("savedThemeFromMetadata", () => {
     const metadata = { layout: "centered", mode: "dark", colors: { border: "#222222" }, "color.primary": "#ff8800" }
     expect(savedThemeFromMetadata(metadata)).toEqual({ mode: "dark", colors: { primary: "#ff8800", border: "#222222" } })
     expect(savedThemeFromMetadata(JSON.stringify(metadata))).toEqual(savedThemeFromMetadata(metadata))
-    expect(savedThemeFromMetadata("nonsense")).toEqual({})
+    for (const nothing of ["nonsense", "[1]", null, undefined]) expect(savedThemeFromMetadata(nothing)).toEqual({})
     expect(withoutTheme(metadata)).toEqual({ layout: "centered" })
   })
 })

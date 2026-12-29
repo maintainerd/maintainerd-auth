@@ -57,14 +57,9 @@ func TestTokenExchange_AuditRecordsSubject(t *testing.T) {
 		clientRepo: &mockClientRepo{findByIdentifierFn: func(id string) (*Client, error) {
 			return &Client{ClientID: 7, TenantID: 1}, nil
 		}},
-		userRepo: &mockUserRepo{findBySubAndClientIDFn: func(sub, clientID string) (*User, error) {
-			assert.Equal(t, "user-sub", sub)
-			assert.Equal(t, "web-app", clientID)
-			return &User{UserID: 42}, nil
-		}},
 	}
 	record := &OAuthTokenExchange{TenantID: 1}
-	svc.fillExchangeSubject(context.Background(), record, map[string]any{"client_id": "web-app"}, "user-sub")
+	svc.fillExchangeSubject(context.Background(), record, map[string]any{"client_id": "web-app"}, &User{UserID: 42})
 	require.NotNil(t, record.SubjectClientID)
 	require.NotNil(t, record.SubjectUserID)
 	assert.Equal(t, int64(7), *record.SubjectClientID)

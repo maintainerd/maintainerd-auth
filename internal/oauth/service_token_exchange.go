@@ -14,7 +14,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -54,6 +53,7 @@ type oauthTokenExchangeService struct {
 	// audiences is the client domain's API-audience rule (client_apis).
 	audiences           ExchangeAudiences
 	userRepo            UserRepository
+	sessions            SessionValidator
 	authEventService    authevent.AuthEventService
 	exchangeRepo        OAuthTokenExchangeRepository
 	securitySettingRepo secpolicy.SecuritySettingRepository
@@ -69,6 +69,7 @@ func NewOAuthTokenExchangeService(
 	clientRepo ClientRepository,
 	audiences ExchangeAudiences,
 	userRepo UserRepository,
+	sessions SessionValidator,
 	authEventService authevent.AuthEventService,
 	exchangeRepo OAuthTokenExchangeRepository,
 	upstream UpstreamTokenExchanger,
@@ -86,6 +87,7 @@ func NewOAuthTokenExchangeService(
 		clientRepo:          clientRepo,
 		audiences:           audiences,
 		userRepo:            userRepo,
+		sessions:            sessions,
 		authEventService:    authEventService,
 		exchangeRepo:        exchangeRepo,
 		securitySettingRepo: settings,
@@ -168,6 +170,19 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 		return nil, apperror.NewOAuthInvalidGrant("subject_token was not issued to or addressed to this client")
 	}
 
+	// No new token for somebody who has left or signed out, as on every other
+	// grant (OAU-005, OAU-052).
+	subject, err := liveTokenSubject(ctx, s.userRepo, s.sessions, claims, client.TenantID)
+	if errors.Is(err, errTokenSubjectEnded) {
+		span.SetStatus(codes.Error, "subject is signed out or not active")
+		return nil, apperror.NewOAuthInvalidGrant("the user of the subject_token is signed out or not active")
+	}
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "subject lookup failed")
+		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	}
+
 	// Determine the issued token type; default to access_token.
 	issuedTokenType := req.RequestedTokenType
 	if issuedTokenType == "" {
@@ -227,12 +242,11 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 	// addressed to the actor, so the pairwise value would resolve to nobody there.
 	issuedSub := subjectSub
 	if actorClaims != nil {
-		subjectUser, oerr := s.delegatingUser(ctx, claims, subjectSub)
-		if oerr != nil {
-			span.SetStatus(codes.Error, "subject is not an active user")
-			return nil, oerr
+		if subject == nil || subject.UserUUID == uuid.Nil {
+			span.SetStatus(codes.Error, "subject is not a user")
+			return nil, apperror.NewOAuthInvalidGrant("delegation requires a user's subject_token")
 		}
-		issuedSub = subjectUser.UserUUID.String()
+		issuedSub = subject.UserUUID.String()
 	}
 
 	// The exchanged token carries no roles: the subject's are not loaded here.
@@ -278,9 +292,12 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 	// launder a session-bound user token into one that survives logout, "sign out
 	// everywhere", session revocation and password change for its full TTL.
 	// The sessionless label is now only used when the subject token genuinely has
-	// no session behind it (a machine principal, or another sessionless grant).
+	// no session behind it (another sessionless grant).
 	if sid, ok := claims["sid"].(string); ok && sid != "" {
 		accessTokenOpts.SessionID = sid
+	} else if subject == nil {
+		// Still a machine's token. Never "service": that label admits to gRPC.
+		accessTokenOpts.SubjectType = subjectTypeClient
 	} else {
 		accessTokenOpts.SubjectType = subjectTypeExchange
 	}
@@ -338,7 +355,7 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 			IPAddress:          ptr.PtrOrNil(middleware.ClientIPFromContext(ctx)),
 			IssuedJTI:          ptr.PtrOrNil(tokenJTI(newToken)),
 		}
-		s.fillExchangeSubject(ctx, record, claims, subjectSub)
+		s.fillExchangeSubject(ctx, record, claims, subject)
 		if err := s.exchangeRepo.Record(ctx, record); err != nil {
 			span.RecordError(err)
 			// Intentionally not returning — audit failure must not block the exchange.
@@ -388,24 +405,19 @@ type exchangeActor struct {
 	Service string
 }
 
-// delegatingUser resolves the subject_token of a delegation to an active user.
-// A service or other non-user subject cannot delegate.
 // fillExchangeSubject records who the subject token belonged to (OAU-019):
 // the client it was issued to and, for a user token, the user. Best-effort —
 // a lookup miss leaves the column empty, it never fails the exchange.
-func (s *oauthTokenExchangeService) fillExchangeSubject(ctx context.Context, record *OAuthTokenExchange, claims jwtlib.MapClaims, subjectSub string) {
+func (s *oauthTokenExchangeService) fillExchangeSubject(ctx context.Context, record *OAuthTokenExchange, claims jwtlib.MapClaims, subject *User) {
+	if subject != nil {
+		record.SubjectUserID = &subject.UserID
+	}
 	subjectClient, _ := claims["client_id"].(string)
 	if subjectClient == "" || s.clientRepo == nil {
 		return
 	}
 	if c, err := s.clientRepo.FindByIdentifier(ctx, subjectClient); err == nil && c != nil && c.TenantID == record.TenantID {
 		record.SubjectClientID = &c.ClientID
-	}
-	if s.userRepo == nil {
-		return
-	}
-	if u, err := s.userRepo.FindBySubAndClientID(ctx, subjectSub, subjectClient); err == nil && u != nil {
-		record.SubjectUserID = &u.UserID
 	}
 }
 
@@ -417,21 +429,6 @@ func tokenJTI(token string) string {
 	}
 	jti, _ := claims["jti"].(string)
 	return jti
-}
-
-func (s *oauthTokenExchangeService) delegatingUser(ctx context.Context, claims jwtlib.MapClaims, subjectSub string) (*User, *apperror.OAuthError) {
-	subjectClientID, _ := claims["client_id"].(string)
-	if s.userRepo == nil || subjectClientID == "" {
-		return nil, apperror.NewOAuthInvalidGrant("delegation requires a user's subject_token")
-	}
-	u, err := s.userRepo.FindBySubAndClientID(ctx, subjectSub, subjectClientID)
-	if err != nil {
-		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
-	}
-	if u == nil || u.UserUUID == uuid.Nil || u.Status != shared.StatusActive {
-		return nil, apperror.NewOAuthInvalidGrant("delegation requires an active user's subject_token")
-	}
-	return u, nil
 }
 
 // validateActorToken verifies the RFC 8693 actor_token and binds it to the

@@ -373,7 +373,7 @@ linters:
       - {linters: [gocognit], path: '^internal/oauth/service_connections\.go$', text: 'of func `(?:\(\*oauthConnectionsService\)\.ListConnections)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/oauth/service_register\.go$', text: 'of func `(?:\(\*oauthRegisterService\)\.Register)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/oauth/service_session\.go$', text: 'of func `(?:\(\*oauthSessionService\)\.EndSession)` is high'} # ARC-013
-      - {linters: [gocognit], path: '^internal/oauth/service_token\.go$', text: 'of func `(?:\(\*oauthTokenService\)\.exchangeAuthorizationCode|\(\*oauthTokenService\)\.exchangeRefreshToken|\(\*oauthTokenService\)\.generateTokens|\(\*oauthTokenService\)\.introspectFor|buildIDTokenParamsWithPolicy)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/oauth/service_token\.go$', text: 'of func `(?:\(\*oauthTokenService\)\.exchangeAuthorizationCode|\(\*oauthTokenService\)\.exchangeRefreshToken|\(\*oauthTokenService\)\.generateTokens|buildIDTokenParamsWithPolicy)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/oauth/service_token_exchange\.go$', text: 'of func `(?:\(\*oauthTokenExchangeService\)\.Exchange)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/platform/config/config\.go$', text: 'of func `(?:Init)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/platform/cookie/cookie\.go$', text: 'of func `(?:SetAuthCookies)` is high'} # ARC-013
@@ -475,7 +475,7 @@ linters:
       - {linters: [gocyclo], path: '^internal/oauth/service_device\.go$', text: 'of func `(?:\(\*oauthDeviceService\)\.ExchangeToken)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/oauth/service_register\.go$', text: 'of func `(?:\(\*oauthRegisterService\)\.Register)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/oauth/service_session\.go$', text: 'of func `(?:\(\*oauthSessionService\)\.EndSession)` is high'} # ARC-013
-      - {linters: [gocyclo], path: '^internal/oauth/service_token\.go$', text: 'of func `(?:\(\*oauthTokenService\)\.exchangeAuthorizationCode|\(\*oauthTokenService\)\.exchangeClientCredentials|\(\*oauthTokenService\)\.exchangeRefreshToken|\(\*oauthTokenService\)\.generateTokens|\(\*oauthTokenService\)\.introspectFor|buildIDTokenParamsWithPolicy)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/oauth/service_token\.go$', text: 'of func `(?:\(\*oauthTokenService\)\.exchangeAuthorizationCode|\(\*oauthTokenService\)\.exchangeClientCredentials|\(\*oauthTokenService\)\.exchangeRefreshToken|\(\*oauthTokenService\)\.generateTokens|buildIDTokenParamsWithPolicy)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/oauth/service_token_exchange\.go$', text: 'of func `(?:\(\*oauthTokenExchangeService\)\.Exchange)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/platform/config/config\.go$', text: 'of func `(?:Init)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/platform/cookie/cookie\.go$', text: 'of func `(?:SetAuthCookies)` is high'} # ARC-013

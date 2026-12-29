@@ -309,6 +309,7 @@ type UserRepository interface {
 	// per tenant and no unscoped email lookup is exposed.
 	FindByEmailAndTenantID(ctx context.Context, email string, tenantID int64) (*User, error)
 	FindBySubAndClientID(ctx context.Context, sub, clientID string) (*User, error)
+	FindByUUIDAndTenantID(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*User, error)
 }
 
 type UserIdentityRepository interface {

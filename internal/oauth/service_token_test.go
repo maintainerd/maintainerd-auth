@@ -561,7 +561,7 @@ func TestOAuthTokenService_Exchange(t *testing.T) {
 					}, nil
 				},
 			},
-			&mockOAuthRefreshTokenRepo{}, &mockUserRepo{},
+			&mockOAuthRefreshTokenRepo{}, &mockUserRepo{findByIDFn: func(any, ...string) (*User, error) { return &User{UserID: 1}, nil }},
 			&mockUserIdentityRepo{
 				findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) {
 					return nil, errors.New("identity lookup error")
@@ -2328,7 +2328,7 @@ func TestOAuthTokenService_Introspect(t *testing.T) {
 
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{},
 			&mockOAuthRefreshTokenRepo{},
-			&mockUserRepo{},
+			activeUserRepo(),
 			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
 			&mockAuthEventService{})
 

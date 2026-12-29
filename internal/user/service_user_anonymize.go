@@ -49,6 +49,9 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 			Where("user_id = ?", userID).Take(&original).Error; e != nil {
 			return e
 		}
+		// The apps know the user by an identity, through the refresh tokens; both
+		// go below (OAU-052).
+		s.notifyLogout(txCtx, userID)
 		// users: scrub the sign-in identity + credential, clear the MFA /
 		// verification flags so nothing implies a usable factor survives, and
 		// deactivate the account so it no longer lists as active. Unscoped: an
@@ -132,9 +135,7 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 		}
 
 		// Sessions and refresh tokens belong to authn and oauth: both go
-		// through their owners, in this transaction (ADR-0005). The relying
-		// parties are told first, as they are found through the tokens.
-		s.notifyLogout(txCtx, userID)
+		// through their owners, in this transaction (ADR-0005).
 		if e := s.sessions.EraseSessions(txCtx, userID); e != nil {
 			return e
 		}

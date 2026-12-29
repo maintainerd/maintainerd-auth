@@ -371,6 +371,8 @@ type mockUserRepo struct {
 	findByIDFn             func(any, ...string) (*User, error)
 	findByEmailFn          func(string) (*User, error)
 	findBySubAndClientIDFn func(string, string) (*User, error)
+
+	findByUUIDAndTenantIDFn func(uuid.UUID, int64) (*User, error)
 }
 
 func (m *mockUserRepo) FindByEmail(email string) (*User, error) {
@@ -382,6 +384,12 @@ func (m *mockUserRepo) FindByEmail(email string) (*User, error) {
 func (m *mockUserRepo) FindByEmailAndTenantID(_ context.Context, email string, tenantID int64) (*User, error) {
 	if m.findByEmailFn != nil {
 		return m.findByEmailFn(email)
+	}
+	return nil, nil
+}
+func (m *mockUserRepo) FindByUUIDAndTenantID(_ context.Context, userUUID uuid.UUID, tenantID int64) (*User, error) {
+	if m.findByUUIDAndTenantIDFn != nil {
+		return m.findByUUIDAndTenantIDFn(userUUID, tenantID)
 	}
 	return nil, nil
 }

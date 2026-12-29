@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] — 2026-12-30
+
 ### Added
 
 - **New look** (UIX-374 to UIX-385): the console, the sign-in pages and the account pages have one look, from `@maintainerd/maintainerd-ui` 0.4.0. Every detail page shows what it is for: an application has the values to paste into your app beside its credentials, a user with who it is, a role with what it can do, a log with sentences

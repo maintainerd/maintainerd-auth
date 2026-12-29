@@ -28,7 +28,7 @@ docker run -d \
   -p 8081:8081 -p 3001:3001 \
   -p 127.0.0.1:8080:8080 -p 127.0.0.1:3000:3000 -p 127.0.0.1:8082:8082 \
   --env-file .env \
-  xreyc/maintainerd-auth:0.2.1
+  xreyc/maintainerd-auth:0.2.2
 ```
 
 To try it on your own machine, use the [quick start](../../examples/quickstart/README.md) instead.
@@ -41,7 +41,7 @@ readable by that uid — prefer `--env-file` / a secret manager over bind mounts
 ```yaml
 services:
   auth:
-    image: xreyc/maintainerd-auth:0.2.1
+    image: xreyc/maintainerd-auth:0.2.2
     ports:
       - "8081:8081"
       - "3001:3001"

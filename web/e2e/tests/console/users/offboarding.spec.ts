@@ -55,8 +55,9 @@ test.describe('somebody leaves the company', () => {
       await phone.getByRole('textbox', { name: 'User code' }).fill(device.user_code)
       await phone.getByRole('button', { name: 'Continue' }).click()
       await phone.getByRole('button', { name: 'Approve' }).click()
-      await expect(phone.getByRole('button', { name: 'Approve' })).toBeHidden()
+      await expect(phone.getByRole('heading', { name: 'Device approved' })).toBeVisible()
       const onDevice = (await token(ctx, { grant_type: DEVICE, device_code: device.device_code }, { basic: client })).body
+      expect(onDevice.access_token, JSON.stringify(onDevice)).toBeTruthy()
 
       const active = async (value: string) => (await post(ctx, '/api/v1/oauth/introspect', { token: value }, { basic: client })).body.active
       const all = { browser: inBrowser, device: onDevice }

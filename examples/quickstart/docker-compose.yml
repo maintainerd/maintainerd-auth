@@ -23,7 +23,7 @@ services:
     image: redis:7-alpine
 
   auth:
-    image: xreyc/maintainerd-auth:latest   # Docker Hub; pin a version with :0.2.1
+    image: xreyc/maintainerd-auth:latest   # Docker Hub; pin a version with :0.2.2
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_started }

@@ -5,7 +5,8 @@ source code of that release, so they show what was true on the day it came out.
 
 | Release | What changed | How it was tested | Security |
 |---|---|---|---|
-| **v0.2.1** | [Notes](v0.2.1.md) | [Test report](v0.2.1/test-report.md) | [Security report](v0.2.1/security-report.md) |
+| **v0.2.2** | [Notes](v0.2.2.md) | [Test report](v0.2.2/test-report.md) | [Security report](v0.2.2/security-report.md) |
+| v0.2.1 | [Notes](v0.2.1.md) | [Test report](v0.2.1/test-report.md) | [Security report](v0.2.1/security-report.md) |
 | v0.2.0 | [Notes](v0.2.0.md) | Before this standard | Before this standard |
 
 All scenarios tested by hand, under the release in which each passed for the first time: [Test cases](../qa/test-cases.md).

@@ -6,7 +6,7 @@ import { useLocation, useNavigate } from "react-router-dom"
 import { Alert, AlertDescription, Button } from "@maintainerd/maintainerd-ui"
 import { WizardPage, applyServerErrors, hintsFromFieldMap } from "@/components/form"
 import { PROVIDER_LABELS } from "@/components/provider-config"
-import { useAddClientIdentityProvider, useClient, useClients } from "@/hooks/useClients"
+import { useAddClientIdentityProvider, useClient, useClients, useClientUris } from "@/hooks/useClients"
 import { useCreateIdentityProvider, useUpdateIdentityProvider } from "@/hooks/useIdentityProviders"
 import { useTenant } from "@/hooks/useTenant"
 import { useToast } from "@/hooks/useToast"
@@ -17,6 +17,7 @@ import { NewProviderChoice } from "./NewProviderChoice"
 import { NewProviderConnect } from "./NewProviderConnect"
 import { NewProviderTest } from "./NewProviderTest"
 import { NewProviderUse } from "./NewProviderUse"
+import { signInAddress } from "./signInAddress"
 
 const PROVIDER = 0
 const CONNECT = 1
@@ -55,7 +56,9 @@ function NewProviderWizard({ onAgain }: { onAgain: () => void }) {
   const [linked, setLinked] = useState<{ count: number; problems: string[] } | null>(null)
 
   // Its public id, for the address of its sign-in page.
-  const { data: firstApp } = useClient(linked && linked.count > 0 ? picked[0] : "")
+  const firstAppId = linked && linked.count > 0 ? picked[0] : ""
+  const { data: firstApp } = useClient(firstAppId)
+  const { data: firstAppUris, isLoading: isLoadingUris } = useClientUris(firstAppId)
 
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? "/providers/identity"
@@ -184,9 +187,9 @@ function NewProviderWizard({ onAgain }: { onAgain: () => void }) {
                 <AlertDescription>{problem}</AlertDescription>
               </Alert>
             ))}
-            {firstApp?.identifier && (
+            {firstApp?.identifier && !isLoadingUris && (
               <Button asChild variant="outline" className="w-fit gap-2">
-                <a href={`${(identityUrl || API_CONFIG.IDENTITY_BASE_URL).replace(/\/$/, "")}/login?client_id=${encodeURIComponent(firstApp.identifier)}`} target="_blank" rel="noreferrer">
+                <a href={signInAddress(identityUrl || API_CONFIG.IDENTITY_BASE_URL, firstApp.identifier, firstAppUris?.uris.find(({ type }) => type === "redirect_uri")?.uri)} target="_blank" rel="noreferrer">
                   <ExternalLink className="size-4" />
                   {t("identityProviders.wizard.done.trySignIn")}
                 </a>

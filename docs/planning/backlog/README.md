@@ -163,7 +163,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | Area | 🔴 Critical | 🟠 High | 🟡 Medium | ⚪ Low | Open total | ✅ Done | 🔁 Merged dupes |
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
-| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 11 | 19 | 13 | 45 | 45/45 | 6 |
+| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 11 | 20 | 13 | 46 | 46/46 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 10 | 21 | 6 | 38 | 38/38 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 16 | 11 | 34 | 34/34 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 22 | 12 | 48 | 47/48 | 0 |
@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 15 | 7 | 25 | 25/25 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 22 | 110 | 95 | 227 | 225/227 | 0 |
-| **Total** | **17** | **131** | **318** | **214** | **680** | **642/680** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 22 | 111 | 95 | 228 | 226/228 | 0 |
+| **Total** | **17** | **131** | **320** | **214** | **682** | **644/682** | **27** |
 
 ### All tickets (most severe first)
 
@@ -495,6 +495,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [OAU-046](02-oauth-oidc-flows/OAU-046-revoke-and-logout-answer-success-when-they-failed.md) | 02-oauth-oidc-flows | 🟡 Medium | Bug | Revoke, logout and "sign out everywhere" answer success when they failed | Confirmed |
 | ✅ Done | [OAU-049](02-oauth-oidc-flows/OAU-049-profile-step-loses-the-app.md) | 02-oauth-oidc-flows | 🟡 Medium | Bug | Finishing the profile step after an app's request ends on the account page | Confirmed |
 | ✅ Done | [OAU-051](02-oauth-oidc-flows/OAU-051-client-registration-does-not-follow-rfc-7591.md) | 02-oauth-oidc-flows | 🟡 Medium | Bug | Dynamic client registration refuses standard requests | Confirmed |
+| ✅ Done | [OAU-052](02-oauth-oidc-flows/OAU-052-tokens-of-a-closed-account-are-still-vouched-for.md) | 02-oauth-oidc-flows | 🟡 Medium | Security | Tokens of a closed account are still vouched for, and can be traded for new ones | Confirmed |
 | ✅ Done | [PLT-004](07-platform-infra/PLT-004-login-bcrypt-double-compare-timing-oracle.md) | 07-platform-infra | 🟡 Medium | Security | Wrong-credential logins for existing users cost two bcrypt operations, unknown users cost one: a timing oracle for user enumeration and a 2x CPU amplifier | Confirmed |
 | ✅ Done | [PLT-005](07-platform-infra/PLT-005-default-trusted-proxy-ranges-allow-x-forwarded-for-spoofing.md) | 07-platform-infra | 🟡 Medium | Security | Default trusted-proxy set covers all RFC1918/ULA space, and the right-to-left XFF walk skips private client IPs, so private-network clients can spoof their IP | Confirmed |
 | ✅ Done | [PLT-006](07-platform-infra/PLT-006-sms-log-provider-writes-otp-codes-to-logs.md) | 07-platform-infra | 🟡 Medium | Security | Tenant-selectable `log` SMS provider writes full SMS bodies (OTP codes) and phone numbers to INFO logs in any environment | Confirmed |
@@ -673,6 +674,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-378](14-frontend/UIX-378-user-page-with-an-id-card.md) | 14-frontend | 🟡 Medium | Improvement | The page of a user shows who it is beside everything else | Confirmed |
 | ✅ Done | [UIX-379](14-frontend/UIX-379-the-audit-log-in-plain-words.md) | 14-frontend | 🟡 Medium | Improvement | The audit log and the sign-in logs read as sentences | Confirmed |
 | ✅ Done | [UIX-388](14-frontend/UIX-388-emails-have-the-look-of-the-tenant.md) | 14-frontend | 🟡 Medium | Improvement | Emails have the logo, the name and the colour of the tenant | Confirmed |
+| ✅ Done | [UIX-390](14-frontend/UIX-390-what-the-hand-test-of-the-new-design-found.md) | 14-frontend | 🟡 Medium | Bug | What the test by hand of the new design found | Confirmed |
 | ✅ Done | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |

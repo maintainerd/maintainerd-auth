@@ -1480,5 +1480,110 @@
   "steps": "Create a policy, press Back in the first instant; five times",
   "expected": "An empty form each time; one policy each",
   "passedIn": "v0.2.1"
+ },
+ {
+  "id": "OFF-01",
+  "area": "Somebody leaves the company",
+  "title": "A colleague uses the app in every way",
+  "steps": "Maya signs in to Pinelog in the browser, connects a device with a code, and approves a sign-in from an email; the backend passes her tokens on and acts for her; ask introspection about every token",
+  "expected": "All tokens are valid"
+ },
+ {
+  "id": "OFF-02",
+  "area": "Somebody leaves the company",
+  "title": "Suspend her in the console",
+  "steps": "Users, Maya, Suspend User, confirm",
+  "expected": "The dialog says what happens; the user is shown as suspended"
+ },
+ {
+  "id": "OFF-03",
+  "area": "Somebody leaves the company",
+  "title": "Her tokens stop at once",
+  "steps": "Ask introspection about every token she had, however she got it",
+  "expected": "All refused, also those of the device, the email approval and the backend"
+ },
+ {
+  "id": "OFF-04",
+  "area": "Somebody leaves the company",
+  "title": "Nothing can be renewed or traded",
+  "steps": "Use every refresh token; exchange every access token, for itself and on her behalf",
+  "expected": "Every request answers invalid_grant"
+ },
+ {
+  "id": "OFF-05",
+  "area": "Somebody leaves the company",
+  "title": "Sign-ins that were under way",
+  "steps": "A device and an email request that she approved before the suspension ask for their token now",
+  "expected": "Both refused"
+ },
+ {
+  "id": "OFF-06",
+  "area": "Somebody leaves the company",
+  "title": "The app is told",
+  "steps": "The app has a back-channel logout address",
+  "expected": "It gets a logout message"
+ },
+ {
+  "id": "OFF-07",
+  "area": "Somebody leaves the company",
+  "title": "Her open browser",
+  "steps": "Reload the account page that is still open, then sign in again",
+  "expected": "Signed out; the new sign-in is refused with the reason"
+ },
+ {
+  "id": "OFF-08",
+  "area": "Somebody leaves the company",
+  "title": "The backend's own token still works",
+  "steps": "Ask introspection about the token the backend got for itself",
+  "expected": "Valid: no person is behind it"
+ },
+ {
+  "id": "OFF-09",
+  "area": "Somebody leaves the company",
+  "title": "She comes back",
+  "steps": "Activate her in the console; she signs in again",
+  "expected": "The new sign-in works; the refresh tokens and the browser token of before stay closed"
+ },
+ {
+  "id": "OFF-10",
+  "area": "Somebody leaves the company",
+  "title": "Deactivate instead of suspend",
+  "steps": "The same with Omar and Deactivate User",
+  "expected": "As for the suspension: tokens refused, nothing renewed, the app is told"
+ },
+ {
+  "id": "OFF-11",
+  "area": "Somebody leaves the company",
+  "title": "Delete the account",
+  "steps": "The same with Lena and Delete User",
+  "expected": "Tokens refused, nothing renewed or traded"
+ },
+ {
+  "id": "OFF-12",
+  "area": "Somebody leaves the company",
+  "title": "The app is told about a deleted account",
+  "steps": "As before; the app has a back-channel logout address",
+  "expected": "It gets a logout message"
+ },
+ {
+  "id": "OFF-13",
+  "area": "Somebody leaves the company",
+  "title": "A sign-in code of a deleted account",
+  "steps": "The app redeems a code that it got just before the deletion",
+  "expected": "Refused with invalid_grant, not a server error"
+ },
+ {
+  "id": "OFF-14",
+  "area": "Somebody leaves the company",
+  "title": "Somebody who signed up by himself",
+  "steps": "Ivan opens the app, chooses Sign up, creates his account and works as Maya did; then suspend him",
+  "expected": "All tokens valid while he works, also those the backend uses on his behalf; all refused afterwards"
+ },
+ {
+  "id": "OFF-15",
+  "area": "Somebody leaves the company",
+  "title": "Signing out closes the tokens of that sign-in",
+  "steps": "Nina, who stays, signs out in her browser; the backend tries to trade the token of that sign-in",
+  "expected": "Token refused and not traded; the device that she connected goes on working"
  }
 ]

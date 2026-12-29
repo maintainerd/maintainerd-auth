@@ -147,6 +147,7 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-378](UIX-378-user-page-with-an-id-card.md) | 🟡 Medium | Improvement | The page of a user shows who it is beside everything else | Confirmed |
 | ✅ Done | [UIX-379](UIX-379-the-audit-log-in-plain-words.md) | 🟡 Medium | Improvement | The audit log and the sign-in logs read as sentences | Confirmed |
 | ✅ Done | [UIX-388](UIX-388-emails-have-the-look-of-the-tenant.md) | 🟡 Medium | Improvement | Emails have the logo, the name and the colour of the tenant | Confirmed |
+| ✅ Done | [UIX-390](UIX-390-what-the-hand-test-of-the-new-design-found.md) | 🟡 Medium | Bug | What the test by hand of the new design found | Confirmed |
 | ✅ Done | [UIX-014](UIX-014-console-data-access-one-service-style-and-hooks-only.md) | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
 | ✅ Done | [UIX-015](UIX-015-console-dead-code-after-the-identity-split.md) | ⚪ Low | Tech debt | Dead console code left by the move of self-service and sign-in to the identity app | Confirmed |
 | ✅ Done | [UIX-016](UIX-016-oversized-forms-and-copied-server-error-mapping.md) | ⚪ Low | Maintainability | Two forms are thousands of lines of `useState`, and the server-field-error mapping is copied into ten forms | Confirmed |

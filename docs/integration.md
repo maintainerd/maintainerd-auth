@@ -122,7 +122,7 @@ Content-Type: application/x-www-form-urlencoded
 token=<access token>
 ```
 
-The caller must be a **confidential client** (public clients are refused) of the **same tenant** as the token's client; anything else gets `{"active": false}`. ID tokens are never active. Register an `m2m` client for your API to use here.
+The caller must be a **confidential client** (public clients are refused) of the **same tenant** as the token's client; anything else gets `{"active": false}`. ID tokens are never active. A user's token stops being active at once when an administrator suspends, deactivates or deletes the account; an API that only checks the signature accepts it until it expires (15 minutes by default). Register an `m2m` client for your API to use here.
 
 `revocation_endpoint` takes the same client authentication as the token endpoint.
 

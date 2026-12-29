@@ -9,7 +9,7 @@ grows: a case that is here is run again for every later release, and the
 | First passed in | Scenarios | Report |
 |---|---|---|
 | [v0.2.1](#first-passed-in-v021) | 180 | [Test report](../releases/v0.2.1/test-report.md) |
-| [Not tested yet](#not-tested-yet) | 6 | |
+| [Not tested yet](#not-tested-yet) | 21 | |
 
 ## First passed in v0.2.1
 
@@ -415,3 +415,23 @@ grows: a case that is here is run again for every later release, and the
 | EXT-04 | **A person who uses a screen reader**<br>Sign in and manage people with NVDA, JAWS or VoiceOver | Everything can be found, understood and done |
 | EXT-05 | **Physical phones and other browsers**<br>Use both apps on an iPhone and an Android phone, in Safari and in Firefox | They look and work as in Chrome on a computer |
 | EXT-06 | **A security test by an independent company**<br>Have the release tested by an outside auditor | A public report |
+
+### Somebody leaves the company
+
+| # | Scenario | Expected |
+|---|---|---|
+| OFF-01 | **A colleague uses the app in every way**<br>Maya signs in to Pinelog in the browser, connects a device with a code, and approves a sign-in from an email; the backend passes her tokens on and acts for her; ask introspection about every token | All tokens are valid |
+| OFF-02 | **Suspend her in the console**<br>Users, Maya, Suspend User, confirm | The dialog says what happens; the user is shown as suspended |
+| OFF-03 | **Her tokens stop at once**<br>Ask introspection about every token she had, however she got it | All refused, also those of the device, the email approval and the backend |
+| OFF-04 | **Nothing can be renewed or traded**<br>Use every refresh token; exchange every access token, for itself and on her behalf | Every request answers invalid_grant |
+| OFF-05 | **Sign-ins that were under way**<br>A device and an email request that she approved before the suspension ask for their token now | Both refused |
+| OFF-06 | **The app is told**<br>The app has a back-channel logout address | It gets a logout message |
+| OFF-07 | **Her open browser**<br>Reload the account page that is still open, then sign in again | Signed out; the new sign-in is refused with the reason |
+| OFF-08 | **The backend's own token still works**<br>Ask introspection about the token the backend got for itself | Valid: no person is behind it |
+| OFF-09 | **She comes back**<br>Activate her in the console; she signs in again | The new sign-in works; the refresh tokens and the browser token of before stay closed |
+| OFF-10 | **Deactivate instead of suspend**<br>The same with Omar and Deactivate User | As for the suspension: tokens refused, nothing renewed, the app is told |
+| OFF-11 | **Delete the account**<br>The same with Lena and Delete User | Tokens refused, nothing renewed or traded |
+| OFF-12 | **The app is told about a deleted account**<br>As before; the app has a back-channel logout address | It gets a logout message |
+| OFF-13 | **A sign-in code of a deleted account**<br>The app redeems a code that it got just before the deletion | Refused with invalid_grant, not a server error |
+| OFF-14 | **Somebody who signed up by himself**<br>Ivan opens the app, chooses Sign up, creates his account and works as Maya did; then suspend him | All tokens valid while he works, also those the backend uses on his behalf; all refused afterwards |
+| OFF-15 | **Signing out closes the tokens of that sign-in**<br>Nina, who stays, signs out in her browser; the backend tries to trade the token of that sign-in | Token refused and not traded; the device that she connected goes on working |

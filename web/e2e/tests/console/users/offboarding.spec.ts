@@ -16,9 +16,10 @@ const ACCESS_TOKEN = 'urn:ietf:params:oauth:token-type:access_token'
 test.describe('somebody leaves the company', () => {
   test.describe.configure({ timeout: 90_000 })
 
-  const closings: [string, (page: Page) => Promise<void>][] = [
+  const closings: [string, string, (page: Page) => Promise<void>][] = [
     [
-      'C-USR-39 suspend: tokens of the browser and of a device stop, and cannot be renewed or traded',
+      'C-USR-39',
+      'suspend',
       async (page) => {
         await headerAction(page, 'Suspend User')
         await page.getByRole('dialog', { name: 'Suspend User' }).getByRole('button', { name: 'Suspend' }).click()
@@ -26,7 +27,8 @@ test.describe('somebody leaves the company', () => {
       },
     ],
     [
-      'C-USR-49 delete: tokens of the browser and of a device stop, and cannot be renewed or traded',
+      'C-USR-49',
+      'delete',
       async (page) => {
         await headerAction(page, 'Delete User')
         const dialog = page.getByRole('dialog', { name: 'Delete User' })
@@ -37,8 +39,8 @@ test.describe('somebody leaves the company', () => {
     ],
   ]
 
-  for (const [title, close] of closings) {
-    test(title, async ({ page, browser, admin, operator, readyUser }) => {
+  for (const [id, action, close] of closings) {
+    test(`${id} ${action}: tokens of the browser and of a device stop, and cannot be renewed or traded`, async ({ page, browser, admin, operator, readyUser }) => {
       const ctx = await api(IDENTITY_API)
       const client = await createClient(operator, { grants: ['authorization_code', 'refresh_token', DEVICE, EXCHANGE] })
       const user = await readyUser({ label: 'qa-leaver' })

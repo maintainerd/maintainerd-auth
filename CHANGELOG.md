@@ -9,17 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **New look** (UIX-374 to UIX-385): the console, the sign-in pages and the account pages have one look, from `@maintainerd/maintainerd-ui` 0.4.0. Every detail page shows what it is for: an application starts with the values to paste into your app, a user with who it is, a role with what it can do, a log with sentences
+- **New look** (UIX-374 to UIX-385): the console, the sign-in pages and the account pages have one look, from `@maintainerd/maintainerd-ui` 0.4.0. Every detail page shows what it is for: an application has the values to paste into your app beside its credentials, a user with who it is, a role with what it can do, a log with sentences
 - **Step by step** (UIX-389): a new application, identity provider and tenant is made in a few steps with the safe settings filled in. Their edit pages keep every setting on one page
 - **Every picture can be yours** (UIX-386): logo, logo on dark backgrounds, tab icon, sign-in picture and user card, uploaded or by link, beside a live preview. An application has a logo of its own. New endpoints `POST /branding/images`, `GET /public/branding/images/{image_id}` and `PUT /clients/{client_uuid}/logo`
-- **Emails in your look** (UIX-388): logo, company name and colour come from the active theme
+- **Emails in your look** (UIX-388): logo and colour come from the active theme, and a template can use the company name
 
 ### Changed
 
 - **Themes hold only what they change** (UIX-387). Updating takes the values nobody changed out of saved themes, so they get the new look and later ones. Colours that someone chose stay.
 - **Messages** appear at the bottom left, so they no longer cover the button that saves (UIX-389)
 - **Permissions** are managed on the page of their API (UIX-376). The old address leads there
-
 - **Packages**: `golang.org/x/crypto` 0.62.0 and i18next 27.2.16, whose fixes keep a value from adding a placeholder to a translated text; the test tools are up to date
 
 ### Fixed
@@ -27,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Our SAML metadata is there as soon as the provider is created, since most identity providers ask for it first (IDP-059)
 - Changing a saved identity provider to one without an issuer, such as GitHub, no longer blocks the save with an error nobody could see (UIX-389)
 - The windows that give a role to a user or a registration flow find every role, not only the first 100 (UIX-381)
+- The page of a theme fits a phone, an API without permissions is no longer said to have them all added, and "Try it on the sign-in page" of a new identity provider opens the page that has its button (UIX-390)
+- **A closed account is closed everywhere (OAU-052).** After an account was suspended, deactivated or deleted, introspection still called the access token of a device or email-approved sign-in active until it expired, and token exchange still accepted a closed account's or signed-out session's token. Both now refuse at once
+- Apps with a back-channel logout address are also told when an account is deleted, and a sign-in code of a deleted account answers `invalid_grant`, not a server error (OAU-052)
+- Introspection recognises a token that a service uses on behalf of a user who signed up themselves (OAU-052)
 
 ## [0.2.1] — 2026-12-28
 

@@ -241,6 +241,8 @@ environment is lost:
 
 Backups from before step 2 still need the old key, so keep it with them.
 
+If the old key leaked, also renew the secrets themselves (client, provider and webhook secrets, the email and SMS passwords, authenticator apps, and the signing key): whoever had the key and a copy of the database could read them.
+
 ### Lost encryption key
 
 If `APP_ENCRYPTION_KEY` is lost:

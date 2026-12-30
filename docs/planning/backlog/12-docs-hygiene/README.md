@@ -13,6 +13,7 @@ Added in the re-audit of 2026-11-28. Covers what areas 01–11 did not: whether 
 |---|---|---|---|---|---|
 | ✅ Done | [HYG-001](HYG-001-security-policy-claims-contradict-code.md) | 🟡 Medium | Docs | SECURITY.md threat model and security table contradict the code and the other docs | Confirmed |
 | ✅ Done | [HYG-002](HYG-002-openapi-spec-partial-and-wrong-paths.md) | 🟡 Medium | Docs | The published OpenAPI spec covers about 62 of ~350 routes and several of its paths do not exist | Confirmed |
+| ✅ Done | [HYG-008](HYG-008-api-file-and-guides-differ-from-the-code.md) | 🟡 Medium | Docs | The API file and guides differ from the code | Confirmed |
 | ✅ Done | [HYG-003](HYG-003-comments-and-branches-that-contradict-the-code.md) | ⚪ Low | Tech debt | Comments, a TODO and one error branch that say something the code does not do | Confirmed |
 | ✅ Done | [HYG-004](HYG-004-auth-event-types-declared-but-never-emitted.md) | ⚪ Low | Tech debt | Twelve auth-event types are declared but never written, including failed client authentication | Confirmed |
 | ✅ Done | [HYG-005](HYG-005-contributor-entry-docs-broken.md) | ⚪ Low | Docs | Contributor entry points are broken — README build command fails on a fresh clone and the tracked Copilot instructions point at files and rules that do not exist | Confirmed |

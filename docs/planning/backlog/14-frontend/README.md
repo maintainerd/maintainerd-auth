@@ -243,4 +243,5 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-383](UIX-383-api-service-and-policy-pages-by-purpose.md) | ⚪ Low | Improvement | The pages of an API, a service and a policy show what they are for | Confirmed |
 | ✅ Done | [UIX-384](UIX-384-flow-webhook-and-workload-pages-by-purpose.md) | ⚪ Low | Improvement | Registration flows, webhooks and workload identities show how they work | Confirmed |
 | ✅ Done | [UIX-385](UIX-385-an-audit-entry-shows-what-changed.md) | ⚪ Low | Improvement | An audit entry shows what each field was and what it became | Confirmed |
+| ✅ Done | [UIX-391](UIX-391-sizes-that-differ-from-page-to-page.md) | ⚪ Low | Bug | Sizes that differ from page to page | Confirmed |
 <!-- index:end -->

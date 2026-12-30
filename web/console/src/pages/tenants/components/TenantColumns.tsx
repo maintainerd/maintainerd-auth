@@ -15,7 +15,7 @@ export const tenantColumns: ColumnDef<TenantEntity>[] = [
     cell: ({ row }) => {
       const tenant = row.original
       return (
-        <div className="flex items-center gap-3 px-3 py-1 max-w-xs">
+        <div className="flex items-center gap-3 px-3 py-1 max-w-xs xl:max-w-md 2xl:max-w-xl">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
             <Building2 className="size-5" />
           </div>

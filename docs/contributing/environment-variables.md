@@ -125,7 +125,7 @@ live in env vars or a vault. With the default `env` provider these are plain env
 
 | Variable | Default | Description |
 |---|---|---|
-| `APP_ENCRYPTION_KEYS_PREVIOUS` | (empty) | Comma-separated **decrypt-only** retired 32-byte keys (each may use the `base64:` form), kept during a rotation until every row is re-encrypted. |
+| `APP_ENCRYPTION_KEYS_PREVIOUS` | (empty) | Comma-separated **decrypt-only** retired 32-byte keys (each may use the `base64:` form), kept during a rotation until `auth reencrypt` has moved every row to the new key ([how](../operations/operator-runbook.md#replacing-the-encryption-key)). |
 | `JWT_KEY_ID` | `maintainerd-auth-key-1` | `kid` of the `JWT_PRIVATE_KEY` key. Give a replacement key a new `JWT_KEY_ID`: startup fails if the id already names a different key in `signing_keys`. |
 | `SIGNING_KEY_ROTATION_DAYS` | `0` (off) | Rotate the signing key automatically once it has signed for this many days. The next key is published in JWKS an hour and a minute before it signs, and a superseded key stays published until every token it signed has expired (7 days and a minute after it stopped signing). One replica acts, under an advisory lock. Off by default, so a standalone deployment's keys change only when an operator rotates them; 90 is a reasonable value. A negative or non-numeric value fails startup. See the [operator runbook](../operations/operator-runbook.md#key-rotation). |
 

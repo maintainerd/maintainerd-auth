@@ -70,7 +70,7 @@ echo "127.0.0.1 acme.console.auth.maintainerd.local acme.identity.auth.maintaine
 | Start again | `docker compose up -d` |
 | Read the server's log | `docker compose logs -f auth` |
 | Upgrade to the newest release | `bash setup.sh` |
-| Use one version | set `image: xreyc/maintainerd-auth:0.2.2` in `docker-compose.yml`, then `docker compose up -d` |
+| Use one version | set `image: xreyc/maintainerd-auth:0.2.3` in `docker-compose.yml`, then `docker compose up -d` |
 | Start over (**deletes all data**) | `docker compose down -v`, then `docker compose up -d` |
 
 Read the [release notes](https://github.com/maintainerd/maintainerd-auth/releases) before you

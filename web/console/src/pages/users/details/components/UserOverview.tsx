@@ -48,15 +48,15 @@ function Line({ icon: Icon, title, description, action }: {
   action?: ReactNode
 }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t py-3.5 last:pb-0 sm:flex-nowrap">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t py-3.5 last:pb-0">
       <div data-md-listing-icon className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
         <Icon className="size-4" />
       </div>
-      <div className="min-w-[calc(100%-3.5rem)] flex-1 sm:min-w-0">
+      <div className="min-w-[calc(100%-3.5rem)] flex-1 sm:min-w-48">
         <p className="text-sm font-medium [overflow-wrap:anywhere]">{title}</p>
         {description && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{description}</p>}
       </div>
-      {action && <div className="ml-13 sm:ml-0">{action}</div>}
+      {action && <div className="ml-13 sm:ml-auto">{action}</div>}
     </li>
   )
 }

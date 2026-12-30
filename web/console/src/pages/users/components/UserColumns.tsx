@@ -20,7 +20,7 @@ export const userColumns: ColumnDef<User>[] = [
           <div className="min-w-0">
             <p className="font-medium">{user.username}</p>
             {user.email && user.email !== user.username && (
-              <p className="max-w-80 truncate text-xs text-muted-foreground" title={user.email}>{user.email}</p>
+              <p className="max-w-xs truncate xl:max-w-md 2xl:max-w-xl text-xs text-muted-foreground" title={user.email}>{user.email}</p>
             )}
           </div>
         </div>

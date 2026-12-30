@@ -196,7 +196,7 @@ const DashboardPage = () => {
       <div className="flex flex-col gap-6">
       {/* Header */}
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("dashboard.page.title")}</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{t("dashboard.page.title")}</h1>
         <p className="text-sm text-muted-foreground">
           {t("dashboard.page.description")}
         </p>

@@ -49,12 +49,12 @@ export function BrandLockup({
         <div className="min-w-0 text-left">
           <p
             data-md-top-logo-label={topPanelLabel ? true : undefined}
-            className={`truncate font-semibold leading-none ${resolvedLabelClassName}`}
+            className={`truncate font-semibold leading-tight ${resolvedLabelClassName}`}
           >
             {label}
           </p>
           {detail && (
-            <p className={`mt-1 leading-none opacity-75 ${topPanelLabel ? 'text-[11px]' : 'text-xs'}`}>
+            <p className="mt-0.5 text-xs opacity-75">
               {detail}
             </p>
           )}

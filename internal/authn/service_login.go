@@ -75,7 +75,7 @@ type MFATrustedDeviceAuthenticator interface {
 }
 
 type loginService struct {
-	notify              func(ctx context.Context, tenantID int64, to, change string)
+	notify              securityNotifier
 	clock               clock.Clock
 	db                  *gorm.DB
 	clientRepo          ClientRepository
@@ -472,9 +472,6 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 		return s.passwordChangeRequiredLoginResponse(ctx, user, client, []string{platformjwt.AMRPassword})
 	}
 
-	// Record threat success after successful authentication.
-	recordLoginThreatSuccess(ctx, s.authEventService, clientTenantID(client), user.UserID, threatPolicy)
-
 	// Generate token response
 	return s.generateTokenResponse(ctx, userIdentitySub, user, client)
 }
@@ -753,6 +750,7 @@ func (s *loginService) generateTokenResponseForSession(ctx context.Context, sub 
 		}
 		sessionID = sess.UserSessionUUID.String()
 	}
+	recordLoginThreatSuccess(ctx, s.authEventService, s.notify, clientTenantID(Client), user, secpolicy.LoadThreatPolicy(ctx, s.securitySettingRepo, clientTenantID(Client)))
 
 	authCtx := tokenAuthContextWithPolicy(amr, acr, sessionID, policy, tokenPolicy)
 	authCtx.Roles = s.userRepo

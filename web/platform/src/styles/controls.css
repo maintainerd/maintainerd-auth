@@ -4,6 +4,6 @@
   outline: none;
 }
 /* The star of a required field belongs to its label. */
-[data-slot="field-label"]:has(> .text-destructive) {
+[data-slot="field-label"]:has(> :is(.text-destructive, .text-destructive-text)) {
   gap: 0;
 }

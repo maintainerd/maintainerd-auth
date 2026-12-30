@@ -64,7 +64,7 @@ export function AppTopNav() {
           {showLogoLabel && (
             <span data-md-top-logo-label className="hidden min-w-0 whitespace-nowrap lg:block">
               <span className={cn("block font-semibold leading-none", logoDetail ? "text-sm" : "text-lg")}>{logoLabel}</span>
-              {logoDetail && <span className="mt-1 block truncate text-[11px] leading-none opacity-80">{logoDetail}</span>}
+              {logoDetail && <span className="mt-0.5 block truncate text-xs opacity-80">{logoDetail}</span>}
             </span>
           )}
         </>

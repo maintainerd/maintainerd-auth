@@ -164,19 +164,19 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 11 | 20 | 13 | 46 | 46/46 | 6 |
-| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 10 | 21 | 6 | 38 | 38/38 | 1 |
+| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 10 | 22 | 6 | 39 | 39/39 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 16 | 11 | 34 | 34/34 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 22 | 12 | 48 | 47/48 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 10 | 24 | 16 | 51 | 51/51 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 16 | 30 | 24 | 70 | 68/70 | 2 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 16 | 31 | 24 | 71 | 69/71 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 12 | 10 | 8 | 31 | 27/31 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 9/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 25/30 | 0 |
-| [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
+| [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 3 | 5 | 8 | 8/8 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 15 | 7 | 25 | 25/25 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 22 | 111 | 95 | 228 | 226/228 | 0 |
-| **Total** | **17** | **131** | **320** | **214** | **682** | **644/682** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 22 | 111 | 96 | 229 | 227/229 | 0 |
+| **Total** | **17** | **131** | **323** | **215** | **686** | **648/686** | **27** |
 
 ### All tickets (most severe first)
 
@@ -373,6 +373,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [AUN-035](03-authn-mfa-sessions/AUN-035-admin-resets-the-owners-second-factor.md) | 03-authn-mfa-sessions | 🟡 Medium | Security | An administrator can remove the tenant owner's second factor | Confirmed |
 | ✅ Done | [AUN-036](03-authn-mfa-sessions/AUN-036-lockout-notice-never-sent.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | "Notify User On Lockout" never sends anything, and the wait is always the full one | Confirmed |
 | ✅ Done | [AUN-038](03-authn-mfa-sessions/AUN-038-no-backup-codes-without-authenticator-app.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | Somebody with a passkey or text messages cannot get backup codes | Confirmed |
+| ✅ Done | [AUN-040](03-authn-mfa-sessions/AUN-040-nobody-is-told-about-a-new-device.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | Nobody is told about a new device | Confirmed |
 | ✅ Done | [DAT-010](09-data-models-performance/DAT-010-append-only-and-attempt-tables-have-no-retention.md) | 09-data-models-performance | 🟡 Medium | Performance | Seven tables grow without bound — audit/history tables have no retention job, and `user_lockouts` / `account_link_requests` keep one row per attacker-chosen identifier or link attempt forever | Confirmed |
 | ✅ Done | [DAT-011](09-data-models-performance/DAT-011-hot-path-writes-and-list-queries-scale-with-table-size.md) | 09-data-models-performance | 🟡 Medium | Performance | Query cost grows with table size on hot and public paths — a session write on every request, an uncached PDP, `/setup/status` loading every tenant, full-history audit scans, and keyset pages that skip rows when sorted | Confirmed |
 | ✅ Done | [DAT-012](09-data-models-performance/DAT-012-repositories-drop-the-request-context.md) | 09-data-models-performance | 🟡 Medium | Best practice | The data layer drops the request context — 459 of 464 repository methods and ~100 transactions run without `ctx`, so cancelled requests keep their DB work and DB spans are detached from the request trace | Confirmed |
@@ -409,6 +410,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [ECO-043](08-ecosystem-sdk-integration/ECO-043-control-token-cannot-grant-a-service-client-its-api.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Bug | Core's control token cannot grant a service client its API: AddClientAPIs and AddClientAPIPermissions pass the interceptor, then their handlers demand a delegated user | Confirmed |
 | ✅ Done | [HYG-001](12-docs-hygiene/HYG-001-security-policy-claims-contradict-code.md) | 12-docs-hygiene | 🟡 Medium | Docs | SECURITY.md threat model and security table contradict the code and the other docs | Confirmed |
 | ✅ Done | [HYG-002](12-docs-hygiene/HYG-002-openapi-spec-partial-and-wrong-paths.md) | 12-docs-hygiene | 🟡 Medium | Docs | The published OpenAPI spec covers about 62 of ~350 routes and several of its paths do not exist | Confirmed |
+| ✅ Done | [HYG-008](12-docs-hygiene/HYG-008-api-file-and-guides-differ-from-the-code.md) | 12-docs-hygiene | 🟡 Medium | Docs | The API file and guides differ from the code | Confirmed |
 | ✅ Done | [IAM-009](05-iam-pdp-grpc-federation/IAM-009-authorize-principal-field-silently-ignored.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Security | The Authorize API accepts a `principal` field and silently answers for the caller instead | Confirmed |
 | ✅ Done | [IAM-010](05-iam-pdp-grpc-federation/IAM-010-policy-documents-parsed-leniently.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Security | Policy documents are parsed leniently: unknown keys like `condition` are silently dropped, `version` is unchecked at write time, and wildcard-only patterns bypass the "*" guards | Confirmed |
 | ✅ Done | [IAM-011](05-iam-pdp-grpc-federation/IAM-011-m2m-permissions-not-audience-bound.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Security | client_credentials grants without an audience carry every permission from every API, and the requested scope is ignored | Confirmed |
@@ -527,6 +529,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-063](07-platform-infra/PLT-063-quickstart-after-a-taken-port.md) | 07-platform-infra | 🟡 Medium | Bug | Setup script cannot recover from a taken port | Confirmed |
 | ✅ Done | [PLT-067](07-platform-infra/PLT-067-quickstart-second-tenant.md) | 07-platform-infra | 🟡 Medium | Usability | A second tenant cannot be opened in the quickstart | Confirmed |
 | ✅ Done | [PLT-072](07-platform-infra/PLT-072-every-release-carries-its-reports.md) | 07-platform-infra | 🟡 Medium | Improvement | A release did not say how it was tested or what the scanners found | Confirmed |
+| ✅ Done | [PLT-074](07-platform-infra/PLT-074-the-encryption-key-cannot-be-replaced-completely.md) | 07-platform-infra | 🟡 Medium | Gap | The encryption key cannot be replaced completely | Confirmed |
 | ✅ Done | [TEN-006](04-tenancy-clients-setup/TEN-006-system-client-redirect-uris-and-connections-are-editable.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | The seeded system clients (the management console and hosted login) can have redirect URIs, CORS origins and IdP connections added or removed by any admin holding `client:uri:*` | Confirmed |
 | ✅ Done | [TEN-007](04-tenancy-clients-setup/TEN-007-grpc-updatetenant-bypasses-suspend-step-up-gate.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | gRPC `UpdateTenant` accepts a `status` change without the step-up gate that `SetTenantStatus` requires, so an M2M credential can suspend any tenant, including the system tenant | Confirmed |
 | ✅ Done | [TEN-008](04-tenancy-clients-setup/TEN-008-audit-trail-and-ip-rules-writable-without-step-up.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | The auth-event audit trail can be switched off or truncated, and IP allow/deny rules changed, without step-up; the orchestrator's default policy can also switch off any tenant's trail, against the policy's own stated intent | Confirmed |
@@ -891,4 +894,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-383](14-frontend/UIX-383-api-service-and-policy-pages-by-purpose.md) | 14-frontend | ⚪ Low | Improvement | The pages of an API, a service and a policy show what they are for | Confirmed |
 | ✅ Done | [UIX-384](14-frontend/UIX-384-flow-webhook-and-workload-pages-by-purpose.md) | 14-frontend | ⚪ Low | Improvement | Registration flows, webhooks and workload identities show how they work | Confirmed |
 | ✅ Done | [UIX-385](14-frontend/UIX-385-an-audit-entry-shows-what-changed.md) | 14-frontend | ⚪ Low | Improvement | An audit entry shows what each field was and what it became | Confirmed |
+| ✅ Done | [UIX-391](14-frontend/UIX-391-sizes-that-differ-from-page-to-page.md) | 14-frontend | ⚪ Low | Bug | Sizes that differ from page to page | Confirmed |
 <!-- index:end -->

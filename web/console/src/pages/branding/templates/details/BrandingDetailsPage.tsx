@@ -201,7 +201,7 @@ function LookSection({ branding }: { branding: Branding }) {
             <li key={id} className="min-w-0">
               <span aria-hidden className="block h-9 rounded-md border" style={{ backgroundColor: values[id] }} />
               <span className="mt-1.5 block truncate text-xs font-medium">{t(id.startsWith("colors.topPanel") || id.startsWith("colors.sidePanel") ? settingOf(id).part : settingLabelKey(id))}</span>
-              <span className="block truncate font-mono text-[11px] text-muted-foreground">{values[id]}</span>
+              <span className="block truncate font-mono text-xs text-muted-foreground">{values[id]}</span>
             </li>
           ))}
         </ul>

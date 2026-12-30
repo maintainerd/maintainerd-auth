@@ -32,11 +32,11 @@ const securityNoticeEmailHTML = `<!DOCTYPE html>
 {{if .LogoURL}}<img src="{{.LogoURL}}" alt="Logo" style="max-height: 50px; margin: 20px auto;" />{{end}}
 <h2>Security Alert</h2>
 <p>{{.Change}}</p>
-<p>If you did not make this change, contact your administrator immediately.</p>
+<p>If this was not you, contact your administrator immediately.</p>
 </body>
 </html>`
 
-const securityNoticeEmailPlain = `{{.Change}} If you did not make this change, contact your administrator immediately.`
+const securityNoticeEmailPlain = `{{.Change}} If this was not you, contact your administrator immediately.`
 
 // The account-deletion notice confirms a self-service deletion and carries the
 // single-use link that cancels it until the erasure runs (D1).

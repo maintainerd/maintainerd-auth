@@ -54,8 +54,8 @@ describe("SecurityPage", () => {
       screen.getByText(/manage authentication policies, session settings/i),
     ).toBeInTheDocument()
     for (const label of [
-      "Password Policy", "Multi-Factor Auth", "Account Lockout", "Sessions",
-      "Tokens", "Registration", "Threat Protection", "IP Restrictions",
+      "Passwords", "MFA", "Lockout", "Sessions",
+      "Tokens", "Registration", "Threats", "IP Rules",
     ]) {
       expect(screen.getByRole("tab", { name: label })).toBeInTheDocument()
     }
@@ -71,13 +71,13 @@ describe("SecurityPage", () => {
     searchParamsRef.current = new URLSearchParams("tab=bogus")
     renderWithProviders(<SecurityPage />)
     expect(screen.getByTestId("tab-password")).toBeInTheDocument()
-    expect(screen.getByRole("tab", { name: "Password Policy" })).toHaveAttribute("aria-selected", "true")
+    expect(screen.getByRole("tab", { name: "Passwords" })).toHaveAttribute("aria-selected", "true")
   })
 
   it("activates the tab from the ?tab search param", () => {
     searchParamsRef.current = new URLSearchParams("tab=lockout")
     renderWithProviders(<SecurityPage />)
     expect(screen.getByTestId("tab-lockout")).toBeInTheDocument()
-    expect(screen.getByRole("tab", { name: "Account Lockout" })).toHaveAttribute("aria-selected", "true")
+    expect(screen.getByRole("tab", { name: "Lockout" })).toHaveAttribute("aria-selected", "true")
   })
 })

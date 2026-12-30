@@ -76,7 +76,7 @@ export function UserCard({ user, userId }: { user: User; userId: string }) {
         <div aria-hidden className="-mt-10 flex size-20 items-center justify-center rounded-full border-4 border-(--card-ink) bg-(--card-face) text-[26px] font-semibold text-(--card-initials)">
           {initials(name)}
         </div>
-        <h1 className="mt-3.5 text-[22px] font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">{name}</h1>
+        <h1 className="mt-3.5 text-xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">{name}</h1>
         <p className="text-sm text-[#c3cde0] [overflow-wrap:anywhere]">@{user.username}</p>
         <dl className="mt-5 grid grid-cols-2 gap-4">
           <Fact icon={CircleCheck} label={t("users.columns.status")}>

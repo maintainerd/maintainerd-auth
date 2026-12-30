@@ -18,6 +18,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/runner"
 	"github.com/maintainerd/maintainerd-auth/internal/webhook"
 	"github.com/maintainerd/maintainerd-auth/tests/integration/harness"
 )
@@ -27,7 +28,7 @@ import (
 // secret written under the old key still signs a real relay delivery, and a
 // new secret is written under the new key id. With the old key dropped, the
 // same delivery is dead-lettered as undecryptable instead of being sent
-// unsigned. There is no re-encrypt job; old rows stay on the old key id.
+// unsigned. After a re-encryption (PLT-074) the old key is not needed anymore.
 func TestAtRest_KeyRotationKeepsOldRowsReadable(t *testing.T) {
 	admin, op := operator(t)
 	oldKey, oldPrev := config.AppEncryptionKey(), config.AppEncryptionPreviousKeys()
@@ -85,4 +86,17 @@ func TestAtRest_KeyRotationKeepsOldRowsReadable(t *testing.T) {
 
 	config.ReplaceAppEncryptionPreviousKeys(nil)
 	assert.Contains(t, deliver(oldID), "signing secret could not be read", "without the retired key the delivery is dead-lettered, not sent unsigned")
+
+	reencrypt := func(key, previous []byte) {
+		config.ReplaceAppEncryptionKey(key)
+		config.ReplaceAppEncryptionPreviousKeys([][]byte{previous})
+		_, failed, err := runner.ReencryptSecrets(t.Context(), env.DB)
+		require.NoError(t, err)
+		require.Zero(t, failed)
+		config.ReplaceAppEncryptionPreviousKeys(nil)
+	}
+	// The other tests share this database, so everything goes back afterwards.
+	defer reencrypt(oldKey, newKey)
+	reencrypt(newKey, oldKey)
+	assert.NotContains(t, deliver(oldID), "signing secret could not be read", "re-encrypted, the secret opens without the old key")
 }

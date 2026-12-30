@@ -47,7 +47,7 @@ export function DetailHeaderCard({
             {leading}
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
-                <Heading className="text-lg font-semibold tracking-tight">{title}</Heading>
+                <Heading className="text-xl font-semibold tracking-tight">{title}</Heading>
                 {badge}
               </div>
               {subtitle && <div className="text-sm text-muted-foreground break-words">{subtitle}</div>}

@@ -104,7 +104,7 @@
 
 - **Full OAuth 2.0 + OIDC** — authorization code (PKCE), client credentials, device, token exchange, PAR, CIBA, dynamic client registration, and DPoP
 - **Multi-factor authentication** — TOTP, WebAuthn/passkeys, SMS OTP, email OTP, backup codes, and step-up auth
-- **Federation** — broker sign-in over **OIDC, OAuth 2.0, and SAML 2.0**: Google, Microsoft, GitHub, GitLab, LinkedIn, Facebook, X (Twitter), Auth0, Cognito, any standards-compliant IdP, and maintainerd-to-maintainerd. Includes JIT provisioning, identity linking, and home-realm discovery
+- **Federation** — broker sign-in over **OIDC, OAuth 2.0, and SAML 2.0**: Google, Microsoft, GitHub, GitLab, LinkedIn, Facebook, X (Twitter), Auth0, Cognito, any SAML 2.0 provider, and maintainerd-to-maintainerd. Includes JIT provisioning, identity linking, and home-realm discovery
 - **Account pages** — people manage their own profile, second factors, devices and sessions
 
 ### Access

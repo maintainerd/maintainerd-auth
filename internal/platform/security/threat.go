@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"time"
 
@@ -18,6 +19,8 @@ import (
 // out to webhooks and can notify the user; the slog line alone notifies nobody.
 type LoginSignals struct {
 	NewDevice, ImpossibleTravel bool
+	// FirstDevice says that no other device of the account is known yet.
+	FirstDevice bool
 }
 
 // ThreatConfig is the effective tenant threat-detection runtime policy.
@@ -97,16 +100,22 @@ func threatIdentifierHash(identifier string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func threatDeviceKey(tenantID, userID int64, fingerprint string) string {
-	return fmt.Sprintf("threat:device:%d:%d:%s", tenantID, userID, fingerprint)
+func threatDevicesKey(tenantID, userID int64) string {
+	return fmt.Sprintf("threat:devices:%d:%d", tenantID, userID)
 }
 
 func threatLastLoginKey(tenantID, userID int64) string {
 	return fmt.Sprintf("threat:last_login:%d:%d", tenantID, userID)
 }
 
-func threatDeviceFingerprint(ip, userAgent string) string {
-	sum := sha256.Sum256([]byte(strings.TrimSpace(ip) + "\x00" + strings.TrimSpace(userAgent)))
+// versionNumbers are what changes in a user agent when the same browser is updated.
+var versionNumbers = regexp.MustCompile(`\d[\d._]*`)
+
+// threatDeviceFingerprint names a browser on a system. It leaves out versions
+// and the address: a phone has a new address every day, and a notice about each
+// one would teach people to ignore them all (AUN-040).
+func threatDeviceFingerprint(userAgent string) string {
+	sum := sha256.Sum256([]byte(versionNumbers.ReplaceAllString(strings.TrimSpace(userAgent), "")))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -268,15 +277,12 @@ func RecordLoginThreatSuccess(ctx context.Context, tenantID, userID int64, ip, u
 		ctx = context.Background()
 	}
 	if cfg.NewDeviceNotificationEnabled {
-		fingerprint := threatDeviceFingerprint(ip, userAgent)
-		key := threatDeviceKey(tenantID, userID, fingerprint)
-		_, err := rateLimiterClient.SetArgs(ctx, key, time.Now().UTC().Format(time.RFC3339), redis.SetArgs{Mode: "NX", TTL: 365 * 24 * time.Hour}).Result()
-		isNew := err == nil
-		if errors.Is(err, redis.Nil) { // key already existed; not new, not an error
-			isNew = false
-			err = nil
-		}
-		if err == nil && isNew {
+		key := threatDevicesKey(tenantID, userID)
+		pipe := rateLimiterClient.TxPipeline()
+		added := pipe.SAdd(ctx, key, threatDeviceFingerprint(userAgent))
+		known := pipe.SCard(ctx, key)
+		pipe.Expire(ctx, key, 365*24*time.Hour)
+		if _, err := pipe.Exec(ctx); err == nil && added.Val() == 1 {
 			LogSecurityEvent(ctx, SecurityEvent{
 				EventType: "new_device_login",
 				UserID:    fmt.Sprintf("%d", userID),
@@ -287,6 +293,7 @@ func RecordLoginThreatSuccess(ctx context.Context, tenantID, userID int64, ip, u
 				Severity:  "MEDIUM",
 			})
 			signals.NewDevice = true
+			signals.FirstDevice = known.Val() == 1
 		}
 	}
 	if cfg.ImpossibleTravelDetectionEnabled {

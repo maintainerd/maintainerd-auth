@@ -169,6 +169,17 @@ func atRestDecryptionKeys() [][]byte {
 	return keys
 }
 
+// AtRestPrefix is what every value starts with that EncryptAtRest seals now. A
+// stored value that starts with anything else is under a retired key or in an
+// older envelope.
+func AtRestPrefix() (string, error) {
+	key := appEncryptionKey()
+	if len(key) != 32 {
+		return "", fmt.Errorf("encryption key must be 32 bytes (AES-256)")
+	}
+	return atRestKeyPrefixV2 + atRestKeyID(key) + ":", nil
+}
+
 // EncryptAtRest seals plaintext for storage under aad (see AtRestContext).
 var EncryptAtRest = func(plaintext, aad string) (string, error) {
 	if plaintext == "" {
@@ -177,11 +188,11 @@ var EncryptAtRest = func(plaintext, aad string) (string, error) {
 	if aad == "" {
 		return "", fmt.Errorf("encrypt: at-rest context is required")
 	}
-	key := appEncryptionKey()
-	if len(key) != 32 {
-		return "", fmt.Errorf("encryption key must be 32 bytes (AES-256)")
+	prefix, err := AtRestPrefix()
+	if err != nil {
+		return "", err
 	}
-	subkey, err := deriveSubkey(key, hkdfInfoAtRest)
+	subkey, err := deriveSubkey(appEncryptionKey(), hkdfInfoAtRest)
 	if err != nil {
 		return "", err
 	}
@@ -189,7 +200,7 @@ var EncryptAtRest = func(plaintext, aad string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return atRestKeyPrefixV2 + atRestKeyID(key) + ":" + base64.RawStdEncoding.EncodeToString(ct), nil
+	return prefix + base64.RawStdEncoding.EncodeToString(ct), nil
 }
 
 // DecryptAtRest opens a stored value. aad must be the context it was sealed

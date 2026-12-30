@@ -23,10 +23,12 @@ const (
 	NoticePhoneChanged       = "The phone number of your account was changed."
 	NoticeIdentityLinked     = "A sign-in from another identity provider was linked to your account."
 	NoticeAccountLocked      = "Sign-in to your account was locked after too many failed attempts. If that was not you, somebody may be guessing your password."
-	NoticeErasureRequested   = "An administrator requested the erasure of your account. Its personal data will be deleted at the end of the retention period."
+	// NoticeNewDevice takes the browser and system, then the address (AUN-040).
+	NoticeNewDevice        = "Somebody signed in to your account from a device it was not used on before: %s, address %s. If it was not you, change your password."
+	NoticeErasureRequested = "An administrator requested the erasure of your account. Its personal data will be deleted at the end of the retention period."
 )
 
-const securityNoticeFooter = "If you did not make this change, contact your administrator immediately."
+const securityNoticeFooter = "If this was not you, contact your administrator immediately."
 
 // SendSecurityNotice tells the account holder at `to` that a security-relevant
 // change was made to their account. It renders the tenant's

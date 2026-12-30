@@ -1,4 +1,4 @@
-/* The v0.2.2 look of the console where it is a rule for the whole app (UIX-374).
+/* The look of the console where it is a rule for the whole app (UIX-374).
    Colours come from the brand theme; rules carry !important where the theme
    layer of maintainerd-ui does. */
 
@@ -14,4 +14,25 @@
 }
 [data-md-table-shell] table:has(> thead th:nth-child(6)) td > div {
   padding-inline: 0.5rem;
+}
+
+/* A phone shows a row as a card. There is no next column to make room for, so a
+   name or a description takes another line instead of being cut. */
+@media (max-width: 767px) {
+  [data-md-table-shell] td .truncate {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  [data-md-table-shell] td .truncate + * {
+    flex-shrink: 0;
+  }
+  [data-md-table-shell] td div.items-center:has(> .truncate) {
+    flex-wrap: wrap;
+  }
+}
+
+/* A search hint that a phone has no room for ends with dots, not in the middle of a letter. */
+input:placeholder-shown {
+  text-overflow: ellipsis;
 }

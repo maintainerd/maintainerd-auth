@@ -4,7 +4,7 @@
     "statusFilter": "Status",
     "typeFilter": "Type",
     "providerFilter": "Provider",
-    "searchPlaceholder": "Search identity providers by name, display name, or identifier…",
+    "searchPlaceholder": "Search identity providers by name or identifier…",
     "create": "New Provider",
     "emptyTitle": "No identity providers yet",
     "emptyDescription": "Add an identity provider to let users authenticate through the built-in system or an external service like Cognito, Auth0, or Google."

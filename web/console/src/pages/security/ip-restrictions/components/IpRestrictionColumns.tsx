@@ -25,7 +25,7 @@ export function ipRestrictionColumns(
       accessorKey: "description",
       header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("security.ipRestrictions.columns.description")} />,
       cell: ({ row }) => (
-        <div className="px-3 py-1 text-muted-foreground max-w-xs truncate">
+        <div className="px-3 py-1 text-muted-foreground max-w-xs truncate xl:max-w-md 2xl:max-w-xl">
           {row.original.description}
         </div>
       ),

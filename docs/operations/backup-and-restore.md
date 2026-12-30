@@ -9,8 +9,8 @@ Postgres is the only state to back up. It is useless without the keys that seal 
 | Item | Why it belongs to the unit |
 |---|---|
 | The Postgres database | Every tenant, user, client, grant, policy, audit row and signing key. |
-| `APP_ENCRYPTION_KEY` | Seals TOTP secrets, WebAuthn credentials, provider settings and the private half of every **rotated** signing key. A database restored with another key loses all of them: MFA stops working and tokens signed with a rotated key stop verifying. |
-| `APP_ENCRYPTION_KEYS_PREVIOUS` | Rows sealed under an earlier key that has not been re-encrypted yet. |
+| `APP_ENCRYPTION_KEY` | Seals authenticator-app secrets, client, provider and webhook secrets, the email and SMS passwords, and the private half of every **rotated** signing key. A database restored with another key loses all of them: MFA stops working and tokens signed with a rotated key stop verifying. |
+| `APP_ENCRYPTION_KEYS_PREVIOUS` | Rows sealed under an earlier key that are not re-encrypted yet (`auth reencrypt`). |
 | `HMAC_SECRET_KEY` | Signs the URLs and SAML relay state the server issues. A different key only breaks links and SAML sign-ins in flight, but keep it with the unit so a restore changes nothing users can see. |
 | `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `JWT_KEY_ID` | The boot key. Its row in `signing_keys` holds only the public half. |
 

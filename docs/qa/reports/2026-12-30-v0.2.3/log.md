@@ -15,7 +15,7 @@ fix all scenarios ran on the final build.
 |---|---|
 | NDV-01 to NDV-04 | The email about a new device: when it comes, what it says, when it must not come, and the switch |
 | SIZ-01 to SIZ-06 | One size for tabs and titles, nothing cut that has room, fields on a touch screen, a narrow window, names on a phone |
-| KEY-01, KEY-02 | Replacing the encryption key with `auth reencrypt`, and running it without the key that is needed |
+| ENC-01, ENC-02 | Replacing the encryption key with `auth reencrypt`, and running it without the key that is needed |
 
 ## How the sizes were found
 
@@ -35,7 +35,7 @@ and wrote down the size of every text, control and icon, what is cut, and whethe
 |---|---|---|---|---|
 | UIX-391 | Low | Open a user, then the list of applications: the tabs have another size; "Maintainerd Auth Ide…" is cut beside an empty column | One size; names take the room there is | SIZ-01 to SIZ-06 |
 | AUN-040 | Medium | Switch "New Device Notification" on and sign in from another browser: no email comes | The account holder gets an email | NDV-01 to NDV-04 |
-| PLT-074 | Medium | Change the encryption key and take the old one away: authenticator apps stop working | `auth reencrypt` | KEY-01, KEY-02 |
+| PLT-074 | Medium | Change the encryption key and take the old one away: authenticator apps stop working | `auth reencrypt` | ENC-01, ENC-02 |
 | HYG-008 | Medium | Reset a password as the API file says: "New password is required" | The API file has the fields that the server reads | `TestOpenAPIRequestsMatchTheCode` |
 
 Found in the tests themselves: the webhook receiver and the CI issuer were not running at first, so WHK-03 to WHK-05, WID-02

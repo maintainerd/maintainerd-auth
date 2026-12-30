@@ -707,7 +707,7 @@
   "id": "UPG-01",
   "area": "Upgrade from the previous release",
   "title": "Upgrade with data",
-  "steps": "A company with users, apps, themes and logs made with v0.2.1; stop it, start v0.2.2",
+  "steps": "A company with users, apps, themes and logs made with v0.2.2; stop it, start v0.2.3",
   "expected": "It starts by itself, the migrations run, and only what they change is different",
   "passedIn": "v0.2.1"
  },
@@ -723,7 +723,7 @@
   "id": "UPG-03",
   "area": "Upgrade from the previous release",
   "title": "Go back, or update step by step",
-  "steps": "Start v0.2.1 on the database that v0.2.2 changed",
+  "steps": "Start v0.2.2 on the database that v0.2.3 changed",
   "expected": "It starts, and people sign in",
   "passedIn": "v0.2.1"
  },
@@ -1744,5 +1744,101 @@
   "steps": "Open 44 tabs of 12 kinds of records at 390 × 844 pixels; check each with axe and measure it",
   "expected": "No text without contrast, no serious accessibility fault (axe, WCAG 2.2 A and AA), no page wider than the screen",
   "passedIn": "v0.2.2"
+ },
+ {
+  "id": "NDV-01",
+  "area": "A sign-in from a new device",
+  "title": "Tell the person about a new device",
+  "steps": "Noah signs in with Safari on a Mac, then with Chrome on Android",
+  "expected": "An email names the new browser, the system and the address, and says what to do if it was not you",
+  "passedIn": "v0.2.3"
+ },
+ {
+  "id": "NDV-02",
+  "area": "A sign-in from a new device",
+  "title": "No email for a device that is known",
+  "steps": "Sign in again with both, and with the next version of Safari",
+  "expected": "No email",
+  "passedIn": "v0.2.3"
+ },
+ {
+  "id": "NDV-03",
+  "area": "A sign-in from a new device",
+  "title": "The first sign-in of an account",
+  "steps": "A person who never signed in before does it for the first time",
+  "expected": "No email: there is nothing to compare it with; the sign-in log has the new device",
+  "passedIn": "v0.2.3"
+ },
+ {
+  "id": "NDV-04",
+  "area": "A sign-in from a new device",
+  "title": "Switched off",
+  "steps": "Turn \"New Device Notification\" off and sign in from another browser",
+  "expected": "No email and no entry in the log",
+  "passedIn": "v0.2.3"
+ },
+ {
+  "id": "SIZ-01",
+  "area": "Sizes",
+  "title": "Tabs have one text size",
+  "steps": "Pages with 2, 4, 8, 9 and 10 tabs, on windows of 1857, 1440, 1280 and 390 pixels",
+  "expected": "The same text size everywhere; from 1280 pixels on every tab is in view",
+  "passedIn": "v0.2.3"
+ },
+ {
+  "id": "SIZ-02",
+  "area": "Sizes",
+  "title": "Titles have one text size",
+  "steps": "Lists, forms, the pages of a user, an application, a role, a webhook and the dashboard",
+  "expected": "The same size",
+  "passedIn": "v0.2.3"
+ },
+ {
+  "id": "SIZ-03",
+  "area": "Sizes",
+  "title": "Nothing is cut that has room",
+  "steps": "Every list, on a window of 1857 and 1440 pixels",
+  "expected": "Names are complete, and so is the hint in the search box",
+  "passedIn": "v0.2.3"
+ },
+ {
+  "id": "SIZ-04",
+  "area": "Sizes",
+  "title": "An iPhone does not zoom in on a field",
+  "steps": "Sign-in, sign-up and forms of the console on a touch screen",
+  "expected": "Every field has text of at least 16 pixels",
+  "passedIn": "v0.2.3"
+ },
+ {
+  "id": "SIZ-05",
+  "area": "Sizes",
+  "title": "A row with a long button",
+  "steps": "The page of a user on windows from 1000 to 1100 pixels",
+  "expected": "\"Password\" stays one word; the button goes to its own line when there is no room",
+  "passedIn": "v0.2.3"
+ },
+ {
+  "id": "SIZ-06",
+  "area": "Sizes",
+  "title": "Names on a phone",
+  "steps": "Applications, sign-in providers and policies on a phone",
+  "expected": "A long name takes a second line; it is not cut",
+  "passedIn": "v0.2.3"
+ },
+ {
+  "id": "ENC-01",
+  "area": "The encryption key",
+  "title": "Replace the encryption key",
+  "steps": "Set a new key and the old one as \"previous\", restart, run \"auth reencrypt\", remove the old key, restart",
+  "expected": "Every secret and signing key is under the new key; signing in with the authenticator app works without the old key",
+  "passedIn": "v0.2.3"
+ },
+ {
+  "id": "ENC-02",
+  "area": "The encryption key",
+  "title": "Run it again, and with a key that is missing",
+  "steps": "Run \"auth reencrypt\" a second time; then once with a key that opens nothing",
+  "expected": "The second time there is nothing to do; without the right key it changes nothing, names the rows and ends with an error",
+  "passedIn": "v0.2.3"
  }
 ]

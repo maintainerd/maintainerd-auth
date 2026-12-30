@@ -21,4 +21,4 @@
 
 ## Tests
 
-`TestReencryptColumn`, `TestReencryptSigningKeys`, `TestRunReencrypt`; `TestReencryptSecrets_KnowsEveryEncryptedColumn` fails when a new encrypted column is not in the list; KEY-01 and KEY-02 by hand.
+`TestReencryptColumn`, `TestReencryptSigningKeys`, `TestRunReencrypt`; `TestReencryptSecrets_KnowsEveryEncryptedColumn` fails when a new encrypted column is not in the list; ENC-01 and ENC-02 by hand.

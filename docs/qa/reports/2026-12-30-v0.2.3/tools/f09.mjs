@@ -393,7 +393,7 @@ const under = () =>
   );
 const kids = () => sql("select count(*) from signing_keys where length(private_key_encrypted)>0");
 await C(
-  "KEY-01",
+  "ENC-01",
   A,
   "Replace the encryption key",
   'Set a new key and the old one as "previous", restart, run "auth reencrypt", remove the old key, restart',
@@ -415,7 +415,7 @@ await C(
   },
 );
 await C(
-  "KEY-02",
+  "ENC-02",
   A,
   "Run it again, and with a key that is missing",
   'Run "auth reencrypt" a second time; then once with a key that opens nothing',

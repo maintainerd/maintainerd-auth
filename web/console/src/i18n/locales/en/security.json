@@ -3,14 +3,14 @@
     "title": "Security",
     "description": "Manage authentication policies, session settings, threat protection, and IP access controls.",
     "tabs": {
-      "password": "Password Policy",
-      "mfa": "Multi-Factor Auth",
-      "lockout": "Account Lockout",
+      "password": "Passwords",
+      "mfa": "MFA",
+      "lockout": "Lockout",
       "sessions": "Sessions",
       "tokens": "Tokens",
       "registration": "Registration",
-      "threat": "Threat Protection",
-      "ipRestrictions": "IP Restrictions",
+      "threat": "Threats",
+      "ipRestrictions": "IP Rules",
       "signingKeys": "Signing Keys"
     }
   },
@@ -651,7 +651,7 @@
         "impossibleTravel": "Impossible Travel Detection",
         "impossibleTravelDescription": "Flag logins from geographically impossible locations",
         "newDevice": "New Device Notification",
-        "newDeviceDescription": "Alert users when a login occurs from a new device",
+        "newDeviceDescription": "Email people when somebody signs in to their account from a new device",
         "velocity": "Velocity Check",
         "velocityDescription": "Rate-limit login attempts per IP address"
       },

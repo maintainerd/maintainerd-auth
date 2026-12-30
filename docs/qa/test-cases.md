@@ -8,9 +8,39 @@ grows: a case that is here is run again for every later release, and the
 
 | First passed in | Scenarios | Report |
 |---|---|---|
+| [v0.2.3](#first-passed-in-v023) | 12 | [Test report](../releases/v0.2.3/test-report.md) |
 | [v0.2.2](#first-passed-in-v022) | 33 | [Test report](../releases/v0.2.2/test-report.md) |
 | [v0.2.1](#first-passed-in-v021) | 180 | [Test report](../releases/v0.2.1/test-report.md) |
 | [Not tested yet](#not-tested-yet) | 6 | |
+
+## First passed in v0.2.3
+
+### A sign-in from a new device
+
+| # | Scenario | Expected |
+|---|---|---|
+| NDV-01 | **Tell the person about a new device**<br>Noah signs in with Safari on a Mac, then with Chrome on Android | An email names the new browser, the system and the address, and says what to do if it was not you |
+| NDV-02 | **No email for a device that is known**<br>Sign in again with both, and with the next version of Safari | No email |
+| NDV-03 | **The first sign-in of an account**<br>A person who never signed in before does it for the first time | No email: there is nothing to compare it with; the sign-in log has the new device |
+| NDV-04 | **Switched off**<br>Turn "New Device Notification" off and sign in from another browser | No email and no entry in the log |
+
+### Sizes
+
+| # | Scenario | Expected |
+|---|---|---|
+| SIZ-01 | **Tabs have one text size**<br>Pages with 2, 4, 8, 9 and 10 tabs, on windows of 1857, 1440, 1280 and 390 pixels | The same text size everywhere; from 1280 pixels on every tab is in view |
+| SIZ-02 | **Titles have one text size**<br>Lists, forms, the pages of a user, an application, a role, a webhook and the dashboard | The same size |
+| SIZ-03 | **Nothing is cut that has room**<br>Every list, on a window of 1857 and 1440 pixels | Names are complete, and so is the hint in the search box |
+| SIZ-04 | **An iPhone does not zoom in on a field**<br>Sign-in, sign-up and forms of the console on a touch screen | Every field has text of at least 16 pixels |
+| SIZ-05 | **A row with a long button**<br>The page of a user on windows from 1000 to 1100 pixels | "Password" stays one word; the button goes to its own line when there is no room |
+| SIZ-06 | **Names on a phone**<br>Applications, sign-in providers and policies on a phone | A long name takes a second line; it is not cut |
+
+### The encryption key
+
+| # | Scenario | Expected |
+|---|---|---|
+| ENC-01 | **Replace the encryption key**<br>Set a new key and the old one as "previous", restart, run "auth reencrypt", remove the old key, restart | Every secret and signing key is under the new key; signing in with the authenticator app works without the old key |
+| ENC-02 | **Run it again, and with a key that is missing**<br>Run "auth reencrypt" a second time; then once with a key that opens nothing | The second time there is nothing to do; without the right key it changes nothing, names the rows and ends with an error |
 
 ## First passed in v0.2.2
 
@@ -261,9 +291,9 @@ grows: a case that is here is run again for every later release, and the
 
 | # | Scenario | Expected |
 |---|---|---|
-| UPG-01 | **Upgrade with data**<br>A company with users, apps, themes and logs made with v0.2.1; stop it, start v0.2.2 | It starts by itself, the migrations run, and only what they change is different |
+| UPG-01 | **Upgrade with data**<br>A company with users, apps, themes and logs made with v0.2.2; stop it, start v0.2.3 | It starts by itself, the migrations run, and only what they change is different |
 | UPG-02 | **Sign in after the upgrade**<br>Sign in with the password and authenticator app from before; open the lists; open the app | Everything is there |
-| UPG-03 | **Go back, or update step by step**<br>Start v0.2.1 on the database that v0.2.2 changed | It starts, and people sign in |
+| UPG-03 | **Go back, or update step by step**<br>Start v0.2.2 on the database that v0.2.3 changed | It starts, and people sign in |
 
 ### Webhooks
 

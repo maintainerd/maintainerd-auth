@@ -135,6 +135,8 @@ These are the only key names: the API refuses any other, and the enforced policy
 | `velocity_failures_per_ip_per_hour` | 50 | ≥ 1 |
 | `distinct_accounts_per_ip_per_hour` | 10 | ≥ 1 |
 
+With `new_device_notification_enabled`, a sign-in from a browser and system the account was not used on before is written to the tenant's sign-in log (`authn_new_device`) and told to the account holder by email. The email goes to a verified address only, and not for the first device of an account. A new address or an update of the same browser is not a new device. Sign-ins through another identity provider are left to that provider. `internal/authn/threat_signals.go`
+
 ### `token_config`
 
 | Key | Default | Validation |

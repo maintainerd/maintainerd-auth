@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { Compass } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button, StatusMessage } from '@maintainerd/maintainerd-ui'
+import { DetailsContainer } from '@/components/container'
 import { DASHBOARD_ROUTE } from '@/utils/postAuthRoute'
 
 /**
@@ -15,16 +16,18 @@ const NotFoundPage = () => {
   const { t } = useTranslation()
 
   return (
-    <StatusMessage
-      variant="shell"
-      icon={Compass}
-      title={t('status.notFound.title')}
-      description={t('status.notFound.description')}
-    >
-      <Button variant="outline" onClick={() => navigate(DASHBOARD_ROUTE, { replace: true })}>
-        {t('status.notFound.backToDashboard')}
-      </Button>
-    </StatusMessage>
+    <DetailsContainer>
+      <StatusMessage
+        variant="shell"
+        icon={Compass}
+        title={t('status.notFound.title')}
+        description={t('status.notFound.description')}
+      >
+        <Button variant="outline" onClick={() => navigate(DASHBOARD_ROUTE, { replace: true })}>
+          {t('status.notFound.backToDashboard')}
+        </Button>
+      </StatusMessage>
+    </DetailsContainer>
   )
 }
 

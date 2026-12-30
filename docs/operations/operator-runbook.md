@@ -231,10 +231,22 @@ environment is lost:
 3. Restart the service. The new key signs from then on
 4. Tokens signed by the old key keep working until they expire, because its public half is still in `signing_keys`. If the key may have leaked, mark it compromised in the console (Security → Signing keys)
 
+### Replacing the encryption key
+
+`APP_ENCRYPTION_KEY` seals the secrets in the database. To replace it without losing any:
+
+1. Set `APP_ENCRYPTION_KEYS_PREVIOUS` to the old key and `APP_ENCRYPTION_KEY` to the new one, and restart every replica. Old rows are read with the old key, new ones are written with the new key.
+2. Run `auth reencrypt` once with the same environment, for example `docker exec <container> auth reencrypt`. It seals every stored secret and signing key again under the new key while the server keeps running. It can be run again at any time, and skips what is done.
+3. When it ends with `failed: 0`, remove `APP_ENCRYPTION_KEYS_PREVIOUS` and restart. If it reports values that no key opens, it exits with an error and names each row: keep the old key and add the one that is missing.
+
+Backups from before step 2 still need the old key, so keep it with them.
+
+If the old key leaked, also renew the secrets themselves (client, provider and webhook secrets, the email and SMS passwords, authenticator apps, and the signing key): whoever had the key and a copy of the database could read them.
+
 ### Lost encryption key
 
 If `APP_ENCRYPTION_KEY` is lost:
-1. Encrypted data at rest (TOTP secrets, WebAuthn credentials, provider configs) is **unrecoverable**
+1. Encrypted data at rest (authenticator-app secrets, client, provider and webhook secrets, email and SMS passwords, rotated signing keys) is **unrecoverable**
 2. Generate a new key and restart
 3. Users will need to re-enroll MFA and providers will need reconfiguration
 

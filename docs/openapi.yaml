@@ -14,7 +14,7 @@ info:
     profile and part of MFA have full request/response schemas; the entries in the
     "Generated from the router" block give the route, plane, authentication and
     step-up requirement only.
-  version: 0.2.2
+  version: 0.2.3
   contact:
     name: Reyco Seguma
     url: https://github.com/maintainerd/maintainerd-auth
@@ -1303,22 +1303,40 @@ paths:
       tags: [Auth]
       summary: Reset password using a reset token
       operationId: resetPassword
+      description: >-
+        The address of the emailed link carries the signed parameters. Send the
+        whole query string of that link unchanged; the server reads the token
+        from it, not from the body.
       security: []
+      parameters:
+        - name: client_id
+          in: query
+          required: true
+          schema: { type: string }
+        - name: token
+          in: query
+          required: true
+          schema: { type: string }
+        - name: expires
+          in: query
+          required: true
+          schema: { type: string }
+        - name: sig
+          in: query
+          required: true
+          schema: { type: string }
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [token, password]
+              required: [new_password]
               properties:
-                token:
-                  type: string
-                  description: Password reset token received by email
-                password:
+                new_password:
                   type: string
                   format: password
-                  minLength: 8
+                  description: Must meet the password rules of the tenant.
       responses:
         '200':
           $ref: '#/components/responses/Success'
@@ -1442,6 +1460,12 @@ paths:
       summary: Send SMS OTP
       operationId: sendSMSOTP
       security: []
+      parameters:
+        - name: client_id
+          in: query
+          required: true
+          schema: { type: string }
+          description: OAuth client identifier. The tenant is derived from it.
       requestBody:
         required: true
         content:
@@ -1467,6 +1491,12 @@ paths:
         and the body carries no bearer values. May answer `mfa_required` with a
         login MFA challenge instead of a session.
       security: []
+      parameters:
+        - name: client_id
+          in: query
+          required: true
+          schema: { type: string }
+          description: OAuth client identifier. The tenant is derived from it.
       requestBody:
         required: true
         content:
@@ -9173,9 +9203,6 @@ components:
           enum: [active, inactive, pending, suspended]
           deprecated: true
           description: Ignored. A tenant is always created `pending` and becomes `active` when its first owner is assigned.
-        is_public:
-          type: boolean
-          default: false
 
     TenantUpdateRequest:
       type: object
@@ -9196,8 +9223,6 @@ components:
         status:
           type: string
           enum: [active, inactive, pending, suspended]
-        is_public:
-          type: boolean
 
     TenantResponse:
       type: object
@@ -9231,16 +9256,12 @@ components:
     # ── User ─────────────────────────────────────────────────
     UserCreateRequest:
       type: object
-      required: [username, fullname, password, status, tenant_id]
+      required: [username, password, status]
       properties:
         username:
           type: string
           minLength: 3
           maxLength: 50
-        fullname:
-          type: string
-          minLength: 1
-          maxLength: 255
         email:
           type: string
           format: email
@@ -9258,9 +9279,6 @@ components:
           enum: [active, inactive, pending, suspended]
         metadata:
           type: object
-        tenant_id:
-          type: string
-          format: uuid
 
     UserUpdateRequest:
       type: object
@@ -9405,7 +9423,7 @@ components:
     # ── Client ───────────────────────────────────────────────
     ClientCreateRequest:
       type: object
-      required: [name, display_name, domain, config, status, identity_provider_id]
+      required: [name, display_name, client_type, config, status, identity_provider_id]
       properties:
         name:
           type: string
@@ -9422,7 +9440,8 @@ components:
         domain:
           type: string
           minLength: 3
-          maxLength: 100
+          maxLength: 253
+          description: Hostname or https URL of the app. Optional.
         config:
           type: object
           description: Client-specific configuration (grant types, token TTLs, etc.)
@@ -9432,10 +9451,35 @@ components:
         identity_provider_id:
           type: string
           format: uuid
+        service_id:
+          type: string
+          format: uuid
+          description: The service this client is a credential of. Only for `m2m` clients.
+        branding_id:
+          type: string
+          format: uuid
+          description: The theme of its sign-in pages. Without it, the theme of the tenant.
+        allow_registration:
+          type: boolean
+        allow_magic_link:
+          type: boolean
+        backchannel_logout_uri:
+          type: string
+          format: uri
+          maxLength: 2048
+        backchannel_logout_session_required:
+          type: boolean
+        frontchannel_logout_uri:
+          type: string
+          format: uri
+          maxLength: 2048
+        dpop_required:
+          type: boolean
+          description: Every token of this client must be bound to a DPoP key (RFC 9449).
 
     ClientUpdateRequest:
       type: object
-      required: [name, display_name, domain, config, status]
+      required: [name, display_name, client_type, config, status]
       properties:
         name:
           type: string
@@ -9452,12 +9496,43 @@ components:
         domain:
           type: string
           minLength: 3
-          maxLength: 100
+          maxLength: 253
+          description: Hostname or https URL of the app. Optional.
         config:
           type: object
         status:
           type: string
           enum: [active, inactive]
+        service_id:
+          type: string
+          format: uuid
+          description: The service this client is a credential of. Only for `m2m` clients. An empty string removes it; without the field nothing changes.
+        branding_id:
+          type: string
+          format: uuid
+          description: The theme of its sign-in pages. Without it, the theme of the tenant.
+        allow_registration:
+          type: boolean
+        allow_magic_link:
+          type: boolean
+        backchannel_logout_uri:
+          type: string
+          format: uri
+          maxLength: 2048
+        backchannel_logout_session_required:
+          type: boolean
+        frontchannel_logout_uri:
+          type: string
+          format: uri
+          maxLength: 2048
+        dpop_required:
+          type: boolean
+          description: Every token of this client must be bound to a DPoP key (RFC 9449).
+
+        expected_updated_at:
+          type: string
+          format: date-time
+          description: The `updated_at` you loaded. The update is refused when somebody else saved in between. Leave it out to save anyway.
 
     ClientResponse:
       type: object
@@ -9524,7 +9599,7 @@ components:
     # ── Identity Provider ─────────────────────────────────────
     IdentityProviderCreateRequest:
       type: object
-      required: [name, display_name, provider, provider_type, config, status, tenant_id]
+      required: [name, display_name, provider, provider_type, status]
       properties:
         name:
           type: string
@@ -9536,23 +9611,49 @@ components:
           maxLength: 100
         provider:
           type: string
-          enum: [internal, cognito, auth0, google, facebook, github, microsoft, apple, linkedin, twitter]
+          enum: [maintainerd, cognito, auth0, google, facebook, github, gitlab, microsoft, linkedin, twitter, saml]
         provider_type:
           type: string
-          enum: [identity, social]
+          enum: [system, social, enterprise, saml]
         config:
           type: object
-          description: Provider-specific configuration (client_id, client_secret, etc.)
+          description: Provider-specific configuration, such as endpoints, scopes or the SAML metadata
         status:
           type: string
           enum: [active, inactive]
-        tenant_id:
+        issuer:
           type: string
-          format: uuid
+          format: uri
+          description: Issuer URL (https). Required for an active OpenID Connect provider and for token federation; GitHub, Facebook and Twitter have none.
+        provider_client_id:
+          type: string
+          description: Required for an active social or enterprise provider.
+        provider_client_secret:
+          type: string
+          format: password
+          description: Never returned. Required for an active social or enterprise provider.
+        allow_jit_provisioning:
+          type: boolean
+          description: Creates the account at the first sign-in through this provider.
+        allow_registration:
+          type: boolean
+          default: true
+        allow_token_federation:
+          type: boolean
+        allow_token_exchange:
+          type: boolean
+        allowed_audiences:
+          type: array
+          items: { type: string }
+          description: Required when token federation is on.
+        email_domains:
+          type: array
+          items: { type: string, format: hostname }
+          description: People with these email domains are sent to this provider.
 
     IdentityProviderUpdateRequest:
       type: object
-      required: [name, display_name, provider, provider_type, config, status]
+      required: [name, display_name, provider, provider_type, status]
       properties:
         name:
           type: string
@@ -9564,15 +9665,43 @@ components:
           maxLength: 100
         provider:
           type: string
-          enum: [internal, cognito, auth0, google, facebook, github, microsoft, apple, linkedin, twitter]
+          enum: [maintainerd, cognito, auth0, google, facebook, github, gitlab, microsoft, linkedin, twitter, saml]
         provider_type:
           type: string
-          enum: [identity, social]
+          enum: [system, social, enterprise, saml]
         config:
           type: object
         status:
           type: string
           enum: [active, inactive]
+        issuer:
+          type: string
+          format: uri
+          description: Issuer URL (https). Required for an active OpenID Connect provider and for token federation; GitHub, Facebook and Twitter have none.
+        provider_client_id:
+          type: string
+          description: Required for an active social or enterprise provider.
+        provider_client_secret:
+          type: string
+          format: password
+          description: Never returned. Leave it out to keep the stored one.
+        allow_jit_provisioning:
+          type: boolean
+          description: Creates the account at the first sign-in through this provider.
+        allow_registration:
+          type: boolean
+        allow_token_federation:
+          type: boolean
+        allow_token_exchange:
+          type: boolean
+        allowed_audiences:
+          type: array
+          items: { type: string }
+          description: Required when token federation is on.
+        email_domains:
+          type: array
+          items: { type: string, format: hostname }
+          description: People with these email domains are sent to this provider.
 
     IdentityProviderResponse:
       type: object
@@ -9616,6 +9745,9 @@ components:
           type: string
           format: password
           maxLength: 128
+        trusted_device_token:
+          type: string
+          description: From an earlier sign-in with "trust this device", to skip the second factor.
 
     LoginResponse:
       type: object
@@ -9678,6 +9810,9 @@ components:
           format: password
           minLength: 8
           maxLength: 128
+        captcha_token:
+          type: string
+          description: Required when the tenant has a CAPTCHA on sign-up.
 
     RegisterResponse:
       type: object
@@ -9699,19 +9834,15 @@ components:
 
     SMSSendRequest:
       type: object
-      required: [phone, client_id, provider_id]
+      required: [phone]
       properties:
         phone:
           type: string
           maxLength: 20
-        client_id:
-          type: string
-        provider_id:
-          type: string
 
     SMSVerifyRequest:
       type: object
-      required: [phone, otp, client_id, provider_id]
+      required: [phone, otp]
       properties:
         phone:
           type: string
@@ -9720,10 +9851,6 @@ components:
           type: string
           minLength: 6
           maxLength: 6
-        client_id:
-          type: string
-        provider_id:
-          type: string
 
     # ── OAuth 2.0 ─────────────────────────────────────────────
     OAuthAuthorizeResponse:
@@ -9774,6 +9901,12 @@ components:
           type: string
         client_secret:
           type: string
+        device_code:
+          type: string
+          description: Device grant (RFC 8628)
+        auth_req_id:
+          type: string
+          description: CIBA grant
         subject_token:
           type: string
           description: RFC 8693 subject token (token-exchange grant)
@@ -9788,6 +9921,18 @@ components:
             connection to it must allow token exchange; an upstream access
             token must carry an audience in the provider's
             config.access_token_audiences.
+        audience:
+          type: string
+          description: Identifier of the API the token is for.
+        resource:
+          type: string
+          description: The same as `audience`, under its RFC 8707 name.
+        client_assertion_type:
+          type: string
+          enum: [urn:ietf:params:oauth:client-assertion-type:jwt-bearer]
+        client_assertion:
+          type: string
+          description: Signed JWT of a client that uses `private_key_jwt` or `client_secret_jwt` (RFC 7523).
 
     OAuthTokenResponse:
       type: object
@@ -9830,6 +9975,10 @@ components:
         token_type_hint:
           type: string
           enum: [access_token, refresh_token]
+        client_id:
+          type: string
+        client_secret:
+          type: string
 
     OAuthIntrospectResponse:
       type: object
@@ -10272,6 +10421,26 @@ components:
           type: string
           pattern: '^[A-Za-z0-9_-]{43}$'
           description: JWK thumbprint of the DPoP key the code is bound to (RFC 9449 §10). A DPoP proof header on this request does the same; when both are sent they must name one key.
+        audience:
+          type: string
+          description: Identifier of the API the token is for.
+        resource:
+          type: string
+          description: The same as `audience`, under its RFC 8707 name.
+        prompt:
+          type: string
+        max_age:
+          type: string
+        acr_values:
+          type: string
+        login_hint:
+          type: string
+        ui_locales:
+          type: string
+        idp_hint:
+          type: string
+        screen_hint:
+          type: string
 
     OAuthPARResponse:
       type: object
@@ -10293,6 +10462,12 @@ components:
           type: string
         scope:
           type: string
+        audience:
+          type: string
+          description: Identifier of the API the token is for.
+        resource:
+          type: string
+          description: The same as `audience`, under its RFC 8707 name.
 
     OAuthDeviceAuthorizationResponse:
       type: object
@@ -10409,20 +10584,11 @@ components:
     # ── Webhook Endpoints ─────────────────────────────────────
     WebhookEndpointCreateRequest:
       type: object
-      required: [url, events]
+      required: [url]
       properties:
         url:
           type: string
           format: uri
-        secret:
-          type: string
-          description: HMAC signing secret for webhook payloads
-        events:
-          type: array
-          items:
-            type: string
-            maxLength: 100
-          description: List of event names to subscribe to
         max_retries:
           type: integer
           minimum: 0
@@ -10440,24 +10606,21 @@ components:
           type: string
           enum: [active, inactive]
           default: active
+        subscribe_all:
+          type: boolean
+          description: Sends every event. Without it, choose the events with `/webhook-endpoints/{webhook_endpoint_uuid}/subscriptions`.
 
     WebhookEndpointUpdateRequest:
       type: object
-      required: [url, events]
+      required: [url]
       properties:
         url:
           type: string
           format: uri
           maxLength: 2048
-        secret:
-          type: string
         rotate_secret:
           type: boolean
           description: Generates a new signing secret; the response carries it once as `signing_secret` (PLT-049).
-        events:
-          type: array
-          items:
-            type: string
         max_retries:
           type: integer
           minimum: 0
@@ -10472,6 +10635,9 @@ components:
         status:
           type: string
           enum: [active, inactive]
+        subscribe_all:
+          type: boolean
+          description: Sends every event. Without it, choose the events with `/webhook-endpoints/{webhook_endpoint_uuid}/subscriptions`.
 
     WebhookEndpointResponse:
       type: object
@@ -10575,9 +10741,6 @@ components:
         last_name:
           type: string
           maxLength: 100
-        suffix:
-          type: string
-          maxLength: 50
         display_name:
           type: string
           maxLength: 100
@@ -10588,26 +10751,9 @@ components:
         gender:
           type: string
           enum: [male, female, other, prefer_not_to_say]
-        bio:
-          type: string
-          maxLength: 1000
-        phone:
-          type: string
-          maxLength: 20
         email:
           type: string
           format: email
-        address:
-          type: string
-          maxLength: 500
-        city:
-          type: string
-          maxLength: 100
-        country:
-          type: string
-          minLength: 2
-          maxLength: 2
-          description: ISO 3166-1 alpha-2 country code
         timezone:
           type: string
           maxLength: 50
@@ -10621,6 +10767,7 @@ components:
           maxLength: 1000
         metadata:
           type: object
+          description: Your own fields. `metadata.address` becomes the OpenID Connect `address` claim.
 
     ProfileResponse:
       type: object

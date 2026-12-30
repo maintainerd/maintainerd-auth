@@ -212,23 +212,61 @@ func rowPrivateKey(row *SigningKey) (*rsa.PrivateKey, error) {
 		}
 		return jwtplatform.ParseSigningKeyPEM(config.JWTPrivateKey)
 	case row.KeyEncryptionKeyID == kekHKDFv2 || row.KeyEncryptionKeyID == kekMasterV1:
-		decrypt := crypto.DecryptSigningKey
-		if row.KeyEncryptionKeyID == kekMasterV1 { // written before PLT-018
-			decrypt = crypto.DecryptBytes
+		privPEM, _, err := openPrivateKey(row)
+		if err != nil {
+			return nil, err
 		}
-		// Retired keys too, so rotating APP_ENCRYPTION_KEY does not strand the
-		// signing keys sealed under the old one.
-		var err error
-		for _, kek := range append([][]byte{config.AppEncryptionKey()}, config.AppEncryptionPreviousKeys()...) {
-			var privPEM []byte
-			if privPEM, err = decrypt(row.PrivateKeyEncrypted, kek); err == nil {
-				return jwtplatform.ParseSigningKeyPEM(privPEM)
-			}
-		}
-		return nil, fmt.Errorf("decrypt: %w", err)
+		return jwtplatform.ParseSigningKeyPEM(privPEM)
 	default:
 		return jwtplatform.ParseSigningKeyPEM(row.PrivateKeyEncrypted)
 	}
+}
+
+// openPrivateKey unseals a row's private key, with the retired keys too, so
+// rotating APP_ENCRYPTION_KEY does not strand the signing keys sealed under the
+// old one. isCurrent says that it was sealed the way a new key would be.
+func openPrivateKey(row *SigningKey) (privPEM []byte, isCurrent bool, err error) {
+	decrypt := crypto.DecryptSigningKey
+	if row.KeyEncryptionKeyID == kekMasterV1 { // written before PLT-018
+		decrypt = crypto.DecryptBytes
+	}
+	for i, kek := range append([][]byte{config.AppEncryptionKey()}, config.AppEncryptionPreviousKeys()...) {
+		if privPEM, err = decrypt(row.PrivateKeyEncrypted, kek); err == nil {
+			return privPEM, i == 0 && row.KeyEncryptionKeyID == kekHKDFv2, nil
+		}
+	}
+	return nil, false, fmt.Errorf("decrypt: %w", err)
+}
+
+// ReencryptSigningKeys seals the private halves of the stored signing keys under
+// the current APP_ENCRYPTION_KEY, as runner.ReencryptSecrets does for the other
+// secrets (PLT-074).
+func ReencryptSigningKeys(ctx context.Context, db *gorm.DB) (sealed, failed int, err error) {
+	var rows []SigningKey
+	if err := db.WithContext(ctx).Where("key_encryption_key_id IN ? AND length(private_key_encrypted) > 0", []string{kekMasterV1, kekHKDFv2}).Find(&rows).Error; err != nil {
+		return 0, 0, fmt.Errorf("signing keys: %w", err)
+	}
+	for i := range rows {
+		row := &rows[i]
+		privPEM, isCurrent, err := openPrivateKey(row)
+		if err != nil {
+			failed++
+			slog.ErrorContext(ctx, "reencrypt: signing key cannot be read with any configured key", "kid", row.KID, "error", err)
+			continue
+		}
+		if isCurrent {
+			continue
+		}
+		stored, kekID, err := encryptPrivateKeyForStorage(privPEM)
+		if err != nil {
+			return sealed, failed, err
+		}
+		if err := db.WithContext(ctx).Model(row).UpdateColumns(map[string]any{"private_key_encrypted": stored, "key_encryption_key_id": kekID}).Error; err != nil {
+			return sealed, failed, fmt.Errorf("signing keys: %w", err)
+		}
+		sealed++
+	}
+	return sealed, failed, nil
 }
 
 // signingKeyRetentionWindow is how long a superseded key stays published. It

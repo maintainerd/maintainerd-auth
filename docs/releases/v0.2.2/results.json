@@ -829,7 +829,13 @@
   },
   "UPG-01": {
    "status": "passed",
-   "seen": "81 tables, changed: brand_images branding email_templates schema_migrations ; new: 087_create_brand_images_table, 088_brand_colour_in_emails, 089_themes_hold_only_changes"
+   "seen": "81 tables, changed: brand_images branding email_templates schema_migrations ; new: 087_create_brand_images_table, 088_brand_colour_in_emails, 089_themes_hold_only_changes",
+   "as": {
+    "area": "Upgrade from the previous release",
+    "title": "Upgrade with data",
+    "steps": "A company with users, apps, themes and logs made with v0.2.1; stop it, start v0.2.2",
+    "expected": "It starts by itself, the migrations run, and only what they change is different"
+   }
   },
   "UPG-02": {
    "status": "passed",
@@ -837,7 +843,13 @@
   },
   "UPG-03": {
    "status": "passed",
-   "seen": "Version 0.2.1 on the new database: users, clients, roles, branding, monitoring"
+   "seen": "Version 0.2.1 on the new database: users, clients, roles, branding, monitoring",
+   "as": {
+    "area": "Upgrade from the previous release",
+    "title": "Go back, or update step by step",
+    "steps": "Start v0.2.1 on the database that v0.2.2 changed",
+    "expected": "It starts, and people sign in"
+   }
   },
   "OFF-01": {
    "status": "passed",

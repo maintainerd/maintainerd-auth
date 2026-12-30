@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.3] — 2026-12-30
+
+How this release was tested: [test report](docs/releases/v0.2.3/test-report.md). What the scanners found: [security report](docs/releases/v0.2.3/security-report.md).
+
+### Added
+
+- **An email about a new device** (AUN-040). When somebody signs in to an account from a browser and system it was not used on before, the account holder gets an email with the browser, the system and the address. The switch "New Device Notification" said so, but only wrote to the log
+- **`auth reencrypt`** (PLT-074) seals every stored secret and signing key under the current `APP_ENCRYPTION_KEY`, so an old key can be removed completely. [How to replace the key](docs/operations/operator-runbook.md#replacing-the-encryption-key)
+
+### Changed
+
+- **One size for the same thing on every page** (UIX-391): the text of tabs, page titles and the titles of cards. Tabs on Security have shorter names
+- A new device is a browser on a system. Before, a new address or an update of the browser counted as one too, so the sign-in log had an entry for a phone almost every day (AUN-040)
+- `@maintainerd/maintainerd-ui` 0.4.1
+
+### Fixed
+
+- Names in tables are complete where there is room, and take a second line on a phone. The hint in a search box fits (UIX-391)
+- An iPhone no longer zooms in on a field (UIX-391)
+- The page of a user in a window of about 1060 pixels no longer breaks "Password" into single letters (UIX-391)
+- A sign-in with a second factor, by an emailed link or after a forced password change is now also checked for a new device and a different location (AUN-040)
+- **The API file** `docs/openapi.yaml` lists the fields that the server reads. 18 of 22 request types differed, among them the password reset, SMS sign-in, applications, sign-in providers and webhooks (HYG-008)
+
 ## [0.2.2] — 2026-12-30
 
 ### Added

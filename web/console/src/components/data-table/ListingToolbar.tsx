@@ -56,7 +56,7 @@ export function ListingToolbar<TRow>({
           value={searchInput}
           onChange={(e) => handleSearchChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          className="w-full min-w-0 bg-background sm:max-w-80"
+          className="w-full min-w-0 bg-background sm:max-w-md"
         />
 
         <FilterPopover groups={filterGroups} filters={filters} onFiltersChange={onFiltersChange} />

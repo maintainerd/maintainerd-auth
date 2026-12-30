@@ -2,7 +2,7 @@
   "listing": {
     "statusFilter": "Status",
     "typeFilter": "Type",
-    "searchPlaceholder": "Search services by name, display name, description, or version…",
+    "searchPlaceholder": "Search services by name or description…",
     "create": "New Service",
     "emptyTitle": "No services yet",
     "emptyDescription": "Register your first service to start managing its APIs, permissions, and policies."

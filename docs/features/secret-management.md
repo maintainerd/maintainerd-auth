@@ -78,6 +78,8 @@ GCP and Azure do not apply `SECRET_PREFIX`; scope access with IAM/vault policies
 | `DB_PASSWORD` | `LoadSecretString` | yes | `config.go` |
 | `SETUP_BOOTSTRAP_TOKEN` | `LoadSecretStringOptional` | no | `config.go` |
 | `REDIS_PASSWORD` | `LoadSecretStringOptional` | no | `redis.go` |
+| `RABBITMQ_URL` | `LoadSecretStringOptional` | no | `config.go` |
+| `CAPTCHA_SECRET` | `LoadSecretStringOptional` | no | `config.go` |
 
 ### Background refresh
 

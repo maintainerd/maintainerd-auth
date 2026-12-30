@@ -42,6 +42,7 @@ The serious problems are concentrated in two places. First, the MFA challenge to
 | ✅ Done | [AUN-035](AUN-035-admin-resets-the-owners-second-factor.md) | 🟡 Medium | Security | An administrator can remove the tenant owner's second factor | Confirmed |
 | ✅ Done | [AUN-036](AUN-036-lockout-notice-never-sent.md) | 🟡 Medium | Bug | "Notify User On Lockout" never sends anything, and the wait is always the full one | Confirmed |
 | ✅ Done | [AUN-038](AUN-038-no-backup-codes-without-authenticator-app.md) | 🟡 Medium | Bug | Somebody with a passkey or text messages cannot get backup codes | Confirmed |
+| ✅ Done | [AUN-040](AUN-040-nobody-is-told-about-a-new-device.md) | 🟡 Medium | Bug | Nobody is told about a new device | Confirmed |
 | ✅ Done | [AUN-013](AUN-013-lockout-counter-keyed-on-identifier-as-typed.md) | ⚪ Low | Security | The account-lockout counter is keyed on the identifier exactly as typed, so username and email are two separate budgets for one account | Confirmed |
 | ✅ Done | [AUN-014](AUN-014-trusted-device-row-not-keyed-by-tenant.md) | ⚪ Low | Bug | A trusted-device row is keyed by (user, device) without the tenant, so trusting a browser in one tenant silently drops the trust granted in another | Confirmed |
 | ✅ Done | [AUN-020](AUN-020-refresh-ignores-disabled-client.md) | ⚪ Low | Bug | First-party refresh keeps working after the client is disabled | Confirmed |

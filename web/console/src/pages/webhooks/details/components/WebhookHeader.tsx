@@ -104,7 +104,7 @@ export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHead
     <>
       <DetailHead
         icon={WebhookIcon}
-        title={<span className="font-mono text-base break-all">{webhook.url}</span>}
+        title={<span className="font-mono break-all">{webhook.url}</span>}
         badge={<StatusBadge status={webhook.status} />}
         subtitle={webhook.description ? <span>{webhook.description}</span> : undefined}
         attributes={attributes}

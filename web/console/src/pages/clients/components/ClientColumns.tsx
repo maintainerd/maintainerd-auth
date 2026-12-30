@@ -39,7 +39,7 @@ export const clientColumns: ColumnDef<Client>[] = [
     cell: ({ row }) => {
       const client = row.original
       return (
-        <div className="flex items-center gap-3 px-3 py-1 max-w-xs">
+        <div className="flex items-center gap-3 px-3 py-1 max-w-xs xl:max-w-md 2xl:max-w-xl">
           <ClientLogo logoUri={client.logo_uri} />
           <div className="flex min-w-0 flex-col gap-1">
             <div className="flex items-center gap-2">

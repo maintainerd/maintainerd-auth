@@ -9,10 +9,12 @@ import (
 
 // subcommands run instead of the server and exit: `auth healthcheck` for the
 // container probe, `auth migrate` to apply migrations once before a rollout
-// when replicas run with MIGRATE_ON_BOOT=false (PLT-037).
+// when replicas run with MIGRATE_ON_BOOT=false (PLT-037), `auth reencrypt` to
+// move stored secrets to a new APP_ENCRYPTION_KEY (PLT-074).
 var subcommands = map[string]func() error{
 	"healthcheck": func() error { return wrapErr("healthcheck", runHealthcheck(healthcheckURLs)) },
 	"migrate":     func() error { return wrapErr("migrate", runMigrate(context.Background())) },
+	"reencrypt":   func() error { return wrapErr("reencrypt", runReencrypt(context.Background())) },
 }
 
 // main is intentionally tiny: all startup work lives in run so the executable

@@ -102,9 +102,36 @@ func TestWrapErr(t *testing.T) {
 	require.EqualError(t, wrapErr("migrate", errors.New("boom")), "migrate: boom")
 }
 
-// Both subcommands are registered; anything else starts the server.
+// Every subcommand is registered; anything else starts the server.
 func TestSubcommands(t *testing.T) {
 	assert.Contains(t, subcommands, "healthcheck")
 	assert.Contains(t, subcommands, "migrate")
-	assert.Len(t, subcommands, 2)
+	assert.Contains(t, subcommands, "reencrypt")
+	assert.Len(t, subcommands, 3)
+}
+
+// PLT-074: `auth reencrypt` runs every part, and fails when a value could not
+// be read, so nobody drops the old key too early.
+func TestRunReencrypt(t *testing.T) {
+	orig := reencryptors
+	t.Cleanup(func() { reencryptors = orig })
+	part := func(sealed, failed int, err error) func(context.Context, *gorm.DB) (int, int, error) {
+		return func(context.Context, *gorm.DB) (int, int, error) { return sealed, failed, err }
+	}
+	parts := func(p ...func(context.Context, *gorm.DB) (int, int, error)) {
+		reencryptors = append(orig[:0:0], p...)
+	}
+
+	stubSchema(t, nil, nil, nil)
+	parts(part(3, 0, nil), part(1, 0, nil))
+	require.NoError(t, runReencrypt(context.Background()))
+
+	parts(part(3, 2, nil), part(1, 0, nil))
+	assert.ErrorContains(t, runReencrypt(context.Background()), "2 values cannot be read")
+
+	parts(part(3, 0, errors.New("connection lost")), part(1, 0, nil))
+	assert.ErrorContains(t, runReencrypt(context.Background()), "after 3 values: connection lost")
+
+	stubSchema(t, errors.New("no key"), nil, nil)
+	assert.ErrorContains(t, runReencrypt(context.Background()), "load configuration")
 }

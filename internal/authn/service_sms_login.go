@@ -61,6 +61,7 @@ type smsLoginService struct {
 	securitySettingRepo secpolicy.SecuritySettingRepository
 	mfaCoordinator      SMSMFACoordinator
 	minter              AccessTokenMinter
+	notify              securityNotifier
 	messenger           *sms.Messenger // nil → templates read from the database every time
 }
 
@@ -82,12 +83,15 @@ func NewSMSLoginService(
 ) SMSLoginService {
 	var sessions SessionService
 	var settings secpolicy.SecuritySettingRepository
+	var notify securityNotifier
 	for _, option := range options {
 		switch v := option.(type) {
 		case SessionService:
 			sessions = v
 		case secpolicy.SecuritySettingRepository:
 			settings = v
+		case securityNotifier:
+			notify = v
 		}
 	}
 	return &smsLoginService{
@@ -98,6 +102,7 @@ func NewSMSLoginService(
 		tenants:             tenants,
 		userIdentityRepo:    userIdentityRepo,
 		authEventService:    authEventService,
+		notify:              notify,
 		sessionService:      sessions,
 		securitySettingRepo: settings,
 		minter:              minter,
@@ -306,9 +311,6 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 	}
 
 	span.SetStatus(codes.Ok, "")
-	// Record threat success for SMS login — marks device/last-login for future assessments.
-	tenantIDVal := clientTenantID(client)
-	recordLoginThreatSuccess(ctx, s.authEventService, tenantIDVal, user.UserID, secpolicy.LoadThreatPolicy(ctx, s.securitySettingRepo, tenantIDVal))
 
 	// Apply the tenant's MFA policy before issuing a session. SMS OTP is a single
 	// possession factor; when the tenant enforces MFA this login must still be
@@ -353,6 +355,7 @@ func (s *smsLoginService) generateSMSTokenResponse(ctx context.Context, sub stri
 		}
 		sessionID = sess.UserSessionUUID.String()
 	}
+	recordLoginThreatSuccess(ctx, s.authEventService, s.notify, clientTenantID(client), user, secpolicy.LoadThreatPolicy(ctx, s.securitySettingRepo, clientTenantID(client)))
 	authCtx := tokenAuthContextWithPolicy([]string{jwt.AMRSMS}, jwt.ACRLevel1, sessionID, policy, tokenPolicy)
 	authCtx.Roles = s.userRepo
 	accessToken, idToken, refreshToken, err := generateTokenSetWithAuthContext(ctx, s.minter, sub, user, client, authCtx)

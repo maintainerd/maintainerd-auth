@@ -51,7 +51,7 @@ export const SETTINGS: Setting[] = [
   {
     id: 'password',
     tab: 'password',
-    tabLabel: 'Password Policy',
+    tabLabel: 'Passwords',
     configureTitle: 'Configure Password Policy',
     api: '/api/v1/security-settings/password',
     saved: 'Password policy saved successfully',
@@ -68,7 +68,7 @@ export const SETTINGS: Setting[] = [
   {
     id: 'mfa',
     tab: 'mfa',
-    tabLabel: 'Multi-Factor Auth',
+    tabLabel: 'MFA',
     configureTitle: 'Configure MFA',
     api: '/api/v1/security-settings/mfa',
     saved: 'MFA configuration saved successfully',
@@ -84,7 +84,7 @@ export const SETTINGS: Setting[] = [
   {
     id: 'lockout',
     tab: 'lockout',
-    tabLabel: 'Account Lockout',
+    tabLabel: 'Lockout',
     configureTitle: 'Configure Account Lockout',
     api: '/api/v1/security-settings/lockout',
     saved: 'Lockout configuration saved successfully',
@@ -141,7 +141,7 @@ export const SETTINGS: Setting[] = [
   {
     id: 'threat',
     tab: 'threat',
-    tabLabel: 'Threat Protection',
+    tabLabel: 'Threats',
     configureTitle: 'Configure Threat Protection',
     api: '/api/v1/security-settings/threat',
     saved: 'Attack protection settings saved successfully',
@@ -291,7 +291,7 @@ export function uniqueIp(): string {
  */
 export async function openRules(page: Page, search?: string): Promise<void> {
   await page.goto(`/security?tab=ip-restrictions&limit=50${search ? `&search=${encodeURIComponent(search)}` : ''}`)
-  await expect(page.getByRole('tab', { name: 'IP Restrictions' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: 'IP Rules' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByText('Loading')).toHaveCount(0)
 }
 

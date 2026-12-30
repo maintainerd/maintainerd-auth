@@ -15,9 +15,9 @@ test.describe('security tabs', () => {
     await signInToConsole(page, admin)
   })
 
-  test('C-SEC-300 J the selected tab is part of the URL and survives a reload; the default is Password Policy; an unknown tab falls back', async ({ page }) => {
+  test('C-SEC-300 J the selected tab is part of the URL and survives a reload; the default is Passwords; an unknown tab falls back', async ({ page }) => {
     await page.goto('/security')
-    await expect(page.getByRole('tab', { name: 'Password Policy' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('tab', { name: 'Passwords' })).toHaveAttribute('aria-selected', 'true')
     for (const s of SETTINGS) {
       await page.getByRole('tab', { name: s.tabLabel }).click()
       if (s.id !== 'password') await expect(page).toHaveURL(new RegExp(`tab=${s.tab}`))
@@ -44,11 +44,11 @@ test.describe('security tabs', () => {
 
   test('C-SEC-302 K keyboard only: the arrow keys move between the tabs, Tab reaches Configure, Enter opens the form', async ({ page }) => {
     await page.goto('/security?tab=password')
-    await page.getByRole('tab', { name: 'Password Policy' }).focus()
+    await page.getByRole('tab', { name: 'Passwords' }).focus()
     await page.keyboard.press('ArrowRight')
-    await expect(page.getByRole('tab', { name: 'Multi-Factor Auth' })).toBeFocused()
+    await expect(page.getByRole('tab', { name: 'MFA' })).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('tab', { name: 'Multi-Factor Auth' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('tab', { name: 'MFA' })).toHaveAttribute('aria-selected', 'true')
     const configure = page.getByRole('button', { name: 'Configure' })
     for (let i = 0; i < 6 && !(await configure.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
     await expect(configure).toBeFocused()

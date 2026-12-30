@@ -23,7 +23,10 @@ test.describe('sign-in log', () => {
     await row.first().click()
     await openWholeEvent(page)
     await expect(page).toHaveURL(new RegExp(`/logs/${failure.auth_event_id}$`))
-    await expect(page.getByText(failure.event_type, { exact: true })).toBeVisible()
+    // Scope to the detail region: the list stays beside it and shows the same
+    // event type on every other sign-in-failure row in the tenant (C-MON-02
+    // scopes the same way).
+    await expect(page.getByRole('main').last().getByText(failure.event_type, { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Back to Monitoring' }).first().click()
     await expect(page).toHaveURL(/\/monitoring\?tab=logs/)
     await expect(page.getByRole('tab', { name: 'Sign-in Logs' })).toHaveAttribute('aria-selected', 'true')

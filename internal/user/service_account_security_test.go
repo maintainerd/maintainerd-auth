@@ -70,6 +70,7 @@ func TestAccountService_VerifyEmailChange_LostUniquenessRace(t *testing.T) {
 			updateEmailFn: func(uuid.UUID, string) error { return gorm.ErrDuplicatedKey },
 			findByEmailFn: func(string) (*User, error) { return nil, nil },
 		},
+		userTokenRepo: &mockUserTokenRepo{},
 	}
 
 	err := svc.VerifyEmailChange(context.Background(), userID, otp)
@@ -114,6 +115,7 @@ func TestAccountService_VerifyEmailChange_NotifiesPreviousAddress(t *testing.T) 
 			findByIDFn:    func(any, ...string) (*User, error) { return user, nil },
 			updateEmailFn: func(uuid.UUID, string) error { return nil },
 		},
+		userTokenRepo: &mockUserTokenRepo{},
 	}
 
 	require.NoError(t, svc.VerifyEmailChange(context.Background(), userID, otp))
@@ -149,6 +151,7 @@ func TestAccountService_VerifyEmailChange_SendFailureDoesNotFailTheChange(t *tes
 			findByIDFn:    func(any, ...string) (*User, error) { return user, nil },
 			updateEmailFn: func(uuid.UUID, string) error { return nil },
 		},
+		userTokenRepo: &mockUserTokenRepo{},
 	}
 
 	// The change has already committed; a best-effort notice must not roll it
@@ -173,6 +176,7 @@ func TestAccountService_ChangeUsername_LostUniquenessRaceIsConflict(t *testing.T
 			findByUsernameFn: func(string) (*User, error) { return nil, nil },
 			updateUsernameFn: func(uuid.UUID, string) error { return gorm.ErrDuplicatedKey },
 		},
+		userTokenRepo: &mockUserTokenRepo{},
 	}
 
 	err = svc.ChangeUsername(context.Background(), userID, "newname", "pw")

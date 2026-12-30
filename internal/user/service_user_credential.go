@@ -174,6 +174,9 @@ func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenan
 		// Unlike self-service rotation, NOTHING is spared here. The caller is not
 		// the account owner, so there is no session of theirs worth preserving,
 		// and an admin reset is the remedy for a suspected compromise.
+		if e := s.userTokenRepo.RevokeEmailedByUserID(txCtx, user.UserID); e != nil {
+			return apperror.NewInternal("failed to revoke emailed links on password reset", e)
+		}
 		s.notifyLogout(txCtx, user.UserID)
 		if e := s.revokeLiveCredentials(txCtx, user.UserID, shared.SessionRevokePasswordReset); e != nil {
 			return e

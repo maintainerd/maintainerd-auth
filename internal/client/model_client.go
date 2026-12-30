@@ -32,6 +32,7 @@ func (Branding) TableName() string { return "branding" }
 // OAuth grant type constants.
 const (
 	GrantTypeAuthorizationCode = "authorization_code"
+	GrantTypeCIBA              = "urn:openid:params:grant-type:ciba"
 	GrantTypeClientCredentials = "client_credentials"
 	GrantTypeRefreshToken      = "refresh_token"
 )

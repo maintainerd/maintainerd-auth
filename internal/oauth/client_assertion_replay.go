@@ -42,11 +42,8 @@ func (r *ClientAssertionReplay) remember(ctx context.Context, clientID int64, jt
 	if r.store == nil {
 		return r.local.remember(key, now, until)
 	}
-	seen, err := r.store.IsJTIDenied(ctx, key)
-	if err != nil || seen {
-		return false
-	}
-	return r.store.DenyJTI(ctx, key, until.Sub(now)) == nil
+	first, err := r.store.ClaimJTI(ctx, key, until.Sub(now))
+	return err == nil && first
 }
 
 // clientAssertionReplayGuard is the per-process fallback used when no shared

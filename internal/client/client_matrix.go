@@ -134,6 +134,15 @@ func ValidateClientOAuthMatrix(clientType, authMethod string, grantTypes, allowe
 					"a client using \"client_credentials\" must declare allowed_scopes; " +
 						"an empty list permits every scope, which is unbounded for a machine credential")
 			}
+		case GrantTypeCIBA:
+			// The client names the person and this server emails them, so the client
+			// must be authenticated (CIBA Core §7.1): the client_id of a public client
+			// is known to everybody, who could then mail any user and learn who exists.
+			if public || authMethod == TokenAuthMethodNone {
+				return apperror.NewValidation(
+					"grant type \"" + GrantTypeCIBA + "\" is not valid for a " + clientType +
+						" client: it requires client authentication, which a public client cannot provide")
+			}
 		case GrantTypeAuthorizationCode:
 			// m2m has no user and no browser, so there is no authorization code to
 			// exchange.

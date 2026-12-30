@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -68,7 +69,7 @@ func (s *federationService) exchangeExternalToken(ctx context.Context, req Feder
 		span.SetStatus(codes.Error, "oidc validation failed")
 		return nil, apperror.NewUnauthorized("external token validation failed")
 	}
-	if err := s.consumeExternalToken(ctx, req.ExternalToken, claims); err != nil {
+	if err := s.consumeExternalToken(ctx, claims); err != nil {
 		return nil, err
 	}
 
@@ -211,10 +212,14 @@ func (s *federationService) exchangeExternalToken(ctx context.Context, req Feder
 // ID token exchanged at /federation/token.
 const federationTokenReplayPrefix = "federation:exchanged:"
 
-// consumeExternalToken makes an upstream ID token single-use here: its hash is
-// recorded until the token expires, and a second exchange is refused, so a
-// captured ID token cannot mint session after session (IDP-015).
-func (s *federationService) consumeExternalToken(ctx context.Context, rawToken string, claims map[string]any) error {
+// consumeExternalToken makes an upstream ID token single-use here: it is
+// recorded until it expires, and a second exchange is refused, so a captured ID
+// token cannot mint session after session (IDP-015).
+//
+// It is known by its verified claims, never by its text: one signed token has
+// many spellings that all verify (blanks, and the unused last bits of a base64
+// part), so a hash of the text let a changed letter make a used token new.
+func (s *federationService) consumeExternalToken(ctx context.Context, claims map[string]any) error {
 	if s.samlStore == nil {
 		return apperror.NewInternal("token replay store not configured", nil)
 	}
@@ -224,7 +229,11 @@ func (s *federationService) consumeExternalToken(ctx context.Context, rawToken s
 			ttl = d
 		}
 	}
-	sum := sha256.Sum256([]byte(rawToken))
+	content, err := json.Marshal(claims) // map keys are sorted, so equal claims give equal bytes
+	if err != nil {
+		return apperror.NewInternal("failed to record token use", err)
+	}
+	sum := sha256.Sum256(content)
 	stored, err := s.samlStore.SetSessionNX(ctx, federationTokenReplayPrefix+hex.EncodeToString(sum[:]), true, ttl)
 	if err != nil {
 		return apperror.NewInternal("failed to record token use", err)

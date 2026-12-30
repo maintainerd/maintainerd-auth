@@ -55,6 +55,13 @@ func (f *ttlJTIStore) IsJTIDenied(_ context.Context, jti string) (bool, error) {
 	return ok, nil
 }
 
+func (f *ttlJTIStore) ClaimJTI(ctx context.Context, jti string, ttl time.Duration) (bool, error) {
+	if used, err := f.IsJTIDenied(ctx, jti); err != nil || used {
+		return false, err
+	}
+	return true, f.DenyJTI(ctx, jti, ttl)
+}
+
 func TestClientAssertionReplay_SharedStore(t *testing.T) {
 	store := &ttlJTIStore{ttl: map[string]time.Duration{}}
 	replay := NewClientAssertionReplay(store)

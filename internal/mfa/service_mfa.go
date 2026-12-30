@@ -561,6 +561,11 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 
 	case mfaMethodBackupCode:
 		backupRateLimitKey := security.RateLimitKey(fmt.Sprintf("backup_code:%d", userID), "verify")
+		release, err := security.BeginAttempt(ctx, backupRateLimitKey, security.MaxLoginAttempts)
+		if err != nil {
+			return nil, apperror.NewTooManyRequestsAfter(err.Error(), time.Second)
+		}
+		defer release()
 		if err := checkMFARateLimit(ctx, backupRateLimitKey); err != nil {
 			return nil, apperror.NewUnauthorized("too many attempts; try again later")
 		}
@@ -576,6 +581,11 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 
 	case "sms":
 		smsRateLimitKey := security.RateLimitKey(fmt.Sprintf("sms_step_up:%d", userID), "verify")
+		release, err := security.BeginAttempt(ctx, smsRateLimitKey, security.MaxLoginAttempts)
+		if err != nil {
+			return nil, apperror.NewTooManyRequestsAfter(err.Error(), time.Second)
+		}
+		defer release()
 		if err := checkMFARateLimit(ctx, smsRateLimitKey); err != nil {
 			return nil, apperror.NewUnauthorized("too many attempts; try again later")
 		}
@@ -608,6 +618,11 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 
 	case "email_otp":
 		emailRateLimitKey := security.RateLimitKey(fmt.Sprintf("email_otp_step_up:%d", userID), "verify")
+		release, err := security.BeginAttempt(ctx, emailRateLimitKey, security.MaxLoginAttempts)
+		if err != nil {
+			return nil, apperror.NewTooManyRequestsAfter(err.Error(), time.Second)
+		}
+		defer release()
 		if err := checkMFARateLimit(ctx, emailRateLimitKey); err != nil {
 			return nil, apperror.NewUnauthorized("too many attempts; try again later")
 		}

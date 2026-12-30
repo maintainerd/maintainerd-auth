@@ -56,6 +56,13 @@ func (r *recordingJTIDenylister) IsJTIDenied(_ context.Context, _ string) (bool,
 	return false, nil
 }
 
+func (r *recordingJTIDenylister) ClaimJTI(ctx context.Context, jti string, ttl time.Duration) (bool, error) {
+	if used, err := r.IsJTIDenied(ctx, jti); err != nil || used {
+		return false, err
+	}
+	return true, r.DenyJTI(ctx, jti, ttl)
+}
+
 // testM2MSecret is the plaintext an m2m fixture authenticates with. An m2m client
 // is confidential: token_endpoint_auth_method "none" on a non-public client is
 // refused, since client_id is public and would otherwise be enough to mint tokens.

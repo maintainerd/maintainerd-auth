@@ -20,6 +20,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/dpop"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -161,6 +162,9 @@ func authenticatePrivateKeyJWT(ctx context.Context, replay *ClientAssertionRepla
 	}
 
 	token, err := jwtlib.Parse(creds.ClientAssertion, func(t *jwtlib.Token) (interface{}, error) {
+		if err := jwt.RefuseCritical(t); err != nil {
+			return nil, err
+		}
 		kid, _ := t.Header["kid"].(string)
 		key, err := findClientJWK(ctx, replay, client, kid, t.Method.Alg())
 		if err != nil {
@@ -202,6 +206,9 @@ func authenticateClientSecretJWT(ctx context.Context, replay *ClientAssertionRep
 	}
 
 	token, err := jwtlib.Parse(creds.ClientAssertion, func(t *jwtlib.Token) (interface{}, error) {
+		if err := jwt.RefuseCritical(t); err != nil {
+			return nil, err
+		}
 		return jwtlib.VerificationKeySet{Keys: secrets}, nil
 	}, jwtlib.WithLeeway(assertionClockSkew), jwtlib.WithValidMethods(assertionHMACAlgs))
 

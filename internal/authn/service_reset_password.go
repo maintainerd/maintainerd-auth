@@ -202,15 +202,17 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 			return apperror.NewUnauthorized("this link or code has already been used")
 		}
 
-		// Revoke all other password reset tokens for this user
-		existingTokens, txErr := s.userTokenRepo.FindByUserIDAndTokenType(txCtx, user.UserID, shared.TokenTypePasswordReset)
-		if txErr != nil {
-			return apperror.NewInternal("failed to find existing tokens", txErr)
-		}
-		for _, existingToken := range existingTokens {
-			if existingToken.UserTokenUUID != userToken.UserTokenUUID {
-				if txErr := s.userTokenRepo.RevokeByUUID(txCtx, existingToken.UserTokenUUID); txErr != nil {
-					return apperror.NewInternal("failed to revoke existing token", txErr)
+		// Revoke every other reset and sign-in link mailed to this user.
+		for _, tokenType := range []string{shared.TokenTypePasswordReset, shared.TokenTypeMagicLink} {
+			existingTokens, txErr := s.userTokenRepo.FindByUserIDAndTokenType(txCtx, user.UserID, tokenType)
+			if txErr != nil {
+				return apperror.NewInternal("failed to find existing tokens", txErr)
+			}
+			for _, existingToken := range existingTokens {
+				if existingToken.UserTokenUUID != userToken.UserTokenUUID {
+					if txErr := s.userTokenRepo.RevokeByUUID(txCtx, existingToken.UserTokenUUID); txErr != nil {
+						return apperror.NewInternal("failed to revoke existing token", txErr)
+					}
 				}
 			}
 		}

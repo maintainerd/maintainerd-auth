@@ -65,7 +65,7 @@ func TestDeviceAndCIBAExchange_UnreachableIdentity(t *testing.T) {
 	t.Run("ciba", func(t *testing.T) {
 		initTestJWTKeysService(t)
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 		svc := &oauthCIBAService{
 			minter:     jwt.Minter{},
 			db:         db,
@@ -79,7 +79,7 @@ func TestDeviceAndCIBAExchange_UnreachableIdentity(t *testing.T) {
 			userIdentityRepo: &mockUserIdentityRepo{},
 			authEventService: &mockAuthEventService{},
 		}
-		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_grant", oerr.Code)
 	})

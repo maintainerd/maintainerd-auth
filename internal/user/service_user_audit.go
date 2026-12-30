@@ -119,7 +119,7 @@ func (s *userService) UnlockUser(ctx context.Context, userUUID uuid.UUID, tenant
 		}
 	}
 	for _, scope := range []int64{tenantID, 0} {
-		for _, identifier := range typed {
+		for _, identifier := range append([]string{security.AccountLockoutKey(u.UserID)}, typed...) {
 			security.ResetFailedAttempts(ctx, fmt.Sprintf("%d:%s", scope, identifier))
 		}
 	}

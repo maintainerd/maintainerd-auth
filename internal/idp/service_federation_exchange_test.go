@@ -593,4 +593,25 @@ func TestFederationService_ExchangeExternalToken_OptInAndReplay(t *testing.T) {
 		_, err = svc.ExchangeExternalToken(context.Background(), req)
 		require.ErrorContains(t, err, "already been exchanged")
 	})
+
+	t.Run("the same token re-encoded is still refused", func(t *testing.T) {
+		// One signed token has many byte spellings that all verify (a trailing
+		// newline, the unused last bits of a base64 part). Single use is keyed on
+		// the verified claims, not the token text, so a re-spelling cannot pass as
+		// a fresh token.
+		stubOIDCClaims(t, map[string]interface{}{"exp": float64(time.Now().Add(time.Hour).Unix())})
+		idp := activeOIDCProvider("idp-1")
+		svc := &federationService{samlStore: newFakeSAMLStore(), idpRepo: &mockIdentityProviderRepo{
+			findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
+		}}
+		first := req
+		first.ExternalToken = "header.body.sig"
+		_, err := svc.ExchangeExternalToken(context.Background(), first)
+		require.ErrorContains(t, err, "missing 'sub'")
+
+		reencoded := req
+		reencoded.ExternalToken = "header.body.sig\n" // a different string, the same claims
+		_, err = svc.ExchangeExternalToken(context.Background(), reencoded)
+		require.ErrorContains(t, err, "already been exchanged")
+	})
 }

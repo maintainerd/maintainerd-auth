@@ -43,13 +43,20 @@ func accountPasswordThrottleKey(userUUID uuid.UUID) string {
 }
 
 // checkAccountPasswordThrottle reports whether the caller may attempt another
-// password verification, writing the 429 itself when they may not.
-func checkAccountPasswordThrottle(w http.ResponseWriter, r *http.Request, userUUID uuid.UUID) bool {
-	if err := security.CheckRateLimit(r.Context(), accountPasswordThrottleKey(userUUID)); err != nil {
-		resp.Error(w, http.StatusTooManyRequests, "Too many attempts. Please try again later.")
-		return false
+// password verification, writing the 429 itself when they may not. release is
+// called once the outcome is recorded.
+func checkAccountPasswordThrottle(w http.ResponseWriter, r *http.Request, userUUID uuid.UUID) (release func(), ok bool) {
+	key := accountPasswordThrottleKey(userUUID)
+	release, err := security.BeginAttempt(r.Context(), key, security.MaxLoginAttempts)
+	if err == nil {
+		err = security.CheckRateLimit(r.Context(), key)
 	}
-	return true
+	if err != nil {
+		release()
+		resp.Error(w, http.StatusTooManyRequests, "Too many attempts. Please try again later.")
+		return nil, false
+	}
+	return release, true
 }
 
 // GetAccount returns consolidated user information: profile, roles, permissions, tenant.
@@ -174,9 +181,11 @@ func (h *AccountHandler) InitiateEmailChange(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if !checkAccountPasswordThrottle(w, r, user.UserUUID) {
+	release, ok := checkAccountPasswordThrottle(w, r, user.UserUUID)
+	if !ok {
 		return
 	}
+	defer release()
 
 	if err := h.accountService.InitiateEmailChange(r.Context(), user.UserID, req.NewEmail, req.CurrentPassword); err != nil {
 		security.RecordFailedAttempt(r.Context(), accountPasswordThrottleKey(user.UserUUID))
@@ -236,9 +245,11 @@ func (h *AccountHandler) ChangeUsername(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if !checkAccountPasswordThrottle(w, r, user.UserUUID) {
+	release, ok := checkAccountPasswordThrottle(w, r, user.UserUUID)
+	if !ok {
 		return
 	}
+	defer release()
 
 	if err := h.accountService.ChangeUsername(r.Context(), user.UserID, req.NewUsername, req.CurrentPassword); err != nil {
 		security.RecordFailedAttempt(r.Context(), accountPasswordThrottleKey(user.UserUUID))
@@ -274,10 +285,11 @@ func (h *AccountHandler) ChangePassword(w http.ResponseWriter, r *http.Request) 
 	// accountPasswordThrottleKey for why, and why the budget is shared with the
 	// other three /account endpoints that verify a password.
 	throttleKey := accountPasswordThrottleKey(user.UserUUID)
-	if err := security.CheckRateLimit(r.Context(), throttleKey); err != nil {
-		resp.Error(w, http.StatusTooManyRequests, "Too many password change attempts. Please try again later.")
+	release, ok := checkAccountPasswordThrottle(w, r, user.UserUUID)
+	if !ok {
 		return
 	}
+	defer release()
 
 	// The caller's own session, so it can be spared when the others are revoked.
 	// Absent (no sid claim) means everything gets revoked — see the service.
@@ -324,9 +336,11 @@ func (h *AccountHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !checkAccountPasswordThrottle(w, r, user.UserUUID) {
+	release, ok := checkAccountPasswordThrottle(w, r, user.UserUUID)
+	if !ok {
 		return
 	}
+	defer release()
 
 	result, err := h.accountService.DeleteAccount(r.Context(), user.UserID, req.CurrentPassword)
 	if err != nil {

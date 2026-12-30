@@ -23,16 +23,16 @@ const testAPIAudience = "https://api.example.com"
 
 // expectClientThenAudience expects the client lookup (client row, Tenant
 // preload) and then the client→API link count.
-func expectClientThenAudience(mock sqlmock.Sqlmock, grant string, linked bool) {
+func expectClientThenAudience(t *testing.T, mock sqlmock.Sqlmock, grant string, linked bool) {
 	rows := sqlmock.NewRows([]string{
 		"client_id", "client_uuid", "tenant_id", "identity_provider_id", "name", "display_name",
-		"client_type", "domain", "identifier", "secret", "status",
+		"client_type", "domain", "identifier", "secret_hash", "status",
 		"is_default", "is_system", "token_endpoint_auth_method",
 		"grant_types", "response_types", "require_consent", "created_at", "updated_at",
 	}).AddRow(
 		10, uuid.New(), 1, int64(100), "test-client", "Test Client",
-		"spa", nil, "my-client", nil, "active",
-		false, false, "none",
+		"traditional", nil, "my-client", testM2MSecretHash(t), "active",
+		false, false, TokenAuthMethodSecretBasic,
 		pq.StringArray{grant}, pq.StringArray{ResponseTypeCode}, false, time.Now(), time.Now(),
 	)
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WillReturnRows(rows)
@@ -49,14 +49,14 @@ func TestDeviceAuthorize_Audience(t *testing.T) {
 
 	t.Run("a linked API is stored on the device code", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectClientThenAudience(mock, GrantTypeDeviceCode, true)
+		expectClientThenAudience(t, mock, GrantTypeDeviceCode, true)
 		var created *OAuthDeviceCode
 		svc := newOAuthDeviceSvc(db, &mockOAuthDeviceCodeRepo{createFn: func(e *OAuthDeviceCode) (*OAuthDeviceCode, error) {
 			created = e
 			return e, nil
 		}}, &mockUserRepo{}, &mockAuthEventService{})
 
-		_, oerr := svc.Authorize(ctx, OAuthDeviceAuthorizationRequestDTO{Scope: "openid", Resource: testAPIAudience}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.Authorize(ctx, OAuthDeviceAuthorizationRequestDTO{Scope: "openid", Resource: testAPIAudience}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		require.NotNil(t, created)
 		require.NotNil(t, created.Audience)
@@ -65,10 +65,10 @@ func TestDeviceAuthorize_Audience(t *testing.T) {
 
 	t.Run("an API the client is not linked to is invalid_target", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectClientThenAudience(mock, GrantTypeDeviceCode, false)
+		expectClientThenAudience(t, mock, GrantTypeDeviceCode, false)
 		svc := newOAuthDeviceSvc(db, &mockOAuthDeviceCodeRepo{}, &mockUserRepo{}, &mockAuthEventService{})
 
-		_, oerr := svc.Authorize(ctx, OAuthDeviceAuthorizationRequestDTO{Scope: "openid", Audience: testAPIAudience}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.Authorize(ctx, OAuthDeviceAuthorizationRequestDTO{Scope: "openid", Audience: testAPIAudience}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_target", oerr.Code)
 	})
@@ -80,14 +80,14 @@ func TestCIBAInitiate_Audience(t *testing.T) {
 
 	t.Run("a linked API is stored on the request", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectClientThenAudience(mock, GrantTypeCIBA, true)
+		expectClientThenAudience(t, mock, GrantTypeCIBA, true)
 		var created *OAuthCIBARequest
 		svc := newOAuthCIBASvc(db, &mockOAuthCIBARepo{createFn: func(e *OAuthCIBARequest) (*OAuthCIBARequest, error) {
 			created = e
 			return e, nil
 		}}, users, &mockAuthEventService{})
 
-		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com", Audience: testAPIAudience}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com", Audience: testAPIAudience}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		require.NotNil(t, created)
 		require.NotNil(t, created.Audience)
@@ -96,10 +96,10 @@ func TestCIBAInitiate_Audience(t *testing.T) {
 
 	t.Run("an API the client is not linked to is invalid_target", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectClientThenAudience(mock, GrantTypeCIBA, false)
+		expectClientThenAudience(t, mock, GrantTypeCIBA, false)
 		svc := newOAuthCIBASvc(db, &mockOAuthCIBARepo{}, users, &mockAuthEventService{})
 
-		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com", Audience: testAPIAudience}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com", Audience: testAPIAudience}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_target", oerr.Code)
 	})
@@ -136,7 +136,7 @@ func TestDeviceAndCIBAExchange_StoredAudienceIsTheTokenAud(t *testing.T) {
 			}},
 			userRepo: users, userIdentityRepo: reachableIdentity(), authEventService: &mockAuthEventService{},
 		}
-		res, oerr := svc.ExchangeToken(ctx, OAuthDeviceTokenRequestDTO{DeviceCode: "x"}, OAuthClientCredentials{ClientID: "my-client"})
+		res, oerr := svc.ExchangeToken(ctx, OAuthDeviceTokenRequestDTO{DeviceCode: "x"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		assert.Equal(t, testAPIAudience, aud(t, res.AccessToken))
 	})
@@ -144,7 +144,7 @@ func TestDeviceAndCIBAExchange_StoredAudienceIsTheTokenAud(t *testing.T) {
 	t.Run("ciba", func(t *testing.T) {
 		initTestJWTKeysService(t)
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 		expectPermissions(mock)
 		svc := &oauthCIBAService{
 			minter: jwt.Minter{}, db: db, clientRepo: &mockClientRepo{},
@@ -155,7 +155,7 @@ func TestDeviceAndCIBAExchange_StoredAudienceIsTheTokenAud(t *testing.T) {
 			}},
 			userRepo: users, userIdentityRepo: reachableIdentity(), authEventService: &mockAuthEventService{},
 		}
-		res, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "x"}, OAuthClientCredentials{ClientID: "my-client"})
+		res, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "x"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		assert.Equal(t, testAPIAudience, aud(t, res.AccessToken))
 	})

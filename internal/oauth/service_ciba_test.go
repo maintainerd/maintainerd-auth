@@ -50,6 +50,7 @@ func newOAuthCIBASvc(
 }
 
 type mockOAuthCIBARepo struct {
+	unanswered          int64
 	findCIBAReqByHashFn func(string) (*OAuthCIBARequest, error)
 	createFn            func(*OAuthCIBARequest) (*OAuthCIBARequest, error)
 	updateStatusFn      func(int64, string) error
@@ -90,6 +91,10 @@ func (m *mockOAuthCIBARepo) UpdateApprovalContext(ctx context.Context, id int64,
 	}
 	return m.UpdateApproval(ctx, id, userID)
 }
+func (m *mockOAuthCIBARepo) CountUnanswered(context.Context, int64, time.Time) (int64, error) {
+	return m.unanswered, nil
+}
+
 func (m *mockOAuthCIBARepo) UpdateLastPollAt(_ context.Context, id int64) error {
 	if m.updateLastPollAtFn != nil {
 		return m.updateLastPollAtFn(id)
@@ -125,17 +130,20 @@ func (m *mockOAuthCIBARepo) Paginate(_ map[string]any, _, _ int, _ ...string) (*
 	return nil, nil
 }
 
-func expectCIBAClientLookup(mock sqlmock.Sqlmock) {
+// expectCIBAClientLookup finds a client that authenticates with testM2MSecret: a
+// public one may not start a backchannel request.
+func expectCIBAClientLookup(t *testing.T, mock sqlmock.Sqlmock) {
+	t.Helper()
 	rows := sqlmock.NewRows([]string{
 		"client_id", "client_uuid", "tenant_id", "identity_provider_id", "name", "display_name",
-		"client_type", "domain", "identifier", "secret", "status",
+		"client_type", "domain", "identifier", "secret_hash", "status",
 		"is_default", "is_system", "token_endpoint_auth_method",
 		"grant_types", "response_types", "access_token_ttl", "refresh_token_ttl",
 		"require_consent", "created_at", "updated_at",
 	}).AddRow(
 		10, uuid.New(), 1, int64(100), "test-client", "Test Client",
-		"spa", nil, "my-client", nil, "active",
-		false, false, "none",
+		"traditional", nil, "my-client", testM2MSecretHash(t), "active",
+		false, false, TokenAuthMethodSecretBasic,
 		pq.StringArray{"urn:openid:params:grant-type:ciba"}, pq.StringArray{ResponseTypeCode}, nil, nil,
 		false, time.Now(), time.Now(),
 	)
@@ -185,18 +193,18 @@ func TestOAuthCIBAService_Initiate(t *testing.T) {
 
 		svc := newOAuthCIBASvc(db, &mockOAuthCIBARepo{}, &mockUserRepo{}, &mockAuthEventService{})
 
-		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "unauthorized_client", oerr.Code)
 	})
 
 	t.Run("empty login_hint", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		svc := newOAuthCIBASvc(db, &mockOAuthCIBARepo{}, &mockUserRepo{}, &mockAuthEventService{})
 
-		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_request", oerr.Code)
 		assert.Contains(t, oerr.Description, "login_hint")
@@ -204,7 +212,7 @@ func TestOAuthCIBAService_Initiate(t *testing.T) {
 
 	t.Run("user repo error on login_hint lookup", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		svc := newOAuthCIBASvc(db, &mockOAuthCIBARepo{},
 			&mockUserRepo{
@@ -214,14 +222,14 @@ func TestOAuthCIBAService_Initiate(t *testing.T) {
 			},
 			&mockAuthEventService{})
 
-		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "server_error", oerr.Code)
 	})
 
 	t.Run("user not found by login_hint", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		svc := newOAuthCIBASvc(db, &mockOAuthCIBARepo{},
 			&mockUserRepo{
@@ -231,7 +239,7 @@ func TestOAuthCIBAService_Initiate(t *testing.T) {
 			},
 			&mockAuthEventService{})
 
-		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		// OAU-009: CIBA Core 1.0 §13 error code.
 		assert.Equal(t, "unknown_user_id", oerr.Code)
@@ -243,14 +251,14 @@ func TestOAuthCIBAService_Initiate(t *testing.T) {
 		db, mock := newMockDB(t)
 		rows := sqlmock.NewRows([]string{
 			"client_id", "client_uuid", "tenant_id", "identity_provider_id", "name", "display_name",
-			"client_type", "domain", "identifier", "secret", "status",
+			"client_type", "domain", "identifier", "secret_hash", "status",
 			"is_default", "is_system", "token_endpoint_auth_method",
 			"grant_types", "response_types", "access_token_ttl", "refresh_token_ttl",
 			"require_consent", "allowed_scopes", "created_at", "updated_at",
 		}).AddRow(
 			10, uuid.New(), 1, int64(100), "test-client", "Test Client",
-			"spa", nil, "my-client", nil, "active",
-			false, false, "none",
+			"traditional", nil, "my-client", testM2MSecretHash(t), "active",
+			false, false, TokenAuthMethodSecretBasic,
 			pq.StringArray{"urn:openid:params:grant-type:ciba"}, pq.StringArray{ResponseTypeCode}, nil, nil,
 			false, pq.StringArray{"openid"}, time.Now(), time.Now(),
 		)
@@ -266,14 +274,14 @@ func TestOAuthCIBAService_Initiate(t *testing.T) {
 			},
 			&mockAuthEventService{})
 
-		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com", Scope: "profile admin"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com", Scope: "profile admin"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_scope", oerr.Code)
 	})
 
 	t.Run("repo create error", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		svc := newOAuthCIBASvc(db,
 			&mockOAuthCIBARepo{
@@ -288,14 +296,14 @@ func TestOAuthCIBAService_Initiate(t *testing.T) {
 			},
 			&mockAuthEventService{})
 
-		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "server_error", oerr.Code)
 	})
 
 	t.Run("success", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		svc := newOAuthCIBASvc(db, &mockOAuthCIBARepo{},
 			&mockUserRepo{
@@ -305,7 +313,7 @@ func TestOAuthCIBAService_Initiate(t *testing.T) {
 			},
 			&mockAuthEventService{})
 
-		result, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com", Scope: "openid"}, OAuthClientCredentials{ClientID: "my-client"})
+		result, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com", Scope: "openid"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		require.NotNil(t, result)
 		assert.NotEmpty(t, result.AuthReqID)
@@ -315,7 +323,7 @@ func TestOAuthCIBAService_Initiate(t *testing.T) {
 
 	t.Run("with binding_message", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		var capturedBinding *string
 		svc := newOAuthCIBASvc(db,
@@ -336,7 +344,7 @@ func TestOAuthCIBAService_Initiate(t *testing.T) {
 			LoginHint:      "a@b.com",
 			Scope:          "openid",
 			BindingMessage: "confirm transaction 12345",
-		}, OAuthClientCredentials{ClientID: "my-client"})
+		}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		require.NotNil(t, result)
 		assert.NotEmpty(t, result.AuthReqID)
@@ -354,20 +362,20 @@ func TestOAuthCIBAService_Initiate(t *testing.T) {
 			return errors.New("smtp down")
 		}
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 		svc := newOAuthCIBASvc(db, &mockOAuthCIBARepo{},
 			&mockUserRepo{findByEmailFn: func(string) (*User, error) { return &User{UserID: 1, Email: "a@b.com"}, nil }},
 			&mockAuthEventService{})
 		svc.(*oauthCIBAService).mailer = email.NewMailer(cibaMailSource{}, cibaMailSource{}, nil)
 
-		result, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com", Scope: "openid"}, OAuthClientCredentials{ClientID: "my-client"})
+		result, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com", Scope: "openid"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		assert.Contains(t, sent.BodyPlain, "/ciba?auth_req_id="+result.AuthReqID)
 	})
 
 	t.Run("empty email skips notification", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		svc := newOAuthCIBASvc(db, &mockOAuthCIBARepo{},
 			&mockUserRepo{
@@ -377,7 +385,7 @@ func TestOAuthCIBAService_Initiate(t *testing.T) {
 			},
 			&mockAuthEventService{})
 
-		result, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "user@noemail.com", Scope: "openid"}, OAuthClientCredentials{ClientID: "my-client"})
+		result, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "user@noemail.com", Scope: "openid"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		require.NotNil(t, result)
 		assert.NotEmpty(t, result.AuthReqID)
@@ -385,7 +393,7 @@ func TestOAuthCIBAService_Initiate(t *testing.T) {
 
 	t.Run("GenerateRandomString error", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		orig := crypto.GenerateRandomString
 		defer func() { crypto.GenerateRandomString = orig }()
@@ -399,7 +407,7 @@ func TestOAuthCIBAService_Initiate(t *testing.T) {
 			},
 			&mockAuthEventService{})
 
-		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com", Scope: "openid"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com", Scope: "openid"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "server_error", oerr.Code)
 	})
@@ -423,7 +431,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 
 	t.Run("auth_req_id not found", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		svc := newOAuthCIBASvc(db,
 			&mockOAuthCIBARepo{
@@ -433,14 +441,14 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 			},
 			&mockUserRepo{}, &mockAuthEventService{})
 
-		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_grant", oerr.Code)
 	})
 
 	t.Run("repo error", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		svc := newOAuthCIBASvc(db,
 			&mockOAuthCIBARepo{
@@ -450,14 +458,14 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 			},
 			&mockUserRepo{}, &mockAuthEventService{})
 
-		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "server_error", oerr.Code)
 	})
 
 	t.Run("client mismatch", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		svc := newOAuthCIBASvc(db,
 			&mockOAuthCIBARepo{
@@ -473,7 +481,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 			},
 			&mockUserRepo{}, &mockAuthEventService{})
 
-		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_grant", oerr.Code)
 		assert.Contains(t, oerr.Description, "does not belong")
@@ -481,7 +489,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 
 	t.Run("slow_down", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 		lastPoll := time.Now().Add(-1 * time.Second)
 
 		svc := newOAuthCIBASvc(db,
@@ -499,14 +507,14 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 			},
 			&mockUserRepo{}, &mockAuthEventService{})
 
-		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "slow_down", oerr.Code)
 	})
 
 	t.Run("denied", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		svc := newOAuthCIBASvc(db,
 			&mockOAuthCIBARepo{
@@ -522,7 +530,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 			},
 			&mockUserRepo{}, &mockAuthEventService{})
 
-		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "access_denied", oerr.Code)
 		assert.Equal(t, http.StatusBadRequest, oerr.StatusCode, "a token-endpoint error is 400 (CIBA Core §11)")
@@ -530,7 +538,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 
 	t.Run("expired status", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		svc := newOAuthCIBASvc(db,
 			&mockOAuthCIBARepo{
@@ -544,14 +552,14 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 			},
 			&mockUserRepo{}, &mockAuthEventService{})
 
-		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "expired_token", oerr.Code)
 	})
 
 	t.Run("approved with nil userID", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		svc := newOAuthCIBASvc(db,
 			&mockOAuthCIBARepo{
@@ -568,14 +576,14 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 			},
 			&mockUserRepo{}, &mockAuthEventService{})
 
-		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "server_error", oerr.Code)
 	})
 
 	t.Run("user not found after approval", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 		userID := int64(1)
 
 		svc := newOAuthCIBASvc(db,
@@ -600,14 +608,14 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 			},
 			&mockAuthEventService{})
 
-		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_grant", oerr.Code)
 	})
 
 	t.Run("expired", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		svc := newOAuthCIBASvc(db,
 			&mockOAuthCIBARepo{
@@ -621,14 +629,14 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 			},
 			&mockUserRepo{}, &mockAuthEventService{})
 
-		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "expired_token", oerr.Code)
 	})
 
 	t.Run("authorization_pending", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		svc := newOAuthCIBASvc(db,
 			&mockOAuthCIBARepo{
@@ -644,14 +652,14 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 			},
 			&mockUserRepo{}, &mockAuthEventService{})
 
-		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "authorization_pending", oerr.Code)
 	})
 
 	t.Run("denied", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		svc := newOAuthCIBASvc(db,
 			&mockOAuthCIBARepo{
@@ -667,7 +675,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 			},
 			&mockUserRepo{}, &mockAuthEventService{})
 
-		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "access_denied", oerr.Code)
 		assert.Equal(t, http.StatusBadRequest, oerr.StatusCode, "a token-endpoint error is 400 (CIBA Core §11)")
@@ -675,7 +683,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 
 	t.Run("unexpected status", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 
 		svc := newOAuthCIBASvc(db,
 			&mockOAuthCIBARepo{
@@ -691,7 +699,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 			},
 			&mockUserRepo{}, &mockAuthEventService{})
 
-		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_grant", oerr.Code)
 		assert.Contains(t, oerr.Description, "already been used")
@@ -704,7 +712,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 		defer func() { config.AppPublicHostname = origHost }()
 
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 		userID := int64(1)
 
 		svc := newOAuthCIBASvc(db,
@@ -736,7 +744,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 			},
 			&mockAuthEventService{})
 
-		result, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
+		result, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		require.NotNil(t, result)
 		assert.NotEmpty(t, result.AccessToken)
@@ -759,7 +767,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 	t.Run("an already-redeemed auth_req_id mints no second token", func(t *testing.T) {
 		initTestJWTKeysService(t)
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 		userID := int64(1)
 
 		svc := newOAuthCIBASvc(db,
@@ -784,7 +792,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 			&mockUserRepo{},
 			&mockAuthEventService{})
 
-		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_grant", oerr.Code)
 		assert.Contains(t, oerr.Description, "already been redeemed")
@@ -794,7 +802,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 		jwt.ResetJWTKeys()
 
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 		userID := int64(1)
 
 		svc := newOAuthCIBASvc(db,
@@ -826,7 +834,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 			},
 			&mockAuthEventService{})
 
-		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "server_error", oerr.Code)
 	})

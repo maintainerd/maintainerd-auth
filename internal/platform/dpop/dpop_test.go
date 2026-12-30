@@ -50,6 +50,13 @@ func (s *memoryJTIStore) IsJTIDenied(_ context.Context, jti string) (bool, error
 	return ok, nil
 }
 
+func (s *memoryJTIStore) ClaimJTI(ctx context.Context, jti string, ttl time.Duration) (bool, error) {
+	if used, err := s.IsJTIDenied(ctx, jti); err != nil || used {
+		return false, err
+	}
+	return true, s.DenyJTI(ctx, jti, ttl)
+}
+
 func TestValidateProof(t *testing.T) {
 	key := newTestP256Key(t)
 	validProof := signDPoPProof(t, key, proofOptions{
@@ -243,7 +250,7 @@ func TestValidateProof(t *testing.T) {
 			method:     testMethod,
 			requestURL: testRequestURL,
 			store:      &memoryJTIStore{denyErr: errors.New("redis down")},
-			wantErr:    "could not record the proof",
+			wantErr:    "replay check failed",
 		},
 	}
 

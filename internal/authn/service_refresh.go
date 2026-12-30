@@ -201,7 +201,21 @@ func (s *loginService) RefreshToken(ctx context.Context, refreshToken string, se
 	// answered idempotently (above) instead of revoking the family. Skipped when
 	// rotation is disabled — the token then remains reusable by design.
 	if policy.RotateRefreshTokens {
-		s.denylistConsumedRefreshToken(ctx, claims, policy)
+		first, err := s.consumeRefreshToken(ctx, claims, policy)
+		if err != nil {
+			span.SetStatus(codes.Error, "refresh token could not be consumed")
+			return nil, apperror.NewInternal("refresh token could not be consumed", err)
+		}
+		if !first {
+			// Another request spent the token after this one read it as unused. The
+			// set minted above is dropped: handing it out too would leave two live
+			// branches of the family, one of them a thief's, with nothing to notice.
+			replay, err := s.rejectRefreshReuse(ctx, refreshToken)
+			if err == nil && replay == nil {
+				err = apperror.NewUnauthorized("refresh token has already been used")
+			}
+			return replay, err
+		}
 		s.cacheRefreshReplay(ctx, claims, resp, policy)
 	}
 
@@ -284,31 +298,41 @@ func (s *loginService) resolveRefreshSession(ctx context.Context, user *User, te
 	return sessionID, nil
 }
 
-// denylistConsumedRefreshToken best-effort denylists the refresh token's JTI for
-// its remaining lifetime so a rotated token cannot be replayed.
-func (s *loginService) denylistConsumedRefreshToken(ctx context.Context, claims jwtlib.MapClaims, policy secpolicy.EffectiveSessionPolicy) {
-	if s.jtiDenylist == nil {
-		return
-	}
+// consumeRefreshToken marks the refresh token spent for its remaining lifetime
+// and reports whether this request was the one that spent it.
+func (s *loginService) consumeRefreshToken(ctx context.Context, claims jwtlib.MapClaims, policy secpolicy.EffectiveSessionPolicy) (bool, error) {
 	jti, _ := claims["jti"].(string)
-	if strings.TrimSpace(jti) == "" {
-		return
-	}
 	ttl := jwtClaimTTL(claims["exp"])
-	if ttl <= 0 {
-		return
+	if s.jtiDenylist == nil || strings.TrimSpace(jti) == "" || ttl <= 0 {
+		return true, nil
 	}
 	// Deliberately NOT the bare jti: that namespace is the generic access-token
 	// denylist consulted by ValidateTokenWithContext, and writing to it made a
 	// replayed refresh token fail validation before reuse detection could run.
 	// The refresh-scoped key below is the one rejectRefreshReuse reads.
-	if err := s.jtiDenylist.DenyJTI(ctx, refreshUsedKey(jti), ttl); err != nil {
-		// Fail loudly rather than silently leaving the parent replayable.
-		slog.ErrorContext(ctx, "refresh rotation: failed to mark token consumed",
-			"jti", logSafe(jti), "error", err)
-	}
+	//
+	// The overlap window opens first, so a duplicate that already sees the token
+	// as spent also sees that its set is on the way.
 	if policy.RefreshTokenReuseIntervalSeconds > 0 {
 		_ = s.jtiDenylist.DenyJTI(ctx, refreshGraceKey(jti), time.Duration(policy.RefreshTokenReuseIntervalSeconds)*time.Second)
+	}
+	return s.jtiDenylist.ClaimJTI(ctx, refreshUsedKey(jti), ttl)
+}
+
+// refreshReplayWait is how long a duplicate waits for the set that the request
+// ahead of it is about to store.
+const refreshReplayWait = 2 * time.Second
+
+// awaitRefreshReplay returns the set minted when jti was spent, waiting for it
+// while its overlap window is open, or nil.
+func (s *loginService) awaitRefreshReplay(ctx context.Context, jti string) *LoginResponseDTO {
+	for deadline := time.Now().Add(refreshReplayWait); ; time.Sleep(20 * time.Millisecond) {
+		if replay := s.fetchRefreshReplay(ctx, jti); replay != nil {
+			return replay
+		}
+		if open, err := s.jtiDenylist.IsJTIDenied(ctx, refreshGraceKey(jti)); err != nil || !open || time.Now().After(deadline) {
+			return nil
+		}
 	}
 }
 
@@ -355,7 +379,7 @@ func (s *loginService) rejectRefreshReuse(ctx context.Context, refreshToken stri
 	// Consumed. If the set its rotation minted is still cached, we are inside the
 	// overlap window: this is a benign concurrent retry — answer idempotently with
 	// that exact set so the client keeps one valid session.
-	if replay := s.fetchRefreshReplay(ctx, jti); replay != nil {
+	if replay := s.awaitRefreshReplay(ctx, jti); replay != nil {
 		return replay, nil
 	}
 

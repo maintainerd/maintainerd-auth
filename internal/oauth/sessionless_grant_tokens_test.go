@@ -82,7 +82,7 @@ func TestSessionlessGrants_IDTokenAndRefreshToken(t *testing.T) {
 	t.Run("ciba", func(t *testing.T) {
 		initTestJWTKeysService(t)
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 		var created *OAuthRefreshToken
 		svc := &oauthCIBAService{
 			minter: jwt.Minter{},
@@ -95,7 +95,7 @@ func TestSessionlessGrants_IDTokenAndRefreshToken(t *testing.T) {
 			userRepo: users, userIdentityRepo: reachableIdentity(), refreshTokenRepo: capture(&created),
 			authEventService: &mockAuthEventService{},
 		}
-		res, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "x"}, OAuthClientCredentials{ClientID: "my-client"})
+		res, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "x"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		check(t, res, created, subjectTypeCIBA)
 	})

@@ -105,11 +105,8 @@ func (r *logoutTokenReplay) remember(ctx context.Context, jti string) bool {
 		return r.local.remember(jti, now, now.Add(assertionMaxAge))
 	}
 	key := "logout_token:" + jti
-	seen, err := r.store.IsJTIDenied(ctx, key)
-	if err != nil || seen {
-		return false
-	}
-	return r.store.DenyJTI(ctx, key, logoutTokenReplayTTL) == nil
+	first, err := r.store.ClaimJTI(ctx, key, logoutTokenReplayTTL)
+	return err == nil && first
 }
 
 // logoutTokenReplayTTL bounds how long a spent jti is remembered. It only has to

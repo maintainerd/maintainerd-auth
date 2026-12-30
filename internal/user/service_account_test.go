@@ -36,11 +36,14 @@ func newAccountSvc(repos ...interface{}) *accountService {
 	svc := &accountService{
 		audit:            discardAudit(),
 		authEventService: authevent.NoopService(),
+		userTokenRepo:    &mockUserTokenRepo{},
 	}
 	for _, r := range repos {
 		switch v := r.(type) {
 		case UserRepository:
 			svc.userRepo = v
+		case *mockUserTokenRepo:
+			svc.userTokenRepo = v
 		case UserTokenRepository:
 			svc.userTokenRepo = v
 		case ProfileRepository:

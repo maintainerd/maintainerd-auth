@@ -822,6 +822,12 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 		//                  rewrite cannot hand an account over with its existing
 		//                  tokens still working.
 		deactivated := newStatus != user.Status && newStatus != shared.StatusActive
+		if emailChanged {
+			// Links mailed to the previous address must not open the account.
+			if e := s.userTokenRepo.RevokeEmailedByUserID(txCtx, user.UserID); e != nil {
+				return e
+			}
+		}
 		if deactivated || emailChanged || username != user.Username {
 			s.notifyLogout(txCtx, user.UserID)
 			if e := s.revokeLiveCredentials(txCtx, user.UserID, shared.SessionRevokeAdmin); e != nil {

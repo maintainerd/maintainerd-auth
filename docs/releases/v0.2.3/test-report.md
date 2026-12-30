@@ -29,7 +29,7 @@ The tests were made by the maintainer with an AI assistant, not by an outside au
 | Tests of the web apps | 3,419 passed (console 2,087, login app 697, shared code 635) |
 | Tests against real PostgreSQL and Redis, and end to end | Passed |
 | Browser suite (Playwright) | Passed |
-| OpenID conformance suite | @CONF@ |
+| OpenID conformance suite | Passed: 108 modules, no unexpected result. 5 modules of the FAPI 2.0 plan fail as expected, because this version does not support it ([details](../../operations/conformance.md#expected-failures)); 17 end with a picture that a person should look at, which was not done for this release |
 
 ## Tested by hand
 

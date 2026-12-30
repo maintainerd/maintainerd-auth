@@ -163,11 +163,11 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | Area | 🔴 Critical | 🟠 High | 🟡 Medium | ⚪ Low | Open total | ✅ Done | 🔁 Merged dupes |
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
-| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 11 | 20 | 13 | 46 | 46/46 | 6 |
-| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 10 | 22 | 6 | 39 | 39/39 | 1 |
+| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 13 | 21 | 13 | 49 | 49/49 | 6 |
+| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 11 | 23 | 6 | 41 | 41/41 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 7 | 16 | 11 | 34 | 34/34 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 2 | 12 | 22 | 12 | 48 | 47/48 | 0 |
-| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 10 | 24 | 16 | 51 | 51/51 | 8 |
+| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 10 | 25 | 16 | 52 | 52/52 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 16 | 31 | 24 | 71 | 69/71 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 12 | 10 | 8 | 31 | 27/31 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 3 | 5 | 8 | 8/8 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 15 | 7 | 25 | 25/25 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 22 | 111 | 96 | 229 | 227/229 | 0 |
-| **Total** | **17** | **131** | **323** | **215** | **686** | **648/686** | **27** |
+| **Total** | **17** | **134** | **326** | **215** | **692** | **654/692** | **27** |
 
 ### All tickets (most severe first)
 
@@ -221,6 +221,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [AUN-026](03-authn-mfa-sessions/AUN-026-admin-unlock-does-not-unlock-sign-in.md) | 03-authn-mfa-sessions | 🟠 High | Bug | `POST /users/{id}/unlock` answers success but the account stays locked | Confirmed |
 | ✅ Done | [AUN-034](03-authn-mfa-sessions/AUN-034-forbidden-factor-dead-end.md) | 03-authn-mfa-sessions | 🟠 High | Bug | A second factor the tenant forbids locks its owner out of every important action | Confirmed |
 | ✅ Done | [AUN-039](03-authn-mfa-sessions/AUN-039-one-client-for-every-step-of-a-sign-in.md) | 03-authn-mfa-sessions | 🟠 High | Bug | The second factor was refused for people who had come from an app before | Confirmed |
+| ✅ Done | [AUN-041](03-authn-mfa-sessions/AUN-041-online-guessing-metered-read-then-write.md) | 03-authn-mfa-sessions | 🟠 High | Security | Online guessing is metered read-then-write, so a burst outruns the limit | Confirmed |
 | ✅ Done | [DAT-002](09-data-models-performance/DAT-002-code-writes-status-values-the-check-constraints-reject.md) | 09-data-models-performance | 🟠 High | Bug | Code writes values the tables' CHECK constraints reject — the device grant can never issue tokens, deleting a recently active user always fails, "link a provider" can never start, and three more flows break | Confirmed |
 | ✅ Done | [DAT-003](09-data-models-performance/DAT-003-client-delete-filters-client-permissions-on-a-missing-column.md) | 09-data-models-performance | 🟠 High | Bug | Deleting any OAuth client fails with a 500 — the child cleanup filters `client_permissions` on a `client_id` column that table does not have | Confirmed |
 | ✅ Done | [DAT-004](09-data-models-performance/DAT-004-soft-deleted-rows-leak-through-projections-and-raw-queries.md) | 09-data-models-performance | 🟠 High | Security | Soft-deleted rows leak back into live flows — 33 projection structs omit `DeletedAt`, so a redirect URI an admin deleted is still accepted at `/oauth/authorize`, PAR and logout | Confirmed |
@@ -281,6 +282,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [OAU-047](02-oauth-oidc-flows/OAU-047-a-client-on-another-domain-cannot-finish-a-hosted-sign-in.md) | 02-oauth-oidc-flows | 🟠 High | Bug | A client on another domain cannot finish a hosted sign-in | Confirmed |
 | ✅ Done | [OAU-048](02-oauth-oidc-flows/OAU-048-console-silent-sign-in-blocked.md) | 02-oauth-oidc-flows | 🟠 High | Bug | The console's silent sign-in is blocked by its own security header | Confirmed |
 | ✅ Done | [OAU-050](02-oauth-oidc-flows/OAU-050-approval-email-without-a-link.md) | 02-oauth-oidc-flows | 🟠 High | Bug | The email that asks to approve a sign-in has no link | Confirmed |
+| ✅ Done | [OAU-053](02-oauth-oidc-flows/OAU-053-single-use-markers-check-then-set.md) | 02-oauth-oidc-flows | 🟠 High | Security | Single-use markers are check-then-set, so a parallel burst passes more than once | Confirmed |
+| ✅ Done | [OAU-054](02-oauth-oidc-flows/OAU-054-ciba-accepts-public-client.md) | 02-oauth-oidc-flows | 🟠 High | Security | CIBA accepts a client that cannot authenticate, and sends uncapped approval mail | Confirmed |
 | 🔁 Duplicate | [PLT-001](07-platform-infra/PLT-001-pre-auth-ip-restriction-keyed-on-request-host-not-authenticated-tenant.md) | 07-platform-infra | 🟠 High | Security | Pre-auth tenant IP allowlist is enforced for the tenant named by the request host/Origin, not the tenant being authenticated, so it is bypassable (→ TEN-001) | Confirmed |
 | ✅ Done | [PLT-002](07-platform-infra/PLT-002-gitleaks-config-disables-all-detection-rules.md) | 07-platform-infra | 🟠 High | Security | Repository `.gitleaks.toml` replaces the default ruleset with zero rules, so the CI and pre-commit leak scans can never fail | Confirmed |
 | ✅ Done | [PLT-003](07-platform-infra/PLT-003-sms-send-cost-controls-are-inert.md) | 07-platform-infra | 🟠 High | Security | SMS send cost/abuse controls are inert: the per-phone send throttle is never recorded and the daily SMS budget reads a non-existent tenant 0 | Confirmed |
@@ -374,6 +377,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [AUN-036](03-authn-mfa-sessions/AUN-036-lockout-notice-never-sent.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | "Notify User On Lockout" never sends anything, and the wait is always the full one | Confirmed |
 | ✅ Done | [AUN-038](03-authn-mfa-sessions/AUN-038-no-backup-codes-without-authenticator-app.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | Somebody with a passkey or text messages cannot get backup codes | Confirmed |
 | ✅ Done | [AUN-040](03-authn-mfa-sessions/AUN-040-nobody-is-told-about-a-new-device.md) | 03-authn-mfa-sessions | 🟡 Medium | Bug | Nobody is told about a new device | Confirmed |
+| ✅ Done | [AUN-042](03-authn-mfa-sessions/AUN-042-emailed-links-survive-credential-change.md) | 03-authn-mfa-sessions | 🟡 Medium | Security | Reset and sign-in links left in an old mailbox survive an email or password change | Confirmed |
 | ✅ Done | [DAT-010](09-data-models-performance/DAT-010-append-only-and-attempt-tables-have-no-retention.md) | 09-data-models-performance | 🟡 Medium | Performance | Seven tables grow without bound — audit/history tables have no retention job, and `user_lockouts` / `account_link_requests` keep one row per attacker-chosen identifier or link attempt forever | Confirmed |
 | ✅ Done | [DAT-011](09-data-models-performance/DAT-011-hot-path-writes-and-list-queries-scale-with-table-size.md) | 09-data-models-performance | 🟡 Medium | Performance | Query cost grows with table size on hot and public paths — a session write on every request, an uncached PDP, `/setup/status` loading every tenant, full-history audit scans, and keyset pages that skip rows when sorted | Confirmed |
 | ✅ Done | [DAT-012](09-data-models-performance/DAT-012-repositories-drop-the-request-context.md) | 09-data-models-performance | 🟡 Medium | Best practice | The data layer drops the request context — 459 of 464 repository methods and ~100 transactions run without `ctx`, so cancelled requests keep their DB work and DB spans are detached from the request trace | Confirmed |
@@ -460,6 +464,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IDP-052](06-idp-users-privacy/IDP-052-ip-rule-blocks-its-author.md) | 06-idp-users-privacy | 🟡 Medium | Bug | One IP rule locks its author and the whole tenant out | Confirmed |
 | ✅ Done | [IDP-055](06-idp-users-privacy/IDP-055-sign-up-phone-number-is-lost.md) | 06-idp-users-privacy | 🟡 Medium | Bug | The phone number that a sign-up requires is thrown away when the email is verified | Confirmed |
 | ✅ Done | [IDP-059](06-idp-users-privacy/IDP-059-saml-values-before-the-idp-has-them.md) | 06-idp-users-privacy | 🟡 Medium | Bug | Our SAML values are there before the identity provider has given its own | Confirmed |
+| ✅ Done | [IDP-113](06-idp-users-privacy/IDP-113-upstream-token-single-use-keyed-on-text.md) | 06-idp-users-privacy | 🟡 Medium | Security | Upstream token single-use is keyed on the token text, so a re-encoding replays | Confirmed |
 | ✅ Done | [MTN-004](13-multi-tenancy/MTN-004-one-cross-tenant-root-it-authorizer-for-rest-and-grpc.md) | 13-multi-tenancy | 🟡 Medium | Design change | Root-IT cross-tenant access is decided by three different rules, and REST and gRPC disagree on what root IT may do and how narrowly it can be granted | Confirmed |
 | ✅ Done | [MTN-005](13-multi-tenancy/MTN-005-one-tenant-resolution-and-scoping-mechanism-with-arch-test.md) | 13-multi-tenancy | 🟡 Medium | Design change | The request tenant is resolved five different ways and every repository scopes by hand, with no architecture test or real-Postgres test that fails on unscoped tenant access | Confirmed |
 | ✅ Done | [MTN-006](13-multi-tenancy/MTN-006-tenant-owners-and-members-are-copies-of-root-accounts.md) | 13-multi-tenancy | 🟡 Medium | Design change | Tenant owners and members can only be copies of root-tenant accounts (password hash included), the `admin` member role means nothing, and any member holding `tenant:update` can remove other members | Confirmed |
@@ -498,6 +503,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [OAU-049](02-oauth-oidc-flows/OAU-049-profile-step-loses-the-app.md) | 02-oauth-oidc-flows | 🟡 Medium | Bug | Finishing the profile step after an app's request ends on the account page | Confirmed |
 | ✅ Done | [OAU-051](02-oauth-oidc-flows/OAU-051-client-registration-does-not-follow-rfc-7591.md) | 02-oauth-oidc-flows | 🟡 Medium | Bug | Dynamic client registration refuses standard requests | Confirmed |
 | ✅ Done | [OAU-052](02-oauth-oidc-flows/OAU-052-tokens-of-a-closed-account-are-still-vouched-for.md) | 02-oauth-oidc-flows | 🟡 Medium | Security | Tokens of a closed account are still vouched for, and can be traded for new ones | Confirmed |
+| ✅ Done | [OAU-055](02-oauth-oidc-flows/OAU-055-jose-crit-header-ignored.md) | 02-oauth-oidc-flows | 🟡 Medium | Security | A JOSE "crit" header is ignored on our tokens, client assertions and DPoP proofs | Confirmed |
 | ✅ Done | [PLT-004](07-platform-infra/PLT-004-login-bcrypt-double-compare-timing-oracle.md) | 07-platform-infra | 🟡 Medium | Security | Wrong-credential logins for existing users cost two bcrypt operations, unknown users cost one: a timing oracle for user enumeration and a 2x CPU amplifier | Confirmed |
 | ✅ Done | [PLT-005](07-platform-infra/PLT-005-default-trusted-proxy-ranges-allow-x-forwarded-for-spoofing.md) | 07-platform-infra | 🟡 Medium | Security | Default trusted-proxy set covers all RFC1918/ULA space, and the right-to-left XFF walk skips private client IPs, so private-network clients can spoof their IP | Confirmed |
 | ✅ Done | [PLT-006](07-platform-infra/PLT-006-sms-log-provider-writes-otp-codes-to-logs.md) | 07-platform-infra | 🟡 Medium | Security | Tenant-selectable `log` SMS provider writes full SMS bodies (OTP codes) and phone numbers to INFO logs in any environment | Confirmed |

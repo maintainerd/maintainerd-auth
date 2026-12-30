@@ -23,6 +23,8 @@ The protocol core is carefully built in many places: authorization codes are has
 | ✅ Done | [OAU-047](OAU-047-a-client-on-another-domain-cannot-finish-a-hosted-sign-in.md) | 🟠 High | Bug | A client on another domain cannot finish a hosted sign-in | Confirmed |
 | ✅ Done | [OAU-048](OAU-048-console-silent-sign-in-blocked.md) | 🟠 High | Bug | The console's silent sign-in is blocked by its own security header | Confirmed |
 | ✅ Done | [OAU-050](OAU-050-approval-email-without-a-link.md) | 🟠 High | Bug | The email that asks to approve a sign-in has no link | Confirmed |
+| ✅ Done | [OAU-053](OAU-053-single-use-markers-check-then-set.md) | 🟠 High | Security | Single-use markers are check-then-set, so a parallel burst passes more than once | Confirmed |
+| ✅ Done | [OAU-054](OAU-054-ciba-accepts-public-client.md) | 🟠 High | Security | CIBA accepts a client that cannot authenticate, and sends uncapped approval mail | Confirmed |
 | ✅ Done | [OAU-013](OAU-013-authorize-errors-and-prompt-none-never-reach-redirect-uri.md) | 🟡 Medium | Spec compliance | Authorization errors and prompt=none outcomes never reach the client's redirect_uri; silent auth uses a proprietary postMessage | Confirmed |
 | ✅ Done | [OAU-014](OAU-014-prompt-login-consent-select-account-rejected.md) | 🟡 Medium | Spec compliance | prompt=login, prompt=consent and prompt=select_account are rejected with a non-OAuth 400 | Confirmed |
 | ✅ Done | [OAU-015](OAU-015-protocol-endpoints-return-non-oauth-error-envelopes.md) | 🟡 Medium | Spec compliance | Protocol endpoints answer with the app's generic error envelope (and opaque invalid_request) instead of RFC 6749 §5.2 errors | Confirmed |
@@ -46,6 +48,7 @@ The protocol core is carefully built in many places: authorization codes are has
 | ✅ Done | [OAU-049](OAU-049-profile-step-loses-the-app.md) | 🟡 Medium | Bug | Finishing the profile step after an app's request ends on the account page | Confirmed |
 | ✅ Done | [OAU-051](OAU-051-client-registration-does-not-follow-rfc-7591.md) | 🟡 Medium | Bug | Dynamic client registration refuses standard requests | Confirmed |
 | ✅ Done | [OAU-052](OAU-052-tokens-of-a-closed-account-are-still-vouched-for.md) | 🟡 Medium | Security | Tokens of a closed account are still vouched for, and can be traded for new ones | Confirmed |
+| ✅ Done | [OAU-055](OAU-055-jose-crit-header-ignored.md) | 🟡 Medium | Security | A JOSE "crit" header is ignored on our tokens, client assertions and DPoP proofs | Confirmed |
 | ✅ Done | [OAU-029](OAU-029-client-assertion-replay-guard-gaps.md) | ⚪ Low | Security | Client-assertion jti replay guard is per-process, globally keyed, and forgets a jti before the assertion expires | Confirmed |
 | ✅ Done | [OAU-030](OAU-030-discovery-metadata-inaccuracies.md) | ⚪ Low | Spec compliance | Discovery metadata advertises capabilities that do not exist and omits required members | Confirmed |
 | ✅ Done | [OAU-031](OAU-031-userinfo-endpoint-conformance-gaps.md) | ⚪ Low | Spec compliance | UserInfo endpoint deviates from OIDC Core §5.3 (no POST, no openid check, non-RFC 6750 401, sparse claims) | Confirmed |

@@ -50,6 +50,7 @@
 | ✅ Done | [IDP-052](IDP-052-ip-rule-blocks-its-author.md) | 🟡 Medium | Bug | One IP rule locks its author and the whole tenant out | Confirmed |
 | ✅ Done | [IDP-055](IDP-055-sign-up-phone-number-is-lost.md) | 🟡 Medium | Bug | The phone number that a sign-up requires is thrown away when the email is verified | Confirmed |
 | ✅ Done | [IDP-059](IDP-059-saml-values-before-the-idp-has-them.md) | 🟡 Medium | Bug | Our SAML values are there before the identity provider has given its own | Confirmed |
+| ✅ Done | [IDP-113](IDP-113-upstream-token-single-use-keyed-on-text.md) | 🟡 Medium | Security | Upstream token single-use is keyed on the token text, so a re-encoding replays | Confirmed |
 | ✅ Done | [IDP-027](IDP-027-saml-single-use-guards-are-not-atomic.md) | ⚪ Low | Bug | SAML single-use guards (RelayState nonce, IdP LogoutRequest ID, exchange code) are check-then-set, so concurrent replays both succeed | Confirmed |
 | ✅ Done | [IDP-028](IDP-028-saml-logout-hint-not-bound-to-client-or-tenant.md) | ⚪ Low | Security | SAML SP-initiated logout accepts an `id_token_hint` issued to any client (and any tenant) and then revokes *all* of the subject's sessions | Confirmed |
 | ✅ Done | [IDP-029](IDP-029-mode-b-uses-upstream-id-credentials-for-apis.md) | ⚪ Low | Design change | Mode B token federation authorizes API calls with upstream **ID tokens**, requires `aud` = the upstream client id (making "allowed audiences" redundant), skips `azp`, and does JIT + a DB write on every request | Confirmed |

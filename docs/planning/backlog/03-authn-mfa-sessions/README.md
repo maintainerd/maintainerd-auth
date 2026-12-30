@@ -21,6 +21,7 @@ The serious problems are concentrated in two places. First, the MFA challenge to
 | ✅ Done | [AUN-026](AUN-026-admin-unlock-does-not-unlock-sign-in.md) | 🟠 High | Bug | `POST /users/{id}/unlock` answers success but the account stays locked | Confirmed |
 | ✅ Done | [AUN-034](AUN-034-forbidden-factor-dead-end.md) | 🟠 High | Bug | A second factor the tenant forbids locks its owner out of every important action | Confirmed |
 | ✅ Done | [AUN-039](AUN-039-one-client-for-every-step-of-a-sign-in.md) | 🟠 High | Bug | The second factor was refused for people who had come from an app before | Confirmed |
+| ✅ Done | [AUN-041](AUN-041-online-guessing-metered-read-then-write.md) | 🟠 High | Security | Online guessing is metered read-then-write, so a burst outruns the limit | Confirmed |
 | ✅ Done | [AUN-006](AUN-006-magic-link-send-enumerates-accounts.md) | 🟡 Medium | Design change | Magic-link send returns 404 "no account found with that email address", turning the public endpoint into an account-enumeration oracle | Confirmed |
 | ✅ Done | [AUN-007](AUN-007-registration-issues-session-to-unverified-account.md) | 🟡 Medium | Spec compliance | Registration mints a full access/ID/refresh token set and a session for an account the tenant policy left pending and unverified | Confirmed |
 | ✅ Done | [AUN-008](AUN-008-credentials-echoed-in-body-in-cookie-mode.md) | 🟡 Medium | Security | In cookie-delivery mode the login/MFA/register responses still return the access and refresh tokens in the JSON body, defeating the httpOnly design | Confirmed |
@@ -43,6 +44,7 @@ The serious problems are concentrated in two places. First, the MFA challenge to
 | ✅ Done | [AUN-036](AUN-036-lockout-notice-never-sent.md) | 🟡 Medium | Bug | "Notify User On Lockout" never sends anything, and the wait is always the full one | Confirmed |
 | ✅ Done | [AUN-038](AUN-038-no-backup-codes-without-authenticator-app.md) | 🟡 Medium | Bug | Somebody with a passkey or text messages cannot get backup codes | Confirmed |
 | ✅ Done | [AUN-040](AUN-040-nobody-is-told-about-a-new-device.md) | 🟡 Medium | Bug | Nobody is told about a new device | Confirmed |
+| ✅ Done | [AUN-042](AUN-042-emailed-links-survive-credential-change.md) | 🟡 Medium | Security | Reset and sign-in links left in an old mailbox survive an email or password change | Confirmed |
 | ✅ Done | [AUN-013](AUN-013-lockout-counter-keyed-on-identifier-as-typed.md) | ⚪ Low | Security | The account-lockout counter is keyed on the identifier exactly as typed, so username and email are two separate budgets for one account | Confirmed |
 | ✅ Done | [AUN-014](AUN-014-trusted-device-row-not-keyed-by-tenant.md) | ⚪ Low | Bug | A trusted-device row is keyed by (user, device) without the tenant, so trusting a browser in one tenant silently drops the trust granted in another | Confirmed |
 | ✅ Done | [AUN-020](AUN-020-refresh-ignores-disabled-client.md) | ⚪ Low | Bug | First-party refresh keeps working after the client is disabled | Confirmed |

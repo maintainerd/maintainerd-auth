@@ -43,6 +43,9 @@ func buildECPublicKey(crv string, x, y []byte) (*ecdsa.PublicKey, error) {
 	return pub, nil
 }
 
+// minRSAKeyBits is the shortest RSA proof key accepted (RFC 7518 §3.3).
+const minRSAKeyBits = 2048
+
 // buildRSAPublicKey reconstructs an *rsa.PublicKey from base64url-encoded n and e.
 func buildRSAPublicKey(nb64, eb64 string) (*rsa.PublicKey, error) {
 	nBytes, err := base64.RawURLEncoding.DecodeString(nb64)
@@ -58,6 +61,10 @@ func buildRSAPublicKey(nb64, eb64 string) (*rsa.PublicKey, error) {
 	e := int(new(big.Int).SetBytes(eBytes).Int64())
 	if e == 0 {
 		return nil, fmt.Errorf("RSA JWK e decoded to zero")
+	}
+
+	if n.BitLen() < minRSAKeyBits {
+		return nil, fmt.Errorf("RSA JWK is shorter than %d bits", minRSAKeyBits)
 	}
 
 	return &rsa.PublicKey{N: n, E: e}, nil

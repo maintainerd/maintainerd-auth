@@ -29,6 +29,7 @@ import (
 	"time"
 
 	jwtlib "github.com/golang-jwt/jwt/v5"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -38,16 +39,19 @@ const (
 	// proofMaxAge is the maximum age of a DPoP proof JWT (RFC 9449 §11.1).
 	proofMaxAge = 5 * time.Minute
 
-	// replayWindowTTL is how long a used DPoP JTI is kept in the denylist to
-	// prevent replay attacks. Must be >= proofMaxAge.
-	replayWindowTTL = proofMaxAge
+	// proofClockSkew is how far ahead of this server's clock a proof may be dated.
+	proofClockSkew = 30 * time.Second
+
+	// replayWindowTTL is how long a used DPoP JTI is remembered: as long as any
+	// proof can be valid, one dated ahead included.
+	replayWindowTTL = proofMaxAge + proofClockSkew
 )
 
 // JTIStore is the interface used to check and record DPoP proof JTIs for
 // replay prevention. Implemented by the Redis cache.
 type JTIStore interface {
-	DenyJTI(ctx context.Context, jti string, ttl time.Duration) error
-	IsJTIDenied(ctx context.Context, jti string) (bool, error)
+	// ClaimJTI records jti and reports whether it was unused, in one step.
+	ClaimJTI(ctx context.Context, jti string, ttl time.Duration) (bool, error)
 }
 
 // Claims holds the validated contents of a DPoP proof JWT.
@@ -126,6 +130,9 @@ func ValidateProof(
 
 	// Now verify the signature using the extracted public key.
 	verified, err := jwtlib.Parse(proofHeader, func(t *jwtlib.Token) (interface{}, error) {
+		if err := jwt.RefuseCritical(t); err != nil {
+			return nil, err
+		}
 		switch t.Method.(type) {
 		case *jwtlib.SigningMethodECDSA, *jwtlib.SigningMethodRSA:
 			return pubKey, nil
@@ -166,7 +173,7 @@ func ValidateProof(
 		return nil, fmt.Errorf("DPoP proof iat invalid: %w", err)
 	}
 	age := time.Since(iat)
-	if age > proofMaxAge || age < -30*time.Second {
+	if age > proofMaxAge || age < -proofClockSkew {
 		return nil, fmt.Errorf("DPoP proof is too old or in the future (age=%s)", age.Round(time.Second))
 	}
 
@@ -185,21 +192,16 @@ func ValidateProof(
 		// jti (RFC 9449 only requires uniqueness per key), and anyone able to guess
 		// or observe a jti could pre-burn it to deny a legitimate proof.
 		replayKey := "dpop:" + thumbprint + ":" + jti
-		used, checkErr := store.IsJTIDenied(ctx, replayKey)
-		if checkErr != nil {
-			span.RecordError(checkErr)
-			// On cache error, fail closed to prevent replay on degraded state.
-			return nil, fmt.Errorf("DPoP replay check failed: %w", checkErr)
+		// Checked and recorded in one step, so a proof sent many times at once is
+		// accepted once. A store error fails closed: the proof would otherwise be
+		// accepted while it stays replayable.
+		first, claimErr := store.ClaimJTI(ctx, replayKey, replayWindowTTL)
+		if claimErr != nil {
+			span.RecordError(claimErr)
+			return nil, fmt.Errorf("DPoP replay check failed: %w", claimErr)
 		}
-		if used {
+		if !first {
 			return nil, errors.New("DPoP proof JTI has already been used (replay detected)")
-		}
-		// Record the JTI as used. A failure here has to fail closed too: the proof
-		// would otherwise be accepted while remaining replayable for the whole
-		// window, which is precisely the attack this store exists to stop.
-		if denyErr := store.DenyJTI(ctx, replayKey, replayWindowTTL); denyErr != nil {
-			span.RecordError(denyErr)
-			return nil, fmt.Errorf("DPoP replay guard could not record the proof: %w", denyErr)
 		}
 	}
 

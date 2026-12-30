@@ -603,6 +603,8 @@ type mockDpopStore struct{}
 func (mockDpopStore) DenyJTI(_ context.Context, _ string, _ time.Duration) error { return nil }
 func (mockDpopStore) IsJTIDenied(_ context.Context, _ string) (bool, error)      { return false, nil }
 
+func (mockDpopStore) ClaimJTI(context.Context, string, time.Duration) (bool, error) { return true, nil }
+
 func TestOAuthTokenHandler_Token_InvalidDPoPProof(t *testing.T) {
 	svc := &mockOAuthTokenService{
 		exchangeFn: func(_ context.Context, _ OAuthTokenRequestDTO, _ OAuthClientCredentials) (*OAuthTokenResult, *apperror.OAuthError) {

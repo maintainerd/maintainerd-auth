@@ -119,6 +119,7 @@ Every release comes with two reports, so that you can judge it yourself:
 
 | Release | Test report | Security report |
 |---|---|---|
+| v0.2.4 | [Every scenario with its steps, result and status](docs/releases/v0.2.4/test-report.md) | [What the scanners found and what happened with it](docs/releases/v0.2.4/security-report.md) |
 | v0.2.3 | [Every scenario with its steps, result and status](docs/releases/v0.2.3/test-report.md) | [What the scanners found and what happened with it](docs/releases/v0.2.3/security-report.md) |
 | v0.2.2 | [Every scenario with its steps, result and status](docs/releases/v0.2.2/test-report.md) | [What the scanners found and what happened with it](docs/releases/v0.2.2/security-report.md) |
 | v0.2.1 | [Every scenario with its steps, result and status](docs/releases/v0.2.1/test-report.md) | [What the scanners found and what happened with it](docs/releases/v0.2.1/security-report.md) |
@@ -236,8 +237,28 @@ So that you can judge for yourself:
 | OpenSSF Scorecard | every week |
 | Dependabot for Go modules, web packages, container images and GitHub Actions | every week |
 | Scenarios by hand in the browser, from the first setup to the deletion of a company | every release |
+| The attack suite in `tests/integration/attack_*_test.go`, replaying the attacks behind known CVEs of comparable products | every pull request |
+| `cve-watch` — flags a newly published CVE of an identity product or library that falls into no known attack class, for review | every week |
 
 GitHub Actions are pinned to a commit, and `main` only takes a change after CI has passed.
+
+## Security Self-Audit
+
+Because an independent audit is beyond the project's means right now, we audit
+the server ourselves and publish the result so anyone can check it. We attacked
+our own build with the attacks behind the known CVEs of comparable identity
+servers and login libraries, grouped them into attack classes, and recorded —
+for each class — what we do about it and a test that proves it. We do not claim
+to be "CVE compliant" or free of vulnerabilities; we claim that each known class
+of attack is prevented, fixed, or does not apply to what we ship, with evidence
+you can run.
+
+The full report lives in [`docs/security/`](docs/security/README.md):
+
+- [Overview](docs/security/README.md) — what the audit is, how the CVE list was built, what it fixed, and the features not in scope.
+- Feature reports — [OAuth/OIDC](docs/security/features/oauth.md), [Tokens](docs/security/features/jwt.md), [SAML](docs/security/features/saml.md), [Federation](docs/security/features/federation.md), [MFA & passkeys](docs/security/features/mfa.md), [Passwords & recovery](docs/security/features/password.md), [Sessions](docs/security/features/session.md), [Permissions & tenants](docs/security/features/authorization.md), [Registration](docs/security/features/accounts.md), [Web & input](docs/security/features/web.md), [Platform](docs/security/features/platform.md).
+- [Standards mapping](docs/security/standards.md) — OWASP ASVS 5.0, OWASP API Security Top 10, RFC 9700, RFC 8725, NIST SP 800-63B, CWE Top 25.
+- [How the CVE list was built](docs/security/cve-method.md), with the [reproducible scripts](docs/security/method/README.md).
 
 ## Acknowledgments
 

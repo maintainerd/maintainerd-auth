@@ -16,6 +16,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
@@ -126,11 +127,10 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 	}
 	tenantIDVal := clientTenantID(client)
 
-	// CheckRateLimit only reads the counter, so book this send against it too;
-	// recorded before the user lookup so the throttle cannot reveal who exists.
+	// Counted before the user lookup so the throttle cannot reveal who exists.
 	// Keyed per tenant: the phone is unique only within one (MTN-015).
 	sendKey := identifierThrottleKey(tenantIDVal, "sms-otp:send", phone)
-	if err := security.CheckRateLimit(ctx, sendKey); err != nil {
+	if err := security.CountSend(ctx, sendKey); err != nil {
 		security.LogSecurityEvent(ctx, security.SecurityEvent{
 			EventType: "sms_otp_rate_limited",
 			UserID:    phone,
@@ -139,7 +139,6 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 		})
 		return apperror.NewTooManyRequests(err.Error())
 	}
-	security.RecordFailedAttempt(ctx, sendKey)
 
 	// Look up user by phone within the tenant — respond generically so we don't
 	// leak user existence.
@@ -211,7 +210,15 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 	var failedOTPID int64
 	var verifyKey string
 
-	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+	// Guesses for one phone are checked one at a time, so a burst cannot outrun
+	// the count. Taken before the transaction: a waiting guess holds no connection.
+	release, err := security.BeginAttempt(ctx, "sms-otp:"+ptr.Deref(clientID)+":"+ptr.Deref(tenantID)+":"+phone, 1)
+	if err != nil {
+		return nil, apperror.NewTooManyRequestsAfter(err.Error(), time.Second)
+	}
+	defer release()
+
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		var txErr error
 		client, txErr = resolveClientForContext(txCtx, s.tenants, s.clientRepo, clientID, tenantID)
 		if txErr != nil || client == nil ||

@@ -120,7 +120,7 @@ func TestTokenGrants_RefuseInactiveUserOrEndedSession(t *testing.T) {
 	t.Run("CIBA grant for a suspended user", func(t *testing.T) {
 		initTestJWTKeysService(t)
 		db, mock := newMockDB(t)
-		expectCIBAClientLookup(mock)
+		expectCIBAClientLookup(t, mock)
 		svc := &oauthCIBAService{
 			minter: jwt.Minter{},
 			db:     db, clientRepo: &mockClientRepo{},
@@ -131,7 +131,7 @@ func TestTokenGrants_RefuseInactiveUserOrEndedSession(t *testing.T) {
 			}},
 			userRepo: suspendedUserRepo(), userIdentityRepo: reachableIdentity(), authEventService: &mockAuthEventService{},
 		}
-		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "x"}, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "x"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_grant", oerr.Code)
 	})

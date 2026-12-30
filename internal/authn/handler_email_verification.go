@@ -92,8 +92,9 @@ func (h *EmailVerificationHandler) handleSendVerification(
 		return
 	}
 
+	// The send is the metered side effect, so every request counts.
 	throttleKey := emailThrottleKey(publicClientTenant(r.Context(), clientID), "email-verification:send", req.Email)
-	if err := security.CheckRateLimit(r.Context(), throttleKey); err != nil {
+	if err := security.CountSend(r.Context(), throttleKey); err != nil {
 		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "email_verification_rate_limited",
 			UserID:    req.Email,
@@ -109,9 +110,6 @@ func (h *EmailVerificationHandler) handleSendVerification(
 		resp.Error(w, http.StatusTooManyRequests, "Too many requests. Please try again later.")
 		return
 	}
-	// The send is the metered side effect, so every request counts.
-	security.RecordFailedAttempt(r.Context(), throttleKey)
-
 	response, err := h.emailVerificationService.SendVerificationEmail(r.Context(), req.Email, clientID, providerID) // nosemgrep
 	if err != nil {
 		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
@@ -195,6 +193,12 @@ func (h *EmailVerificationHandler) verifyEmail(w http.ResponseWriter, r *http.Re
 	}
 
 	throttleKey := emailThrottleKey(publicClientTenant(r.Context(), clientID), "email-verification:verify", req.Email)
+	release, err := security.BeginAttempt(r.Context(), throttleKey, security.MaxLoginAttempts)
+	if err != nil {
+		resp.Error(w, http.StatusTooManyRequests, "Too many requests. Please try again later.")
+		return
+	}
+	defer release()
 	if err := security.CheckRateLimit(r.Context(), throttleKey); err != nil {
 		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "email_verification_rate_limited",

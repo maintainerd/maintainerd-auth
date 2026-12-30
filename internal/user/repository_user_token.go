@@ -31,6 +31,9 @@ type UserTokenRepository interface {
 	// stored hash is tokenHash, or nil, nil when there is none.
 	FindLiveByToken(ctx context.Context, tokenType, tokenHash string) (*UserToken, error)
 	RevokeAllByUserID(ctx context.Context, userID int64) error
+	// RevokeEmailedByUserID ends every link and code that was mailed to the user
+	// and lets its holder in: reset links, sign-in links and address codes.
+	RevokeEmailedByUserID(ctx context.Context, userID int64) error
 	DeleteByUserID(ctx context.Context, userID int64) error
 	DeleteExpiredTokens(ctx context.Context, before time.Time) error
 
@@ -108,6 +111,13 @@ func (r *userTokenRepository) FindLiveByToken(ctx context.Context, tokenType, to
 func (r *userTokenRepository) RevokeAllByUserID(ctx context.Context, userID int64) error {
 	return r.Conn(ctx).Model(&UserToken{}).
 		Where("user_id = ?", userID).
+		Update("is_revoked", true).Error
+}
+
+func (r *userTokenRepository) RevokeEmailedByUserID(ctx context.Context, userID int64) error {
+	return r.Conn(ctx).Model(&UserToken{}).
+		Where("user_id = ? AND is_revoked = false AND token_type IN ?", userID,
+			[]string{shared.TokenTypePasswordReset, shared.TokenTypeMagicLink, shared.TokenTypeEmailVerification}).
 		Update("is_revoked", true).Error
 }
 

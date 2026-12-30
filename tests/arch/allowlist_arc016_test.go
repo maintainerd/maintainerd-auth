@@ -74,6 +74,7 @@ var deadcodeAllowList = []string{
 	"internal/idp/deps.go: Branding.TableName",                                           // ARC-018
 	"internal/oauth/service_token.go: buildIDTokenParams",                                // ARC-018
 	"internal/platform/cache/cache.go: FormatKey",                                        // ARC-018
+	"internal/platform/cache/cache.go: NopJTIDenylister.ClaimJTI",                        // ARC-018
 	"internal/platform/cache/cache.go: NopJTIDenylister.DenyJTI",                         // ARC-018
 	"internal/platform/cache/cache.go: NopJTIDenylister.IsJTIDenied",                     // ARC-018
 	"internal/platform/cache/cache.go: UserContextKeyFor",                                // ARC-018

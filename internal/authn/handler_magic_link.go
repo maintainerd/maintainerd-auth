@@ -92,8 +92,9 @@ func (h *MagicLinkHandler) handleSendMagicLink(
 		return
 	}
 
+	// The send is the metered side effect, so every request counts.
 	throttleKey := emailThrottleKey(publicClientTenant(r.Context(), clientID), "magic-link", req.Email)
-	if err := security.CheckRateLimit(r.Context(), throttleKey); err != nil {
+	if err := security.CountSend(r.Context(), throttleKey); err != nil {
 		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "magic_link_rate_limited",
 			UserID:    req.Email,
@@ -109,9 +110,6 @@ func (h *MagicLinkHandler) handleSendMagicLink(
 		resp.Error(w, http.StatusTooManyRequests, "Too many requests. Please try again later.")
 		return
 	}
-	// The send is the metered side effect, so every request counts.
-	security.RecordFailedAttempt(r.Context(), throttleKey)
-
 	response, err := h.magicLinkService.SendMagicLink(r.Context(), req.Email, clientID, tenantID, false) // nosemgrep
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to send sign-in link", err)

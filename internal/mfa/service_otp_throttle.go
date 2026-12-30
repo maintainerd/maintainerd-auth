@@ -23,7 +23,12 @@ func otpSendThrottleKey(channel string, userID int64, recipient string) string {
 // are exactly what this bounds.
 func checkAndRecordOTPSend(ctx context.Context, channel string, userID int64, recipient string) error {
 	key := otpSendThrottleKey(channel, userID, recipient)
-	if err := checkMFARateLimit(ctx, key); err != nil {
+	release, err := security.BeginAttempt(ctx, key, security.MaxLoginAttempts)
+	if err == nil {
+		defer release()
+		err = checkMFARateLimit(ctx, key)
+	}
+	if err != nil {
 		// 429, not 401: a 401 would make the SPA tear down a valid session.
 		return apperror.NewTooManyRequests("too many verification codes requested; try again later")
 	}

@@ -1149,6 +1149,7 @@ func (m *mockUserTokenRepo) RevokeByUUID(_ context.Context, tokenUUID uuid.UUID)
 	}
 	return nil
 }
+func (m *mockUserTokenRepo) RevokeEmailedByUserID(context.Context, int64) error { return nil }
 func (m *mockUserTokenRepo) RevokeAllByUserID(_ context.Context, userID int64) error {
 	if m.revokeAllByUserIDFn != nil {
 		return m.revokeAllByUserIDFn(userID)

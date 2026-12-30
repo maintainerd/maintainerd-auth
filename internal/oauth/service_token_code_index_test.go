@@ -48,6 +48,13 @@ func (f *fakeTokenStore) IsJTIDenied(_ context.Context, jti string) (bool, error
 	return ok, nil
 }
 
+func (f *fakeTokenStore) ClaimJTI(ctx context.Context, jti string, ttl time.Duration) (bool, error) {
+	if used, err := f.IsJTIDenied(ctx, jti); err != nil || used {
+		return false, err
+	}
+	return true, f.DenyJTI(ctx, jti, ttl)
+}
+
 func (f *fakeTokenStore) SetSession(_ context.Context, key string, value any, _ time.Duration) error {
 	b, err := json.Marshal(value)
 	if err != nil {
@@ -193,6 +200,8 @@ type nopDenylister struct{}
 
 func (nopDenylister) DenyJTI(context.Context, string, time.Duration) error { return nil }
 func (nopDenylister) IsJTIDenied(context.Context, string) (bool, error)    { return false, nil }
+
+func (nopDenylister) ClaimJTI(context.Context, string, time.Duration) (bool, error) { return true, nil }
 
 // A hardcoded amr/acr threw away what the session row already recorded: a user
 // who had just completed TOTP got acr=1 and was re-challenged by every

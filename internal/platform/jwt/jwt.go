@@ -1303,6 +1303,30 @@ func ValidateIDTokenHint(ctx context.Context, tokenString string) (jwtlib.MapCla
 	return validateToken(ctx, tokenString, jwtlib.WithoutClaimsValidation())
 }
 
+// tokenVerificationKey is the key function for this server's own tokens: it
+// refuses a token that lists unsupported critical headers, pins the signing
+// method to RS256/PS256 (no algorithm confusion), and returns the public key
+// named by the token's kid (falling back to the active key when none is set).
+func tokenVerificationKey(ctx context.Context, t *jwtlib.Token) (interface{}, error) {
+	if err := RefuseCritical(t); err != nil {
+		return nil, err
+	}
+	switch method := t.Method.(type) {
+	case *jwtlib.SigningMethodRSA:
+		if method != jwtlib.SigningMethodRS256 {
+			return nil, fmt.Errorf("unexpected RSA signing method: %v", method.Alg())
+		}
+	case *jwtlib.SigningMethodRSAPSS:
+		if method != jwtlib.SigningMethodPS256 {
+			return nil, fmt.Errorf("unexpected RSA-PSS signing method: %v", method.Alg())
+		}
+	default:
+		return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
+	}
+	kidVal, _ := t.Header["kid"].(string)
+	return verificationKeyWithRefresh(ctx, kidVal)
+}
+
 func validateToken(ctx context.Context, tokenString string, parserOpts ...jwtlib.ParserOption) (jwtlib.MapClaims, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -1326,26 +1350,7 @@ func validateToken(ctx context.Context, tokenString string, parserOpts ...jwtlib
 	parser := jwtlib.NewParser(parserOpts...)
 	claims := jwtlib.MapClaims{}
 	_, err := parser.ParseWithClaims(tokenString, claims, func(t *jwtlib.Token) (interface{}, error) {
-		// Validate signing method (prevent algorithm confusion attacks)
-		if method, ok := t.Method.(*jwtlib.SigningMethodRSA); ok {
-			if method != jwtlib.SigningMethodRS256 {
-				return nil, fmt.Errorf("unexpected RSA signing method: %v", method.Alg())
-			}
-		} else if method, ok := t.Method.(*jwtlib.SigningMethodRSAPSS); ok {
-			if method != jwtlib.SigningMethodPS256 {
-				return nil, fmt.Errorf("unexpected RSA-PSS signing method: %v", method.Alg())
-			}
-		} else {
-			return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
-		}
-
-		// Look up the public key by KID. This supports both the active key and
-		// any recently retired keys (within RefreshTokenTTL) so tokens signed
-		// before a rotation remain valid until they naturally expire.
-		// Tokens without a KID header (pre-rotation or test-crafted) are
-		// verified with the active key for backward compatibility.
-		kidVal, _ := t.Header["kid"].(string)
-		return verificationKeyWithRefresh(ctx, kidVal)
+		return tokenVerificationKey(ctx, t)
 	})
 
 	if err != nil {

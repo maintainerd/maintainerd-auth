@@ -23,6 +23,9 @@ type OAuthCIBARequestRepository interface {
 	UpdateApproval(ctx context.Context, id int64, userID int64) error
 	UpdateApprovalContext(ctx context.Context, id int64, userID int64, acr string, amr []string) error
 	UpdateLastPollAt(ctx context.Context, id int64) error
+	// CountUnanswered counts the requests sent to a user in a tenant since a
+	// time that the user has not approved.
+	CountUnanswered(ctx context.Context, tenantID, userID int64, since time.Time) (int64, error)
 	MarkNotificationSent(ctx context.Context, id int64) error
 	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
 }
@@ -123,6 +126,17 @@ func (r *oauthCIBARequestRepository) UpdateApprovalContext(ctx context.Context, 
 		return apperror.NewConflict("CIBA request is no longer pending")
 	}
 	return nil
+}
+
+// CountUnanswered implements OAuthCIBARequestRepository. An approved request
+// carries its acr, also after it was redeemed.
+func (r *oauthCIBARequestRepository) CountUnanswered(ctx context.Context, tenantID, userID int64, since time.Time) (int64, error) {
+	var n int64
+	err := r.Conn(ctx).Model(&OAuthCIBARequest{}).
+		Where("user_id = ? AND created_at > ? AND status <> ? AND auth_acr IS NULL", userID, since, CIBAStatusApproved).
+		Scopes(database.TenantScope(tenantID)).
+		Count(&n).Error
+	return n, err
 }
 
 // UpdateLastPollAt records when the client last polled.

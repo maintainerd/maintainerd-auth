@@ -199,6 +199,11 @@ func (s *mfaService) VerifyTOTP(ctx context.Context, userID int64, code string) 
 	}
 
 	rateLimitKey := security.RateLimitKey(fmt.Sprintf("totp:%d", userID), "verify")
+	release, err := security.BeginAttempt(ctx, rateLimitKey, security.MaxLoginAttempts)
+	if err != nil {
+		return false, apperror.NewTooManyRequestsAfter(err.Error(), time.Second)
+	}
+	defer release()
 	if err := checkMFARateLimit(ctx, rateLimitKey); err != nil {
 		span.SetStatus(codes.Error, "totp rate limited")
 		return false, apperror.NewUnauthorized("too many attempts; try again later")

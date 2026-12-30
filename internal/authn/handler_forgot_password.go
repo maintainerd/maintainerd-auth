@@ -79,8 +79,9 @@ func (h *ForgotPasswordHandler) ForgotPasswordPublic(w http.ResponseWriter, r *h
 	}
 
 	// Rate limiting check to prevent abuse
+	// The send is the metered side effect, so every request counts.
 	throttleKey := emailThrottleKey(publicClientTenant(r.Context(), clientID), "forgot-password", req.Email)
-	if err := security.CheckRateLimit(r.Context(), throttleKey); err != nil {
+	if err := security.CountSend(r.Context(), throttleKey); err != nil {
 		security.LogSecurityEvent(r.Context(), security.SecurityEvent{
 			EventType: "forgot_password_rate_limited",
 			UserID:    req.Email,
@@ -96,9 +97,6 @@ func (h *ForgotPasswordHandler) ForgotPasswordPublic(w http.ResponseWriter, r *h
 		resp.Error(w, http.StatusTooManyRequests, "Too many requests. Please try again later.")
 		return
 	}
-	// The send is the metered side effect, so every request counts.
-	security.RecordFailedAttempt(r.Context(), throttleKey)
-
 	// Process forgot password request (external - use APP_FRONTEND_IDENTITY_HOSTNAME)
 	ctx := contextWithResetLinkRequestID(r.Context(), req.RequestID)
 	response, err := h.forgotPasswordService.SendPasswordResetEmail(ctx, req.Email, clientID, tenantID, false) // nosemgrep

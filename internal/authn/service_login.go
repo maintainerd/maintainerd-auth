@@ -261,6 +261,12 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	}
 	rateLimitIdentifier := fmt.Sprintf("%d:%s", tenantIDForRL, usernameOrEmail)
 
+	releaseTyped, err := beginLoginAttempt(ctx, rateLimitIdentifier, lockoutPolicy)
+	if err != nil {
+		return nil, err
+	}
+	defer releaseTyped()
+
 	// Rate limiting check (SOC2 CC6.1 - Logical Access Controls)
 	if err := security.CheckRateLimitWithConfig(ctx, rateLimitIdentifier, lockoutPolicy); err != nil {
 		security.LogSecurityEvent(ctx, security.SecurityEvent{
@@ -355,8 +361,15 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	// accounts are metered too). Once the account resolves, its username and
 	// email must share one budget, so the account key is checked and charged too.
 	var accountLockoutKeys []string
+	accountGate := ""
 	if user != nil {
 		accountLockoutKeys = []string{lockoutUserKey(user.UserID)}
+		accountGate = fmt.Sprintf("%d:%s", tenantIDForRL, accountLockoutKeys[0])
+		releaseAccount, err := beginLoginAttempt(ctx, accountGate, lockoutPolicy)
+		if err != nil {
+			return nil, err
+		}
+		defer releaseAccount()
 		if err := s.checkLockout(ctx, tenantIDForRL, accountLockoutKeys[0], lockoutPolicy); err != nil {
 			return nil, err
 		}
@@ -377,6 +390,9 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	if !passwordValid || user == nil || user.Password == nil {
 		s.recordFailedLogin(ctx, rateLimitIdentifier, clientIDStr, client, startTime, lockoutPolicy)
 		s.recordLockoutFailure(ctx, tenantIDForRL, usernameOrEmail, user, lockoutPolicy, accountLockoutKeys...)
+		if accountGate != "" {
+			security.RecordFailedAttempt(ctx, accountGate)
+		}
 		return nil, apperror.NewUnauthorizedWithCode("invalid_credentials", "invalid credentials")
 	}
 
@@ -424,6 +440,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 
 	// Reset failed attempts on successful authentication.
 	security.ResetFailedAttemptsWithConfig(ctx, rateLimitIdentifier, lockoutPolicy)
+	security.ResetFailedAttemptsWithConfig(ctx, accountGate, lockoutPolicy)
 	s.clearLockout(ctx, tenantIDForRL, usernameOrEmail, lockoutPolicy)
 	s.clearLockout(ctx, tenantIDForRL, lockoutUserKey(user.UserID), lockoutPolicy)
 
@@ -849,7 +866,31 @@ func (s *loginService) updateLoginTimestamps(ctx context.Context, user *User) {
 //     through unmetered (see security.limiterOutage, which fails closed).
 //   - The account is LOCKED → 429 with Retry-After, so the client waits the
 //     lockout out instead of hammering and extending it.
+//
+// beginLoginAttempt takes a place for one password guess, so a burst of them
+// cannot be compared before the first failure is counted. The identifier as
+// typed and the account it names each have their own places.
+func beginLoginAttempt(ctx context.Context, identifier string, policy *security.RateLimitConfig) (func(), error) {
+	limit := security.MaxLoginAttempts
+	if policy != nil {
+		if !policy.Enabled {
+			return func() {}, nil
+		}
+		if policy.MaxFailedAttempts > 0 {
+			limit = policy.MaxFailedAttempts
+		}
+	}
+	release, err := security.BeginAttempt(ctx, identifier, limit)
+	if err != nil {
+		return release, loginRateLimitError(err, policy)
+	}
+	return release, nil
+}
+
 func loginRateLimitError(err error, policy *security.RateLimitConfig) error {
+	if errors.Is(err, security.ErrTooManyAtOnce) {
+		return apperror.NewTooManyRequestsAfter(err.Error(), time.Second)
+	}
 	if errors.Is(err, security.ErrRateLimiterUnavailable) {
 		return apperror.NewServiceUnavailable(err.Error())
 	}

@@ -17,10 +17,12 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	oteltrace "go.opentelemetry.io/otel/trace"
 	"gorm.io/gorm"
 )
 
@@ -28,6 +30,10 @@ const (
 	cibaRequestTTL    = 5 * time.Minute
 	cibaRequestLength = 32
 	cibaInterval      = 5 // seconds
+	// cibaMaxUnanswered is how many requests one person may have been sent, and
+	// not approved, within cibaRequestTTL: a stream of approval mails is how
+	// somebody is worn down until they approve one.
+	cibaMaxUnanswered = 3
 )
 
 // OAuthCIBAService handles Client-Initiated Backchannel Authentication (CIBA).
@@ -110,31 +116,50 @@ func NewOAuthCIBAService(
 	}
 }
 
+func tooManyCIBARequests() *apperror.OAuthError {
+	return &apperror.OAuthError{Code: "temporarily_unavailable", Description: "too many unanswered requests for this user; retry later", StatusCode: http.StatusTooManyRequests}
+}
+
+// initiatePreflight authenticates the client and checks it may start a CIBA
+// request — it holds the grant, can authenticate (a public client may not, so
+// its public client_id cannot be used to mail users), its scopes are allowed
+// and the requested audience resolves. It returns the client and the resolved
+// API audience.
+func (s *oauthCIBAService) initiatePreflight(ctx context.Context, span oteltrace.Span, req OAuthCIBARequestDTO, creds OAuthClientCredentials) (*Client, string, *apperror.OAuthError) {
+	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, s.assertionReplay, creds)
+	if oerr != nil {
+		span.SetStatus(codes.Error, "client auth failed")
+		return nil, "", oerr
+	}
+	if !clientHasGrant(client, GrantTypeCIBA) {
+		span.SetStatus(codes.Error, "grant not allowed")
+		return nil, "", apperror.NewOAuthUnauthorizedClient("client is not authorized for urn:openid:params:grant-type:ciba")
+	}
+	// Refused here too, for a client saved before the registry refused it.
+	if client.TokenEndpointAuthMethod == TokenAuthMethodNone {
+		span.SetStatus(codes.Error, "public client")
+		return nil, "", apperror.NewOAuthUnauthorizedClient("a client that does not authenticate cannot start a backchannel request")
+	}
+	if oerr := validateClientAllowedScopes(client, req.Scope); oerr != nil {
+		span.SetStatus(codes.Error, "scope not allowed")
+		return nil, "", oerr
+	}
+	apiAudience, oerr := resolveRequestedAudience(ctx, s.audiences, client, req.Audience, req.Resource)
+	if oerr != nil {
+		span.SetStatus(codes.Error, "audience not allowed")
+		return nil, "", oerr
+	}
+	return client, apiAudience, nil
+}
+
 // Initiate implements OAuthCIBAService.
 func (s *oauthCIBAService) Initiate(ctx context.Context, req OAuthCIBARequestDTO, creds OAuthClientCredentials) (*OAuthCIBAResponseDTO, *apperror.OAuthError) {
 	ctx, span := tracer.Start(ctx, "oauth_ciba.initiate")
 	defer span.End()
 	span.SetAttributes(attribute.String("oauth.client_id", creds.ClientID))
 
-	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, s.assertionReplay, creds)
+	client, apiAudience, oerr := s.initiatePreflight(ctx, span, req, creds)
 	if oerr != nil {
-		span.SetStatus(codes.Error, "client auth failed")
-		return nil, oerr
-	}
-
-	if !clientHasGrant(client, GrantTypeCIBA) {
-		span.SetStatus(codes.Error, "grant not allowed")
-		return nil, apperror.NewOAuthUnauthorizedClient("client is not authorized for urn:openid:params:grant-type:ciba")
-	}
-
-	if oerr := validateClientAllowedScopes(client, req.Scope); oerr != nil {
-		span.SetStatus(codes.Error, "scope not allowed")
-		return nil, oerr
-	}
-
-	apiAudience, oerr := resolveRequestedAudience(ctx, s.audiences, client, req.Audience, req.Resource)
-	if oerr != nil {
-		span.SetStatus(codes.Error, "audience not allowed")
 		return nil, oerr
 	}
 
@@ -148,9 +173,25 @@ func (s *oauthCIBAService) Initiate(ctx context.Context, req OAuthCIBARequestDTO
 		span.RecordError(err)
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
-	if user == nil {
+	if user == nil || !userMayGetTokens(user) {
 		// CIBA Core 1.0 §13: the hint does not identify an end-user.
 		return nil, &apperror.OAuthError{Code: "unknown_user_id", Description: "no user found for the provided login_hint", StatusCode: http.StatusBadRequest}
+	}
+
+	// One request at a time per person, so a burst cannot pass the count.
+	release, err := security.BeginAttempt(ctx, fmt.Sprintf("ciba:%d", user.UserID), 1)
+	if err != nil {
+		return nil, tooManyCIBARequests()
+	}
+	defer release()
+	unanswered, err := s.cibaRepo.CountUnanswered(ctx, client.TenantID, user.UserID, clock.Now(s.clock).Add(-cibaRequestTTL))
+	if err != nil {
+		span.RecordError(err)
+		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	}
+	if unanswered >= cibaMaxUnanswered {
+		span.SetStatus(codes.Error, "too many unanswered requests")
+		return nil, tooManyCIBARequests()
 	}
 
 	rawAuthReqID, err := crypto.GenerateRandomString(cibaRequestLength)

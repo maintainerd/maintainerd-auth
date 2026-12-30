@@ -26,6 +26,9 @@ func logoutTokenClaims(accessToken string) jwtlib.MapClaims {
 		jwtlib.WithValidMethods([]string{jwtlib.SigningMethodRS256.Alg(), jwtlib.SigningMethodPS256.Alg()}),
 	)
 	token, err := parser.Parse(accessToken, func(t *jwtlib.Token) (any, error) {
+		if err := platformjwt.RefuseCritical(t); err != nil {
+			return nil, err
+		}
 		kid, _ := t.Header["kid"].(string)
 		for _, k := range platformjwt.GetAllPublicKeys() { // active key first
 			if kid == "" || k.KID == kid {

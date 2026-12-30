@@ -189,6 +189,23 @@ func (c *Cache) IsJTIDenied(ctx context.Context, jti string) (bool, error) {
 	return denied, nil
 }
 
+// ClaimJTI records a single-use identifier and reports whether this call was the
+// first to do so. Checking and recording are one step (SET NX): done as two,
+// requests sent at the same moment all read "unused" and are all accepted.
+func (c *Cache) ClaimJTI(ctx context.Context, jti string, ttl time.Duration) (bool, error) {
+	ctx, span := otel.Tracer("cache").Start(ctx, "cache.claim_jti")
+	defer span.End()
+
+	first, err := c.rdb.SetNX(ctx, jtiDenylistKey(jti), "1", ttl).Result()
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "jti claim failed")
+		return false, err
+	}
+	span.SetStatus(codes.Ok, "")
+	return first, nil
+}
+
 // refreshReplayPrefix keys the token set minted when a refresh JTI was consumed,
 // held only for the rotation-overlap window so an in-window concurrent retry can be
 // answered idempotently (RFC 9700 §4.14.2) instead of being mistaken for a replay.
@@ -364,6 +381,8 @@ type JTIDenylister interface {
 	DenyJTI(ctx context.Context, jti string, ttl time.Duration) error
 	// IsJTIDenied reports whether the JTI has been revoked.
 	IsJTIDenied(ctx context.Context, jti string) (bool, error)
+	// ClaimJTI records the JTI and reports whether it was unused, in one step.
+	ClaimJTI(ctx context.Context, jti string, ttl time.Duration) (bool, error)
 }
 
 // Compile-time check that *Cache satisfies JTIDenylister.
@@ -374,6 +393,9 @@ type NopJTIDenylister struct{}
 
 func (NopJTIDenylister) DenyJTI(context.Context, string, time.Duration) error { return nil }
 func (NopJTIDenylister) IsJTIDenied(context.Context, string) (bool, error)    { return false, nil }
+func (NopJTIDenylister) ClaimJTI(context.Context, string, time.Duration) (bool, error) {
+	return true, nil
+}
 
 // RefreshReplayStore caches the token set minted for a consumed refresh JTI so an
 // in-window concurrent retry (RFC 9700 §4.14.2) can be answered idempotently rather

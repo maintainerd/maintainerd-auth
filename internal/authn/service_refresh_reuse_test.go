@@ -41,6 +41,13 @@ func (d *stubDenylist) IsJTIDenied(_ context.Context, jti string) (bool, error) 
 	return ok && time.Now().Before(exp), nil
 }
 
+func (d *stubDenylist) ClaimJTI(ctx context.Context, jti string, ttl time.Duration) (bool, error) {
+	if used, err := d.IsJTIDenied(ctx, jti); err != nil || used {
+		return false, err
+	}
+	return true, d.DenyJTI(ctx, jti, ttl)
+}
+
 func (d *stubDenylist) has(prefix string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()

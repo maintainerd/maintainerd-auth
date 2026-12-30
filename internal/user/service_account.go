@@ -372,6 +372,12 @@ func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, ot
 		return apperror.OnMiss(err, apperror.NewNotFound("user"))
 	}
 
+	release, err := security.BeginAttempt(ctx, fmt.Sprintf("email-change:%d", userID), 1)
+	if err != nil {
+		return apperror.NewTooManyRequestsAfter(err.Error(), time.Second)
+	}
+	defer release()
+
 	// Find the most recent unused, unexpired email-change OTP for this user.
 	// (Expired/used rows are excluded by the query, so they read as "not found".)
 	otpRecord, lerr := s.smsOtpRepo.FindValidByUserAndChannel(ctx, user.UserID, emailChangeChannel)
@@ -407,7 +413,12 @@ func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, ot
 	// because the row is already the one we just consumed.
 	previousEmail := user.Email
 	if err := s.audited(ctx, "account.verify_email_change", map[string]any{"email_changed": true}, func(ctx context.Context) error {
-		return s.userRepo.UpdateEmail(ctx, user.UserUUID, newEmail)
+		if err := s.userRepo.UpdateEmail(ctx, user.UserUUID, newEmail); err != nil {
+			return err
+		}
+		// A reset or sign-in link still lying in the old mailbox would let whoever
+		// reads it back into the account.
+		return s.userTokenRepo.RevokeEmailedByUserID(ctx, user.UserID)
 	}); err != nil {
 		// A unique index rejected the write: someone else took the address between
 		// the availability pre-check and here. That is a 409, not a 500 — and
@@ -663,6 +674,11 @@ func (s *accountService) ChangePassword(
 		// compromise does not actually lock the attacker out. The caller stays
 		// signed in on this device via their session, so the UX cost is nil.
 		//
+		// Reset and sign-in links mailed before the change would undo it.
+		if err := s.userTokenRepo.RevokeEmailedByUserID(txCtx, user.UserID); err != nil {
+			return apperror.NewInternal("failed to revoke emailed links on password change", err)
+		}
+
 		// Trusted-device MFA skips were granted under the old password too, so
 		// every browser is challenged for MFA again.
 		revokeRefreshTokens := func(tx *gorm.DB) error {
@@ -996,11 +1012,16 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 	// when no such account does — an unthrottled "no such user" path is itself an
 	// enumeration and brute-force channel.
 	throttleKey := recoveryBackupCodeThrottlePrefix + req.ClientID + ":" + req.Email
+	release, err := security.BeginAttempt(ctx, throttleKey, security.MaxLoginAttempts)
+	if err != nil {
+		return nil, apperror.NewTooManyRequests("too many recovery attempts; try again later")
+	}
+	defer release()
 	if err := security.CheckRateLimit(ctx, throttleKey); err != nil {
 		return nil, apperror.NewTooManyRequests("too many recovery attempts; try again later")
 	}
 
-	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		// Resolve the client. provider_id is optional (UIX-102): the hosted
 		// login's lockout page knows only its client_id, which is unique on its
 		// own; legacy links that carry the provider are still checked against it.
@@ -1201,6 +1222,12 @@ func (s *accountService) SendPhoneVerification(ctx context.Context, userID int64
 func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, code string) error {
 	ctx, span := tracer.Start(ctx, "account.verifyPhone")
 	defer span.End()
+
+	release, err := security.BeginAttempt(ctx, fmt.Sprintf("phone-verify:%d", userID), 1)
+	if err != nil {
+		return apperror.NewTooManyRequestsAfter(err.Error(), time.Second)
+	}
+	defer release()
 
 	otpRecord, lerr := s.smsOtpRepo.FindValid(ctx, userID, phoneVerifyChannel, phone)
 	if lerr != nil || otpRecord == nil {

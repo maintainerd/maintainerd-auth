@@ -119,6 +119,7 @@ func newChangePasswordSvc(
 		authEventService:    authevent.NoopService(),
 		passwordHistoryRepo: history,
 		sessionRepo:         sessions,
+		userTokenRepo:       &mockUserTokenRepo{},
 	}
 	return svc, userRepo, captured
 }

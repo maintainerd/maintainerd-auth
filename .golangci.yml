@@ -248,7 +248,6 @@ linters:
       - {linters: [funlen], path: '^internal/authn/handler_email_verification\.go$', text: '^Function ''(?:handleSendVerification)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/authn/handler_forgot_password\.go$', text: '^Function ''(?:ForgotPasswordPublic)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/authn/handler_login\.go$', text: '^Function ''(?:LoginPublic)'' is too long'} # ARC-013
-      - {linters: [funlen], path: '^internal/authn/handler_magic_link\.go$', text: '^Function ''(?:handleSendMagicLink)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/authn/handler_register\.go$', text: '^Function ''(?:RegisterPublic)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/authn/handler_reset_password\.go$', text: '^Function ''(?:resetFromSignedURL)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/authn/service_email_verification\.go$', text: '^Function ''(?:SendVerificationEmail|VerifyEmail)'' is too long'} # ARC-013

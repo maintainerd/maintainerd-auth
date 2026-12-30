@@ -88,6 +88,13 @@ func (r *recordingLogoutJTIDenylister) IsJTIDenied(_ context.Context, _ string) 
 	return false, nil
 }
 
+func (r *recordingLogoutJTIDenylister) ClaimJTI(ctx context.Context, jti string, ttl time.Duration) (bool, error) {
+	if used, err := r.IsJTIDenied(ctx, jti); err != nil || used {
+		return false, err
+	}
+	return true, r.DenyJTI(ctx, jti, ttl)
+}
+
 func (m *mockLogoutSessionService) ListSessions(ctx context.Context, userID int64) ([]*SessionDataResult, error) {
 	return nil, nil
 }

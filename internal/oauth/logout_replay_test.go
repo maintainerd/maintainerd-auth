@@ -33,6 +33,13 @@ func (f *fakeJTIStore) DenyJTI(_ context.Context, jti string, _ time.Duration) e
 	return nil
 }
 
+func (f *fakeJTIStore) ClaimJTI(ctx context.Context, jti string, ttl time.Duration) (bool, error) {
+	if used, err := f.IsJTIDenied(ctx, jti); err != nil || used {
+		return false, err
+	}
+	return true, f.DenyJTI(ctx, jti, ttl)
+}
+
 // OIDC Back-Channel Logout 1.0 §2.6 requires a logout token's jti to be
 // single-use. The in-process guard could not deliver that across replicas: the
 // same token replayed against another instance saw an empty map and was

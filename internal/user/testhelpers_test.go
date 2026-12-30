@@ -17,6 +17,9 @@ func mustUserService(d UserServiceDeps) UserService {
 	if d.Audit == nil {
 		d.Audit = discardAudit()
 	}
+	if d.UserTokenRepo == nil {
+		d.UserTokenRepo = &mockUserTokenRepo{}
+	}
 	if d.Sessions == nil || d.RefreshTokens == nil || d.Factors == nil {
 		revoker := &recordingCredentialRevoker{}
 		if d.Sessions == nil {

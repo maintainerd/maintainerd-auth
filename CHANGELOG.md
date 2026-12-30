@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4] — 2026-12-31
+
+A security patch. Six issues found by a self-audit of the current features are fixed, each with a regression test that attacks the server and checks the hole is shut. No new feature and no database change. How this release was tested: [test report](docs/releases/v0.2.4/test-report.md). The findings and the scanners: [security report](docs/releases/v0.2.4/security-report.md).
+
+### Security
+
+- **Online guessing is metered before each guess, not after** (AUN-041). A burst of passwords or second-factor codes sent at once was counted after each was checked, so many were compared against the same old count before the lockout caught up. A guess now takes one of the remaining places before it is checked, so the limit holds however many arrive together
+- **Single-use tokens are marked used in one step** (OAU-053). DPoP proofs, client assertions and back-channel logout tokens were checked then set, so the same token sent many times at once could be accepted more than once. Marking is now one set-if-absent (`ClaimJTI`), so a token is accepted exactly once
+- **CIBA needs a client that can authenticate, and caps approval mail** (OAU-054). Back-channel sign-in accepted a public client with no secret and did not cap unanswered prompts, so its client id could be used to mail your users and probe which addresses exist. It now requires a secret or signing key and sends at most three unanswered prompts to a person; an inactive account is not mailed
+- **Upstream sign-in tokens are kept single-use by their claims, not their text** (IDP-113). A token from Google, GitHub or another provider could be re-encoded — a spare byte, different base64 padding — and replayed as a new token. Single-use is now keyed on the verified claims, so a re-encoding is refused
+- **A JOSE `crit` header is honoured** (OAU-055). Our token, client-assertion and DPoP checks ignored the `crit` header, which lists extensions the reader must understand. A token that carries one we do not implement is now refused
+- **Emailed links are revoked on a credential change** (AUN-042). A password-reset or sign-in link left in an old mailbox still worked after the email address or password changed. Such links are now revoked when the address or the password changes
+- A DPoP proof signed with an RSA key shorter than 2048 bits is refused, as RFC 7518 requires (OAU-055)
+- A daily CVE watch warns when a newly published vulnerability touches a package this product uses
+
 ## [0.2.3] — 2026-12-30
 
 How this release was tested: [test report](docs/releases/v0.2.3/test-report.md). What the scanners found: [security report](docs/releases/v0.2.3/security-report.md).

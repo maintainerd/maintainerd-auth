@@ -91,7 +91,7 @@ func (m *mockOAuthCIBARepo) UpdateApprovalContext(ctx context.Context, id int64,
 	}
 	return m.UpdateApproval(ctx, id, userID)
 }
-func (m *mockOAuthCIBARepo) CountUnanswered(context.Context, int64, time.Time) (int64, error) {
+func (m *mockOAuthCIBARepo) CountUnanswered(context.Context, int64, int64, time.Time) (int64, error) {
 	return m.unanswered, nil
 }
 

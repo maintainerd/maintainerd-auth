@@ -187,3 +187,8 @@ docs/qa/reports/2026-12-19/html/data/06f6197eebc7c129b42c8067860bbc8578f511ae.md
 
 # docs/qa hands-on scripts — the made-up encryption key of a throwaway local test stack
 b23642819538903200261c87e5f46917c6ee5c59:docs/qa/reports/2026-12-27-hands-on/tools/scripts/run.sh:generic-api-key:2
+
+# tests/integration/attack_oauth_test.go — the OAU-A09 unsigned (alg:none) request
+# object was a literal in its first commit before it was built at runtime; the
+# token carries no secret.
+1a2f86dac9b9fe7ba321b9df98af2078ab513699:tests/integration/attack_oauth_test.go:jwt:342

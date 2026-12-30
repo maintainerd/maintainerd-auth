@@ -19,6 +19,8 @@ export interface TestClient {
   clientId: string
   /** The display name shown on the consent screen. */
   displayName: string
+  /** The client secret, for a confidential client (e.g. a CIBA client). */
+  clientSecret?: string
 }
 
 export interface ClientOptions {
@@ -27,20 +29,30 @@ export interface ClientOptions {
   scopes?: string[]
 }
 
-/** A public (SPA, PKCE) client on the RP origin, with its own consent setting. */
+/**
+ * A client on the RP origin with its own consent setting. Public (SPA, PKCE)
+ * by default; confidential (traditional, client_secret_basic) when it holds the
+ * CIBA grant, which a public client may not start — the secret is returned on
+ * `clientSecret`.
+ */
 export async function createClient(operator: Operator, opts: ClientOptions = {}): Promise<TestClient> {
   const name = uniqueName('qa-con')
   const displayName = `QA ${name}`
-  const created = await operator.api<{ client: { client_id: string; identifier: string } }>('POST', '/api/v1/clients', {
+  const grants = opts.grantTypes ?? ['authorization_code', 'refresh_token']
+  const confidential = grants.includes(CIBA_GRANT)
+  const created = await operator.api<{
+    client: { client_id: string; identifier: string }
+    credentials?: { client_secret?: string }
+  }>('POST', '/api/v1/clients', {
     name,
     display_name: displayName,
-    client_type: 'spa',
+    client_type: confidential ? 'traditional' : 'spa',
     domain: new URL(RP).hostname,
     status: 'active',
     identity_provider_id: await operator.ownProviderId(),
     config: {
-      grant_types: opts.grantTypes ?? ['authorization_code', 'refresh_token'],
-      token_endpoint_auth_method: 'none',
+      grant_types: grants,
+      token_endpoint_auth_method: confidential ? 'client_secret_basic' : 'none',
       allowed_scopes: opts.scopes ?? ['openid', 'profile', 'email'],
       require_consent: opts.requireConsent ?? true,
     },
@@ -51,7 +63,7 @@ export async function createClient(operator: Operator, opts: ClientOptions = {})
   ]) {
     await operator.api('POST', `/api/v1/clients/${created.client.client_id}/uris`, { uri, type })
   }
-  return { clientId: created.client.identifier, displayName }
+  return { clientId: created.client.identifier, displayName, clientSecret: created.credentials?.client_secret }
 }
 
 export interface TokenResponse {
@@ -113,22 +125,36 @@ export class CodeFlow {
   }
 }
 
-/** POST /oauth/token (form-encoded) from the runner; the status and the body. */
-export async function tokenRequest(form: Record<string, string>): Promise<{ status: number; body: Record<string, unknown> }> {
+/** A confidential client's credentials, sent as HTTP Basic (RFC 6749 §2.3.1). */
+export interface ClientAuth {
+  clientId: string
+  clientSecret: string
+}
+
+function basicAuthHeader(auth?: ClientAuth): Record<string, string> {
+  if (!auth?.clientSecret) return {}
+  const b64 = Buffer.from(`${encodeURIComponent(auth.clientId)}:${encodeURIComponent(auth.clientSecret)}`).toString('base64')
+  return { Authorization: `Basic ${b64}` }
+}
+
+/** POST /oauth/token (form-encoded) from the runner; the status and the body. A
+ *  confidential client authenticates with HTTP Basic. */
+export async function tokenRequest(form: Record<string, string>, auth?: ClientAuth): Promise<{ status: number; body: Record<string, unknown> }> {
   const ctx = await api(IDENTITY_API)
   try {
-    const res = await ctx.post('/api/v1/oauth/token', { form })
+    const res = await ctx.post('/api/v1/oauth/token', { form, headers: basicAuthHeader(auth) })
     return { status: res.status(), body: (await res.json()) as Record<string, unknown> }
   } finally {
     await ctx.dispose()
   }
 }
 
-/** POST to a client-authenticated endpoint (public client: client_id in the form). */
-export async function clientPost(path: string, form: Record<string, string>): Promise<{ status: number; body: Record<string, unknown> }> {
+/** POST to a client-authenticated endpoint (public client: client_id in the
+ *  form; confidential client: HTTP Basic). */
+export async function clientPost(path: string, form: Record<string, string>, auth?: ClientAuth): Promise<{ status: number; body: Record<string, unknown> }> {
   const ctx: APIRequestContext = await api(IDENTITY_API)
   try {
-    const res = await ctx.post(path, { form })
+    const res = await ctx.post(path, { form, headers: basicAuthHeader(auth) })
     return { status: res.status(), body: (await res.json()) as Record<string, unknown> }
   } finally {
     await ctx.dispose()
@@ -156,21 +182,31 @@ export interface CibaRequest {
   authReqId: string
 }
 
-/** Starts a CIBA request (poll mode) for the user with this email. */
-export async function startCiba(clientId: string, email: string, bindingMessage?: string): Promise<CibaRequest> {
-  const res = await clientPost('/api/v1/oauth/ciba', {
-    client_id: clientId,
-    scope: 'openid',
-    login_hint: email,
-    ...(bindingMessage && { binding_message: bindingMessage }),
-  })
+/** The client auth a CIBA client (confidential) presents, or undefined. */
+function cibaAuth(client: TestClient): ClientAuth | undefined {
+  return client.clientSecret ? { clientId: client.clientId, clientSecret: client.clientSecret } : undefined
+}
+
+/** Starts a CIBA request (poll mode) for the user with this email. The CIBA
+ *  client is confidential, so it authenticates with HTTP Basic. */
+export async function startCiba(client: TestClient, email: string, bindingMessage?: string): Promise<CibaRequest> {
+  const res = await clientPost(
+    '/api/v1/oauth/ciba',
+    {
+      client_id: client.clientId,
+      scope: 'openid',
+      login_hint: email,
+      ...(bindingMessage && { binding_message: bindingMessage }),
+    },
+    cibaAuth(client),
+  )
   expect(res.status, JSON.stringify(res.body)).toBe(200)
   return { authReqId: String(res.body.auth_req_id) }
 }
 
 /** One poll of the token endpoint with the CIBA auth_req_id. */
-export function pollCiba(clientId: string, authReqId: string) {
-  return tokenRequest({ grant_type: CIBA_GRANT, auth_req_id: authReqId, client_id: clientId })
+export function pollCiba(client: TestClient, authReqId: string) {
+  return tokenRequest({ grant_type: CIBA_GRANT, auth_req_id: authReqId, client_id: client.clientId }, cibaAuth(client))
 }
 
 /**

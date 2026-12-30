@@ -18,8 +18,8 @@ test.describe('CIBA approval', () => {
   test('I-CON-41 the user approves the request they were sent and the client polls for tokens', async ({ page, operator, readyUser }) => {
     const user = await readyUser({ label: 'qa-ciba' })
     const client = await createClient(operator, { grantTypes: [CIBA_GRANT] })
-    const request = await startCiba(client.clientId, user.email, 'Code 7391')
-    expect((await pollCiba(client.clientId, request.authReqId)).body.error).toBe('authorization_pending')
+    const request = await startCiba(client, user.email, 'Code 7391')
+    expect((await pollCiba(client, request.authReqId)).body.error).toBe('authorization_pending')
 
     await signInToIdentity(page, user)
     await page.goto(`/ciba?auth_req_id=${request.authReqId}`)
@@ -27,19 +27,19 @@ test.describe('CIBA approval', () => {
     await page.getByRole('button', { name: 'Approve' }).click()
     await expect(page.getByRole('heading', { name: 'Request approved' })).toBeVisible()
     await expect
-      .poll(async () => (await pollCiba(client.clientId, request.authReqId)).body.access_token !== undefined, { timeout: 30_000, intervals: [5_500] })
+      .poll(async () => (await pollCiba(client, request.authReqId)).body.access_token !== undefined, { timeout: 30_000, intervals: [5_500] })
       .toBe(true)
   })
 
   test('I-CON-42 Deny: the client is told access_denied and the page says Request denied', async ({ page, operator, readyUser }) => {
     const user = await readyUser({ label: 'qa-ciba' })
     const client = await createClient(operator, { grantTypes: [CIBA_GRANT] })
-    const request = await startCiba(client.clientId, user.email)
+    const request = await startCiba(client, user.email)
     await signInToIdentity(page, user)
     await page.goto(`/ciba?auth_req_id=${request.authReqId}`)
     await page.getByRole('button', { name: 'Deny' }).click()
     await expect(page.getByRole('heading', { name: 'Request denied' })).toBeVisible()
-    const polled = await pollCiba(client.clientId, request.authReqId)
+    const polled = await pollCiba(client, request.authReqId)
     expect(polled.status).toBe(400)
     expect(polled.body.error).toBe('access_denied')
   })
@@ -56,7 +56,7 @@ test.describe('CIBA approval', () => {
     await expect(page.getByRole('alert')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0)
 
-    const request = await startCiba(client.clientId, user.email)
+    const request = await startCiba(client, user.email)
     await page.goto(`/ciba?auth_req_id=${request.authReqId}`)
     await page.getByRole('button', { name: 'Approve' }).click()
     await expect(page.getByRole('heading', { name: 'Request approved' })).toBeVisible()
@@ -73,7 +73,7 @@ test.describe('CIBA approval', () => {
   test('I-CON-44 the binding message shown is the server\'s record, never the URL\'s', async ({ page, operator, readyUser }) => {
     const user = await readyUser({ label: 'qa-ciba' })
     const client = await createClient(operator, { grantTypes: [CIBA_GRANT] })
-    const request = await startCiba(client.clientId, user.email, 'Code 7391')
+    const request = await startCiba(client, user.email, 'Code 7391')
     await signInToIdentity(page, user)
     await page.goto(`/ciba?auth_req_id=${request.authReqId}&binding_message=${encodeURIComponent('Pay the attacker')}`)
     await expect(page.getByText('Code 7391')).toBeVisible()
@@ -83,7 +83,7 @@ test.describe('CIBA approval', () => {
   test('I-CON-15 F double click Approve sends exactly one approval', async ({ page, operator, readyUser }) => {
     const user = await readyUser({ label: 'qa-ciba' })
     const client = await createClient(operator, { grantTypes: [CIBA_GRANT] })
-    const request = await startCiba(client.clientId, user.email)
+    const request = await startCiba(client, user.email)
     await signInToIdentity(page, user)
     await page.goto(`/ciba?auth_req_id=${request.authReqId}`)
     await expect(page.getByRole('button', { name: 'Approve' })).toBeEnabled()
@@ -96,7 +96,7 @@ test.describe('CIBA approval', () => {
   test('I-CON-19 G a 500 on approve shows the reason, keeps the page decidable and claims no success', async ({ page, operator, readyUser }) => {
     const user = await readyUser({ label: 'qa-ciba' })
     const client = await createClient(operator, { grantTypes: [CIBA_GRANT] })
-    const request = await startCiba(client.clientId, user.email)
+    const request = await startCiba(client, user.email)
     await signInToIdentity(page, user)
     await page.goto(`/ciba?auth_req_id=${request.authReqId}`)
     await expect(page.getByRole('button', { name: 'Approve' })).toBeEnabled()
@@ -107,13 +107,13 @@ test.describe('CIBA approval', () => {
     await expect(page.getByRole('alert')).toHaveText('Approval store unavailable')
     await expect(page.getByRole('heading', { name: 'Request approved' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Approve' })).toBeEnabled()
-    expect((await pollCiba(client.clientId, request.authReqId)).body.error).toBe('authorization_pending')
+    expect((await pollCiba(client, request.authReqId)).body.error).toBe('authorization_pending')
   })
 
   test('I-CON-20 I only the user the request was sent to can see or decide it', async ({ page, browser, operator, readyUser }) => {
     const [alice, bob] = [await readyUser({ label: 'qa-ciba-a' }), await readyUser({ label: 'qa-ciba-b' })]
     const client = await createClient(operator, { grantTypes: [CIBA_GRANT] })
-    const request = await startCiba(client.clientId, alice.email, 'Code 1234')
+    const request = await startCiba(client, alice.email, 'Code 1234')
 
     const bobContext = await browser.newContext({ ignoreHTTPSErrors: true, extraHTTPHeaders: { 'X-Forwarded-For': '10.201.7.11' } })
     try {
@@ -133,7 +133,7 @@ test.describe('CIBA approval', () => {
       await bobContext.close()
     }
     // Still pending for Alice.
-    expect((await pollCiba(client.clientId, request.authReqId)).body.error).toBe('authorization_pending')
+    expect((await pollCiba(client, request.authReqId)).body.error).toBe('authorization_pending')
     await signInToIdentity(page, alice)
     await page.goto(`/ciba?auth_req_id=${request.authReqId}`)
     await expect(page.getByText('Code 1234')).toBeVisible()
@@ -142,19 +142,19 @@ test.describe('CIBA approval', () => {
   test('I-CON-21 J reload keeps the pending request and decides nothing', async ({ page, operator, readyUser }) => {
     const user = await readyUser({ label: 'qa-ciba' })
     const client = await createClient(operator, { grantTypes: [CIBA_GRANT] })
-    const request = await startCiba(client.clientId, user.email, 'Code 5555')
+    const request = await startCiba(client, user.email, 'Code 5555')
     await signInToIdentity(page, user)
     await page.goto(`/ciba?auth_req_id=${request.authReqId}`)
     await expect(page.getByText('Code 5555')).toBeVisible()
     await expectNoWrite(page, DECIDE, () => page.reload(), () => expect(page.getByText('Code 5555')).toBeVisible())
     await expect(page.getByRole('button', { name: 'Approve' })).toBeEnabled()
-    expect((await pollCiba(client.clientId, request.authReqId)).body.error).toBe('authorization_pending')
+    expect((await pollCiba(client, request.authReqId)).body.error).toBe('authorization_pending')
   })
 
   test('I-CON-24 K keyboard only: Tab to Approve and press Enter; axe on the request, error and result', async ({ page, operator, readyUser }) => {
     const user = await readyUser({ label: 'qa-ciba' })
     const client = await createClient(operator, { grantTypes: [CIBA_GRANT] })
-    const request = await startCiba(client.clientId, user.email, 'Code 8080')
+    const request = await startCiba(client, user.email, 'Code 8080')
     await signInToIdentity(page, user)
     await page.goto('/ciba')
     await expect(page.getByRole('alert')).toBeVisible()
@@ -174,7 +174,7 @@ test.describe('CIBA approval', () => {
   test('I-CON-40 L no raw translation key on the CIBA request, error and result states', async ({ page, operator, readyUser }) => {
     const user = await readyUser({ label: 'qa-ciba' })
     const client = await createClient(operator, { grantTypes: [CIBA_GRANT] })
-    const request = await startCiba(client.clientId, user.email, 'Code 9090')
+    const request = await startCiba(client, user.email, 'Code 9090')
     await signInToIdentity(page, user)
     await page.goto('/ciba')
     await expect(page.getByRole('alert')).toBeVisible()

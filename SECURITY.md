@@ -119,6 +119,7 @@ Every release comes with two reports, so that you can judge it yourself:
 
 | Release | Test report | Security report |
 |---|---|---|
+| v0.2.3 | [Every scenario with its steps, result and status](docs/releases/v0.2.3/test-report.md) | [What the scanners found and what happened with it](docs/releases/v0.2.3/security-report.md) |
 | v0.2.2 | [Every scenario with its steps, result and status](docs/releases/v0.2.2/test-report.md) | [What the scanners found and what happened with it](docs/releases/v0.2.2/security-report.md) |
 | v0.2.1 | [Every scenario with its steps, result and status](docs/releases/v0.2.1/test-report.md) | [What the scanners found and what happened with it](docs/releases/v0.2.1/security-report.md) |
 

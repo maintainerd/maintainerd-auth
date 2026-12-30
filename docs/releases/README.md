@@ -5,7 +5,8 @@ source code of that release, so they show what was true on the day it came out.
 
 | Release | What changed | How it was tested | Security |
 |---|---|---|---|
-| **v0.2.2** | [Notes](v0.2.2.md) | [Test report](v0.2.2/test-report.md) | [Security report](v0.2.2/security-report.md) |
+| **v0.2.3** | [Notes](v0.2.3.md) | [Test report](v0.2.3/test-report.md) | [Security report](v0.2.3/security-report.md) |
+| v0.2.2 | [Notes](v0.2.2.md) | [Test report](v0.2.2/test-report.md) | [Security report](v0.2.2/security-report.md) |
 | v0.2.1 | [Notes](v0.2.1.md) | [Test report](v0.2.1/test-report.md) | [Security report](v0.2.1/security-report.md) |
 | v0.2.0 | [Notes](v0.2.0.md) | Before this standard | Before this standard |
 
@@ -37,7 +38,7 @@ published, when a document or a link is missing, when a scenario has no result o
 
 1. Run the scenarios. The run writes one line of JSON for each: `id`, `area`, `title`, `steps`, `expected`, `status`
    (`pass`, `fail` or `not tested`) and `actual`. The scripts of the last run are in the
-   [hands-on test](../qa/reports/2026-12-29-v0.2.2/tools).
+   [hands-on test](../qa/reports/2026-12-29-v0.2.2/tools), and those that v0.2.3 added are [beside them](../qa/reports/2026-12-30-v0.2.3/tools).
 2. `node scripts/release/docs.mjs --import results.jsonl vX.Y.Z` adds the results. A scenario that passes for the first
    time gets this release.
 3. Fill in `intro`, `facts` and `automatic` in `docs/releases/vX.Y.Z/results.json`, and write the notes and the security
